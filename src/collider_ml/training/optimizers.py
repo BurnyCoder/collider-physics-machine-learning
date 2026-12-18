@@ -1,0 +1,412 @@
+"""Irrep-block-aware optimizers (Split-Block FP32 Muon, BlockNorm-AdamW, Lion, AdamW).
+
+Global context:
+    Implements the exact findings of arXiv:2609.08381 ("Equivariance Breaks the Learning Rate")
+    and Keller Jordan's Muon optimizer, addressing Review Pass 1 C7:
+      1. Fused QKV (`attention.linear_in`) and GLU (`mlp.linear_up`) projections concatenate
+         independent linear maps along `dim=0`. We split them into their true constituent
+         blocks (`3` for QKV, `3` for `weight_v` in GLU, `2` for `weight_s` in GLU) BEFORE
+         applying Newton-Schulz orthogonalization or spectral/RMS block normalization.
+      2. Newton-Schulz runs strictly in FP32 with aspect scaling `sqrt(max(1, m / n))`
+         (matching Moonlight / arXiv:2502.16982) so tall/wide vector vs scalar irrep blocks
+         have matched RMS update scale and preserve exact O(1,3) equivariance.
+      3. Input embedding (`linear_in`), output readout (`linear_out`/`head`), pairwise bias
+         MLP (`pair_encoder`), class tokens, norms, biases, and 1D params route to AdamW.
+      4. Exposes `compute_irrep_spectral_ratio` to log the vector-vs-scalar update singular
+         value ratio `R` across training steps.
+
+References:
+    - arXiv:2609.08381 (Equivariance Breaks the Learning Rate, 2026)
+    - Jordan et al. (2024), Muon: An optimizer for hidden layers in neural networks
+    - Liu et al. (2025), Muon is Scalable for LLM Training (Moonlight), arXiv:2502.16982
+    - Chen et al. (2023), Symbolic Discovery of Optimization Algorithms (Lion), arXiv:2302.06675
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable
+
+import torch
+from pytorch_optimizer import Lion
+from torch import nn
+from torch.optim import AdamW, Optimizer
+
+
+def zeropower_via_newtonschulz5_fp32(grad: torch.Tensor, steps: int = 5, eps: float = 1e-7) -> torch.Tensor:
+    """Orthogonalize a 2D matrix via 5-step quintic Newton-Schulz strictly in FP32.
+
+    Local explanation:
+        Computes `U V^T` approximation of the SVD `G = U S V^T` using Keller Jordan's quintic
+        coefficients `(a=3.4445, b=-4.7750, c=2.0315)`, then rescales by `sqrt(max(1, m/n))`
+        so rectangular blocks of differing aspect ratios (`C_v=32` vs `C_s=96`) share matched
+        RMS update magnitude (Moonlight Eq. 2). Runs in FP32 (NOT bf16) for Lorentz precision.
+    """
+    if grad.ndim != 2:
+        raise ValueError(f"Expected 2D matrix for Newton-Schulz, got shape {tuple(grad.shape)}")
+    a, b, c = 3.4445, -4.7750, 2.0315
+    x = grad.float()
+    transposed = x.size(0) > x.size(1)
+    if transposed:
+        x = x.T
+    x = x / (x.norm() + eps)
+    for _ in range(steps):
+        aa = x @ x.T
+        bb = b * aa + c * (aa @ aa)
+        x = a * x + bb @ x
+    if transposed:
+        x = x.T
+    # Aspect-ratio scaling matches RMS step size across rectangular irrep blocks
+    scale = math.sqrt(max(1.0, float(x.size(0)) / float(x.size(1))))
+    return (x * scale).to(grad.dtype)
+
+
+def infer_split_chunks(param_name: str, shape: tuple[int, ...]) -> int:
+    """Determine how many logical sub-blocks are fused along `dim=0` of a 2D parameter.
+
+    Global context (Review Pass 1 C7):
+        - `attention.linear_in.weight_v` / `weight_s`: fused Q, K, V -> `3` chunks
+        - `mlp.linear_up.weight_v`: fused `(v_pre, v_g1, v_g2)` -> `3` chunks
+        - `mlp.linear_up.weight_s`: fused `(s_pre, s_gates)` -> `2` chunks
+        - `cross_attn.linear_in_kv.weight_v` / `weight_s`: fused K, V -> `2` chunks
+    """
+    if len(shape) != 2:
+        return 1
+    out_dim = shape[0]
+    if ("attention.linear_in." in param_name or ".in_proj_weight" in param_name) and out_dim % 3 == 0:
+        return 3
+    if "mlp.linear_up.weight_v" in param_name and out_dim % 3 == 0:
+        return 3
+    if "mlp.linear_up.linear_s.weight" in param_name and out_dim % 2 == 0:
+        return 2
+    if "cross_attn.linear_in_kv." in param_name and out_dim % 2 == 0:
+        return 2
+    return 1
+
+
+def is_hidden_irrep_matrix(param_name: str, param: torch.Tensor) -> bool:
+    """Return True iff `param` is an internal transformer 2D weight eligible for Muon/BlockNorm.
+
+    Excludes top-level `linear_in` (embedding), `linear_out`/`head` (readout), `pair_encoder`,
+    `local_knn`, norms, biases, and 1D scalars (routing all of those cleanly to AdamW).
+    """
+    if param.ndim != 2 or not param.requires_grad:
+        return False
+    excluded_prefixes = ("linear_in.", "linear_out.", "head.", "pair_encoder.", "local_knn.")
+    if param_name.startswith(excluded_prefixes):
+        return False
+    # Only apply to hidden transformer & class-attention block 2D linear weights
+    return (".blocks." in f".{param_name}" or ".cls_blocks." in f".{param_name}") and "weight" in param_name
+
+
+class SplitBlockMuon(Optimizer):
+    """Split-block FP32 Muon optimizer for hidden 2D irrep matrices + decoupled AdamW for others.
+
+    Global context:
+        Directly implements the preregistered Irrep-Block Muon optimizer (`T1-M2`), splitting
+        fused QKV and GLU parameter tensors into independent logical blocks before FP32
+        Newton-Schulz orthogonalization so vector and scalar irreps never contaminate each
+        other's singular spectrum and preserve exact O(1,3) equivariance.
+    """
+
+    def __init__(
+        self,
+        param_groups: Iterable[dict],
+        lr: float = 1e-3,
+        momentum: float = 0.95,
+        nesterov: bool = True,
+        ns_steps: int = 5,
+        weight_decay: float = 0.01,
+        adamw_lr: float = 3e-4,
+        adamw_betas: tuple[float, float] = (0.9, 0.95),
+        adamw_wd: float = 0.01,
+        adamw_eps: float = 1e-8,
+    ) -> None:
+        defaults = dict(
+            lr=lr,
+            momentum=momentum,
+            nesterov=nesterov,
+            ns_steps=ns_steps,
+            weight_decay=weight_decay,
+            adamw_lr=adamw_lr,
+            adamw_betas=adamw_betas,
+            adamw_wd=adamw_wd,
+            adamw_eps=adamw_eps,
+            use_muon=False,
+            split_chunks=1,
+        )
+        super().__init__(param_groups, defaults)
+
+    @torch.no_grad()
+    def step(self, closure=None):  # type: ignore[override]
+        """Apply one split-block FP32 Muon / AdamW update step."""
+        loss = None
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
+
+        for group in self.param_groups:
+            if group.get("use_muon", False):
+                lr = group["lr"]
+                mu = group["momentum"]
+                nesterov = group["nesterov"]
+                ns_steps = group["ns_steps"]
+                wd = group["weight_decay"]
+                chunks = int(group.get("split_chunks", 1))
+
+                for p in group["params"]:
+                    if p.grad is None:
+                        continue
+                    g = p.grad
+                    state = self.state[p]
+                    if "momentum_buffer" not in state:
+                        state["momentum_buffer"] = torch.zeros_like(g)
+                    buf = state["momentum_buffer"]
+                    buf.mul_(mu).add_(g)
+                    update_in = g.add(buf, alpha=mu) if nesterov else buf
+
+                    # Split fused QKV / GLU weights into independent logical irrep blocks
+                    if chunks > 1 and update_in.shape[0] % chunks == 0:
+                        sub_updates = [
+                            zeropower_via_newtonschulz5_fp32(sub, steps=ns_steps)
+                            for sub in update_in.chunk(chunks, dim=0)
+                        ]
+                        orth_update = torch.cat(sub_updates, dim=0)
+                    else:
+                        orth_update = zeropower_via_newtonschulz5_fp32(update_in, steps=ns_steps)
+
+                    if wd != 0.0:
+                        p.mul_(1.0 - lr * wd)
+                    p.add_(orth_update, alpha=-lr)
+            else:
+                # Standard decoupled AdamW step reading `group["lr"]` so PyTorch schedulers decay all groups
+                lr = group["lr"]
+                beta1, beta2 = group["adamw_betas"]
+                wd = group["weight_decay"]
+                eps = group["adamw_eps"]
+                for p in group["params"]:
+                    if p.grad is None:
+                        continue
+                    g = p.grad
+                    state = self.state[p]
+                    if len(state) == 0:
+                        state["step"] = 0
+                        state["exp_avg"] = torch.zeros_like(g)
+                        state["exp_avg_sq"] = torch.zeros_like(g)
+                    state["step"] += 1
+                    step_t = state["step"]
+                    exp_avg = state["exp_avg"]
+                    exp_avg_sq = state["exp_avg_sq"]
+
+                    exp_avg.mul_(beta1).add_(g, alpha=1.0 - beta1)
+                    exp_avg_sq.mul_(beta2).addcmul_(g, g, value=1.0 - beta2)
+                    bc1 = 1.0 - beta1**step_t
+                    bc2 = 1.0 - beta2**step_t
+                    denom = (exp_avg_sq.sqrt() / math.sqrt(bc2)).add_(eps)
+                    if wd != 0.0:
+                        p.mul_(1.0 - lr * wd)
+                    p.addcdiv_(exp_avg, denom, value=-lr / bc1)
+        return loss
+
+
+class BlockNormAdamW(Optimizer):
+    """Per-irrep-block spectrally normalized AdamW (`arXiv:2609.08381`).
+
+    Global context:
+        Computes standard AdamW direction `u` per parameter, splits fused QKV / GLU matrices
+        into their true constituent blocks along `dim=0`, and normalizes each hidden 2D irrep
+        block by its spectral norm (via 3-iter power iteration) scaled by `sqrt(max(1, m/n))`
+        so vector and scalar blocks move with matched operator-norm step sizes.
+    """
+
+    def __init__(
+        self,
+        param_groups: Iterable[dict],
+        lr: float = 3e-4,
+        betas: tuple[float, float] = (0.9, 0.95),
+        weight_decay: float = 0.01,
+        eps: float = 1e-8,
+        power_iters: int = 3,
+    ) -> None:
+        defaults = dict(
+            lr=lr,
+            betas=betas,
+            weight_decay=weight_decay,
+            eps=eps,
+            power_iters=power_iters,
+            use_block_norm=False,
+            split_chunks=1,
+        )
+        super().__init__(param_groups, defaults)
+
+    @staticmethod
+    def _spectral_norm(mat: torch.Tensor, iters: int = 3, eps: float = 1e-7) -> torch.Tensor:
+        """Estimate top singular value `sigma_max(mat)` via deterministic power iteration in FP32."""
+        m = mat.float()
+        v = torch.ones(m.shape[1], device=m.device, dtype=torch.float32)
+        v = v / (v.norm() + eps)
+        for _ in range(iters):
+            u = m @ v
+            u = u / (u.norm() + eps)
+            v = m.T @ u
+            v = v / (v.norm() + eps)
+        return (u @ (m @ v)).abs().clamp(min=eps)
+
+    @torch.no_grad()
+    def step(self, closure=None):  # type: ignore[override]
+        """Apply one irrep-block spectrally normalized AdamW step."""
+        loss = None
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
+
+        for group in self.param_groups:
+            lr = group["lr"]
+            beta1, beta2 = group["betas"]
+            wd = group["weight_decay"]
+            eps = group["eps"]
+            use_bn = bool(group.get("use_block_norm", False))
+            chunks = int(group.get("split_chunks", 1))
+            power_iters = int(group.get("power_iters", 3))
+
+            for p in group["params"]:
+                if p.grad is None:
+                    continue
+                g = p.grad
+                state = self.state[p]
+                if len(state) == 0:
+                    state["step"] = 0
+                    state["exp_avg"] = torch.zeros_like(g)
+                    state["exp_avg_sq"] = torch.zeros_like(g)
+                state["step"] += 1
+                step_t = state["step"]
+                exp_avg = state["exp_avg"]
+                exp_avg_sq = state["exp_avg_sq"]
+
+                exp_avg.mul_(beta1).add_(g, alpha=1.0 - beta1)
+                exp_avg_sq.mul_(beta2).addcmul_(g, g, value=1.0 - beta2)
+                bc1 = 1.0 - beta1**step_t
+                bc2 = 1.0 - beta2**step_t
+                raw_update = (exp_avg / bc1) / ((exp_avg_sq.sqrt() / math.sqrt(bc2)) + eps)
+
+                if use_bn and raw_update.ndim == 2:
+                    sub_list = raw_update.chunk(chunks, dim=0) if (chunks > 1 and raw_update.shape[0] % chunks == 0) else (raw_update,)
+                    normed = []
+                    for sub in sub_list:
+                        sigma = self._spectral_norm(sub, iters=power_iters)
+                        scale = math.sqrt(max(1.0, float(sub.shape[0]) / float(sub.shape[1])))
+                        normed.append(sub * (scale / sigma).to(sub.dtype))
+                    update = torch.cat(normed, dim=0)
+                else:
+                    update = raw_update
+
+                if wd != 0.0:
+                    p.mul_(1.0 - lr * wd)
+                p.add_(update, alpha=-lr)
+        return loss
+
+
+def build_optimizer(
+    model: nn.Module,
+    name: str = "lion",
+    lr: float = 3e-5,
+    weight_decay: float = 2.0,
+    adamw_lr: float | None = None,
+    adamw_wd: float = 0.01,
+) -> Optimizer:
+    """Construct preregistered optimizer (`lion`, `adamw`, `muon`, or `blocknorm_adamw`).
+
+    Global context:
+        - `lion`: Exact `L-GATr-slim` baseline optimizer (`lr=3e-5, wd=2.0, betas=(0.9, 0.99)`).
+        - `muon`: Split-block FP32 Muon on hidden 2D irrep blocks + AdamW on embedding/head/1D.
+          NOTE: Per Review Pass 1 C7, NEVER pass Lion's `weight_decay=2.0` into Muon/AdamW.
+        - `blocknorm_adamw`: Per-block spectrally normalized AdamW (`arXiv:2609.08381`).
+    """
+    opt_name = name.lower()
+    trainable = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
+
+    if opt_name == "lion":
+        # Match tagging-guide / L-GATr-slim exact Lion hyperparameters
+        return Lion([p for _, p in trainable], lr=lr, weight_decay=weight_decay, betas=(0.9, 0.99))
+
+    if opt_name == "adamw":
+        # Separate 2D weight decay from 1D biases/norms
+        decay = [p for _, p in trainable if p.ndim >= 2]
+        no_decay = [p for _, p in trainable if p.ndim < 2]
+        return AdamW(
+            [{"params": decay, "weight_decay": weight_decay}, {"params": no_decay, "weight_decay": 0.0}],
+            lr=lr,
+            betas=(0.9, 0.95),
+        )
+
+    if opt_name in ("muon", "blocknorm_adamw"):
+        # Partition hidden 2D matrices by their logical fused chunk count (1, 2, or 3)
+        chunk_buckets: dict[int, list[torch.Tensor]] = {1: [], 2: [], 3: []}
+        other_decay: list[torch.Tensor] = []
+        other_no_decay: list[torch.Tensor] = []
+
+        for pname, p in trainable:
+            if is_hidden_irrep_matrix(pname, p):
+                k = infer_split_chunks(pname, tuple(p.shape))
+                chunk_buckets[k].append(p)
+            elif p.ndim >= 2:
+                other_decay.append(p)
+            else:
+                other_no_decay.append(p)
+
+        groups: list[dict] = []
+        if opt_name == "muon":
+            aux_lr = adamw_lr if adamw_lr is not None else min(lr, 3e-4)
+            for k, params in chunk_buckets.items():
+                if params:
+                    groups.append({"params": params, "use_muon": True, "split_chunks": k, "lr": lr, "weight_decay": weight_decay})
+            if other_decay:
+                groups.append({"params": other_decay, "use_muon": False, "lr": aux_lr, "weight_decay": adamw_wd})
+            if other_no_decay:
+                groups.append({"params": other_no_decay, "use_muon": False, "lr": aux_lr, "weight_decay": 0.0})
+            return SplitBlockMuon(groups, lr=lr, weight_decay=weight_decay, adamw_lr=aux_lr, adamw_wd=adamw_wd)
+
+        # blocknorm_adamw
+        for k, params in chunk_buckets.items():
+            if params:
+                groups.append({"params": params, "use_block_norm": True, "split_chunks": k, "lr": lr, "weight_decay": weight_decay})
+        if other_decay:
+            groups.append({"params": other_decay, "use_block_norm": False, "lr": adamw_lr or lr, "weight_decay": adamw_wd})
+        if other_no_decay:
+            groups.append({"params": other_no_decay, "use_block_norm": False, "lr": adamw_lr or lr, "weight_decay": 0.0})
+        return BlockNormAdamW(groups, lr=lr, weight_decay=weight_decay)
+
+    raise ValueError(f"Unknown optimizer '{name}'. Supported: lion, adamw, muon, blocknorm_adamw.")
+
+
+@torch.no_grad()
+def compute_irrep_spectral_ratio(model: nn.Module) -> dict[str, float]:
+    """Measure median vector vs. scalar gradient spectral norm ratio `R = sigma_v / sigma_s`.
+
+    Global context (`arXiv:2609.08381`):
+        Tracks whether vector (`weight_v`) and scalar (`weight_s`) irrep blocks experience
+        mismatched gradient scales across depth during training.
+    """
+    v_norms: list[float] = []
+    s_norms: list[float] = []
+    for pname, p in model.named_parameters():
+        if p.grad is None or p.ndim != 2 or not is_hidden_irrep_matrix(pname, p):
+            continue
+        chunks = infer_split_chunks(pname, tuple(p.shape))
+        subs = p.grad.chunk(chunks, dim=0) if (chunks > 1 and p.grad.shape[0] % chunks == 0) else (p.grad,)
+        for sub in subs:
+            # Top singular value in FP32
+            smax = float(torch.linalg.matrix_norm(sub.float(), ord=2).item())
+            if pname.endswith("weight_v"):
+                v_norms.append(smax)
+            elif pname.endswith("linear_s.weight"):
+                s_norms.append(smax)
+    if not v_norms or not s_norms:
+        return {"sigma_v_median": 0.0, "sigma_s_median": 0.0, "irrep_spectral_ratio": 1.0}
+    med_v = float(torch.tensor(v_norms).median().item())
+    med_s = float(torch.tensor(s_norms).median().item())
+    return {
+        "sigma_v_median": med_v,
+        "sigma_s_median": med_s,
+        "irrep_spectral_ratio": med_v / max(med_s, 1e-12),
+    }

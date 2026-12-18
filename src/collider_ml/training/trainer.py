@@ -1,0 +1,488 @@
+"""Atomic resumable trainer with FP32/BF16 precision control, gradient accumulation, and live telemetry.
+
+Global context:
+    Drives all Track-1 and Track-2 training runs with:
+      - Full crash/reboot resumability (atomic `.tmp` rename of model, optimizer, scheduler,
+        step counter, best metric, and Python/NumPy/PyTorch/CUDA RNG states).
+      - Strict FP32 default for Track-1 Lorentz-equivariant models (arXiv:2608.02735 §2.2),
+        optional BF16 autocast for Track-2 foundation models.
+      - Zero test leakage: checkpoint selection (`best.pt`) and early stopping inspect `val` ONLY.
+      - Real-time JSONL telemetry + live sample jet predictions streamed to the FastAPI dashboard.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+import random
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+from torch import nn
+from torch.optim import Optimizer
+from torch.optim.lr_scheduler import LambdaLR
+from torch.utils.data import DataLoader
+
+from collider_ml.data.datasets import compute_detector_frame_features
+from collider_ml.evaluation.metrics import (
+    JETCLASS_CLASSES,
+    compute_binary_metrics,
+    compute_multiclass_metrics,
+    logits_to_probs_np,
+)
+from collider_ml.training.losses import CompositeJetLoss
+from collider_ml.training.optimizers import compute_irrep_spectral_ratio
+from collider_ml.utils import append_jsonl, atomic_write_json, get_hardware_telemetry
+
+
+@dataclass
+class TrainConfig:
+    """Typed training loop configuration loaded from YAML."""
+
+    run_id: str
+    num_classes: int = 2
+    max_steps: int = 200_000
+    warmup_steps: int = 5_000
+    grad_accum_steps: int = 4
+    grad_clip_norm: float = 1.0
+    use_amp: bool = False  # Strictly False (FP32) for Track 1 Lorentz-equivariant models
+    amp_dtype: str = "bfloat16"
+    val_interval_steps: int = 2_000
+    log_interval_steps: int = 100
+    max_val_batches: int | None = None
+    min_lr_ratio: float = 0.01
+    class_names: tuple[str, ...] = ("QCD", "Top")
+    checkpoint_dir: str = "D:/AI/collider-physics-machine-learning/checkpoints"
+    logs_dir: str = "logs"
+    device: str = "cuda"
+
+
+def build_warmup_cosine_scheduler(
+    optimizer: Optimizer,
+    warmup_steps: int,
+    max_steps: int,
+    min_lr_ratio: float = 0.01,
+) -> LambdaLR:
+    """Linear warmup followed by cosine decay to `min_lr_ratio * base_lr`."""
+    eff_warmup = max(0, min(warmup_steps, max_steps))
+
+    def lr_lambda(step: int) -> float:
+        if eff_warmup > 0 and step < eff_warmup:
+            return float(step + 1) / float(eff_warmup)
+        if max_steps <= eff_warmup:
+            return 1.0
+        progress = min(1.0, float(step - eff_warmup) / float(max(1, max_steps - eff_warmup)))
+        cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+        return min_lr_ratio + (1.0 - min_lr_ratio) * cosine
+
+    return LambdaLR(optimizer, lr_lambda)
+
+
+def _move_batch(batch: dict[str, torch.Tensor], device: torch.device) -> dict[str, torch.Tensor]:
+    """Move all tensor fields in a collated batch to `device` asynchronously."""
+    return {k: v.to(device, non_blocking=True) if isinstance(v, torch.Tensor) else v for k, v in batch.items()}
+
+
+def forward_model_batch(
+    model: nn.Module,
+    batch: dict[str, torch.Tensor],
+    return_features: bool = False,
+) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+    """Dispatch a unified collated batch to either Track-1 or Track-2 model interfaces cleanly."""
+    if getattr(model, "expects_batch_dict", False):
+        return model(batch, return_features=return_features)
+    return model(
+        fourmomenta=batch["fourmomenta"],
+        scalars=batch["scalars"],
+        mask=batch["mask"],
+        is_spurion=batch["is_spurion"],
+        return_features=return_features,
+    )
+
+
+def extract_sample_jet_predictions(
+    batch: dict[str, torch.Tensor],
+    logits: torch.Tensor,
+    class_names: tuple[str, ...],
+    max_samples: int = 8,
+) -> list[dict[str, Any]]:
+    """Serialize concrete jet constituent inputs + model predictions vs. ground truth.
+
+    Global context:
+        Powers the real-time monitoring dashboard, README side-by-side examples, paper figures,
+        and Hugging Face model-card example outputs.
+    """
+    p4 = batch["part_p4"].detach().cpu()
+    pmask = batch["part_mask"].detach().cpu()
+    labels = batch["labels"].detach().cpu().numpy()
+    indices = batch["indices"].detach().cpu().numpy()
+    probs = logits_to_probs_np(logits.detach().cpu().numpy())
+
+    det_part, det_jet = compute_detector_frame_features(p4, pmask)
+    det_part_np = det_part.numpy()
+    det_jet_np = det_jet.numpy()
+    pmask_np = pmask.numpy()
+
+    samples: list[dict[str, Any]] = []
+    n_take = min(max_samples, len(labels))
+    for i in range(n_take):
+        y_true = int(labels[i])
+        if probs.ndim == 1:
+            p_sig = float(probs[i])
+            pred_label = int(p_sig >= 0.5)
+            pred_prob = p_sig if pred_label == 1 else (1.0 - p_sig)
+            prob_vec = [1.0 - p_sig, p_sig]
+        else:
+            pred_label = int(np.argmax(probs[i]))
+            pred_prob = float(probs[i, pred_label])
+            prob_vec = [float(x) for x in probs[i]]
+
+        valid_idx = np.flatnonzero(pmask_np[i])[:40]
+        constituents = [
+            {
+                "deta": round(float(det_part_np[i, j, 0]), 4),
+                "dphi": round(float(det_part_np[i, j, 1]), 4),
+                "pt": round(float(math.exp(det_part_np[i, j, 2])), 3),
+            }
+            for j in valid_idx
+        ]
+        samples.append(
+            {
+                "index": int(indices[i]),
+                "true_label": y_true,
+                "true_name": class_names[y_true] if y_true < len(class_names) else str(y_true),
+                "pred_label": pred_label,
+                "pred_name": class_names[pred_label] if pred_label < len(class_names) else str(pred_label),
+                "pred_prob": round(pred_prob, 5),
+                "probabilities": [round(x, 5) for x in prob_vec],
+                "jet_pt": round(float(det_jet_np[i, 0]), 2),
+                "jet_eta": round(float(det_jet_np[i, 1]), 3),
+                "jet_mass": round(float(det_jet_np[i, 2]), 2),
+                "multiplicity": int(det_jet_np[i, 3]),
+                "constituents": constituents,
+            }
+        )
+    return samples
+
+
+@torch.no_grad()
+def evaluate_loader(
+    model: nn.Module,
+    loader: DataLoader,
+    loss_fn: CompositeJetLoss,
+    device: torch.device,
+    num_classes: int = 2,
+    use_amp: bool = False,
+    amp_dtype: torch.dtype = torch.bfloat16,
+    max_batches: int | None = None,
+    class_names: tuple[str, ...] = ("QCD", "Top"),
+    collect_features: bool = False,
+) -> dict[str, Any]:
+    """Run inference over `loader` and return metrics, raw logits/targets, and sample jets."""
+    was_training = model.training
+    model.eval()
+    all_logits: list[np.ndarray] = []
+    all_targets: list[np.ndarray] = []
+    all_features: list[np.ndarray] = []
+    total_loss = 0.0
+    n_seen = 0
+    sample_jets: list[dict[str, Any]] = []
+
+    amp_ctx = torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp and device.type == "cuda")
+    for b_idx, batch in enumerate(loader):
+        if max_batches is not None and b_idx >= max_batches:
+            break
+        batch_dev = _move_batch(batch, device)
+        with amp_ctx:
+            if collect_features:
+                logits, feats = forward_model_batch(model, batch_dev, return_features=True)
+                all_features.append(feats.detach().float().cpu().numpy())
+            else:
+                logits = forward_model_batch(model, batch_dev, return_features=False)
+            loss_val, _ = loss_fn(logits, batch_dev["labels"])
+
+        bs = int(batch_dev["labels"].shape[0])
+        total_loss += float(loss_val.item()) * bs
+        n_seen += bs
+        all_logits.append(logits.detach().float().cpu().numpy())
+        all_targets.append(batch_dev["labels"].detach().cpu().numpy())
+        if not sample_jets:
+            sample_jets = extract_sample_jet_predictions(batch, logits, class_names=class_names, max_samples=8)
+
+    if was_training:
+        model.train()
+
+    logits_np = np.concatenate(all_logits, axis=0)
+    targets_np = np.concatenate(all_targets, axis=0)
+    mean_loss = total_loss / max(1, n_seen)
+
+    if num_classes == 2:
+        metrics = compute_binary_metrics(targets_np, logits_np)
+        primary_score = metrics["roc_auc"]
+    else:
+        cnames = class_names if len(class_names) == num_classes else JETCLASS_CLASSES
+        metrics = compute_multiclass_metrics(targets_np, logits_np, class_names=cnames)
+        primary_score = metrics["macro_ovo_auc"]
+
+    metrics["loss"] = float(mean_loss)
+    metrics["primary_val_score"] = float(primary_score) if math.isfinite(primary_score) else float(-mean_loss)
+    out: dict[str, Any] = {
+        "metrics": metrics,
+        "logits": logits_np,
+        "targets": targets_np,
+        "samples": sample_jets,
+    }
+    if collect_features and all_features:
+        out["features"] = np.concatenate(all_features, axis=0)
+    return out
+
+
+def _save_checkpoint_atomic(path: Path, payload: dict[str, Any]) -> None:
+    """Write PyTorch checkpoint atomically so OS restarts cannot corrupt resume files."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".pt.tmp")
+    torch.save(payload, tmp)
+    tmp.replace(path)
+
+
+def _capture_rng_states() -> dict[str, Any]:
+    """Capture Python, NumPy, CPU Torch, and CUDA RNG states for exact resume fidelity."""
+    state: dict[str, Any] = {
+        "python": random.getstate(),
+        "numpy": np.random.get_state(),
+        "torch_cpu": torch.get_rng_state(),
+    }
+    if torch.cuda.is_available():
+        state["torch_cuda"] = torch.cuda.get_rng_state_all()
+    return state
+
+
+def _restore_rng_states(state: dict[str, Any]) -> None:
+    """Restore saved Python, NumPy, CPU Torch, and CUDA RNG states."""
+    if "python" in state:
+        random.setstate(state["python"])
+    if "numpy" in state:
+        np.random.set_state(state["numpy"])
+    if "torch_cpu" in state:
+        torch.set_rng_state(state["torch_cpu"])
+    if "torch_cuda" in state and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(state["torch_cuda"])
+
+
+def train_model(
+    model: nn.Module,
+    train_loader: DataLoader,
+    val_loader: DataLoader,
+    optimizer: Optimizer,
+    loss_fn: CompositeJetLoss,
+    cfg: TrainConfig,
+    logger: logging.Logger,
+    resume: bool = True,
+) -> dict[str, Any]:
+    """Execute full resumable training loop with validation checkpointing and live telemetry.
+
+    Returns summary dict containing `best_checkpoint`, `latest_checkpoint`, `best_val_metrics`,
+    `total_steps`, `elapsed_sec`, and peak hardware stats.
+    """
+    device = torch.device(cfg.device if torch.cuda.is_available() or cfg.device == "cpu" else "cpu")
+    model.to(device)
+    amp_dtype = torch.bfloat16 if cfg.amp_dtype == "bfloat16" else torch.float16
+
+    scheduler = build_warmup_cosine_scheduler(
+        optimizer,
+        warmup_steps=cfg.warmup_steps,
+        max_steps=cfg.max_steps,
+        min_lr_ratio=cfg.min_lr_ratio,
+    )
+
+    ckpt_dir = Path(cfg.checkpoint_dir) / cfg.run_id
+    latest_path = ckpt_dir / "latest.pt"
+    best_path = ckpt_dir / "best.pt"
+    metrics_jsonl = Path(cfg.logs_dir) / f"{cfg.run_id}_metrics.jsonl"
+    samples_json = Path(cfg.logs_dir) / f"{cfg.run_id}_samples.json"
+
+    global_step = 0
+    epoch = 0
+    best_val_score = -float("inf")
+    best_val_metrics: dict[str, Any] = {}
+
+    if resume and latest_path.exists():
+        logger.info("Resuming run '%s' from atomic checkpoint: %s", cfg.run_id, latest_path)
+        ckpt = torch.load(latest_path, map_location=device, weights_only=False)
+        model.load_state_dict(ckpt["model_state"])
+        optimizer.load_state_dict(ckpt["optimizer_state"])
+        scheduler.load_state_dict(ckpt["scheduler_state"])
+        global_step = int(ckpt["global_step"])
+        epoch = int(ckpt["epoch"])
+        best_val_score = float(ckpt.get("best_val_score", -float("inf")))
+        best_val_metrics = dict(ckpt.get("best_val_metrics", {}))
+        if "rng_states" in ckpt:
+            _restore_rng_states(ckpt["rng_states"])
+        logger.info("Resumed cleanly at step=%d, epoch=%d, best_val_score=%.6f", global_step, epoch, best_val_score)
+
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(device)
+
+    n_params = sum(p.numel() for p in model.parameters())
+    n_trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    logger.info(
+        "Starting run '%s' on %s | params=%d (trainable=%d) | max_steps=%d | accum=%d | amp=%s",
+        cfg.run_id,
+        device,
+        n_params,
+        n_trainable,
+        cfg.max_steps,
+        cfg.grad_accum_steps,
+        cfg.use_amp,
+    )
+
+    start_time = time.time()
+    model.train()
+    optimizer.zero_grad(set_to_none=True)
+    accum_counter = 0
+    accum_loss_parts: dict[str, float] = {}
+    amp_ctx = torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=cfg.use_amp and device.type == "cuda")
+
+    while global_step < cfg.max_steps:
+        epoch += 1
+        for batch in train_loader:
+            batch_dev = _move_batch(batch, device)
+            with amp_ctx:
+                logits = forward_model_batch(model, batch_dev, return_features=False)
+                loss, parts = loss_fn(logits, batch_dev["labels"])
+                scaled_loss = loss / float(cfg.grad_accum_steps)
+
+            scaled_loss.backward()
+            for k, v in parts.items():
+                accum_loss_parts[k] = accum_loss_parts.get(k, 0.0) + v / float(cfg.grad_accum_steps)
+            accum_counter += 1
+
+            if accum_counter < cfg.grad_accum_steps:
+                continue
+
+            # Clip gradients, measure optional irrep ratio, step optimizer & scheduler
+            grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip_norm).item())
+            irrep_stats = (
+                compute_irrep_spectral_ratio(model)
+                if (global_step + 1) % cfg.log_interval_steps == 0 or global_step == 0
+                else {}
+            )
+
+            optimizer.step()
+            scheduler.step()
+            optimizer.zero_grad(set_to_none=True)
+            global_step += 1
+
+            # Periodic live training telemetry
+            if global_step % cfg.log_interval_steps == 0 or global_step == 1 or global_step == cfg.max_steps:
+                elapsed = max(time.time() - start_time, 1e-6)
+                hw = get_hardware_telemetry(device)
+                cur_lr = float(optimizer.param_groups[0]["lr"])
+                rec: dict[str, Any] = {
+                    "step": global_step,
+                    "epoch": epoch,
+                    "lr": cur_lr,
+                    "grad_norm": round(grad_norm, 4),
+                    "elapsed_sec": round(elapsed, 2),
+                    **{k: round(v, 5) for k, v in accum_loss_parts.items()},
+                    **irrep_stats,
+                    **hw,
+                }
+                append_jsonl(metrics_jsonl, rec)
+                logger.info(
+                    "step %d/%d (ep %d) | loss=%.4f | lr=%.2e | gnorm=%.2f | vram_peak=%.2f GiB | R=%.2f",
+                    global_step,
+                    cfg.max_steps,
+                    epoch,
+                    accum_loss_parts.get("loss_total", 0.0),
+                    cur_lr,
+                    grad_norm,
+                    hw["vram_peak_gb"],
+                    irrep_stats.get("irrep_spectral_ratio", 1.0),
+                )
+
+            accum_counter = 0
+            accum_loss_parts = {}
+
+            # Periodic validation + atomic checkpointing
+            if global_step % cfg.val_interval_steps == 0 or global_step == cfg.max_steps:
+                val_out = evaluate_loader(
+                    model=model,
+                    loader=val_loader,
+                    loss_fn=loss_fn,
+                    device=device,
+                    num_classes=cfg.num_classes,
+                    use_amp=cfg.use_amp,
+                    amp_dtype=amp_dtype,
+                    max_batches=cfg.max_val_batches,
+                    class_names=cfg.class_names,
+                )
+                vm = val_out["metrics"]
+                val_score = float(vm["primary_val_score"])
+                hw = get_hardware_telemetry(device)
+
+                val_rec: dict[str, Any] = {
+                    "step": global_step,
+                    "epoch": epoch,
+                    "val_loss": round(float(vm["loss"]), 5),
+                    "val_accuracy": round(float(vm["accuracy"]), 5),
+                    "val_roc_auc": round(float(vm.get("roc_auc", vm.get("macro_ovo_auc", 0.0))), 6),
+                    "val_r50": round(float(vm.get("r50", 0.0)), 2),
+                    "val_r30": round(float(vm.get("r30", 0.0)), 2),
+                    "val_ece_raw": round(float(vm.get("ece_raw", 0.0)), 5),
+                    **hw,
+                }
+                append_jsonl(metrics_jsonl, val_rec)
+                atomic_write_json(samples_json, val_out["samples"])
+
+                logger.info(
+                    "[VAL] step %d | loss=%.4f | acc=%.4f | auc=%.5f | R50=%.1f | R30=%.1f | ece=%.4f",
+                    global_step,
+                    vm["loss"],
+                    vm["accuracy"],
+                    vm.get("roc_auc", vm.get("macro_ovo_auc", 0.0)),
+                    vm.get("r50", 0.0),
+                    vm.get("r30", 0.0),
+                    vm.get("ece_raw", 0.0),
+                )
+
+                ckpt_payload = {
+                    "run_id": cfg.run_id,
+                    "global_step": global_step,
+                    "epoch": epoch,
+                    "model_state": model.state_dict(),
+                    "optimizer_state": optimizer.state_dict(),
+                    "scheduler_state": scheduler.state_dict(),
+                    "best_val_score": max(best_val_score, val_score),
+                    "best_val_metrics": vm if val_score > best_val_score else best_val_metrics,
+                    "rng_states": _capture_rng_states(),
+                }
+                _save_checkpoint_atomic(latest_path, ckpt_payload)
+                if val_score > best_val_score:
+                    best_val_score = val_score
+                    best_val_metrics = vm
+                    _save_checkpoint_atomic(best_path, ckpt_payload)
+                    logger.info("Saved new best checkpoint (%s) with val score=%.6f", best_path.name, best_val_score)
+
+            if global_step >= cfg.max_steps:
+                break
+
+    total_elapsed = time.time() - start_time
+    final_hw = get_hardware_telemetry(device)
+    return {
+        "run_id": cfg.run_id,
+        "total_steps": global_step,
+        "epochs_completed": epoch,
+        "elapsed_sec": round(total_elapsed, 2),
+        "n_params": n_params,
+        "n_trainable_params": n_trainable,
+        "best_val_score": best_val_score,
+        "best_val_metrics": best_val_metrics,
+        "best_checkpoint": str(best_path),
+        "latest_checkpoint": str(latest_path),
+        "hardware": final_hw,
+    }

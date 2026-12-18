@@ -1,0 +1,298 @@
+"""Physical interpretability diagnostics, mass-sculpting audit, linear probes, and boost tests.
+
+Global context:
+    Implements the mechanistic and physics-grounded diagnostics preregistered in
+    `reports/preregistration.md` §5.3 & Review Pass 1 C5:
+      1. Jet kinematic observables (`m_J`, `p_T`, `eta`, multiplicity `N`, and N-subjettiness
+         `tau_1, tau_2, tau_3, tau_21, tau_32` per Thaler & Van Tilburg 2011, arXiv:1011.2268).
+      2. Final-layer `h_s` Ridge linear probes (`arXiv:2606.21790` Table 3) fitted on `val`
+         and evaluated on `test` to measure physical substructure encoding.
+      3. Three-part QCD mass-sculpting audit:
+           - Unbiased U-centered Distance Correlation `DCorr(s, m_J)` (Szekely & Rizzo 2014)
+             computed over QCD background jets.
+           - `eps_S = 0.50` Jensen-Shannon Divergence `JSD` on 20 bins over `[0, 300]` GeV.
+           - Mass-windowed (`m_J in [140, 210]` GeV) `R_50` and `R_30`.
+      4. Counterfactual Lorentz-boost generalization sweep (`gamma in {1.0, 1.5, 2.0, 3.0, 5.0}`).
+
+References:
+    - Thaler & Van Tilburg (2011), Identifying Boosted Objects with N-subjettiness, arXiv:1011.2268
+    - Szekely & Rizzo (2014), Partial distance correlation with methods for dissimilarities, Ann. Stat.
+    - Kasieczka & Shih (2020), DisCo: Distance Correlation Decorrelation, arXiv:2001.05310
+    - Agarwal, Khare, Kumar (2026), What Do Equivariant Taggers Learn?, arXiv:2606.21790
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+from scipy.spatial.distance import cdist, jensenshannon
+from sklearn.linear_model import RidgeCV
+from sklearn.metrics import r2_score
+from sklearn.preprocessing import StandardScaler
+
+from collider_ml.evaluation.metrics import background_rejection_at_tpr, logits_to_probs_np
+
+
+def _compute_tau_n_single_jet(pt: np.ndarray, eta: np.ndarray, phi: np.ndarray, r0: float = 0.8) -> tuple[float, float, float]:
+    """Compute approximate 1-, 2-, and 3-subjettiness (`tau_1, tau_2, tau_3`) for one jet.
+
+    Local explanation:
+        Finds 1, 2, and 3 subjet axes via pT-weighted spherical k-means seeded by the highest-pT
+        well-separated constituents (one-pass WTA-style seeding + 5 Lloyd refinement iterations),
+        then evaluates `tau_N = sum_i p_{T,i} min_k DeltaR(i, k) / (sum_i p_{T,i} * R0)`.
+    Ref: Thaler & Van Tilburg (2011), arXiv:1011.2268 Eq. (1).
+    """
+    n_part = len(pt)
+    denom = float(np.sum(pt) * r0)
+    if n_part == 0 or denom <= 1e-12:
+        return 0.0, 0.0, 0.0
+
+    # Center phi relative to pT-weighted mean to avoid branch-cut wraparound inside a jet
+    phi0 = float(np.arctan2(np.sum(pt * np.sin(phi)), np.sum(pt * np.cos(phi))))
+    dphi = (phi - phi0 + np.pi) % (2.0 * np.pi) - np.pi
+    coords = np.stack([eta, dphi], axis=-1)  # (N, 2)
+    order = np.argsort(-pt)
+
+    taus: list[float] = []
+    for k in (1, 2, 3):
+        if n_part <= k:
+            taus.append(0.0)
+            continue
+        # Greedy farthest-pT initialization for reproducible, high-pT subjet axes
+        seeds = [int(order[0])]
+        while len(seeds) < k:
+            d_min = np.min(cdist(coords, coords[seeds]), axis=1)
+            scores = pt * d_min
+            scores[seeds] = -1.0
+            seeds.append(int(np.argmax(scores)))
+        centers = coords[seeds].copy()
+
+        # 5 iterations of pT-weighted Lloyd refinement
+        for _ in range(5):
+            dists = cdist(coords, centers)  # (N, k)
+            assign = np.argmin(dists, axis=1)
+            for c_idx in range(k):
+                members = assign == c_idx
+                if np.any(members):
+                    w = pt[members]
+                    w_sum = float(np.sum(w))
+                    if w_sum > 1e-12:
+                        centers[c_idx] = np.sum(coords[members] * w[:, None], axis=0) / w_sum
+
+        min_dr = np.min(cdist(coords, centers), axis=1)
+        taus.append(float(np.sum(pt * min_dr) / denom))
+
+    return taus[0], taus[1], taus[2]
+
+
+def compute_jet_observables(
+    fourmomenta: np.ndarray,
+    valid_mask: np.ndarray,
+    compute_nsubjettiness: bool = True,
+    max_jets_nsub: int | None = None,
+) -> dict[str, np.ndarray]:
+    """Compute jet-level physical observables from constituent 4-momenta `(N_jets, N_part, 4)`.
+
+    Returns dict with `jet_mass`, `jet_pt`, `jet_eta`, `multiplicity`, and optionally
+    `tau1`, `tau2`, `tau3`, `tau21`, `tau32`.
+    """
+    p = np.asarray(fourmomenta, dtype=np.float64)
+    m = np.asarray(valid_mask, dtype=bool)
+    p_masked = p * m[..., None]
+
+    jet_p4 = np.sum(p_masked, axis=1)  # (N_jets, 4)
+    e = jet_p4[:, 0]
+    px, py, pz = jet_p4[:, 1], jet_p4[:, 2], jet_p4[:, 3]
+    jet_m2 = np.maximum(e * e - (px * px + py * py + pz * pz), 0.0)
+    jet_mass = np.sqrt(jet_m2)
+    jet_pt = np.sqrt(np.maximum(px * px + py * py, 1e-12))
+    jet_p = np.sqrt(np.maximum(px * px + py * py + pz * pz, 1e-12))
+    jet_eta = 0.5 * np.log(np.clip(jet_p + pz, 1e-9, None) / np.clip(jet_p - pz, 1e-9, None))
+    multiplicity = np.sum(m, axis=1).astype(np.float64)
+
+    out: dict[str, np.ndarray] = {
+        "jet_mass": jet_mass,
+        "jet_pt": jet_pt,
+        "jet_eta": jet_eta,
+        "multiplicity": multiplicity,
+    }
+
+    if compute_nsubjettiness:
+        n_jets = len(jet_mass) if max_jets_nsub is None else min(len(jet_mass), max_jets_nsub)
+        tau1 = np.zeros(n_jets, dtype=np.float64)
+        tau2 = np.zeros(n_jets, dtype=np.float64)
+        tau3 = np.zeros(n_jets, dtype=np.float64)
+        for i in range(n_jets):
+            vi = m[i]
+            pi = p[i, vi]
+            pt_i = np.sqrt(np.maximum(pi[:, 1] ** 2 + pi[:, 2] ** 2, 1e-12))
+            p_abs = np.sqrt(np.maximum(pi[:, 1] ** 2 + pi[:, 2] ** 2 + pi[:, 3] ** 2, 1e-12))
+            eta_i = 0.5 * np.log(np.clip(p_abs + pi[:, 3], 1e-9, None) / np.clip(p_abs - pi[:, 3], 1e-9, None))
+            phi_i = np.arctan2(pi[:, 2], pi[:, 1])
+            tau1[i], tau2[i], tau3[i] = _compute_tau_n_single_jet(pt_i, eta_i, phi_i)
+        out["tau1"] = tau1
+        out["tau2"] = tau2
+        out["tau3"] = tau3
+        out["tau21"] = tau2 / np.maximum(tau1, 1e-6)
+        out["tau32"] = tau3 / np.maximum(tau2, 1e-6)
+    return out
+
+
+def unbiased_distance_correlation(
+    x: np.ndarray,
+    y: np.ndarray,
+    block_size: int = 2000,
+    max_blocks: int = 25,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Compute unbiased U-centered Distance Correlation `DCorr(x, y)` (Szekely & Rizzo 2014).
+
+    Global context:
+        Measures nonlinear statistical dependence between classifier score `s` and QCD jet mass
+        `m_J` across large QCD samples (`N = 200k`) without O(N^2) memory overflow by averaging
+        the unbiased U-statistic `dCov^2_U` over disjoint random blocks of size `block_size`.
+
+    Ref: Szekely & Rizzo (2014), Ann. Statist. 42(6):2382-2412, Eq. (2.2)-(2.4).
+    """
+    x_arr = np.asarray(x, dtype=np.float64).reshape(-1)
+    y_arr = np.asarray(y, dtype=np.float64).reshape(-1)
+    n = len(x_arr)
+    if n < 10:
+        return {"dcorr": float("nan"), "dcorr_se": float("nan"), "n_used": int(n)}
+
+    rng = np.random.default_rng(seed)
+    perm = rng.permutation(n)
+    eff_block = min(block_size, n)
+    n_blocks = min(max_blocks, max(1, n // eff_block))
+
+    block_dcorrs: list[float] = []
+    for b in range(n_blocks):
+        idx = perm[b * eff_block : (b + 1) * eff_block]
+        xb = x_arr[idx]
+        yb = y_arr[idx]
+        m = len(xb)
+        a = np.abs(xb[:, None] - xb[None, :])
+        bm = np.abs(yb[:, None] - yb[None, :])
+
+        # U-centering (zero diagonal, unbiased finite-sample distance covariance)
+        a_row = a.sum(axis=1, keepdims=True)
+        a_tot = a.sum()
+        A = a - a_row / (m - 2) - a_row.T / (m - 2) + a_tot / ((m - 1) * (m - 2))
+        np.fill_diagonal(A, 0.0)
+
+        b_row = bm.sum(axis=1, keepdims=True)
+        b_tot = bm.sum()
+        B = bm - b_row / (m - 2) - b_row.T / (m - 2) + b_tot / ((m - 1) * (m - 2))
+        np.fill_diagonal(B, 0.0)
+
+        denom_u = m * (m - 3)
+        dcov2_xy = float(np.sum(A * B) / denom_u)
+        dcov2_xx = float(np.sum(A * A) / denom_u)
+        dcov2_yy = float(np.sum(B * B) / denom_u)
+        if dcov2_xx > 1e-15 and dcov2_yy > 1e-15:
+            val = max(dcov2_xy, 0.0) / np.sqrt(dcov2_xx * dcov2_yy)
+            block_dcorrs.append(float(np.sqrt(np.clip(val, 0.0, 1.0))))
+        else:
+            block_dcorrs.append(0.0)
+
+    arr = np.asarray(block_dcorrs, dtype=np.float64)
+    se = float(np.std(arr, ddof=1) / np.sqrt(len(arr))) if len(arr) > 1 else 0.0
+    return {
+        "dcorr": float(np.mean(arr)),
+        "dcorr_se": se,
+        "n_used": int(n_blocks * eff_block),
+        "n_blocks": int(n_blocks),
+    }
+
+
+def compute_mass_sculpting_audit(
+    y_true: np.ndarray,
+    logits: np.ndarray,
+    jet_mass: np.ndarray,
+    mass_window: tuple[float, float] = (140.0, 210.0),
+    jsd_bins: int = 20,
+    jsd_range: tuple[float, float] = (0.0, 300.0),
+) -> dict[str, Any]:
+    """Run the preregistered three-part QCD mass-sculpting & decorrelation audit (Review Pass 1 C5).
+
+    Local explanation:
+        1. `qcd_dcorr`: Unbiased U-centered Distance Correlation between classifier score and QCD jet mass.
+        2. `qcd_jsd_eps50`: Base-2 Jensen-Shannon Divergence (`[0, 1]`) between QCD jets passing
+           the `eps_S = 0.50` signal cut and inclusive QCD jets across 20 mass bins on `[0, 300]` GeV.
+        3. `windowed_r50` / `windowed_r30`: Background rejection restricted strictly to `m_J in [140, 210]` GeV.
+    """
+    y = np.asarray(y_true, dtype=np.int64).reshape(-1)
+    probs = logits_to_probs_np(logits)
+    score = probs if probs.ndim == 1 else probs[:, 1]
+    mass = np.asarray(jet_mass, dtype=np.float64).reshape(-1)
+
+    qcd_mask = y == 0
+    sig_mask = y == 1
+    dcorr_res = unbiased_distance_correlation(score[qcd_mask], mass[qcd_mask])
+
+    # Determine signal-efficiency = 0.50 score threshold on signal jets
+    thr_50 = float(np.quantile(score[sig_mask], 0.50))
+    qcd_pass = qcd_mask & (score >= thr_50)
+    hist_all, _ = np.histogram(mass[qcd_mask], bins=jsd_bins, range=jsd_range)
+    hist_pass, _ = np.histogram(mass[qcd_pass], bins=jsd_bins, range=jsd_range)
+    p_all = (hist_all.astype(np.float64) + 1e-12) / max(float(np.sum(hist_all)), 1.0)
+    p_pass = (hist_pass.astype(np.float64) + 1e-12) / max(float(np.sum(hist_pass)), 1.0)
+    # scipy.spatial.distance.jensenshannon returns sqrt(JSD); square it for standard JSD in [0, 1]
+    jsd_eps50 = float(jensenshannon(p_pass, p_all, base=2.0) ** 2)
+
+    # Mass-windowed discrimination inside the top-quark mass window [140, 210] GeV
+    in_win = (mass >= mass_window[0]) & (mass <= mass_window[1])
+    r50_win = background_rejection_at_tpr(y[in_win], score[in_win], 0.50) if np.sum(in_win) > 20 else float("nan")
+    r30_win = background_rejection_at_tpr(y[in_win], score[in_win], 0.30) if np.sum(in_win) > 20 else float("nan")
+
+    return {
+        "qcd_dcorr": dcorr_res["dcorr"],
+        "qcd_dcorr_se": dcorr_res["dcorr_se"],
+        "qcd_jsd_eps50": jsd_eps50,
+        "qcd_pass_count_eps50": int(np.sum(qcd_pass)),
+        "mass_window_gev": list(mass_window),
+        "mass_window_n_jets": int(np.sum(in_win)),
+        "mass_window_r50": r50_win,
+        "mass_window_r30": r30_win,
+    }
+
+
+def run_linear_probes(
+    val_features: np.ndarray,
+    val_observables: dict[str, np.ndarray],
+    test_features: np.ndarray,
+    test_observables: dict[str, np.ndarray],
+) -> dict[str, dict[str, float]]:
+    """Fit Ridge linear probes on frozen `val` `h_s` embeddings and score `R^2` on `test` observables.
+
+    Global context:
+        Directly replicates Agarwal, Khare, Kumar (2026, arXiv:2606.21790 Table 3) to test
+        whether coupled vector-scalar MLPs and rest-frame Lund biases raise final-layer scalar
+        encoding of `m_J`, `N`, `tau_1/2/3`, `tau_21`, `tau_32`, and `eta`.
+    """
+    scaler = StandardScaler()
+    x_val = scaler.fit_transform(np.asarray(val_features, dtype=np.float64))
+    x_test = scaler.transform(np.asarray(test_features, dtype=np.float64))
+
+    alphas = np.logspace(-3, 4, 15)
+    results: dict[str, dict[str, float]] = {}
+    for name, y_val_raw in val_observables.items():
+        if name not in test_observables:
+            continue
+        y_val = np.asarray(y_val_raw, dtype=np.float64)
+        y_test = np.asarray(test_observables[name], dtype=np.float64)
+        n_v = min(len(x_val), len(y_val))
+        n_t = min(len(x_test), len(y_test))
+        if n_v < 20 or n_t < 20:
+            continue
+        reg = RidgeCV(alphas=alphas)
+        reg.fit(x_val[:n_v], y_val[:n_v])
+        pred = reg.predict(x_test[:n_t])
+        results[name] = {
+            "r2": float(r2_score(y_test[:n_t], pred)),
+            "best_alpha": float(reg.alpha_),
+            "n_val": int(n_v),
+            "n_test": int(n_t),
+        }
+    return results
