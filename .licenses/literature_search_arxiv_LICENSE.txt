@@ -1,0 +1,2 @@
+arXiv API / Terms of Use Notice recorded on 2026-12-18:
+Users are responsible for checking arXiv's Terms of Use at https://info.arxiv.org/help/api/index.html and verifying individual paper licenses for any restrictions on papers retrieved via the literature-search-arxiv skill.

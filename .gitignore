@@ -1,0 +1,50 @@
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets & local env
+.env
+*.key
+*.pem
+
+# Large data, weights, and raw binary artifacts (stored in D:\AI or uploaded to Hugging Face)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.h5
+*.hdf5
+*.parquet
+*.root
+*.tar
+*.tar.gz
+*.npz
+data/
+checkpoints/
+
+# Logs (keep summary metrics/results, ignore massive raw debug dumps if >10MB)
+logs/*.log
+logs/*.jsonl
+
+# LaTeX build intermediates
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
