@@ -1,0 +1,59 @@
+# Preregistration: Two-Track Hillclimbing of Collider Physics Jet Taggers
+
+- **Date of Preregistration**: 2026-12-18 (committed and pushed to GitHub **before any training or evaluation results exist**)
+- **Author**: Libor "Burny" Burian (Hypercurious Lab, `burian.lib@gmail.com`)
+- **Repository**: https://github.com/BurnyCoder/collider-physics-machine-learning
+- **Hardware / Compute Budget**: Local NVIDIA GeForce RTX 5070 Laptop GPU (8 GB VRAM), AMD Ryzen 7 260 (8C/16T), 32 GB RAM, \$0 cloud cost.
+
+---
+
+## 1. Scientific Domain & Research Question
+
+In collider physics at the Large Hadron Collider (LHC), jet tagging classifies hadronic jets (unordered variable-length point clouds of constituent 4-momenta $p_i = (E_i, p_{x,i}, p_{y,i}, p_{z,i})$) by partonic origin—e.g., boosted hadronic top quarks ($t \to bqq'$) vs. quantum chromodynamics (QCD) light-quark/gluon background, quark vs. gluon jets, and 10-class heavy-resonance decays.
+
+As established in our full-text reviews ([reports/literature-review.md](literature-review.md), [reports/state-of-the-art-review.md](state-of-the-art-review.md), [reports/standardized-methods-review.md](standardized-methods-review.md)), two complementary paradigms currently define the 2026 frontier:
+- **Track 1 (From-Scratch Explicit Lorentz Equivariance)**: `L-GATr-slim` ([Petitjean et al., 2026, arXiv:2512.17011](https://arxiv.org/abs/2512.17011); [Favaro et al., 2026, arXiv:2608.02735](https://arxiv.org/abs/2608.02735)) is the #1 from-scratch tagger on Top Tagging ($R_{50} = 546 \pm 7$, $R_{30} = 2264 \pm 93$, AUC $0.9869$) and overall JetClass ($0.866$ Acc, $0.9885$ AUC), yet suffers four documented deficits: (i) severed scalar–vector exchange in `SlimGLU`, (ii) joint rather than per-grade `RMSNorm`, (iii) absence of pairwise log-scale Minkowski attention bias / local geometric edge processing, and (iv) irrep-block step-size mismatch under entrywise optimizers (`Lion`/`AdamW`).
+- **Track 2 (1B-Jet Pretrained Foundation Model)**: `OmniLearned` ([Bhimji et al., PRD 2026, arXiv:2510.24066](https://arxiv.org/abs/2510.24066)) is the #1 pretrained tagger at $R_{30}$ ($3486 \pm 157$ for `-l`, $3208 \pm 176$ for `-m`, $2637 \pm 128$ for `-s`), yet lacks explicit detector-plane / Lorentz symmetry and has not been combined with explicit equivariant geometric representations ([arXiv:2603.08802](https://arxiv.org/abs/2603.08802)).
+
+Meanwhile, [Pang et al. (2026), arXiv:2511.15779](https://arxiv.org/abs/2511.15779) (*SURF*) prove that kinematics-only SOTA taggers still operate $1.77\times$ ($N_{\max}=40$) to $2.72\times$ ($N_{\max}=128$) below the exact Neyman-Pearson $R_{50}$ ceiling of a continuous flow-matching surrogate reference.
+
+**Central Question**: Can targeted, symmetry-preserving architectural and optimization upgrades to `L-GATr-slim` (Track 1) and symmetry-aware equivariant adaptation/fusion of pretrained `OmniLearned` (Track 2) yield statistically significant, confounder-controlled improvements in background rejection, ranking, and calibration across Top Tagging, Quark–Gluon (`QG_exp`), and JetClass-10M?
+
+---
+
+## 2. Pre-Specified Hypotheses & Falsification Criteria
+
+Every claim is bound to pre-specified primary metrics and explicit falsification thresholds:
+
+| ID | Hypothesis | Exact Experimental Comparison | Primary Metric(s) | Falsification Criterion |
+| :---: | :--- | :--- | :--- | :--- |
+| **$H_1$** | **Coupled Vector–Scalar GLU + Per-Grade RMSNorm**: Restoring zero-initialized bidirectional vector$\leftrightarrow$scalar exchange inside `SlimGLU` (Minkowski inner products $\tilde{u}_v = \operatorname{slog}(\frac{1}{2}\langle v_1, v_2\rangle_M)$ feeding scalar gates/values and scalar gates modulating vector outputs) plus per-grade `RMSNorm` ([arXiv:2611.05463](https://arxiv.org/abs/2611.05463)) improves jet-level substructure capture and tagging performance over `L-GATr-slim`. | Extended `L-GATr-slim` vs. verbatim `L-GATr-slim` AND parameter-matched wider `L-GATr-slim`; plus `-CoupledGLU` and `-PerGradeNorm` ablations + $h_s$ linear probes ([arXiv:2606.21790](https://arxiv.org/abs/2606.21790)). | Top Tagging $R_{50}$, $R_{30}$, test NLL, AUC; JetClass-10M $t\to bqq'$ $R_{50}$ & macro-AUC; linear-probe $R^2$ on jet mass & $\tau_3$. | Falsified if 5-seed mean $\Delta R_{50} \le 0$ and $\Delta \text{NLL} \ge 0$ (or paired bootstrap 95% CI includes 0) against parameter-matched wider `L-GATr-slim`, OR if `-CoupledGLU` ablation shows no degradation. |
+| **$H_2$** | **Exact $O(1,3)$-Invariant Jet-Rest-Frame Lund-Plane Pairwise Attention Bias**: Injecting a shared, memory-lean $O(1,3)$-invariant pairwise attention bias built from rest-frame Lund-plane kinematics $(\ln m_{ij}^2, \ln\Delta_{ij}^*, \ln k_{T,ij}^*, \ln z_{ij}^*, \ln\frac{E_i^*+E_j^*}{M_J})$ with per-layer scalar head gates improves `L-GATr-slim` across Top, `QG_exp`, and JetClass-10M while preserving exact Lorentz equivariance (unlike detector-frame `ParT` bias). | Full Track-1 model vs. `-LundBias` ablation vs. `LHC-Bias` (detector-frame ParT bias) ablation vs. `+LocalKNN` variant; plus counterfactual Lorentz boost sweep ($\gamma \in \{1, 1.5, 2, 3, 5\}$). | Top $R_{50}, R_{30}$, NLL, AUC; `QG_exp` $R_{50}, R_{30}$, AUC; JetClass-10M macro-AUC; boost logit deviation $|\ell(\Lambda x)-\ell(x)|/(|\ell(x)|+10^{-8})$. | Falsified if `-LundBias` matches or beats `+LundBias` on Top $R_{50}$/NLL and JetClass-10M macro-AUC, OR if `O(1,3)-Lund` fails to improve boost invariance over `LHC-Bias`. |
+| **$H_3$** | **Multi-Token Equivariant Class-Attention Pooling**: Replacing single zero-vector global-token readout with 2 CaiT-style `SlimCrossAttention` blocks ($K=4$ learnable class tokens reading pooled scalars + $\operatorname{slog}(\langle v_k, v_k\rangle_M)$) improves discrimination. | Full Track-1 model vs. `-ClassAttn` ablation (single global token). | Top $R_{50}$, NLL, AUC; JetClass-10M Acc & macro-AUC. | Falsified if `-ClassAttn` matches or exceeds multi-token class attention within paired bootstrap 95% CIs. |
+| **$H_4$** | **Equivariant Irrep-Block Optimization (`Muon` / Block-Normalized `AdamW`)**: Equalizing spectral/RMS step sizes separately across vector blocks $W_v$ ($W_v\otimes I_4$) and scalar blocks $W_s$ ($W_s\otimes I_1$) per [Manolache & Niepert (2026), arXiv:2609.08381](https://arxiv.org/abs/2609.08381) improves test NLL / $R_{50}$ and reduces cross-seed variance compared to upstream `Lion` (`lr=3e-5, wd=2`) and `AdamW`. | Same architecture trained with `Lion`, `AdamW`, `BlockNorm-AdamW`, and per-block `Muon` across matched step budgets and 3–5 seeds. | Top test NLL, $R_{50}$, $R_{30}$, cross-seed std of $R_{30}$ and $R_{50}$, irrep-block update spectral ratio $R$. | Falsified if neither `Muon` nor `BlockNorm-AdamW` improves mean test NLL/$R_{50}$ or lowers cross-seed std relative to tuned `Lion` and `AdamW`. |
+| **$H_5$** | **Tail-Rejection Calibration Objective**: Adding a smooth partial-AUC / hard-negative surrogate term to cross-entropy (tuned strictly on `val`) improves $R_{30}$ without degrading $R_{50}$, probability calibration (ECE / Brier), or background mass sculpting (JSD / DCorr). | Composite `CE + PartialAUC` loss vs. pure `CE` on identical architecture and seed(s). | Top $R_{30}$ (primary), $R_{50}$, ECE, Brier score, background jet-mass JSD & DCorr at $\varepsilon_S = 0.3, 0.5$. | Falsified if $R_{30}$ fails to improve (paired bootstrap 95% CI includes 0) OR if ECE worsens by $>20\%$ relative OR background mass JSD increases by $>15\%$ relative. |
+| **$H_6$** | **Track 2 — Explicit Symmetry + Implicit 1B-Jet `OmniLearned` Synergy**: (a) Exact $pp$ detector-plane symmetry TTA $(\pm\Delta\eta, \pm\Delta\phi)$ improves fine-tuned `OmniLearned-s/m/l` rejection; (b) zero-init Lorentz-equivariant residual adaptation / dual-paradigm fusion of `OmniLearned` + Track-1 outperforms both standalone models AND an independent logit-ensemble control of the same two models. | `OmniLearned-s/m` (standard f.t.) vs. `+Symmetry-TTA` vs. `+Equivariant-Adapter` vs. `Dual-Paradigm Fusion` vs. `Independent Logit-Ensemble` control (plus memory-bounded BF16 LoRA `OmniLearned-l`). | Top $R_{50}, R_{30}$, AUC, NLL; `QG_exp` $R_{50}, R_{30}$, AUC. | (a) Falsified if Symmetry-TTA fails to beat standard inference on paired bootstrap 95% CI. (b) Falsified if representation fusion fails to exceed the matched independent logit-ensemble control. |
+
+---
+
+## 3. Primary Metrics, Statistical Analysis Plan & Controls
+
+### 3.1 Metrics (Exact Definitions)
+- **Background rejection**: $R_{50} = 1/\varepsilon_B(\varepsilon_S=0.50)$ and $R_{30} = 1/\varepsilon_B(\varepsilon_S=0.30)$, evaluated via linear interpolation on the exact ROC curve (`sklearn.metrics.roc_curve`). Because Top Tagging test set has ~200k background jets (~57–87 surviving at $R_{30} \approx 2300\text{–}3500$), we ALWAYS co-report $R_{50}$, ROC AUC, and test NLL (cross-entropy) alongside $R_{30}$.
+- **JetClass 10-class**: Overall accuracy, macro One-vs-One AUC, and 9 per-class rejections against $q/g$ via $s_{S\text{vs}B} = p_S / (p_S + p_B)$ at standard working points ($\varepsilon_S = 0.50$; $0.99$ for $H\to\ell\nu qq'$; $0.995$ for $t\to b\ell\nu$).
+- **Calibration & Mass Sculpting**: 15-bin Expected Calibration Error (ECE), Brier score, and Jensen–Shannon Divergence (JSD) + Distance Correlation (DCorr) between raw QCD test jet mass and post-cut QCD jet mass at $\varepsilon_S = 0.50, 0.30$.
+
+### 3.2 Statistical Testing & Multi-Seed Protocol
+- **Within-test-set paired uncertainty**: Stratified paired bootstrap ($B = 2000$ resamples, fixed RNG seed `20261218`) yielding 95% percentile CIs on both individual metrics and paired differences $\Delta M = M_{\text{new}} - M_{\text{base}}$ evaluated on identical test jets.
+- **Across-seed uncertainty**: Mean $\pm$ sample standard deviation over $n = 3\text{–}5$ independent training seeds for headline comparisons (`T1-S1`, `T2-S1`), tested with two-sided paired/Welch t-test and exact permutation test ($\alpha = 0.05$, with Holm–Bonferroni correction across the 6 pre-registered primary hypothesis tests).
+- **Pre-hoc vs. Post-hoc Separation**: Any architectural tweak, hyperparameter change, or analysis not explicitly listed in Section 2 will be tagged `[POST-HOC / EXPLORATORY]` in `reports/experiments/` and `paper/main.tex` and confirmed on fresh seeds before drawing conclusions.
+
+### 3.3 Mandatory Negative Controls, Confounder Controls & Anti-Leakage Rules
+1. **Negative controls**: (a) Shuffled-label control (`AUC = 0.50 ± 0.01`), (b) constituent-feature permutation control (verifying no hidden index/ordering leakage), (c) padded-zero-particle invariance unit test (exact $0.0$ output change).
+2. **Confounder controls**:
+   - *Parameter-count control*: Wider verbatim `L-GATr-slim` matching total parameter count of our extended model within $\pm 3\%$.
+   - *Precision control*: Track-1 equivariant models trained in **FP32** per [arXiv:2608.02735](https://arxiv.org/abs/2608.02735) §2.2; `bf16` tested only as an explicit ablation.
+   - *PID convention control*: `QG_exp` strictly separated from `QG_full`.
+   - *Ensembling control*: Dual-paradigm representation fusion strictly tested against a matched independent logit ensemble of the same two trained models.
+3. **Zero data leakage**: Strict separation of `train` / `val` / `test` verified by event-level cryptographic hash intersection checks; all model selection, early stopping, LR tuning, and loss weighting happen exclusively on `val`; `test` is evaluated once per frozen checkpoint.
+4. **Reproducibility & Single-Source Numbers**: Every table, figure, and numeric macro in `README.md`, `reports/`, `site/`, and `paper/main.tex` is regenerated programmatically from raw JSON outputs in `results/` via one command (`uv run python scripts/regenerate_all.py`). Zero hand-typed results.
