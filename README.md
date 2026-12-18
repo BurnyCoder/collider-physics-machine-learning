@@ -1,0 +1,131 @@
+# Collider Physics Machine Learning: Two-Track Hillclimbing of SoTA Jet Taggers
+
+> **Project Status (2026-12-18 — Preregistered Pre-Results)**: Full-text literature review (13 primary 2022–2026 papers), State-of-the-Art (SoTA) review, standardized methods review, and formal [preregistration](reports/preregistration.md) are committed **before any training or evaluation results exist**. Experimental tables, plots, interactive event displays, and model checkpoints will populate programmatically via `scripts/regenerate_all.py` as each run completes.
+
+---
+
+## Layman Summary
+
+When protons collide near the speed of light inside CERN's Large Hadron Collider (LHC), they shatter into narrow sprays of dozens of subatomic particles called **jets**. Telling whether a jet came from a rare, heavy fundamental particle (like a **top quark** or **Higgs boson**) rather than ordinary background collisions (**QCD jets**) is one of the central problems in experimental particle physics—a task called **jet tagging**. Even modest gains in how cleanly an AI filters out background jets directly expand the LHC's reach to discover new physics.
+
+Today, two very different AI philosophies hold the world records on jet tagging. The first builds Einstein's **special relativity** (Lorentz symmetry) directly into the neural network's math—led by [`L-GATr-slim`](https://arxiv.org/abs/2512.17011) (the #1 model trained from scratch). The second trains a massive general-purpose foundation model on over **1 billion simulated jets** without hardcoding relativity—led by [`OmniLearned`](https://arxiv.org/abs/2510.24066) (the #1 pretrained model at strict background rejection).
+
+By reading 13 recent collider-AI papers in full and auditing both official codebases line by line, we uncovered concrete, fixable bottlenecks in both leaders. In `L-GATr-slim`, stripping down the architecture for a $6\times$ speedup severed direct communication between its **vector** (4-momentum direction) and **scalar** (energy/invariant) channels inside every MLP block, omitted **pairwise interaction features** (which encode decay-mass fingerprints like the $W$ boson and top quark), and left its vector and scalar weight matrices updating at mismatched speeds under standard optimizers ([Manolache & Niepert, 2026](https://arxiv.org/abs/2609.08381)). Meanwhile, `OmniLearned` does not respect exact geometric symmetries around the jet axis and has never been fused with explicit Lorentz-equivariant geometry ([Bresó-Pla et al., 2026](https://arxiv.org/abs/2603.08802)).
+
+This repository tests **six preregistered, falsifiable hypotheses** across two tracks—entirely on a single consumer laptop GPU (**NVIDIA RTX 5070 Laptop, 8 GB VRAM, \$0 cloud cost**)—with matched-capacity baselines, negative controls, causal ablations, linear physics probes, Lorentz-boost stress tests, multi-seed significance testing, a real-time training dashboard, an interactive web explorer, Hugging Face model releases, and a scripted arXiv/NeurIPS-style paper.
+
+---
+
+## Architecture & Data Flow
+
+```mermaid
+flowchart LR
+    RAW["Raw Jet Constituents (E, px, py, pz + optional PID/tracks)"] --> PREP["Canonicalization & Symmetry-Breaking Spurions (tagging-guide)"]
+    PREP --> T1["Track 1: Extended L-GATr-slim (FP32, O(1,3)-equivariant)"]
+    PREP --> T2["Track 2: Pretrained OmniLearned (1B jets) + Symmetry TTA / Equivariant Fusion"]
+
+    subgraph Track1Detail["Track 1 Surgical Extensions on lgatr.LGATrSlim"]
+        direction TB
+        LUND["Exact O(1,3) Rest-Frame Lund-Plane Pairwise Bias (ln m^2, ln Delta*, ln kT*, ln z*, pair E)"]
+        NORM["Per-Grade RMSNorm (scalars & 4-vectors normalized separately)"]
+        ATTN["Biased SlimSelfAttention (FP32 Minkowski QK + per-layer gated bias)"]
+        VSGLU["Zero-Init Bidirectional Coupled Vector-Scalar GLU"]
+        CAB["2x CaiT SlimCrossAttention Pooling (K=4 tokens + vector norms)"]
+        OPT["Irrep-Block Optimizer: Per-Block Muon / BlockNorm-AdamW vs. Lion"]
+        LUND --> ATTN
+        NORM --> ATTN --> VSGLU --> CAB --> OPT
+    end
+
+    T1 --> EVAL["Unified Evaluation: R50, R30, AUC, NLL, Paired Bootstrap CIs, Linear Probes, Boost Stress & Mass Sculpting"]
+    T2 --> EVAL
+    EVAL --> REGEN["scripts/regenerate_all.py -> Paper PDF, README Tables, Figures & GitHub Pages UI"]
+```
+
+---
+
+## Published Baseline Landscape (Pre-Experiment Reference)
+
+*All published benchmark numbers below are verified verbatim from primary sources ([full tables & citations](reports/state-of-the-art-review.md)). Our own experimental rows will populate automatically via `scripts/regenerate_all.py` once runs execute.*
+
+| Model | Paradigm | Top Acc | Top AUC | Top $R_{50}$ ($\varepsilon_S=0.5$) | Top $R_{30}$ ($\varepsilon_S=0.3$) | Params | Source |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| `PFN` | Deep Sets (scratch) | 0.932 | 0.9819 | $247 \pm 3$ | $888 \pm 17$ | 86k | [arXiv:1810.05165](https://arxiv.org/abs/1810.05165) |
+| `ParticleNet` | kNN EdgeConv GNN (scratch) | 0.940 | 0.9858 | $397 \pm 7$ | $1615 \pm 93$ | 370k | [arXiv:1902.08570](https://arxiv.org/abs/1902.08570) |
+| `ParT` (Lion, longer) | Pairwise Transformer (scratch) | 0.9416 | 0.9865 | $485 \pm 15$ | $1808 \pm 33$ | 2.14M | [arXiv:2512.17011](https://arxiv.org/abs/2512.17011) |
+| `MIParT` | 64-ch MIA + ParT (scratch) | 0.942 | 0.9868 | $505 \pm 8$ | $2010 \pm 97$ | 721k | [arXiv:2407.08682](https://arxiv.org/abs/2407.08682) |
+| `IAFormer` | Differential Pair Attention (scratch) | 0.942 | 0.9870 | $510 \pm 6$ | $2012 \pm 30$ | 211k | [arXiv:2505.03258](https://arxiv.org/abs/2505.03258) |
+| `LLoCa-Transformer*` | Local Canonicalization (scratch) | 0.9416 | 0.9866 | $492 \pm 15$ | $2150 \pm 130$ | 1.6M | [arXiv:2508.14898](https://arxiv.org/abs/2508.14898) |
+| `L-GATr*` | 16D Geometric Algebra (scratch) | 0.9423 | 0.9870 | $540 \pm 20$ | $2240 \pm 70$ | 1.1M | [arXiv:2411.00446](https://arxiv.org/abs/2411.00446) |
+| **`L-GATr-slim*`** | **Scalar+Vector Equivariant (scratch SoTA)** | 0.9420 | 0.9869 | **$546 \pm 7$** | **$2264 \pm 93$** | **2.0M** | [arXiv:2512.17011](https://arxiv.org/abs/2512.17011) |
+| `OmniLearned-s` | PET v2 (1B pretrain) | 0.944 | 0.9875 | $565 \pm 12$ | $2637 \pm 128$ | 3M | [arXiv:2510.24066](https://arxiv.org/abs/2510.24066) |
+| `L-GATr-slim-f.t. 48M*` | Equivariant (JetClass pretrain, $R_{50}$ SoTA) | 0.9446 | 0.9880 | **$693 \pm 17$** | $3062 \pm 84$ | 48M | [arXiv:2608.02735](https://arxiv.org/abs/2608.02735) |
+| `OmniLearned-m` | PET v2 (1B pretrain) | 0.944 | 0.9880 | $656 \pm 12$ | $3208 \pm 176$ | 58M | [arXiv:2510.24066](https://arxiv.org/abs/2510.24066) |
+| **`OmniLearned-l`** | **PET v2 (1B pretrain, $R_{30}$ SoTA)** | 0.944 | **0.9880** | $688 \pm 9$ | **$3486 \pm 157$** | 423M | [arXiv:2510.24066](https://arxiv.org/abs/2510.24066) |
+
+*\*Explicitly Lorentz-equivariant architectures. See [reports/state-of-the-art-review.md](reports/state-of-the-art-review.md) for Quark–Gluon (`QG_exp` vs. `QG_full`) and JetClass (10M / 100M) leaderboards.*
+
+---
+
+## Multi-Level Technical Explanation
+
+### In Layman Terms
+Every jet is a snapshot of dozens of flying particles. Heavy particles like top quarks decay in a characteristic three-clump pattern with specific masses (first into a $W$ boson and a bottom quark, then into three sprays), whereas ordinary QCD background sprays branch randomly. Our Track-1 model respects Einstein's relativity exactly while letting its "direction" (vector) and "energy/mass" (scalar) pathways talk directly at every layer and compare every pair of particles using relativity-proof geometric maps. Our Track-2 experiments test whether adding exact geometric symmetry and this physics-native architecture onto a 1-billion-jet foundation model (`OmniLearned`) beats either approach alone.
+
+### In Plain ML Terms
+We directly reuse upstream `lgatr`, `lloca`, `tagging-guide`, and `OmniLearned` codebases and test six preregistered hypotheses ([reports/preregistration.md](reports/preregistration.md)):
+1. **Bidirectional vector–scalar coupling + per-grade `RMSNorm`** inside `LGATrSlim` blocks (zero-initialized so step 0 reproduces `L-GATr-slim` exactly).
+2. **Shared $O(1,3)$-invariant rest-frame Lund-plane pairwise attention bias** (~15 MB VRAM with per-layer scalar head gates) plus optional local kNN geometric edges.
+3. **Multi-token CaiT equivariant class-attention pooling** ($K=4$ class tokens via `SlimCrossAttention`).
+4. **Per-irrep-block `Muon` and Spectral/RMS block-normalized `AdamW`** ([arXiv:2609.08381](https://arxiv.org/abs/2609.08381)) to fix the step-size mismatch between vector matrices ($W_v \otimes I_4$) and scalar matrices ($W_s \otimes I_1$).
+5. **Tail-rejection calibration objective** (composite CE + smooth partial-AUC surrogate audited for ECE and mass sculpting).
+6. **Pretrained `OmniLearned` symmetry TTA and zero-init equivariant residual adaptation / dual-paradigm fusion** controlled against an independent logit ensemble.
+
+### In Expert HEP-ML Terms
+Building on [arXiv:2512.17011](https://arxiv.org/abs/2512.17011), [arXiv:2606.21790](https://arxiv.org/abs/2606.21790), [arXiv:2608.02735](https://arxiv.org/abs/2608.02735), [arXiv:2611.05463](https://arxiv.org/abs/2611.05463), [arXiv:2510.24066](https://arxiv.org/abs/2510.24066), [arXiv:2511.15779](https://arxiv.org/abs/2511.15779), and [arXiv:2609.08381](https://arxiv.org/abs/2609.08381), all Track-1 equivariant trainings execute in **FP32** (preventing the `bfloat16` equivariant accuracy degradation reported in `2608.02735` §2.2) with rest-frame canonicalization, `20 GeV` momentum scaling, and covariant beam+time spurion tokens. All headline claims are evaluated via paired stratified bootstrap 95% CIs ($B=2000$), multi-seed Welch/permutation tests (Holm–Bonferroni adjusted), final-layer $h_s$ Ridge probes ($m_J, N, \tau_{1,2,3}, \tau_{21}, \tau_{32}, \eta$), counterfactual Lorentz-boost sweeps ($\gamma \in \{1, 1.5, 2, 3, 5\}$), and QCD background mass-sculpting audits (JSD & DCorr).
+
+---
+
+## Benchmarks, Features & Technology Stack
+
+- **Benchmarks**: Top Tagging Reference (1.2M / 400k / 400k), Quark–Gluon `QG_exp` (1.6M / 200k / 200k, strictly separated from `QG_full`), JetClass-10M (10-class multi-class validation).
+- **Upstream Libraries Reused**: `lgatr`, `lloca`, `heidelberg-hepml/tagging-guide`, `ViniciusMikuni/OmniLearned`, PyTorch (CUDA), `scikit-learn`, `scipy`, `h5py`, `pyarrow`, `FastAPI`, `Matplotlib`, `Plotly`, `uv`, `pytest`, `ruff`.
+- **Planned Deliverables**:
+  - Atomic resumable training pipeline with live VRAM/CPU/RAM telemetry (`src/collider_ml/`).
+  - Real-time local web dashboard monitoring live loss, AUC, $R_{50}$, $R_{30}$, and jet event displays (`src/collider_ml/dashboard/`).
+  - Single-command reproducible table, figure, poster, X/Twitter diagram, and LaTeX paper generator (`scripts/regenerate_all.py` $\to$ `reports/paper.pdf`).
+  - Interactive GitHub Pages web explorer (`site/`) and Hugging Face model collection (`BurnyCoder`).
+
+---
+
+## Installation & Quickstart
+
+```powershell
+git clone https://github.com/BurnyCoder/collider-physics-machine-learning.git
+cd collider-physics-machine-learning
+Copy-Item .env.example .env
+uv sync
+uv run pytest tests/ -v
+```
+
+See [docs/reproducibility.md](docs/reproducibility.md) and [reports/runs.md](reports/runs.md) for the complete 26-run matrix, telemetry budgets, and exact commands.
+
+---
+
+## Documentation & Reports Index
+
+- [Literature Review](reports/literature-review.md) | [State-of-the-Art Review](reports/state-of-the-art-review.md) | [Standardized Methods Review](reports/standardized-methods-review.md)
+- [Preregistration](reports/preregistration.md) | [Master Plan](reports/plan.md) | [Run Matrix](reports/runs.md) | [Live Progress](reports/progress.md)
+- [Experiments Log](reports/experiments/experiments.md) | [Learnings Log](reports/experiments/learnings.md) | [Adversarial Reviews](reports/reviews/)
+- [Architecture Docs](docs/architecture.md) | [Datasets Docs](docs/datasets.md) | [Reproducibility Docs](docs/reproducibility.md)
+
+---
+
+## To-Do Roadmap
+
+- [x] Full-text review of 13 primary 2022–2026 collider ML & equivariant optimization papers
+- [x] Formal preregistration, run matrix, and repository initialization (pushed pre-results)
+- [ ] Review Pass 1: NeurIPS-style adversarial audit of hypotheses, math & design
+- [ ] Core modular codebase (`src/collider_ml/`), TDD test suite, real-time dashboard & Review Pass 2
+- [ ] Track 1: Single-seed main model (`T1-M1`), fast controls/baselines, generalization (`QG_exp`, `JetClass-10M`), matched baselines, causal ablations, linear probes, boost counterfactuals & multi-seed sweeps
+- [ ] Track 2: Pretrained `OmniLearned` (`pretrain_s/m/l`) symmetry TTA, equivariant residual adaptation, dual-paradigm fusion vs. logit-ensemble control, ablations & multi-seed sweeps
+- [ ] Scripted arXiv/NeurIPS paper (`reports/paper.pdf`), interactive GitHub Pages deployment & Hugging Face model collection

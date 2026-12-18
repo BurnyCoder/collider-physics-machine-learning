@@ -1,0 +1,41 @@
+# Experiments Summary & Living Reference
+
+*This living document summarizes all models, architectures, objectives, datasets, and outcomes across the project. All experimental numbers are populated programmatically from `results/` once runs complete.*
+
+## Key Terms Explained (Layman & Expert)
+
+| Term | Layman Explanation | Expert Definition |
+| :--- | :--- | :--- |
+| **Hadronic Jet** | A narrow spray of dozens of subatomic particles flying in roughly the same direction after a proton collision at the LHC. | Collimated spray of stable particles clustered by a sequential recombination algorithm (e.g., anti-$k_T$ with radius $R = 0.8$ or $0.4$) from a fragmenting high-$p_T$ parton. |
+| **Jet Tagging** | Teaching an AI to look at a particle spray and tell which heavy particle (like a top quark or Higgs boson) created it versus ordinary background debris (QCD). | Binary or multi-class particle-cloud classification estimating the Neyman-Pearson likelihood ratio $p(x \mid S) / p(x \mid B)$ from unordered constituent 4-momenta and detector features. |
+| **Background Rejection ($R_{30}, R_{50}$)** | If we keep 30% (or 50%) of real top quarks, how many false alarms do we filter out for every 1 that slips through? Higher is dramatically better. | Inverse false-positive rate $1 / \varepsilon_B$ evaluated at fixed true-positive signal efficiency $\varepsilon_S \in \{0.30, 0.50\}$. |
+| **Lorentz Equivariance** | Einstein's special relativity says physics looks the same no matter how fast an observer moves or rotates; an equivariant network obeys this law automatically. | Commutation of neural layers with the Lorentz group action $f(\rho_{\text{in}}(\Lambda)x) = \rho_{\text{out}}(\Lambda)f(x)$ for $\Lambda \in O(1,3)$ (or $\mathrm{SO}^+(1,3)$) under Minkowski metric $\eta = \operatorname{diag}(+1,-1,-1,-1)$. |
+| **Spurion (Symmetry Breaking)** | Telling a relativity-aware AI which direction the LHC beam pipe points so it can account for real detector edges. | Fixed reference 4-vectors (beam axis $n_\pm = (1, 0, 0, \pm 1)$ and lab time $t = (1, 0, 0, 0)$) appended as input tokens, reducing $O(1,3)$ to physical collider symmetry $\mathrm{SO}(2)_\phi$ while preserving covariant group action. |
+| **Lund Plane** | A physical map showing how wide and how energetic each particle splitting inside a jet is—revealing fingerprints of heavy particle decays ($W, t$) vs. ordinary radiation. | Phase-space coordinates $(\ln(1/\Delta_{ij}), \ln k_{T,ij})$ (plus $z_{ij}, m_{ij}^2$) characterizing pairwise QCD emissions; here evaluated in the jet rest frame via exact $O(1,3)$ invariants. |
+| **Irrep-Block Step-Size Mismatch** | Inside symmetry-aware networks, vector weights are shared across 4 coordinates while scalar weights act on 1; standard optimizers accidentally step them at mismatched speeds. | Spectral-norm discrepancy $R = \max_b \|\Delta W_b\|_2 / \min_b \|\Delta W_b\|_2$ across shared channel-mixing blocks $W_v \otimes I_4$ vs. $W_s \otimes I_1$ under entrywise optimizers ([arXiv:2609.08381](https://arxiv.org/abs/2609.08381)). |
+| **Mass Sculpting** | When an AI cheats by mostly looking at the jet's total mass, distorting the background spectrum and risking fake discovery bumps. | Distortion of the background jet invariant mass distribution after a tagger cut, quantified via Jensen–Shannon divergence (JSD) and Distance Correlation (DCorr). |
+
+---
+
+## Published Reference Landscape (Pre-Experiment Baseline Context)
+
+| Network | Architecture Family | Training Objective | Domain / Dataset | Top Acc | Top AUC | Top $R_{50}$ | Top $R_{30}$ | Source |
+| :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| `PFN` | Deep Sets (point cloud) | Cross-entropy | Top (1.2M) | 0.932 | 0.9819 | $247 \pm 3$ | $888 \pm 17$ | [1810.05165](https://arxiv.org/abs/1810.05165) |
+| `ParticleNet` | Dynamic kNN Graph CNN | Cross-entropy | Top (1.2M) | 0.940 | 0.9858 | $397 \pm 7$ | $1615 \pm 93$ | [1902.08570](https://arxiv.org/abs/1902.08570) |
+| `ParT` (Lion, longer) | Pairwise-Biased Transformer + CaiT | Cross-entropy | Top (1.2M) | 0.9416 | 0.9865 | $485 \pm 15$ | $1808 \pm 33$ | [2512.17011](https://arxiv.org/abs/2512.17011) |
+| `MIParT` | 64-ch MIA + ParT | Cross-entropy | Top (1.2M) | 0.942 | 0.9868 | $505 \pm 8$ | $2010 \pm 97$ | [2407.08682](https://arxiv.org/abs/2407.08682) |
+| `IAFormer` | Differential Pair Attention | BCE | Top (1.2M) | 0.942 | 0.9870 | $510 \pm 6$ | $2012 \pm 30$ | [2505.03258](https://arxiv.org/abs/2505.03258) |
+| `LLoCa-Transformer*` | Local Frame Canonicalization | Cross-entropy | Top (1.2M) | 0.9416 | 0.9866 | $492 \pm 15$ | $2150 \pm 130$ | [2508.14898](https://arxiv.org/abs/2508.14898) |
+| `L-GATr*` | 16D Clifford Algebra Transformer | BCE / CE | Top (1.2M) | 0.9423 | 0.9870 | $540 \pm 20$ | $2240 \pm 70$ | [2411.00446](https://arxiv.org/abs/2411.00446) |
+| `L-GATr-slim*` | Scalar+Vector Equivariant Transformer | BCE / CE | Top (1.2M) | 0.9420 | 0.9869 | $546 \pm 7$ | $2264 \pm 93$ | [2512.17011](https://arxiv.org/abs/2512.17011) |
+| `OmniLearned-s` | PET v2 (3M, 1B pretrain) | CE + Flow Matching $\to$ CE | Top f.t. | 0.944 | 0.9875 | $565 \pm 12$ | $2637 \pm 128$ | [2510.24066](https://arxiv.org/abs/2510.24066) |
+| `L-GATr-slim-f.t. 48M*` | Scalar+Vector (48M, JC pretrain) | CE $\to$ CE | Top f.t. | 0.9446 | 0.9880 | $693 \pm 17$ | $3062 \pm 84$ | [2608.02735](https://arxiv.org/abs/2608.02735) |
+| `OmniLearned-m` | PET v2 (58M, 1B pretrain) | CE + Flow Matching $\to$ CE | Top f.t. | 0.944 | 0.9880 | $656 \pm 12$ | $3208 \pm 176$ | [2510.24066](https://arxiv.org/abs/2510.24066) |
+| `OmniLearned-l` | PET v2 (423M, 1B pretrain) | CE + Flow Matching $\to$ CE | Top f.t. | 0.944 | 0.9880 | $688 \pm 9$ | $3486 \pm 157$ | [2510.24066](https://arxiv.org/abs/2510.24066) |
+
+---
+
+## Executed Project Experiments
+
+*(No project runs executed yet — strictly preregistered prior to training. Per-experiment subfolders `reports/experiments/<run_id>/` and scripted tables will populate automatically after each run.)*
