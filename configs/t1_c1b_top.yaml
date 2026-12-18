@@ -1,0 +1,48 @@
+run_id: t1_c1b_top_featshuffle_s42
+display_name: "T1-C1b: Eval Feature-Shuffle Negative Control"
+track: track1
+category: control
+dataset: top
+seed: 42
+eval_checkpoint: D:/AI/collider-physics-machine-learning/checkpoints/t1_m1_top_s42/best.pt
+
+data:
+  max_constituents: 128
+  include_spurions: true
+  auxiliary_scalars: none
+  shuffle_test_features: true
+  control_seed: 1337
+  num_workers: 0
+
+model:
+  type: extended_lgatr_slim
+  num_blocks: 12
+  hidden_v_channels: 32
+  hidden_s_channels: 96
+  num_heads: 8
+  mlp_ratio: 4
+  dropout_prob: null
+  use_per_grade_norm: true
+  use_coupled_glu: true
+  use_pair_bias: true
+  pair_bias_mode: lund_rest
+  pair_hidden_dim: 32
+  use_class_attn: true
+  num_cls_blocks: 2
+  num_cls_tokens: 4
+  units: 20.0
+  checkpoint_blocks: false
+
+training:
+  batch_size: 32
+  eval_batch_size: 128
+  grad_accum_steps: 4
+  use_amp: false
+  device: cuda
+
+evaluation:
+  bootstrap_samples: 500
+  run_linear_probes: false
+  run_mass_audit: true
+  run_boost_sweep: false
+  save_predictions: true
