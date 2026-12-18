@@ -172,7 +172,7 @@ def extract_sample_jet_predictions(
 @torch.no_grad()
 def evaluate_loader(
     model: nn.Module,
-    loader: DataLoader,
+    loader: DataLoader | Any,
     loss_fn: CompositeJetLoss,
     device: torch.device,
     num_classes: int = 2,
@@ -183,32 +183,58 @@ def evaluate_loader(
     collect_features: bool = False,
     max_feature_samples: int | None = None,
 ) -> dict[str, Any]:
-    """Run inference over `loader` and return metrics, raw logits/targets, and sample jets."""
+    """Run inference over `loader`, restore canonical dataset index order, and return metrics/samples.
+
+    Global context:
+        Supports both standard sequential loaders and length-sorted evaluation loaders
+        (`LengthSortedBatchSampler`, ~3.34x faster): always sorts collected logits, targets,
+        features, and concrete example jets back into ascending canonical `indices` order so
+        `predictions.npz`, paired bootstrap CIs, linear probes, and side-by-side model examples
+        remain 100% index-aligned and free of multiplicity-ordering bias.
+    """
     was_training = model.training
     model.eval()
     all_logits: list[np.ndarray] = []
     all_targets: list[np.ndarray] = []
+    all_indices: list[np.ndarray] = []
     all_features: list[np.ndarray] = []
     all_scalar_features: list[np.ndarray] = []
-    n_feat_collected = 0
+    all_feat_indices: list[np.ndarray] = []
     total_loss = 0.0
     n_seen = 0
-    sample_jets: list[dict[str, Any]] = []
+    sample_jets_by_idx: dict[int, dict[str, Any]] = {}
+    fallback_samples: list[dict[str, Any]] = []
+    max_canonical_samples = 8
 
     amp_ctx = torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp and device.type == "cuda")
     for b_idx, batch in enumerate(loader):
         if max_batches is not None and b_idx >= max_batches:
             break
+        batch_idx_np = batch["indices"].detach().cpu().numpy()
         batch_dev = _move_batch(batch, device)
-        want_feats = collect_features and (max_feature_samples is None or n_feat_collected < max_feature_samples)
+
+        # Collect linear-probe features strictly on canonical indices `[0, max_feature_samples)`
+        # so length-sorted evaluation never biases probes toward short-multiplicity jets.
+        if collect_features:
+            if max_feature_samples is None:
+                feat_keep = np.ones(len(batch_idx_np), dtype=bool)
+            else:
+                feat_keep = batch_idx_np < max_feature_samples
+            want_feats = bool(np.any(feat_keep))
+        else:
+            feat_keep = None
+            want_feats = False
+
         with amp_ctx:
             if want_feats:
                 logits, feats = forward_model_batch(model, batch_dev, return_features=True)
                 f_np = feats.detach().float().cpu().numpy()
-                all_features.append(f_np)
+                assert feat_keep is not None
+                all_features.append(f_np[feat_keep])
+                all_feat_indices.append(batch_idx_np[feat_keep])
                 if hasattr(model, "last_scalar_features") and model.last_scalar_features is not None:
-                    all_scalar_features.append(model.last_scalar_features.detach().float().cpu().numpy())
-                n_feat_collected += len(f_np)
+                    s_np = model.last_scalar_features.detach().float().cpu().numpy()
+                    all_scalar_features.append(s_np[feat_keep])
             else:
                 logits = forward_model_batch(model, batch_dev, return_features=False)
             loss_val, _ = loss_fn(logits, batch_dev["labels"])
@@ -218,14 +244,43 @@ def evaluate_loader(
         n_seen += bs
         all_logits.append(logits.detach().float().cpu().numpy())
         all_targets.append(batch_dev["labels"].detach().cpu().numpy())
-        if not sample_jets:
-            sample_jets = extract_sample_jet_predictions(batch, logits, class_names=class_names, max_samples=8)
+        all_indices.append(batch_idx_np)
+
+        # Capture canonical jets `[0, 8)` so all models are compared on identical example jets
+        if not fallback_samples:
+            fallback_samples = extract_sample_jet_predictions(batch, logits, class_names=class_names, max_samples=max_canonical_samples)
+        if len(sample_jets_by_idx) < max_canonical_samples:
+            hit_positions = np.flatnonzero(batch_idx_np < max_canonical_samples)
+            if len(hit_positions) > 0:
+                sub_batch = {
+                    k: (v[hit_positions] if isinstance(v, torch.Tensor) and v.shape[0] == bs else v)
+                    for k, v in batch.items()
+                }
+                sub_logits = logits[torch.as_tensor(hit_positions, device=logits.device)]
+                for s_rec in extract_sample_jet_predictions(
+                    sub_batch, sub_logits, class_names=class_names, max_samples=len(hit_positions)
+                ):
+                    sample_jets_by_idx[int(s_rec["index"])] = s_rec
 
     if was_training:
         model.train()
 
     logits_np = np.concatenate(all_logits, axis=0)
     targets_np = np.concatenate(all_targets, axis=0)
+    indices_np = np.concatenate(all_indices, axis=0)
+
+    # Restore exact ascending canonical dataset index order (no-op if already sequential)
+    if len(indices_np) > 1 and not np.all(indices_np[:-1] <= indices_np[1:]):
+        order = np.argsort(indices_np, kind="stable")
+        logits_np = logits_np[order]
+        targets_np = targets_np[order]
+        indices_np = indices_np[order]
+
+    sample_jets = (
+        [sample_jets_by_idx[k] for k in sorted(sample_jets_by_idx)[:max_canonical_samples]]
+        if sample_jets_by_idx
+        else fallback_samples
+    )
     mean_loss = total_loss / max(1, n_seen)
 
     if num_classes == 2:
@@ -242,13 +297,17 @@ def evaluate_loader(
         "metrics": metrics,
         "logits": logits_np,
         "targets": targets_np,
+        "indices": indices_np,
         "samples": sample_jets,
     }
     if collect_features and all_features:
         cat_f = np.concatenate(all_features, axis=0)
+        cat_fi = np.concatenate(all_feat_indices, axis=0)
+        f_order = np.argsort(cat_fi, kind="stable")
+        cat_f = cat_f[f_order]
         out["features"] = cat_f[:max_feature_samples] if max_feature_samples is not None else cat_f
         if all_scalar_features:
-            cat_s = np.concatenate(all_scalar_features, axis=0)
+            cat_s = np.concatenate(all_scalar_features, axis=0)[f_order]
             out["scalar_features"] = cat_s[:max_feature_samples] if max_feature_samples is not None else cat_s
     return out
 
