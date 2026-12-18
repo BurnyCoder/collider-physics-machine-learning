@@ -1,0 +1,580 @@
+"""Abstracted top-level research pipeline orchestrating data, models, training, evaluation, and diagnostics.
+
+Global context:
+    Provides one clean, readable entry module calling modular subpackage phases:
+      1. `prepare_data_phase`: Loads canonical `.csr.h5` (or deterministic synthetic) splits,
+         verifies disjoint split hashes, and constructs dynamic batch-local DataLoaders.
+      2. `build_model_phase`: Instantiates Track-1 extensions, verbatim baselines, or Track-2
+         OmniLearned hybrids from YAML config.
+      3. `train_phase`: Runs atomic resumable training with live telemetry & val-only checkpointing.
+      4. `evaluate_and_diagnose_phase`: Fits val temperature scaling (zero test leakage!), scores
+         frozen `best.pt` once on `test`, computes paired bootstrap CIs, runs final-layer `h_s`
+         Ridge probes, Lorentz-boost sweeps, and the three-part QCD mass-sculpting audit.
+      5. `run_experiment`: End-to-end orchestrator writing atomic `results/<run_id>.json`.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+import yaml
+from torch import nn
+from torch.utils.data import DataLoader
+
+from collider_ml.data.datasets import (
+    CSRJetDataset,
+    JetCollator,
+    build_synthetic_top_dataset,
+    compute_jet_fingerprints,
+)
+from collider_ml.data.download import (
+    download_omnilearned_checkpoint,
+    prepare_jetclass_10m_dataset,
+    prepare_qg_exp_dataset,
+    prepare_top_dataset,
+)
+from collider_ml.data.lorentz import apply_lorentz_transform, random_lorentz_transform
+from collider_ml.evaluation.diagnostics import (
+    compute_jet_observables,
+    compute_mass_sculpting_audit,
+    run_linear_probes,
+)
+from collider_ml.evaluation.metrics import (
+    JETCLASS_CLASSES,
+    compute_binary_metrics,
+    compute_multiclass_metrics,
+    fit_temperature_scaling,
+    stratified_bootstrap_binary,
+)
+from collider_ml.models.baselines import (
+    PFNBaseline,
+    UpstreamLGATrSlimWrapper,
+    UpstreamLLoCaWrapper,
+    UpstreamParTWrapper,
+)
+from collider_ml.models.coupled_slim import ExtendedLGATrSlim
+from collider_ml.models.omnilearned_wrapper import OmniLearnedHybrid
+from collider_ml.training.losses import CompositeJetLoss
+from collider_ml.training.optimizers import build_optimizer
+from collider_ml.training.trainer import (
+    TrainConfig,
+    evaluate_loader,
+    train_model,
+)
+from collider_ml.utils import atomic_write_json, load_project_env, seed_everything, setup_logger
+
+
+def load_yaml_config(path: str | Path) -> dict[str, Any]:
+    """Load YAML experiment specification from disk."""
+    with Path(path).open("r", encoding="utf-8") as f:
+        cfg = yaml.safe_load(f)
+    if not isinstance(cfg, dict):
+        raise ValueError(f"Expected mapping in YAML config {path}")
+    return cfg
+
+
+def prepare_data_phase(
+    cfg: dict[str, Any],
+    env: dict[str, str],
+    logger: logging.Logger,
+) -> dict[str, Any]:
+    """Phase 1: Load or generate canonical datasets, audit split disjointness, and build loaders."""
+    ds_name = cfg.get("dataset", "top").lower()
+    data_cfg = cfg.get("data", {})
+    max_const = int(data_cfg.get("max_constituents", 128))
+    max_train = data_cfg.get("max_train_jets")
+    max_val = data_cfg.get("max_val_jets")
+    max_test = data_cfg.get("max_test_jets")
+    shuffle_labels = bool(data_cfg.get("shuffle_labels", False))
+    shuffle_features = bool(data_cfg.get("shuffle_features", False))
+    control_seed = int(data_cfg.get("control_seed", 1337))
+
+    if ds_name == "synthetic_top":
+        n_tr = int(max_train or 512)
+        n_va = int(max_val or 256)
+        n_te = int(max_test or 256)
+        train_ds = build_synthetic_top_dataset(n_jets=n_tr, seed=101, max_constituents=min(max_const, 48))
+        val_ds = build_synthetic_top_dataset(n_jets=n_va, seed=202, max_constituents=min(max_const, 48))
+        test_ds = build_synthetic_top_dataset(n_jets=n_te, seed=303, max_constituents=min(max_const, 48))
+        if shuffle_labels or shuffle_features:
+            train_ds = CSRJetDataset(
+                train_ds.offsets,
+                train_ds.p4_flat,
+                train_ds.labels,
+                train_ds.extra_flat,
+                max_constituents=max_const,
+                shuffle_labels=shuffle_labels,
+                shuffle_features=shuffle_features,
+                control_seed=control_seed,
+            )
+        num_classes = 2
+        class_names: tuple[str, ...] = ("QCD", "Top")
+    else:
+        data_dir = env["DATA_DIR"]
+        if ds_name == "top":
+            paths = prepare_top_dataset(data_dir)
+            num_classes = 2
+            class_names = ("QCD", "Top")
+        elif ds_name == "qg_exp":
+            paths = prepare_qg_exp_dataset(data_dir)
+            num_classes = 2
+            class_names = ("Gluon", "Quark")
+        elif ds_name == "jetclass_10m":
+            paths = prepare_jetclass_10m_dataset(data_dir)
+            num_classes = 10
+            class_names = JETCLASS_CLASSES
+        else:
+            raise ValueError(f"Unknown dataset '{ds_name}'")
+
+        train_ds = CSRJetDataset.from_csr_h5(
+            paths["train"],
+            max_jets=max_train,
+            max_constituents=max_const,
+            shuffle_labels=shuffle_labels,
+            shuffle_features=shuffle_features,
+            control_seed=control_seed,
+        )
+        val_ds = CSRJetDataset.from_csr_h5(paths["val"], max_jets=max_val, max_constituents=max_const)
+        test_ds = CSRJetDataset.from_csr_h5(paths["test"], max_jets=max_test, max_constituents=max_const)
+
+    # Audit zero train/test fingerprint overlap on a fast 5k sample (strictly logs leakage check)
+    tr_fp = compute_jet_fingerprints(train_ds.offsets, train_ds.p4_flat, max_jets=5_000)
+    te_fp = compute_jet_fingerprints(test_ds.offsets, test_ds.p4_flat, max_jets=5_000)
+    overlap = len(tr_fp & te_fp)
+    logger.info(
+        "Prepared dataset '%s' | train=%d, val=%d, test=%d | extra_dim=%d | overlap_audit=%d",
+        ds_name,
+        len(train_ds),
+        len(val_ds),
+        len(test_ds),
+        train_ds.extra_scalar_dim,
+        overlap,
+    )
+
+    model_type = cfg.get("model", {}).get("type", "extended_lgatr_slim").lower()
+    needs_det = model_type in ("part", "pfn", "omnilearned")
+    include_spurions = bool(data_cfg.get("include_spurions", True))
+    aux_scalars = str(data_cfg.get("auxiliary_scalars", "none"))
+    collator = JetCollator(
+        include_spurions=include_spurions,
+        auxiliary_scalars=aux_scalars,
+        include_detector_features=needs_det,
+    )
+
+    batch_size = int(cfg.get("training", {}).get("batch_size", 32))
+    eval_bs = int(cfg.get("training", {}).get("eval_batch_size", max(batch_size, 64)))
+    num_workers = int(data_cfg.get("num_workers", 0))
+    pin = torch.cuda.is_available()
+
+    train_loader = DataLoader(
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        drop_last=len(train_ds) >= batch_size,
+        num_workers=num_workers,
+        pin_memory=pin,
+        collate_fn=collator,
+    )
+    val_loader = DataLoader(
+        val_ds,
+        batch_size=eval_bs,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=pin,
+        collate_fn=collator,
+    )
+    test_loader = DataLoader(
+        test_ds,
+        batch_size=eval_bs,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=pin,
+        collate_fn=collator,
+    )
+
+    # Calculate exact scalar channel dimension handed into Lorentz models
+    type_dim = 4 if include_spurions else 1
+    aux_dim = 7 if aux_scalars == "all" else 0
+    in_s_channels = type_dim + train_ds.extra_scalar_dim + aux_dim
+
+    return {
+        "train_ds": train_ds,
+        "val_ds": val_ds,
+        "test_ds": test_ds,
+        "train_loader": train_loader,
+        "val_loader": val_loader,
+        "test_loader": test_loader,
+        "num_classes": num_classes,
+        "class_names": class_names,
+        "in_s_channels": in_s_channels,
+        "det_in_dim": 7 + train_ds.extra_scalar_dim,
+        "overlap_audit": overlap,
+    }
+
+
+def build_model_phase(
+    cfg: dict[str, Any],
+    data_bundle: dict[str, Any],
+    env: dict[str, str],
+    logger: logging.Logger,
+) -> nn.Module:
+    """Phase 2: Construct Track-1 extension, verbatim baseline, or Track-2 OmniLearned model."""
+    mcfg = dict(cfg.get("model", {}))
+    mtype = mcfg.pop("type", "extended_lgatr_slim").lower()
+    num_classes = int(data_bundle["num_classes"])
+    in_s = int(data_bundle["in_s_channels"])
+    det_dim = int(data_bundle["det_in_dim"])
+    ds_name = cfg.get("dataset", "top").lower()
+
+    if mtype == "extended_lgatr_slim":
+        model: nn.Module = ExtendedLGATrSlim(in_s_channels=in_s, out_channels=num_classes, **mcfg)
+    elif mtype == "lgatr_slim":
+        model = UpstreamLGATrSlimWrapper(in_s_channels=in_s, out_channels=num_classes, **mcfg)
+    elif mtype == "lloca":
+        model = UpstreamLLoCaWrapper(in_s_channels=in_s, out_channels=num_classes, **mcfg)
+    elif mtype == "part":
+        model = UpstreamParTWrapper(input_dim=det_dim, num_classes=num_classes, **mcfg)
+    elif mtype == "pfn":
+        model = PFNBaseline(input_dim=det_dim, num_classes=num_classes, **mcfg)
+    elif mtype == "omnilearned":
+        size = mcfg.pop("size", "small")
+        use_pretrained = bool(mcfg.pop("load_pretrained", True))
+        pretrained_path = mcfg.pop("pretrained_path", None)
+        if use_pretrained and pretrained_path is None:
+            short = {"small": "s", "medium": "m", "large": "l"}[size]
+            pretrained_path = download_omnilearned_checkpoint(env["PRETRAINED_DIR"], size=short)
+        model = OmniLearnedHybrid(
+            size=size,
+            num_classes=num_classes,
+            dataset=ds_name,
+            pretrained_path=pretrained_path if use_pretrained else None,
+            equiv_in_s_channels=in_s,
+            **mcfg,
+        )
+    else:
+        raise ValueError(f"Unknown model type '{mtype}'")
+
+    n_params = sum(p.numel() for p in model.parameters())
+    n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    logger.info("Built model '%s' | total_params=%d | trainable_params=%d", mtype, n_params, n_train)
+    return model
+
+
+@torch.no_grad()
+def run_lorentz_boost_sweep(
+    model: nn.Module,
+    loader: DataLoader,
+    device: torch.device,
+    gammas: tuple[float, ...] = (1.0, 1.5, 2.0, 3.0, 5.0),
+    max_batches: int = 16,
+    joint_spurions: bool = True,
+) -> dict[str, dict[str, float]]:
+    """Evaluate counterfactual Lorentz-boost generalization across gamma in {1, 1.5, 2, 3, 5}."""
+    if getattr(model, "expects_batch_dict", False):
+        return {}
+    model.eval()
+    sweep: dict[str, dict[str, float]] = {}
+    for g in gammas:
+        gen = torch.Generator(device="cpu").manual_seed(int(1000 + round(g * 100)))
+        logits_all: list[np.ndarray] = []
+        targets_all: list[np.ndarray] = []
+        for b_idx, batch in enumerate(loader):
+            if b_idx >= max_batches:
+                break
+            p4 = batch["fourmomenta"].clone()
+            lam = random_lorentz_transform((p4.shape[0],), gamma=g, device="cpu", dtype=torch.float64, generator=gen)
+            if joint_spurions:
+                p4 = apply_lorentz_transform(p4, lam)
+            else:
+                # Boost ONLY real constituents while keeping beam/time spurions fixed in lab frame
+                p4_boosted = apply_lorentz_transform(p4, lam)
+                p4 = torch.where(batch["is_spurion"].unsqueeze(-1), p4, p4_boosted)
+            lg = model(
+                fourmomenta=p4.to(device),
+                scalars=batch["scalars"].to(device),
+                mask=batch["mask"].to(device),
+                is_spurion=batch["is_spurion"].to(device),
+            )
+            logits_all.append(lg.detach().float().cpu().numpy())
+            targets_all.append(batch["labels"].numpy())
+        y_np = np.concatenate(targets_all, axis=0)
+        l_np = np.concatenate(logits_all, axis=0)
+        if l_np.ndim == 1 or l_np.shape[-1] <= 2:
+            m = compute_binary_metrics(y_np, l_np)
+            sweep[f"gamma_{g:.1f}"] = {"roc_auc": m["roc_auc"], "accuracy": m["accuracy"], "r50": m["r50"]}
+        else:
+            m = compute_multiclass_metrics(y_np, l_np)
+            sweep[f"gamma_{g:.1f}"] = {"macro_ovo_auc": m["macro_ovo_auc"], "accuracy": m["accuracy"]}
+    return sweep
+
+
+def _extract_jet_mass_array(ds: CSRJetDataset) -> np.ndarray:
+    """Fast vectorized invariant mass `m_J` over all jets in a CSRJetDataset for mass-sculpting audit."""
+    n = len(ds)
+    masses = np.zeros(n, dtype=np.float64)
+    for i in range(n):
+        s, e = int(ds.offsets[i]), int(ds.offsets[i + 1])
+        p4 = ds.p4_flat[s:e].astype(np.float64)
+        tot = p4.sum(axis=0)
+        m2 = max(tot[0] * tot[0] - (tot[1] ** 2 + tot[2] ** 2 + tot[3] ** 2), 0.0)
+        masses[i] = float(np.sqrt(m2))
+    return masses
+
+
+def evaluate_and_diagnose_phase(
+    model: nn.Module,
+    checkpoint_path: str | Path | None,
+    data_bundle: dict[str, Any],
+    cfg: dict[str, Any],
+    logger: logging.Logger,
+    train_summary: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Phase 4: Evaluate frozen `best.pt` on `val` (for T-scaling) & once on `test` + diagnostics."""
+    tcfg = cfg.get("training", {})
+    ecfg = cfg.get("evaluation", {})
+    device_str = str(tcfg.get("device", "cuda"))
+    device = torch.device(device_str if torch.cuda.is_available() or device_str == "cpu" else "cpu")
+    use_amp = bool(tcfg.get("use_amp", False))
+    amp_dtype = torch.bfloat16 if str(tcfg.get("amp_dtype", "bfloat16")) == "bfloat16" else torch.float16
+    num_classes = int(data_bundle["num_classes"])
+    class_names = data_bundle["class_names"]
+
+    if checkpoint_path is not None and Path(checkpoint_path).exists():
+        logger.info("Loading frozen checkpoint for evaluation: %s", checkpoint_path)
+        ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
+        model.load_state_dict(ckpt["model_state"])
+    model.to(device)
+    model.eval()
+
+    loss_fn = CompositeJetLoss(num_classes=num_classes, pauc_weight=0.0)
+    run_probes = bool(ecfg.get("run_linear_probes", True))
+
+    # 1. Evaluate on validation split to fit temperature scaling strictly without test leakage
+    val_out = evaluate_loader(
+        model=model,
+        loader=data_bundle["val_loader"],
+        loss_fn=loss_fn,
+        device=device,
+        num_classes=num_classes,
+        use_amp=use_amp,
+        amp_dtype=amp_dtype,
+        class_names=class_names,
+        collect_features=run_probes,
+    )
+    val_temp = fit_temperature_scaling(val_out["logits"], val_out["targets"])
+    logger.info("Fitted validation temperature T=%.4f (strictly val-only)", val_temp)
+
+    # 2. Evaluate frozen model ONCE on held-out test split
+    test_out = evaluate_loader(
+        model=model,
+        loader=data_bundle["test_loader"],
+        loss_fn=loss_fn,
+        device=device,
+        num_classes=num_classes,
+        use_amp=use_amp,
+        amp_dtype=amp_dtype,
+        class_names=class_names,
+        collect_features=run_probes,
+    )
+    if num_classes == 2:
+        test_metrics = compute_binary_metrics(test_out["targets"], test_out["logits"], temperature=val_temp)
+    else:
+        test_metrics = compute_multiclass_metrics(
+            test_out["targets"], test_out["logits"], class_names=class_names, temperature=val_temp
+        )
+    test_metrics["loss"] = test_out["metrics"]["loss"]
+
+    # 3. Stratified bootstrap 95% CIs on test logits
+    n_boot = int(ecfg.get("bootstrap_samples", 2000))
+    bootstrap_res = (
+        stratified_bootstrap_binary(test_out["targets"], test_out["logits"], n_bootstrap=n_boot, seed=42)
+        if num_classes == 2 and n_boot > 0
+        else {}
+    )
+
+    # 4. Three-part QCD mass-sculpting audit (for binary Top/QG)
+    mass_audit: dict[str, Any] = {}
+    if num_classes == 2 and bool(ecfg.get("run_mass_audit", True)):
+        test_masses = _extract_jet_mass_array(data_bundle["test_ds"])
+        mass_audit = compute_mass_sculpting_audit(test_out["targets"], test_out["logits"], test_masses)
+
+    # 5. Final-layer h_s Ridge linear probes (arXiv:2606.21790 Table 3)
+    probe_results: dict[str, Any] = {}
+    if run_probes and "features" in val_out and "features" in test_out:
+        max_probe = int(ecfg.get("max_probe_jets", 10_000))
+        val_ds: CSRJetDataset = data_bundle["val_ds"]
+        test_ds: CSRJetDataset = data_bundle["test_ds"]
+
+        def _ds_to_padded_np(ds: CSRJetDataset, limit: int) -> tuple[np.ndarray, np.ndarray]:
+            n_j = min(len(ds), limit)
+            max_p = max(int(ds.offsets[i + 1] - ds.offsets[i]) for i in range(n_j))
+            p4_arr = np.zeros((n_j, max_p, 4), dtype=np.float32)
+            m_arr = np.zeros((n_j, max_p), dtype=bool)
+            for i in range(n_j):
+                s, e = int(ds.offsets[i]), int(ds.offsets[i + 1])
+                k = e - s
+                p4_arr[i, :k] = ds.p4_flat[s:e]
+                m_arr[i, :k] = True
+            return p4_arr, m_arr
+
+        vp4, vm = _ds_to_padded_np(val_ds, max_probe)
+        tp4, tm = _ds_to_padded_np(test_ds, max_probe)
+        val_obs = compute_jet_observables(vp4, vm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe))
+        test_obs = compute_jet_observables(tp4, tm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe))
+        probe_results = run_linear_probes(val_out["features"], val_obs, test_out["features"], test_obs)
+
+    # 6. Counterfactual Lorentz boost sweep
+    boost_sweep: dict[str, Any] = {}
+    if bool(ecfg.get("run_boost_sweep", True)):
+        boost_sweep = {
+            "joint_spurions": run_lorentz_boost_sweep(model, data_bundle["test_loader"], device, joint_spurions=True),
+            "fixed_lab_spurions": run_lorentz_boost_sweep(model, data_bundle["test_loader"], device, joint_spurions=False),
+        }
+
+    # Optionally save raw test logits to checkpoint_dir for exact paired bootstrap & Dual-Paradigm Fusion
+    run_id = cfg["run_id"]
+    if bool(ecfg.get("save_predictions", True)):
+        pred_dir = Path(cfg.get("checkpoint_dir", "D:/AI/collider-physics-machine-learning/checkpoints")) / run_id
+        pred_dir.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(
+            pred_dir / "predictions.npz",
+            val_logits=val_out["logits"],
+            val_targets=val_out["targets"],
+            test_logits=test_out["logits"],
+            test_targets=test_out["targets"],
+        )
+
+    result_payload: dict[str, Any] = {
+        "run_id": run_id,
+        "display_name": cfg.get("display_name", run_id),
+        "track": cfg.get("track", "track1"),
+        "category": cfg.get("category", "main"),
+        "dataset": cfg.get("dataset", "top"),
+        "seed": int(cfg.get("seed", 42)),
+        "n_params": sum(p.numel() for p in model.parameters()),
+        "n_trainable_params": sum(p.numel() for p in model.parameters() if p.requires_grad),
+        "val_metrics": val_out["metrics"],
+        "test_metrics": test_metrics,
+        "bootstrap": bootstrap_res,
+        "mass_sculpting": mass_audit,
+        "linear_probes": probe_results,
+        "boost_sweep": boost_sweep,
+        "samples": test_out["samples"],
+        "overlap_audit": data_bundle["overlap_audit"],
+        "config": cfg,
+    }
+    if train_summary is not None:
+        result_payload["elapsed_sec"] = train_summary.get("elapsed_sec")
+        result_payload["hardware"] = train_summary.get("hardware", {})
+        result_payload["best_checkpoint"] = train_summary.get("best_checkpoint")
+    return result_payload
+
+
+def run_experiment(
+    config_path: str | Path,
+    eval_only: bool = False,
+    resume: bool = True,
+    overrides: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Top-level end-to-end experiment wrapper calling all modular phases cleanly."""
+    env = load_project_env()
+    cfg = load_yaml_config(config_path)
+    if overrides:
+        cfg.update(overrides)
+
+    run_id = str(cfg["run_id"])
+    seed = int(cfg.get("seed", env["SEED"]))
+    seed_everything(seed)
+
+    logger, log_file = setup_logger("collider_ml", log_dir=env["LOGS_DIR"], run_id=run_id)
+    logger.info("=== Experiment '%s' | config=%s | seed=%d | log=%s ===", run_id, config_path, seed, log_file)
+
+    # Phase 1: Prepare canonical datasets & loaders
+    data_bundle = prepare_data_phase(cfg, env, logger)
+
+    # Phase 2: Build model architecture
+    model = build_model_phase(cfg, data_bundle, env, logger)
+
+    tcfg_raw = cfg.get("training", {})
+    ocfg = cfg.get("optimizer", {})
+    lcfg = cfg.get("loss", {})
+    ckpt_root = cfg.get("checkpoint_dir", env["CHECKPOINT_DIR"])
+
+    train_summary: dict[str, Any] | None = None
+    best_ckpt: Path | None = Path(ckpt_root) / run_id / "best.pt"
+
+    if not eval_only:
+        # Phase 3: Train with atomic resumability & live telemetry
+        optimizer = build_optimizer(
+            model,
+            name=str(ocfg.get("name", "lion")),
+            lr=float(ocfg.get("lr", 3e-5)),
+            weight_decay=float(ocfg.get("weight_decay", 2.0)),
+            adamw_lr=ocfg.get("adamw_lr"),
+            adamw_wd=float(ocfg.get("adamw_wd", 0.01)),
+        )
+        loss_fn = CompositeJetLoss(
+            num_classes=int(data_bundle["num_classes"]),
+            pauc_weight=float(lcfg.get("pauc_weight", 0.0)),
+            pauc_tau=float(lcfg.get("pauc_tau", 0.25)),
+            pauc_margin=float(lcfg.get("pauc_margin", 0.5)),
+            label_smoothing=float(lcfg.get("label_smoothing", 0.0)),
+        )
+        train_cfg = TrainConfig(
+            run_id=run_id,
+            num_classes=int(data_bundle["num_classes"]),
+            max_steps=int(tcfg_raw.get("max_steps", 200_000)),
+            warmup_steps=int(tcfg_raw.get("warmup_steps", 5_000)),
+            grad_accum_steps=int(tcfg_raw.get("grad_accum_steps", 4)),
+            grad_clip_norm=float(tcfg_raw.get("grad_clip_norm", 1.0)),
+            use_amp=bool(tcfg_raw.get("use_amp", False)),
+            amp_dtype=str(tcfg_raw.get("amp_dtype", "bfloat16")),
+            val_interval_steps=int(tcfg_raw.get("val_interval_steps", 2_000)),
+            log_interval_steps=int(tcfg_raw.get("log_interval_steps", 100)),
+            max_val_batches=tcfg_raw.get("max_val_batches"),
+            min_lr_ratio=float(tcfg_raw.get("min_lr_ratio", 0.01)),
+            class_names=data_bundle["class_names"],
+            checkpoint_dir=ckpt_root,
+            logs_dir=env["LOGS_DIR"],
+            device=str(tcfg_raw.get("device", env["DEVICE"])),
+        )
+        train_summary = train_model(
+            model=model,
+            train_loader=data_bundle["train_loader"],
+            val_loader=data_bundle["val_loader"],
+            optimizer=optimizer,
+            loss_fn=loss_fn,
+            cfg=train_cfg,
+            logger=logger,
+            resume=resume,
+        )
+        best_ckpt = Path(train_summary["best_checkpoint"])
+
+    # Phase 4: Evaluate & run full physics diagnostics on frozen best checkpoint
+    result_payload = evaluate_and_diagnose_phase(
+        model=model,
+        checkpoint_path=best_ckpt if (best_ckpt and best_ckpt.exists()) else None,
+        data_bundle=data_bundle,
+        cfg=cfg,
+        logger=logger,
+        train_summary=train_summary,
+    )
+
+    # Phase 5: Export atomic single-source-of-truth result JSON
+    res_path = Path(env["RESULTS_DIR"]) / f"{run_id}.json"
+    atomic_write_json(res_path, result_payload)
+    tm = result_payload["test_metrics"]
+    logger.info(
+        "=== Completed '%s' | TEST Acc=%.4f | AUC=%.5f | R50=%.1f | R30=%.1f | saved=%s ===",
+        run_id,
+        tm.get("accuracy", 0.0),
+        tm.get("roc_auc", tm.get("macro_ovo_auc", 0.0)),
+        tm.get("r50", 0.0),
+        tm.get("r30", 0.0),
+        res_path,
+    )
+    return result_payload

@@ -1,17 +1,69 @@
 [project]
 name = "collider-ml"
 version = "0.1.0"
-description = "Add your description here"
+description = "Two-track scientific hillclimbing of Lorentz-equivariant and foundation-model jet taggers for collider physics"
 readme = "README.md"
-authors = [
-    { name = "BurnyCoder", email = "happymancz@email.cz" }
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch>=2.11,<2.14",
+    "lgatr>=2.0.0",
+    "lloca",
+    "omnilearned",
+    "numpy>=2.2.4",
+    "scipy>=1.14.0",
+    "scikit-learn>=1.6.1",
+    "h5py>=3.13.0",
+    "pyarrow>=18.0.0",
+    "awkward>=2.7.0",
+    "uproot>=5.5.0",
+    "einops>=0.8.1",
+    "pytorch-optimizer>=3.5.0",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0.1",
+    "requests>=2.32.3",
+    "tqdm>=4.67.1",
+    "matplotlib>=3.9.0",
+    "plotly>=5.24.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "psutil>=6.1.0",
+    "huggingface-hub>=0.26.0",
 ]
-requires-python = ">=3.12"
-dependencies = []
 
-[project.scripts]
-collider-ml = "collider_ml:main"
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.11.0",
+]
 
 [build-system]
-requires = ["uv_build>=0.13.6,<0.14.0"]
-build-backend = "uv_build"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/collider_ml"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+omnilearned = { git = "https://github.com/ViniciusMikuni/OmniLearned.git" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["external/", "paper/", "site/", "results/", "logs/"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B006"]

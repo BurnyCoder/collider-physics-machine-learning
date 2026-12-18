@@ -1,0 +1,46 @@
+run_id: t1_c2_top_pfn_s42
+display_name: "T1-C2: PFN Deep Sets Control"
+track: track1
+category: control
+dataset: top
+seed: 42
+
+data:
+  max_constituents: 128
+  include_spurions: false
+  auxiliary_scalars: none
+  num_workers: 0
+
+model:
+  type: pfn
+  phi_sizes: [100, 100, 128]
+  f_sizes: [100, 100, 100]
+
+optimizer:
+  name: adamw
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+
+loss:
+  pauc_weight: 0.0
+
+training:
+  batch_size: 256
+  eval_batch_size: 512
+  grad_accum_steps: 1
+  grad_clip_norm: 1.0
+  max_steps: 30000
+  warmup_steps: 1000
+  val_interval_steps: 3000
+  log_interval_steps: 250
+  max_val_batches: 200
+  use_amp: false
+  device: cuda
+
+evaluation:
+  bootstrap_samples: 2000
+  run_linear_probes: true
+  max_probe_jets: 10000
+  run_mass_audit: true
+  run_boost_sweep: false
+  save_predictions: true

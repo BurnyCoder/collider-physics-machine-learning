@@ -1,0 +1,60 @@
+run_id: smoke_track1
+display_name: "Smoke Track 1 (Extended L-GATr-slim)"
+track: track1
+category: main
+dataset: synthetic_top
+seed: 42
+
+data:
+  max_train_jets: 128
+  max_val_jets: 64
+  max_test_jets: 64
+  max_constituents: 32
+  include_spurions: true
+  auxiliary_scalars: none
+  num_workers: 0
+
+model:
+  type: extended_lgatr_slim
+  num_blocks: 2
+  hidden_v_channels: 8
+  hidden_s_channels: 24
+  num_heads: 4
+  mlp_ratio: 2
+  use_per_grade_norm: true
+  use_coupled_glu: true
+  use_pair_bias: true
+  pair_bias_mode: lund_rest
+  pair_hidden_dim: 16
+  use_class_attn: true
+  num_cls_blocks: 1
+  num_cls_tokens: 2
+  units: 20.0
+  checkpoint_blocks: false
+
+optimizer:
+  name: lion
+  lr: 1.0e-4
+  weight_decay: 0.1
+
+loss:
+  pauc_weight: 0.0
+
+training:
+  batch_size: 16
+  eval_batch_size: 32
+  grad_accum_steps: 2
+  max_steps: 4
+  warmup_steps: 1
+  val_interval_steps: 2
+  log_interval_steps: 1
+  use_amp: false
+  device: cuda
+
+evaluation:
+  bootstrap_samples: 50
+  run_linear_probes: true
+  max_probe_jets: 64
+  run_mass_audit: true
+  run_boost_sweep: true
+  save_predictions: true

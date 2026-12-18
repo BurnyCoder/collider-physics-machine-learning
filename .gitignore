@@ -26,8 +26,8 @@ build/
 *.tar
 *.tar.gz
 *.npz
-data/
-checkpoints/
+/data/
+/checkpoints/
 
 # Logs (keep summary metrics/results, ignore massive raw debug dumps if >10MB)
 logs/*.log

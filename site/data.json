@@ -1,0 +1,91 @@
+{
+  "generated_at": "2026-12-18T23:51:27",
+  "runs": [],
+  "published_refs": [
+    {
+      "run_id": "pub_lgatr_slim_top",
+      "name": "L-GATr-slim (arXiv:2512.17011)",
+      "track": "published",
+      "dataset": "top",
+      "params_m": 2.0,
+      "accuracy": 0.942,
+      "roc_auc": 0.9869,
+      "r50": 546.0,
+      "r50_err": 7.0,
+      "r30": 2264.0,
+      "r30_err": 93.0,
+      "source": "https://arxiv.org/abs/2512.17011"
+    },
+    {
+      "run_id": "pub_omnilearned_s_top",
+      "name": "OmniLearned-s (arXiv:2510.24066)",
+      "track": "published",
+      "dataset": "top",
+      "params_m": 3.0,
+      "accuracy": null,
+      "roc_auc": null,
+      "r50": 565.0,
+      "r50_err": 12.0,
+      "r30": 2637.0,
+      "r30_err": 128.0,
+      "source": "https://arxiv.org/abs/2510.24066"
+    },
+    {
+      "run_id": "pub_omnilearned_m_top",
+      "name": "OmniLearned-m (arXiv:2510.24066)",
+      "track": "published",
+      "dataset": "top",
+      "params_m": 58.0,
+      "accuracy": null,
+      "roc_auc": null,
+      "r50": 656.0,
+      "r50_err": 12.0,
+      "r30": 3208.0,
+      "r30_err": 176.0,
+      "source": "https://arxiv.org/abs/2510.24066"
+    },
+    {
+      "run_id": "pub_omnilearned_l_top",
+      "name": "OmniLearned-l (arXiv:2510.24066)",
+      "track": "published",
+      "dataset": "top",
+      "params_m": 423.0,
+      "accuracy": null,
+      "roc_auc": null,
+      "r50": 688.0,
+      "r50_err": 9.0,
+      "r30": 3486.0,
+      "r30_err": 157.0,
+      "source": "https://arxiv.org/abs/2510.24066"
+    },
+    {
+      "run_id": "pub_omnilearned_m_qg",
+      "name": "OmniLearned-m QG_exp (arXiv:2510.24066)",
+      "track": "published",
+      "dataset": "qg_exp",
+      "params_m": 58.0,
+      "accuracy": 0.845,
+      "roc_auc": 0.9162,
+      "r50": 43.2,
+      "r50_err": 0.1,
+      "r30": 111.2,
+      "r30_err": 1.5,
+      "source": "https://arxiv.org/abs/2510.24066"
+    },
+    {
+      "run_id": "pub_part_qg",
+      "name": "ParT_exp QG_exp (arXiv:2202.03772)",
+      "track": "published",
+      "dataset": "qg_exp",
+      "params_m": 2.1,
+      "accuracy": 0.84,
+      "roc_auc": 0.9121,
+      "r50": 41.3,
+      "r50_err": 0.3,
+      "r30": 101.2,
+      "r30_err": 1.1,
+      "source": "https://arxiv.org/abs/2202.03772"
+    }
+  ],
+  "samples": []
+}
