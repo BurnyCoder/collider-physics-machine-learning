@@ -1,16 +1,15 @@
 # Live Project Progress Report
 
-- **Last Updated**: 2026-12-18 23:55 CET
-- **Overall Progress**: ~28% complete (Phase 1 reviews, Phase 2 preregistration + Review Pass 1, and Phase 3 core codebase + 27-test TDD suite + real-time dashboard + RTX 5070 hardware profiling complete; Review Pass 2 code audit starting next)
+- **Last Updated**: 2026-12-19 00:18 CET
+- **Overall Progress**: ~32% complete (Phases 1–4 complete: full-text reviews, preregistration, Review Pass 1, modular codebase + 32/32 tests + live dashboard, Review Pass 2 audit & all 9 Critical / 13 Major / 11 Polish resolutions, Top Tagging CSR prepared on `D:\AI`; starting Phase 5 Track 1 first main run `T1-M1`!)
 - **Completed**:
-  - Full-text reading of 13 primary arXiv papers (2022–2026) and verbatim source-code audit of `lgatr==2.0.0`, `lloca==2.0.0`, and `omnilearned`.
-  - PR #1 (repo init, reviews, preregistration) and PR #2 (Review Pass 1 design audit — 9 critical, 8 major, 10 citation fixes).
-  - Phase 3 modular `src/collider_ml/` package (`data/`, `models/`, `training/`, `evaluation/`, `dashboard/`, `pipeline.py`), CLI entrypoints (`scripts/{train,evaluate,regenerate_all,upload_hf}.py`), YAML configs, LaTeX paper skeleton (`paper/main.tex`), interactive GitHub Pages explorer (`site/index.html`), and 27-test TDD pytest suite (all passing, including `< 1e-9` FP64 $O(1,3)$ Lorentz equivariance, zero-init identity & nonzero gradient checks, split-block FP32 Muon/BlockNorm checks, upstream baseline checks, and end-to-end interrupt/resume + FastAPI dashboard tests).
-  - RTX 5070 Laptop GPU (`torch==2.11.0+cu128`, Blackwell) verified and profiled: `T1-M1` (`2.717M` params) runs in pure FP32 at `B_micro=64, grad_accum=2` (`checkpoint_blocks=False`) using only **2.04 GiB peak VRAM** (well under 5.2 GiB limit) after upgrading the rest-frame Lund bias to a subtraction-free exact algebraic form (13x faster on consumer GPUs: `83.3 ms -> 6.47 ms`).
-- **Currently Doing**: Merging Phase 3 PR to `main` and launching **Review Pass 2** (independent adversarial audit of code, math, reward-hacking prevention, and upstream fidelity).
-- **Not Done / Planned**: Review Pass 2 (`reports/reviews/review-02-code.md`), Hugging Face collection initialization, Top Tagging download to `D:\AI`, Track 1 runs (`T1-M1` single-seed first -> fast controls/baselines -> rest of Track 1), Track 2 runs (`T2-M1` -> `T2-B1` -> rest of Track 2), scripted `reports/paper.pdf`, GitHub Pages deployment, and Hugging Face uploads.
-- **Runs Completed / Left**: `0` full benchmark runs done (`1` synthetic smoke pipeline verified), `34` Tier-1 Core + `12` Tier-2 Extended planned (`0` active).
-- **Estimated Remaining Time**: ~20 min for Review Pass 2 + dataset download; ~10–12 hours for `T1-M1` first full training run (pure FP32 on RTX 5070 Laptop GPU).
-- **Current Wait**: None (active engineering & audit).
-- **Positive / Negative Empirical Results So Far**: Engineering benchmark verified exact `< 1e-9` FP64 $O(1,3)$ equivariance across all Track-1 extensions and 13x rest-frame Lund speedup; benchmark model training starts immediately after Review Pass 2.
-- **Cost & Hardware Telemetry**: `\$0.00` spent; RTX 5070 Laptop 8 GB verified (`2.04 GiB` peak VRAM at `B=64, N=80` FP32), AMD Ryzen 7 260, 32 GB RAM.
+  - PR #1 (repo init, reviews, preregistration), PR #2 (Review Pass 1 design audit), PR #3 (modular codebase + 27 tests + dashboard + regenerator), and PR #4 (Review Pass 2 code/math/upstream fidelity audit — 9 Critical, 13 Major, 11 Polish fixed + 5 new regression tests -> **32/32 passing**, zero ruff issues).
+  - Official Top Tagging dataset (Zenodo `2603256`: 1,211,000 train / 403,000 val / 404,000 test) MD5-verified and converted to compact `.csr.h5` on `D:\AI\shared\datasets\collider\top\csr` (`950.4 MB` train in RAM).
+  - Official `OmniLearned-s` (`best_model_pretrain_s.pt`, 34.6 MB) downloaded to `D:\AI\shared\models\omnilearned` and verified (`100.00%` body weight match, Windows CUDA `sdpa` verified).
+- **Currently Doing**: Merging PR #4, creating the Hugging Face collection (`BurnyCoder / Collider Physics ML Hillclimbing`), launching the local FastAPI monitoring dashboard (`http://127.0.0.1:8765`), and launching **`T1-M1`** (first single-seed Track-1 main model: Extended `L-GATr-slim`, pure FP32, Lion, Top Tagging) per strict `02-order-of-work.md` order!
+- **Not Done / Planned**: Track 1 (`T1-M1` -> fast controls `T1-C1a/b`, `T1-C2` -> `T1-M2`, `T1-M3`, `T1-M4a/b` -> baselines `T1-B1..B5` -> ablations `T1-A1..A5a` -> 5-seed `T1-S1`), Track 2 (`T2-M1` -> `T2-B1` -> `T2-M2..M4`), scripted `reports/paper.pdf`, GitHub Pages deployment, and Hugging Face uploads.
+- **Runs Completed / Left**: `0` full benchmark runs finished, **`1` (`T1-M1`) launching now**, `33` Tier-1 Core + `12` Tier-2 Extended remaining.
+- **Estimated Remaining Time**: ~8–11 hours for `T1-M1` (200k steps at `B_micro=64 x 2 = 128`, pure FP32, `checkpoint_blocks=False`, ~2.04 GiB VRAM on RTX 5070 Laptop GPU).
+- **Current Wait**: Monitoring `T1-M1` early training curve (first 1,000–5,000 steps) to confirm clean loss/AUC/R50/R30 progression and VRAM stability before letting it run to completion.
+- **Positive / Negative Empirical Results So Far**: Pre-training verification confirmed `< 1e-9` FP64 $O(1,3)$ equivariance on `ExtendedLGATrSlim` and `< 1e-8` on packed `LLoCa`, 100% `OmniLearned-s` body weight match, and uncovered ~0.05% upstream duplicate jets inside official Zenodo `2603256` Top Tagging splits.
+- **Cost & Hardware Telemetry**: `\$0.00` spent; RTX 5070 Laptop 8 GB (~2.04 GiB expected peak VRAM), AMD Ryzen 7 260, 32 GB RAM.

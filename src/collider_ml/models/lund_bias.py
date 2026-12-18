@@ -37,9 +37,10 @@ def compute_rest_frame_lund_features(
         1. Sums `valid_particle_mask` constituents (excluding spurions, class tokens, and padding)
            in FP64 to form total jet 4-momentum `P` and mass `M_J = sqrt(max(<P, P>_M, eps^2))`.
         2. Applies exact polar boost `B(P)` in FP64 to obtain rest-frame 4-momenta `p_i^* = (E_i^*, vec(p_i)^*)`.
-        3. Computes pairwise invariants for all pairs `(i, j)`:
-           - `ln(m_ij^2)` where `m_ij^2 = max(<p_i + p_j, p_i + p_j>_M, eps^2)` (exact for massive & massless!)
-           - `ln(Delta_ij^*)` where `theta_ij^* = atan2(|p_i^* x p_j^*|, p_i^* . p_j^*)`, `Delta_ij^* = max(2*sin(theta/2), eps)`
+        3. Computes pairwise invariants for all pairs `(i, j)` using strictly non-negative,
+           subtraction-free identities in the jet rest frame:
+           - `ln(Delta_ij^*)` where `Delta_ij^* = |u_i - u_j|_2 = 2*sin(theta_ij^*/2)` via non-mm `cdist`
+           - `ln(m_ij^2)` via exact subtraction-free `m_i^2 + m_j^2 + 2*(m_i^2 p_j^2 + m_j^2 p_i^2 + m_i^2 m_j^2)/(E_i E_j + p_i p_j) + p_i p_j Delta^2`
            - `ln(k_T,ij^*)` where `k_T,ij^* = max(min(E_i^*, E_j^*) * Delta_ij^*, eps)`
            - `ln(z_ij^*)` where `z_ij^* = max(min(E_i^*, E_j^*) / max(E_i^* + E_j^*, eps), eps)`
            - `ln(f_E,ij^*)` where `f_E,ij^* = max((E_i^* + E_j^*) / M_J, eps)`

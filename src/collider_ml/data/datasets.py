@@ -23,7 +23,6 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import h5py
 import numpy as np
@@ -31,7 +30,6 @@ import torch
 from torch.utils.data import Dataset
 
 from collider_ml.data.lorentz import build_beam_time_spurions
-
 
 # Five experimentally reconstructible QG_exp particle classes + electric charge
 # Strictly excludes MC-truth-only neutral hadron sub-species (neutron, K0L, Lambda) per arXiv:2510.24066
@@ -104,31 +102,39 @@ class JetSample:
 
 
 class CSRJetDataset(Dataset):
-    """RAM-resident or HDF5-backed CSR jet dataset with optional negative-control corruptions.
+    """RAM-resident or lazy HDF5-backed CSR jet dataset with optional negative-control corruptions.
 
     Global context:
-        Supports exact loading from our preprocessed `.csr.h5` format as well as in-memory
-        synthetic datasets for unit tests. Exposes `shuffle_labels` (`T1-C1a`) and
-        `shuffle_features` (`T1-C1b`) for preregistered negative controls.
+        Automatically switches to lazy HDF5 slicing (`lazy=True`) for >2M-jet splits (such as
+        JetClass-10M train and 20M test) to stay well within 32 GB host RAM (Review Pass 2 C7),
+        while keeping Top (1.2M, ~0.95 GB) and QG_exp (1.6M, ~1.2 GB) resident in RAM for fast
+        random access. Exposes `shuffle_labels` (`T1-C1a`) and `shuffle_features` (`T1-C1b`).
     """
 
     def __init__(
         self,
         offsets: np.ndarray,
-        p4_flat: np.ndarray,
+        p4_flat: np.ndarray | None,
         labels: np.ndarray,
         extra_flat: np.ndarray | None = None,
         max_constituents: int = 128,
         shuffle_labels: bool = False,
         shuffle_features: bool = False,
         control_seed: int = 1337,
+        h5_path: Path | None = None,
+        has_extra: bool = False,
+        extra_dim: int = 0,
     ) -> None:
         self.offsets = np.asarray(offsets, dtype=np.int64)
-        self.p4_flat = np.asarray(p4_flat, dtype=np.float32)
+        self.p4_flat = None if p4_flat is None else np.asarray(p4_flat, dtype=np.float32)
         self.labels = np.asarray(labels, dtype=np.int64).copy()
         self.extra_flat = None if extra_flat is None else np.asarray(extra_flat, dtype=np.float32)
         self.max_constituents = max_constituents
         self.n_jets = len(self.labels)
+        self._h5_path = h5_path
+        self._h5_file: h5py.File | None = None
+        self._has_extra = has_extra or (self.extra_flat is not None)
+        self._extra_dim = int(self.extra_flat.shape[-1]) if self.extra_flat is not None else int(extra_dim)
 
         if len(self.offsets) != self.n_jets + 1:
             raise ValueError(f"offsets length {len(self.offsets)} != n_jets + 1 ({self.n_jets + 1})")
@@ -143,6 +149,13 @@ class CSRJetDataset(Dataset):
             # T1-C1b: pair jet i's label with a random other jet's constituents; expected AUC = 0.500
             self.feature_perm = rng.permutation(self.n_jets)
 
+    def _ensure_h5(self) -> h5py.File:
+        if self._h5_file is None:
+            if self._h5_path is None:
+                raise RuntimeError("Lazy CSRJetDataset missing h5_path")
+            self._h5_file = h5py.File(self._h5_path, "r")
+        return self._h5_file
+
     @classmethod
     def from_csr_h5(
         cls,
@@ -152,19 +165,27 @@ class CSRJetDataset(Dataset):
         shuffle_labels: bool = False,
         shuffle_features: bool = False,
         control_seed: int = 1337,
+        lazy: bool | None = None,
     ) -> CSRJetDataset:
-        """Load a canonical `.csr.h5` file into memory."""
+        """Load a canonical `.csr.h5` file (eager in RAM <= 2M jets; lazy HDF5 > 2M jets)."""
         h5_path = Path(path)
         if not h5_path.exists():
             raise FileNotFoundError(f"CSR dataset file not found: {h5_path}")
         with h5py.File(h5_path, "r") as f:
             n_total = len(f["labels"])
             n_use = n_total if max_jets is None else min(n_total, max_jets)
+            use_lazy = (n_use > 2_000_000) if lazy is None else bool(lazy)
             offsets = f["offsets"][: n_use + 1].astype(np.int64)
-            end_ptr = int(offsets[-1])
-            p4_flat = f["p4"][:end_ptr].astype(np.float32)
             labels = f["labels"][:n_use].astype(np.int64)
-            extra_flat = f["extra_scalars"][:end_ptr].astype(np.float32) if "extra_scalars" in f else None
+            has_ex = "extra_scalars" in f
+            ex_dim = int(f["extra_scalars"].shape[-1]) if has_ex else 0
+            if use_lazy:
+                p4_flat = None
+                extra_flat = None
+            else:
+                end_ptr = int(offsets[-1])
+                p4_flat = f["p4"][:end_ptr].astype(np.float32)
+                extra_flat = f["extra_scalars"][:end_ptr].astype(np.float32) if has_ex else None
         return cls(
             offsets=offsets,
             p4_flat=p4_flat,
@@ -174,12 +195,23 @@ class CSRJetDataset(Dataset):
             shuffle_labels=shuffle_labels,
             shuffle_features=shuffle_features,
             control_seed=control_seed,
+            h5_path=h5_path if use_lazy else None,
+            has_extra=has_ex,
+            extra_dim=ex_dim,
         )
 
     @property
     def extra_scalar_dim(self) -> int:
-        """Number of dataset-specific particle scalar features (0 for Top, 6 for QG_exp)."""
-        return 0 if self.extra_flat is None else int(self.extra_flat.shape[-1])
+        """Number of dataset-specific particle scalar features (0 for Top, 6 for QG_exp, 10 for JetClass)."""
+        return self._extra_dim
+
+    def get_p4_slice(self, idx: int) -> np.ndarray:
+        """Read constituent 4-momenta for jet `idx` from RAM or lazy HDF5 cleanly."""
+        s = int(self.offsets[idx])
+        e = min(int(self.offsets[idx + 1]), s + self.max_constituents)
+        if self.p4_flat is not None:
+            return self.p4_flat[s:e]
+        return np.asarray(self._ensure_h5()["p4"][s:e], dtype=np.float32)
 
     def __len__(self) -> int:
         return self.n_jets
@@ -188,8 +220,13 @@ class CSRJetDataset(Dataset):
         feat_idx = int(self.feature_perm[idx]) if self.feature_perm is not None else idx
         s = int(self.offsets[feat_idx])
         e = min(int(self.offsets[feat_idx + 1]), s + self.max_constituents)
-        p4 = self.p4_flat[s:e]
-        extra = None if self.extra_flat is None else self.extra_flat[s:e]
+        if self.p4_flat is not None:
+            p4 = self.p4_flat[s:e]
+            extra = None if self.extra_flat is None else self.extra_flat[s:e]
+        else:
+            hf = self._ensure_h5()
+            p4 = np.asarray(hf["p4"][s:e], dtype=np.float32)
+            extra = np.asarray(hf["extra_scalars"][s:e], dtype=np.float32) if self._has_extra else None
         return JetSample(p4=p4, extra_scalars=extra, label=int(self.labels[idx]), index=idx)
 
 

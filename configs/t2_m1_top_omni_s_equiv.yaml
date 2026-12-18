@@ -23,9 +23,11 @@ model:
   activation_checkpointing: true
 
 optimizer:
-  name: adamw
-  lr: 1.0e-4
-  weight_decay: 0.01
+  name: lion
+  lr: 5.0e-5
+  body_lr_factor: 0.2
+  betas: [0.95, 0.98]
+  weight_decay: 0.0
 
 loss:
   pauc_weight: 0.0

@@ -13,11 +13,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 from pathlib import Path
 from typing import Any
 
+import torch
 from huggingface_hub import HfApi
 
 from collider_ml.utils import load_project_env
@@ -37,6 +39,9 @@ def build_model_card(repo_id: str, result: dict[str, Any]) -> str:
             f"$N={s.get('multiplicity')}$ constituents."
         )
     sample_block = "\n".join(sample_lines) if sample_lines else "_No sample predictions recorded._"
+
+    def _fmt(v: Any) -> str:
+        return "N/A" if v is None else f"{v:.5f}" if isinstance(v, float) else str(v)
 
     return f"""---
 license: mit
@@ -61,12 +66,12 @@ tags:
 
 | Metric | Value |
 |---|---:|
-| Accuracy | `{tm.get("accuracy")}` |
-| ROC AUC / Macro OvO AUC | `{tm.get("roc_auc", tm.get("macro_ovo_auc"))}` |
-| $R_{{50}}$ | `{tm.get("r50")}` |
-| $R_{{30}}$ | `{tm.get("r30")}` |
-| ECE (val temp-scaled) | `{tm.get("ece_temp_scaled", tm.get("ece_raw"))}` |
-| QCD Mass-Sculpting DCorr | `{ms.get("qcd_dcorr")}` |
+| Accuracy | `{_fmt(tm.get("accuracy"))}` |
+| ROC AUC / Macro OvO AUC | `{_fmt(tm.get("roc_auc", tm.get("macro_ovo_auc")))}` |
+| $R_{{50}}$ | `{_fmt(tm.get("r50"))}` |
+| $R_{{30}}$ | `{_fmt(tm.get("r30"))}` |
+| ECE (val temp-scaled) | `{_fmt(tm.get("ece_temp_scaled", tm.get("ece_raw")))}` |
+| QCD Mass-Sculpting DCorr | `{_fmt(ms.get("qcd_dcorr"))}` |
 
 ## Example Model Inputs & Predictions
 
@@ -111,7 +116,13 @@ def upload_run_to_hf(
     card_md = build_model_card(repo_id, result)
     api.upload_file(path_or_fileobj=card_md.encode("utf-8"), path_in_repo="README.md", repo_id=repo_id, repo_type="model")
     if checkpoint_path.exists():
-        api.upload_file(path_or_fileobj=str(checkpoint_path), path_in_repo="best.pt", repo_id=repo_id, repo_type="model")
+        # Export compact weights-only state_dict (excludes optimizer/RNG bloat, Review Pass 2 P9)
+        ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+        weights_only = ckpt.get("model_state", ckpt)
+        buf = io.BytesIO()
+        torch.save(weights_only, buf)
+        buf.seek(0)
+        api.upload_file(path_or_fileobj=buf, path_in_repo="model_weights.pt", repo_id=repo_id, repo_type="model")
     api.upload_file(path_or_fileobj=str(result_path), path_in_repo="metrics.json", repo_id=repo_id, repo_type="model")
     if result.get("samples"):
         samples_bytes = json.dumps(result["samples"], indent=2).encode("utf-8")

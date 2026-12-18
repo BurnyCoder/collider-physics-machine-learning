@@ -73,7 +73,7 @@
     <h1>Collider Physics ML — Two-Track Jet-Tagging Hillclimbing Explorer</h1>
     <p>
       Interactive, single-source-of-truth dashboard generated directly from raw experimental JSON outputs
-      (<code>results/*.json</code>). Compare from-scratch $O(1,3)$ Lorentz-equivariant extensions to
+      (<code>results/*.json</code>). Compare from-scratch <em>O</em>(1,3) Lorentz-equivariant extensions to
       <strong>L-GATr-slim</strong> (Track 1) against pretrained 1B-jet <strong>OmniLearned</strong>
       hybrids (Track 2) across Top Tagging, Quark–Gluon (<code>QG_exp</code>), and JetClass-10M (full 20M test).
     </p>
@@ -144,8 +144,16 @@
   <script>
     let DATA = { runs: [], published_refs: [], samples: [], generated_at: "not yet generated" };
 
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
     function fmt(v, digits = 4) {
-      return (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toFixed(digits);
+      return (v == null || Number.isNaN(Number(v))) ? "—" : Number(v).toFixed(digits);
+    }
+
+    function fmtInt(v) {
+      return (v == null || Number.isNaN(Number(v))) ? "—" : String(Math.round(Number(v)));
     }
 
     function renderAll() {
@@ -160,37 +168,38 @@
       const tbody = document.getElementById("leaderBody");
       tbody.innerHTML = combined.map(r => `
         <tr>
-          <td><strong>${r.name || r.run_id}</strong></td>
-          <td>${r.track}</td>
-          <td>${r.dataset}</td>
-          <td>${r.params_m !== undefined ? r.params_m.toFixed(2) + "M" : "—"}</td>
+          <td><strong>${esc(r.name || r.run_id)}</strong></td>
+          <td>${esc(r.track)}</td>
+          <td>${esc(r.dataset)}</td>
+          <td>${r.params_m != null ? Number(r.params_m).toFixed(2) + "M" : "—"}</td>
           <td>${fmt(r.accuracy, 4)}</td>
           <td>${fmt(r.roc_auc, 5)}</td>
-          <td>${r.r50 !== undefined ? Math.round(r.r50) : "—"}</td>
-          <td><strong>${r.r30 !== undefined ? Math.round(r.r30) : "—"}</strong></td>
+          <td>${fmtInt(r.r50)}</td>
+          <td><strong>${fmtInt(r.r30)}</strong></td>
           <td>${fmt(r.ece_temp_scaled ?? r.ece_raw, 4)}</td>
           <td>${fmt(r.qcd_dcorr, 4)}</td>
-          <td>${r.vram_peak_gb !== undefined ? r.vram_peak_gb.toFixed(2) + " GiB" : "—"}</td>
+          <td>${r.vram_peak_gb != null ? Number(r.vram_peak_gb).toFixed(2) + " GiB" : "—"}</td>
         </tr>`).join("") || `<tr><td colspan="11" style="color:#94a8cb">No completed runs match this filter yet.</td></tr>`;
 
-      const withR30 = combined.filter(r => r.r30 > 0).sort((a, b) => b.r30 - a.r30).slice(0, 12);
-      const maxR30 = Math.max(...withR30.map(r => r.r30), 1);
+      const withR30 = combined.filter(r => r.r30 != null && Number(r.r30) > 0).sort((a, b) => b.r30 - a.r30).slice(0, 12);
+      const maxR30 = Math.max(...withR30.map(r => Number(r.r30)), 1);
       document.getElementById("r30Bars").innerHTML = withR30.map(r => {
-        const pct = (r.r30 / maxR30) * 100;
+        const pct = (Number(r.r30) / maxR30) * 100;
         const col = r.track === "track1" ? "#38bdf8" : (r.track === "track2" ? "#a78bfa" : "#64748b");
+        const label = esc(r.name || r.run_id);
         return `<div class="bar-row">
-          <span title="${r.name || r.run_id}">${(r.name || r.run_id).slice(0, 22)}</span>
+          <span title="${label}">${label.slice(0, 22)}</span>
           <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div>
-          <strong>${Math.round(r.r30)}</strong>
+          <strong>${Math.round(Number(r.r30))}</strong>
         </div>`;
       }).join("") || `<p style="color:#94a8cb;font-size:0.85rem;">Waiting for completed evaluations.</p>`;
 
       const probed = (DATA.runs || []).find(r => r.linear_probes && Object.keys(r.linear_probes).length > 0);
       if (probed) {
         document.getElementById("probeBars").innerHTML = Object.entries(probed.linear_probes).map(([obs, info]) => {
-          const r2 = Math.max(0, Math.min(1, info.r2 || 0));
+          const r2 = Math.max(0, Math.min(1, Number(info.r2 || 0)));
           return `<div class="bar-row">
-            <span>${obs}</span>
+            <span>${esc(obs)}</span>
             <div class="bar-track"><div class="bar-fill" style="width:${(r2*100).toFixed(1)}%;background:#34d399"></div></div>
             <strong>${r2.toFixed(3)}</strong>
           </div>`;
@@ -204,15 +213,15 @@
         const ok = s.pred_label === s.true_label;
         const W = 210, H = 135;
         const pts = (s.constituents || []).map(c => {
-          const cx = W/2 + (c.deta / 1.0) * (W * 0.42);
-          const cy = H/2 - (c.dphi / 1.0) * (H * 0.42);
-          const rad = Math.max(1.8, Math.min(7, Math.log1p(c.pt) * 1.4));
+          const cx = W/2 + (Number(c.deta) / 1.0) * (W * 0.42);
+          const cy = H/2 - (Number(c.dphi) / 1.0) * (H * 0.42);
+          const rad = Math.max(1.8, Math.min(7, Math.log1p(Number(c.pt)) * 1.4));
           return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${s.true_label === 1 ? '#38bdf8' : '#fbbf24'}" fill-opacity="0.78"/>`;
         }).join("");
         return `<div class="jet-card">
           <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:6px;">
-            <span>True: <b>${s.true_name}</b></span>
-            <span class="${ok ? 'delta-pos' : 'delta-neg'}">${ok ? 'HIT' : 'MISS'} (${(s.pred_prob*100).toFixed(1)}%)</span>
+            <span>True: <b>${esc(s.true_name)}</b></span>
+            <span class="${ok ? 'delta-pos' : 'delta-neg'}">${ok ? 'HIT' : 'MISS'} (${(Number(s.pred_prob || 0)*100).toFixed(1)}%)</span>
           </div>
           <svg width="100%" height="135" viewBox="0 0 ${W} ${H}" style="background:#080e1d;border-radius:6px;">
             <line x1="${W/2}" y1="0" x2="${W/2}" y2="${H}" stroke="#1c2a49"/>
@@ -220,7 +229,7 @@
             ${pts}
           </svg>
           <div style="font-size:0.75rem;color:#94a8cb;margin-top:6px;">
-            Pred: <b>${s.pred_name}</b> · m<sub>J</sub>=${(s.jet_mass||0).toFixed(1)} GeV · p<sub>T</sub>=${(s.jet_pt||0).toFixed(0)} GeV · N=${s.multiplicity}
+            Pred: <b>${esc(s.pred_name)}</b> · m<sub>J</sub>=${Number(s.jet_mass||0).toFixed(1)} GeV · p<sub>T</sub>=${Number(s.jet_pt||0).toFixed(0)} GeV · N=${esc(s.multiplicity)}
           </div>
         </div>`;
       }).join("") || `<p style="color:#94a8cb;font-size:0.85rem;">Sample jet input/output visualizations populate automatically from raw evaluation outputs.</p>`;

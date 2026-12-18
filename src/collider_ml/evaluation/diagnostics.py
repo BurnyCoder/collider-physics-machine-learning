@@ -166,7 +166,9 @@ def unbiased_distance_correlation(
     eff_block = min(block_size, n)
     n_blocks = min(max_blocks, max(1, n // eff_block))
 
-    block_dcorrs: list[float] = []
+    xy_list: list[float] = []
+    xx_list: list[float] = []
+    yy_list: list[float] = []
     for b in range(n_blocks):
         idx = perm[b * eff_block : (b + 1) * eff_block]
         xb = x_arr[idx]
@@ -187,19 +189,39 @@ def unbiased_distance_correlation(
         np.fill_diagonal(B, 0.0)
 
         denom_u = m * (m - 3)
-        dcov2_xy = float(np.sum(A * B) / denom_u)
-        dcov2_xx = float(np.sum(A * A) / denom_u)
-        dcov2_yy = float(np.sum(B * B) / denom_u)
-        if dcov2_xx > 1e-15 and dcov2_yy > 1e-15:
-            val = max(dcov2_xy, 0.0) / np.sqrt(dcov2_xx * dcov2_yy)
-            block_dcorrs.append(float(np.sqrt(np.clip(val, 0.0, 1.0))))
-        else:
-            block_dcorrs.append(0.0)
+        xy_list.append(float(np.sum(A * B) / denom_u))
+        xx_list.append(float(np.sum(A * A) / denom_u))
+        yy_list.append(float(np.sum(B * B) / denom_u))
 
-    arr = np.asarray(block_dcorrs, dtype=np.float64)
-    se = float(np.std(arr, ddof=1) / np.sqrt(len(arr))) if len(arr) > 1 else 0.0
+    # Average unbiased U-statistics FIRST before taking sqrt to eliminate Jensen bias (Review Pass 2 M10)
+    xy_arr = np.asarray(xy_list, dtype=np.float64)
+    xx_arr = np.asarray(xx_list, dtype=np.float64)
+    yy_arr = np.asarray(yy_list, dtype=np.float64)
+
+    def _dcorr_from_means(m_xy: float, m_xx: float, m_yy: float) -> float:
+        if m_xx > 1e-15 and m_yy > 1e-15:
+            return float(np.sqrt(np.clip(max(m_xy, 0.0) / np.sqrt(m_xx * m_yy), 0.0, 1.0)))
+        return 0.0
+
+    point_est = _dcorr_from_means(float(xy_arr.mean()), float(xx_arr.mean()), float(yy_arr.mean()))
+    if len(xy_arr) > 1:
+        # Leave-one-block-out jackknife standard error
+        k = len(xy_arr)
+        jk = np.array(
+            [
+                _dcorr_from_means(
+                    float((xy_arr.sum() - xy_arr[i]) / (k - 1)),
+                    float((xx_arr.sum() - xx_arr[i]) / (k - 1)),
+                    float((yy_arr.sum() - yy_arr[i]) / (k - 1)),
+                )
+                for i in range(k)
+            ]
+        )
+        se = float(np.sqrt(((k - 1) / float(k)) * np.sum((jk - jk.mean()) ** 2)))
+    else:
+        se = 0.0
     return {
-        "dcorr": float(np.mean(arr)),
+        "dcorr": point_est,
         "dcorr_se": se,
         "n_used": int(n_blocks * eff_block),
         "n_blocks": int(n_blocks),
@@ -229,6 +251,17 @@ def compute_mass_sculpting_audit(
 
     qcd_mask = y == 0
     sig_mask = y == 1
+    if not np.any(qcd_mask) or not np.any(sig_mask):
+        return {
+            "qcd_dcorr": float("nan"),
+            "qcd_dcorr_se": float("nan"),
+            "qcd_jsd_eps50": float("nan"),
+            "qcd_pass_count_eps50": 0,
+            "mass_window_gev": list(mass_window),
+            "mass_window_n_jets": 0,
+            "mass_window_r50": float("nan"),
+            "mass_window_r30": float("nan"),
+        }
     dcorr_res = unbiased_distance_correlation(score[qcd_mask], mass[qcd_mask])
 
     # Determine signal-efficiency = 0.50 score threshold on signal jets
@@ -236,10 +269,13 @@ def compute_mass_sculpting_audit(
     qcd_pass = qcd_mask & (score >= thr_50)
     hist_all, _ = np.histogram(mass[qcd_mask], bins=jsd_bins, range=jsd_range)
     hist_pass, _ = np.histogram(mass[qcd_pass], bins=jsd_bins, range=jsd_range)
-    p_all = (hist_all.astype(np.float64) + 1e-12) / max(float(np.sum(hist_all)), 1.0)
-    p_pass = (hist_pass.astype(np.float64) + 1e-12) / max(float(np.sum(hist_pass)), 1.0)
-    # scipy.spatial.distance.jensenshannon returns sqrt(JSD); square it for standard JSD in [0, 1]
-    jsd_eps50 = float(jensenshannon(p_pass, p_all, base=2.0) ** 2)
+    if int(np.sum(hist_pass)) == 0 or int(np.sum(hist_all)) == 0:
+        jsd_eps50 = float("nan")
+    else:
+        p_all = (hist_all.astype(np.float64) + 1e-12) / float(np.sum(hist_all))
+        p_pass = (hist_pass.astype(np.float64) + 1e-12) / float(np.sum(hist_pass))
+        # scipy.spatial.distance.jensenshannon returns sqrt(JSD); square it for standard JSD in [0, 1]
+        jsd_eps50 = float(jensenshannon(p_pass, p_all, base=2.0) ** 2)
 
     # Mass-windowed discrimination inside the top-quark mass window [140, 210] GeV
     in_win = (mass >= mass_window[0]) & (mass <= mass_window[1])

@@ -1,6 +1,6 @@
 # Collider Physics Machine Learning: Two-Track Hillclimbing of SoTA Jet Taggers
 
-> **Project Status (2026-12-18 — Core Codebase Verified, 27/27 Tests Passing)**: Full-text literature review (13 primary 2022–2026 papers), State-of-the-Art (SoTA) review, standardized methods review, formal [preregistration](reports/preregistration.md), Review Pass 1 ([reports/reviews/review-01-design.md](reports/reviews/review-01-design.md)), and the modular `src/collider_ml/` codebase + TDD test suite + real-time monitoring dashboard are verified and pushed **before running any model training**. Experimental tables, plots, interactive event displays, and model checkpoints populate programmatically via `scripts/regenerate_all.py` from raw `results/*.json` outputs.
+> **Project Status (2026-12-18 — Review Pass 2 Passed, 32/32 Tests Passing, Launching Track 1 `T1-M1`)**: Full-text literature review (13 primary 2022–2026 papers), State-of-the-Art (SoTA) review, standardized methods review, formal [preregistration](reports/preregistration.md), Review Pass 1 ([reports/reviews/review-01-design.md](reports/reviews/review-01-design.md)), modular `src/collider_ml/` codebase + 32-test TDD suite + real-time dashboard, and independent Review Pass 2 ([reports/reviews/review-02-code.md](reports/reviews/review-02-code.md)) are complete and verified **before running any model training**. Experimental tables, plots, interactive event displays, and model checkpoints populate programmatically via `scripts/regenerate_all.py` from raw `results/*.json` outputs.
 
 ![Whole-Paper Summary Diagram (X/Twitter Overview)](assets/figures/x_twitter_summary.png)
 
@@ -55,9 +55,9 @@ flowchart LR
 | Run / Model | Track | Dataset | Params (M) | Acc | ROC AUC | R50 | R30 | ECE (cal) | QCD DCorr | Peak VRAM |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | L-GATr-slim (arXiv:2512.17011) | published | top | 2.00 | 0.9420 | 0.98690 | 546.0 | 2264.0 | --- | --- | --- |
-| OmniLearned-s (arXiv:2510.24066) | published | top | 3.00 | --- | --- | 565.0 | 2637.0 | --- | --- | --- |
-| OmniLearned-m (arXiv:2510.24066) | published | top | 58.00 | --- | --- | 656.0 | 3208.0 | --- | --- | --- |
-| OmniLearned-l (arXiv:2510.24066) | published | top | 423.00 | --- | --- | 688.0 | 3486.0 | --- | --- | --- |
+| OmniLearned-s (arXiv:2510.24066) | published | top | 3.00 | 0.9440 | 0.98750 | 565.0 | 2637.0 | --- | --- | --- |
+| OmniLearned-m (arXiv:2510.24066) | published | top | 58.00 | 0.9440 | 0.98800 | 656.0 | 3208.0 | --- | --- | --- |
+| OmniLearned-l (arXiv:2510.24066) | published | top | 423.00 | 0.9440 | 0.98800 | 688.0 | 3486.0 | --- | --- | --- |
 | OmniLearned-m QG_exp (arXiv:2510.24066) | published | qg_exp | 58.00 | 0.8450 | 0.91620 | 43.2 | 111.2 | --- | --- | --- |
 | ParT_exp QG_exp (arXiv:2202.03772) | published | qg_exp | 2.10 | 0.8400 | 0.91210 | 41.3 | 101.2 | --- | --- | --- |
 <!-- END_AUTO_TABLES -->
@@ -138,7 +138,7 @@ uv run python scripts/train.py --config configs/t1_m1_top.yaml
 uv run python scripts/regenerate_all.py
 ```
 
-See [docs/reproducibility.md](docs/reproducibility.md) and [reports/runs.md](reports/runs.md) for the complete 26-run matrix, telemetry budgets, and exact commands.
+See [docs/reproducibility.md](docs/reproducibility.md) and [reports/runs.md](reports/runs.md) for the complete 46-run matrix (34 Tier-1 Core + 12 Tier-2 Extended), telemetry budgets, and exact commands.
 
 ---
 
@@ -156,8 +156,8 @@ See [docs/reproducibility.md](docs/reproducibility.md) and [reports/runs.md](rep
 - [x] Full-text review of 13 primary 2022–2026 collider ML & equivariant optimization papers
 - [x] Formal preregistration, run matrix, and repository initialization (pushed pre-results)
 - [x] Review Pass 1: NeurIPS-style adversarial audit of hypotheses, math & design ([reports/reviews/review-01-design.md](reports/reviews/review-01-design.md)) — 9 critical, 8 major, and 10 citation fixes resolved prior to implementation
-- [x] Core modular codebase (`src/collider_ml/`), TDD test suite (27/27 passing), real-time dashboard & scripted artifact regenerator
-- [ ] Review Pass 2: Independent adversarial code, math & upstream fidelity audit (`reports/reviews/review-02-code.md`)
+- [x] Core modular codebase (`src/collider_ml/`), TDD test suite (32/32 passing), real-time dashboard & scripted artifact regenerator
+- [x] Review Pass 2: Independent adversarial code, math & upstream fidelity audit ([reports/reviews/review-02-code.md](reports/reviews/review-02-code.md)) — 9 critical, 13 major, and 11 polish items fixed & regression-tested prior to training
 - [ ] Track 1: Single-seed main model (`T1-M1`), fast controls/baselines, generalization (`QG_exp`, `JetClass-10M`), matched baselines, causal ablations, linear probes, boost counterfactuals & multi-seed sweeps
 - [ ] Track 2: Pretrained `OmniLearned` (`pretrain_s/m/l`) symmetry TTA, equivariant residual adaptation, dual-paradigm fusion vs. logit-ensemble control, ablations & multi-seed sweeps
 - [ ] Scripted arXiv/NeurIPS paper (`reports/paper.pdf`), interactive GitHub Pages deployment & Hugging Face model collection

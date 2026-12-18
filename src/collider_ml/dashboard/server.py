@@ -8,11 +8,14 @@ Global context:
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
+import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -64,12 +67,12 @@ def list_runs() -> dict[str, Any]:
 @app.get("/api/runs/{run_id}")
 def get_run_state(run_id: str, max_points: int = 2000, log_lines: int = 80) -> dict[str, Any]:
     """Return time-series metrics, latest sample jet predictions, and live log tail for `run_id`."""
-    # Prevent path traversal outside logs directory
-    if "/" in run_id or "\\" in run_id or ".." in run_id:
+    # Strict allowlist blocks path traversal, Windows drive letters, and glob wildcards (M12)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
         raise HTTPException(status_code=400, detail="Invalid run_id")
-    ldir = _logs_dir()
-    metrics_path = ldir / f"{run_id}_metrics.jsonl"
-    if not metrics_path.exists():
+    ldir = _logs_dir().resolve()
+    metrics_path = (ldir / f"{run_id}_metrics.jsonl").resolve()
+    if ldir not in metrics_path.parents or not metrics_path.exists():
         raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found")
 
     records: list[dict[str, Any]] = []
@@ -119,3 +122,16 @@ def get_run_state(run_id: str, max_points: int = 2000, log_lines: int = 80) -> d
         "log_tail": tail,
         "final_result": final_result,
     }
+
+
+def main() -> None:
+    """Launch the local FastAPI monitoring server via `python -m collider_ml.dashboard.server`."""
+    parser = argparse.ArgumentParser(description="Run local real-time collider-ml monitoring dashboard.")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("DASHBOARD_PORT", "8765")))
+    args = parser.parse_args()
+    uvicorn.run(app, host=args.host, port=args.port)
+
+
+if __name__ == "__main__":
+    main()
