@@ -1,0 +1,61 @@
+run_id: t1_a2_top_no_per_grade_norm_s42
+display_name: "T1-A2: Ablation -PerGradeNorm"
+track: track1
+category: ablation
+dataset: top
+seed: 42
+
+data:
+  max_constituents: 128
+  include_spurions: true
+  auxiliary_scalars: none
+  num_workers: 0
+
+model:
+  type: extended_lgatr_slim
+  num_blocks: 12
+  hidden_v_channels: 32
+  hidden_s_channels: 96
+  num_heads: 8
+  mlp_ratio: 4
+  dropout_prob: null
+  use_per_grade_norm: false
+  use_coupled_glu: true
+  use_pair_bias: true
+  pair_bias_mode: lund_rest
+  pair_hidden_dim: 32
+  use_class_attn: true
+  num_cls_blocks: 2
+  num_cls_tokens: 4
+  units: 20.0
+  checkpoint_blocks: false
+
+optimizer:
+  name: lion
+  lr: 3.0e-5
+  weight_decay: 2.0
+
+loss:
+  pauc_weight: 0.0
+
+training:
+  batch_size: 32
+  eval_batch_size: 128
+  grad_accum_steps: 4
+  grad_clip_norm: 1.0
+  max_steps: 200000
+  warmup_steps: 5000
+  val_interval_steps: 5000
+  log_interval_steps: 200
+  max_val_batches: 500
+  min_lr_ratio: 0.01
+  use_amp: false
+  device: cuda
+
+evaluation:
+  bootstrap_samples: 2000
+  run_linear_probes: true
+  max_probe_jets: 10000
+  run_mass_audit: true
+  run_boost_sweep: true
+  save_predictions: true

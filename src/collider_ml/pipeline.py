@@ -23,13 +23,17 @@ import numpy as np
 import torch
 import yaml
 from torch import nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 
 from collider_ml.data.datasets import (
     CSRJetDataset,
     JetCollator,
+    LengthSortedBatchSampler,
+    ThreadedPrefetchLoader,
+    WithinMacroBatchLengthSampler,
     build_synthetic_top_dataset,
     compute_jet_fingerprints,
+    find_train_test_duplicate_mask,
 )
 from collider_ml.data.download import (
     download_omnilearned_checkpoint,
@@ -169,41 +173,139 @@ def prepare_data_phase(
     needs_det = model_type in ("part", "pfn", "omnilearned")
     include_spurions = bool(data_cfg.get("include_spurions", True))
     aux_scalars = str(data_cfg.get("auxiliary_scalars", "none"))
+    default_pad_mult = 8 if model_type in ("extended_lgatr_slim", "lgatr_slim") else 1
+    pad_mult = int(data_cfg.get("pad_to_multiple_of", default_pad_mult))
     collator = JetCollator(
         include_spurions=include_spurions,
         auxiliary_scalars=aux_scalars,
         include_detector_features=needs_det,
+        pad_to_multiple_of=pad_mult,
     )
 
-    batch_size = int(cfg.get("training", {}).get("batch_size", 32))
-    eval_bs = int(cfg.get("training", {}).get("eval_batch_size", max(batch_size, 64)))
+    tcfg = cfg.get("training", {})
+    lcfg = cfg.get("loss", {})
+    batch_size = int(tcfg.get("batch_size", 32))
+    grad_accum = int(tcfg.get("grad_accum_steps", 4))
+    eval_bs = int(tcfg.get("eval_batch_size", max(batch_size, 64)))
+    max_val_batches = tcfg.get("max_val_batches")
     num_workers = int(data_cfg.get("num_workers", 0))
     pin = torch.cuda.is_available()
 
-    train_loader = DataLoader(
-        train_ds,
-        batch_size=batch_size,
-        shuffle=True,
-        drop_last=len(train_ds) >= batch_size,
-        num_workers=num_workers,
+    # Exact mathematically unbiased within-macrobatch sorting (disabled for pairwise batch losses like PartialAUC)
+    pauc_w = float(lcfg.get("pauc_weight", 0.0))
+    use_within_sort = bool(data_cfg.get("within_macrobatch_sort", pauc_w <= 0.0 and grad_accum > 1))
+    use_sorted_eval = bool(data_cfg.get("length_sorted_eval", True))
+    prefetch_count = int(data_cfg.get("prefetch_batches", 4 if (pin and num_workers == 0) else 0))
+
+    if use_within_sort and len(train_ds) >= batch_size * grad_accum:
+        train_batch_sampler = WithinMacroBatchLengthSampler(
+            lengths=train_ds.jet_lengths(),
+            micro_batch_size=batch_size,
+            grad_accum_steps=grad_accum,
+            drop_last=True,
+        )
+        raw_train_loader: Any = DataLoader(
+            train_ds,
+            batch_sampler=train_batch_sampler,
+            num_workers=num_workers,
+            pin_memory=pin,
+            collate_fn=collator,
+        )
+    else:
+        raw_train_loader = DataLoader(
+            train_ds,
+            batch_size=batch_size,
+            shuffle=True,
+            drop_last=len(train_ds) >= batch_size,
+            num_workers=num_workers,
+            pin_memory=pin,
+            collate_fn=collator,
+        )
+
+    if use_sorted_eval:
+        val_sampler = LengthSortedBatchSampler(val_ds.jet_lengths(), batch_size=eval_bs)
+        test_sampler = LengthSortedBatchSampler(test_ds.jet_lengths(), batch_size=eval_bs)
+        raw_val_loader: Any = DataLoader(
+            val_ds,
+            batch_sampler=val_sampler,
+            num_workers=num_workers,
+            pin_memory=pin,
+            collate_fn=collator,
+        )
+        raw_test_loader: Any = DataLoader(
+            test_ds,
+            batch_sampler=test_sampler,
+            num_workers=num_workers,
+            pin_memory=pin,
+            collate_fn=collator,
+        )
+        if max_val_batches is not None:
+            # Sort ONLY the exact unbiased canonical prefix `[0, max_val_batches * eval_bs)` for mid-training val
+            val_sub_sampler = LengthSortedBatchSampler(
+                val_ds.jet_lengths(),
+                batch_size=eval_bs,
+                max_items=int(max_val_batches) * eval_bs,
+            )
+            raw_val_train_loader: Any = DataLoader(
+                val_ds,
+                batch_sampler=val_sub_sampler,
+                num_workers=num_workers,
+                pin_memory=pin,
+                collate_fn=collator,
+            )
+        else:
+            raw_val_train_loader = raw_val_loader
+    else:
+        raw_val_loader = DataLoader(
+            val_ds,
+            batch_size=eval_bs,
+            shuffle=False,
+            num_workers=num_workers,
+            pin_memory=pin,
+            collate_fn=collator,
+        )
+        raw_test_loader = DataLoader(
+            test_ds,
+            batch_size=eval_bs,
+            shuffle=False,
+            num_workers=num_workers,
+            pin_memory=pin,
+            collate_fn=collator,
+        )
+        raw_val_train_loader = raw_val_loader
+
+    # Unsorted canonical subset loader for counterfactual Lorentz-boost sweep (full multiplicity distribution)
+    boost_n = min(len(test_ds), 1024)
+    boost_loader = DataLoader(
+        Subset(test_ds, list(range(boost_n))),
+        batch_size=min(eval_bs, 64),
+        shuffle=False,
+        num_workers=0,
         pin_memory=pin,
         collate_fn=collator,
     )
-    val_loader = DataLoader(
-        val_ds,
-        batch_size=eval_bs,
-        shuffle=False,
-        num_workers=num_workers,
-        pin_memory=pin,
-        collate_fn=collator,
-    )
-    test_loader = DataLoader(
-        test_ds,
-        batch_size=eval_bs,
-        shuffle=False,
-        num_workers=num_workers,
-        pin_memory=pin,
-        collate_fn=collator,
+
+    if prefetch_count > 0:
+        train_loader: Any = ThreadedPrefetchLoader(raw_train_loader, prefetch_count=prefetch_count)
+        val_loader: Any = ThreadedPrefetchLoader(raw_val_loader, prefetch_count=prefetch_count)
+        val_train_loader: Any = (
+            val_loader
+            if raw_val_train_loader is raw_val_loader
+            else ThreadedPrefetchLoader(raw_val_train_loader, prefetch_count=prefetch_count)
+        )
+        test_loader: Any = ThreadedPrefetchLoader(raw_test_loader, prefetch_count=prefetch_count)
+    else:
+        train_loader = raw_train_loader
+        val_loader = raw_val_loader
+        val_train_loader = raw_val_train_loader
+        test_loader = raw_test_loader
+
+    logger.info(
+        "Loader config | within_macrobatch_sort=%s | length_sorted_eval=%s | pad_mult=%d | prefetch=%d",
+        use_within_sort,
+        use_sorted_eval,
+        pad_mult,
+        prefetch_count,
     )
 
     # Calculate exact scalar channel dimension handed into Lorentz models
@@ -217,7 +319,9 @@ def prepare_data_phase(
         "test_ds": test_ds,
         "train_loader": train_loader,
         "val_loader": val_loader,
+        "val_train_loader": val_train_loader,
         "test_loader": test_loader,
+        "boost_loader": boost_loader,
         "num_classes": num_classes,
         "class_names": class_names,
         "in_s_channels": in_s_channels,
@@ -422,6 +526,36 @@ def evaluate_and_diagnose_phase(
         )
     test_metrics["loss"] = test_out["metrics"]["loss"]
 
+    # 2b. Full-split exact train/test duplicate sensitivity audit (Zenodo 2603256 transparency)
+    dedup_test_metrics: dict[str, Any] = {}
+    full_overlap_count = -1
+    if (
+        data_bundle["train_ds"].p4_flat is not None
+        and data_bundle["test_ds"].p4_flat is not None
+        and len(data_bundle["test_ds"]) <= 500_000
+    ):
+        dup_mask = find_train_test_duplicate_mask(data_bundle["train_ds"], data_bundle["test_ds"])
+        full_overlap_count = int(dup_mask.sum())
+        if full_overlap_count > 0 and full_overlap_count < len(dup_mask):
+            keep = ~dup_mask
+            if num_classes == 2:
+                dedup_test_metrics = compute_binary_metrics(
+                    test_out["targets"][keep], test_out["logits"][keep], temperature=val_temp
+                )
+            else:
+                dedup_test_metrics = compute_multiclass_metrics(
+                    test_out["targets"][keep], test_out["logits"][keep], class_names=class_names, temperature=val_temp
+                )
+            dedup_test_metrics["n_excluded_duplicates"] = full_overlap_count
+            dedup_test_metrics["n_evaluated"] = int(keep.sum())
+            logger.info(
+                "Full train/test duplicate audit: %d/%d duplicate test jets excluded -> dedup R50=%.1f, AUC=%.5f",
+                full_overlap_count,
+                len(dup_mask),
+                dedup_test_metrics.get("r50", 0.0),
+                dedup_test_metrics.get("roc_auc", dedup_test_metrics.get("macro_ovo_auc", 0.0)),
+            )
+
     # 3. Stratified bootstrap 95% CIs on test logits
     n_boot = int(ecfg.get("bootstrap_samples", 2000))
     bootstrap_res = (
@@ -465,12 +599,13 @@ def evaluate_and_diagnose_phase(
                 val_out["scalar_features"], val_obs, test_out["scalar_features"], test_obs
             )
 
-    # 6. Counterfactual Lorentz boost sweep
+    # 6. Counterfactual Lorentz boost sweep (over canonical unbiased test prefix, full multiplicity dist)
     boost_sweep: dict[str, Any] = {}
     if bool(ecfg.get("run_boost_sweep", True)):
+        b_loader = data_bundle.get("boost_loader", data_bundle["test_loader"])
         boost_sweep = {
-            "joint_spurions": run_lorentz_boost_sweep(model, data_bundle["test_loader"], device, joint_spurions=True),
-            "fixed_lab_spurions": run_lorentz_boost_sweep(model, data_bundle["test_loader"], device, joint_spurions=False),
+            "joint_spurions": run_lorentz_boost_sweep(model, b_loader, device, joint_spurions=True),
+            "fixed_lab_spurions": run_lorentz_boost_sweep(model, b_loader, device, joint_spurions=False),
         }
 
     # Optionally save raw test logits to configured checkpoint_dir for exact paired bootstrap & Dual-Paradigm Fusion
@@ -498,6 +633,7 @@ def evaluate_and_diagnose_phase(
         "n_trainable_params": sum(p.numel() for p in model.parameters() if p.requires_grad),
         "val_metrics": val_out["metrics"],
         "test_metrics": test_metrics,
+        "test_metrics_dedup": dedup_test_metrics,
         "bootstrap": bootstrap_res,
         "mass_sculpting": mass_audit,
         "linear_probes": probe_results,
@@ -505,6 +641,7 @@ def evaluate_and_diagnose_phase(
         "boost_sweep": boost_sweep,
         "samples": test_out["samples"],
         "overlap_audit": data_bundle["overlap_audit"],
+        "overlap_audit_full": full_overlap_count,
         "config": cfg,
     }
     if train_summary is not None:
@@ -588,7 +725,7 @@ def run_experiment(
         train_summary = train_model(
             model=model,
             train_loader=data_bundle["train_loader"],
-            val_loader=data_bundle["val_loader"],
+            val_loader=data_bundle.get("val_train_loader", data_bundle["val_loader"]),
             optimizer=optimizer,
             loss_fn=loss_fn,
             cfg=train_cfg,
