@@ -23,7 +23,7 @@ Dataset: [Kasieczka et al., SciPost Phys. 7, 014 (2019), arXiv:1902.09914](https
 | PET v2-s (scratch) | 2025 | 0.9427 | 0.987 | $505 \pm 14$ | $2167 \pm 153$ | 3.0M | [2510.24066](https://arxiv.org/abs/2510.24066) |
 | LorentzNet\* | 2022 | 0.942 | 0.9868 | $498 \pm 18$ | $2195 \pm 173$ | 224k | [2201.08187](https://arxiv.org/abs/2201.08187) |
 | CGENN\* | 2023 | 0.942 | 0.9869 | $500$ | $2172$ | 300k | [2305.11141](https://arxiv.org/abs/2305.11141) |
-| LLoCa-Transformer\* | 2025 | 0.9416 | 0.9866 | $492 \pm 15$ | $2150 \pm 130$ | 1.6–2.0M | [2508.14898](https://arxiv.org/abs/2508.14898) |
+| LLoCa-Transformer\* | 2025 | 0.9416 | 0.9866 | $492 \pm 15$ | $2150 \pm 130$ | 1.6M *(2.0M rounded in `2512.17011`)* | [2508.14898](https://arxiv.org/abs/2508.14898) |
 | PELICAN\* | 2022 | **0.9426** | **0.9870** | — | $2250 \pm 75$ | 208k | [2307.16506](https://arxiv.org/abs/2307.16506) |
 | L-GATr\* | 2024 | 0.9423 | **0.9870** | $540 \pm 20$ | $2240 \pm 70$ | 1.1M | [2411.00446](https://arxiv.org/abs/2411.00446) |
 | **L-GATr-slim\*** *(From-Scratch SoTA)* | 2025 | 0.9420 | 0.9869 | **$546 \pm 7$** | **$2264 \pm 93$** | **2.0M** | [2512.17011](https://arxiv.org/abs/2512.17011) |
@@ -56,11 +56,12 @@ Dataset: [Komiske et al., JHEP 01, 121 (2019), arXiv:1810.05165](https://arxiv.o
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `QG_exp` (scratch) | ParticleNet | 0.840 | 0.9116 | $39.8 \pm 0.2$ | $98.6 \pm 1.3$ | [2202.03772](https://arxiv.org/abs/2202.03772) |
 | `QG_exp` (scratch) | ParT | 0.840 | 0.9121 | $41.3 \pm 0.3$ | $101.2 \pm 1.1$ | [2202.03772](https://arxiv.org/abs/2202.03772) |
-| `QG_exp` (scratch) | IAFormer | 0.844 | 0.9172 | $42.0 \pm 0.3$ | $101.0 \pm 1.1$ | [2505.03258](https://arxiv.org/abs/2505.03258) |
+| `QG_exp` (scratch) | IAFormer | 0.844 | **0.9172** | $42.0 \pm 0.3$ | $101.0 \pm 1.1$ | [2505.03258](https://arxiv.org/abs/2505.03258) |
 | `QG_exp` (scratch) | PET v2-s | 0.842 | 0.9137 | $41.7 \pm 0.4$ | $104.4 \pm 1.3$ | [2510.24066](https://arxiv.org/abs/2510.24066) |
 | `QG_exp` (f.t.) | ParT-f.t. | 0.843 | 0.9151 | $42.4 \pm 0.2$ | $107.9 \pm 0.5$ | [2202.03772](https://arxiv.org/abs/2202.03772) |
+| `QG_exp` (f.t.) | OmniLearn | 0.844 | 0.9159 | **$43.7 \pm 0.3$** | $107.7 \pm 1.5$ | [2510.24066](https://arxiv.org/abs/2510.24066) |
 | `QG_exp` (f.t.) | OmniLearned-s | 0.844 | 0.9153 | $42.9 \pm 0.2$ | $108.0 \pm 0.5$ | [2510.24066](https://arxiv.org/abs/2510.24066) |
-| `QG_exp` (f.t.) | **OmniLearned-m** | **0.845** | **0.9162** | **$43.2 \pm 0.1$** | **$111.2 \pm 1.5$** | [2510.24066](https://arxiv.org/abs/2510.24066) |
+| `QG_exp` (f.t.) | **OmniLearned-m** | **0.845** | 0.9162 | $43.2 \pm 0.1$ | **$111.2 \pm 1.5$** | [2510.24066](https://arxiv.org/abs/2510.24066) |
 | `QG_full` (scratch) | ParT / MIParT | 0.849 / 0.851 | 0.9203 / 0.9215 | 47.9 / 49.3 | 129.5 / 133.9 | [2407.08682](https://arxiv.org/abs/2407.08682) |
 | `QG_full` (scratch) | **PELICAN\*** | **0.8551** | **0.9252** | **$52.3 \pm 0.3$** | **$149.8 \pm 2.4$** | [2307.16506](https://arxiv.org/abs/2307.16506) |
 | `QG_full` (f.t.) | MIParT-L-f.t. | 0.853 | 0.9237 | $51.9 \pm 0.5$ | $141.4 \pm 1.5$ | [2407.08682](https://arxiv.org/abs/2407.08682) |
@@ -71,7 +72,7 @@ Dataset: [Komiske et al., JHEP 01, 121 (2019), arXiv:1810.05165](https://arxiv.o
 
 ### 3.1 JetClass 10M Training Subset (Direct Reference for Our Local RTX 5070 Runs!)
 
-| Model (10M Train) | Acc | Macro OvO AUC | $H\to b\bar{b}$ ($R_{50}$) | $H\to c\bar{c}$ ($R_{50}$) | $H\to 4q$ ($R_{50}$) | $t\to bqq'$ ($R_{50}$) | $W\to qq'$ ($R_{50}$) | $Z\to qq$ ($R_{50}$) | Source |
+| Model (10M Train) | Acc | Macro OvO AUC | $H\to b\bar{b}$ ($R_{50}$) | $H\to c\bar{c}$ ($R_{50}$) | $H\to 4q$ ($R_{50}$) | $t\to bqq'$ ($R_{50}$) | $W\to qq'$ ($R_{50}$) | $Z\to q\bar{q}$ ($R_{50}$) | Source |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | ParticleNet (10M) | 0.837 | 0.9837 | 5,848 | 2,070 | 770 | 5,495 | 307 | 253 | [2202.03772](https://arxiv.org/abs/2202.03772) |
 | ParT (10M) | 0.850 | 0.9860 | 8,734 | 3,040 | 1,274 | 12,579 | 431 | 324 | [2202.03772](https://arxiv.org/abs/2202.03772) |
@@ -84,11 +85,12 @@ Dataset: [Komiske et al., JHEP 01, 121 (2019), arXiv:1810.05165](https://arxiv.o
 | Model (100M) | Acc | AUC | $H\to b\bar{b}$ | $t\to bqq'$ | H100 Time (compiled) | FLOPs | FP32 Peak Mem ($B=512$) | Params |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Transformer | 0.855 | 0.9867 | 10,753 | 24,390 | 15h $\to$ 9h | 210M | 2.3 GB | 1.98M |
-| ParT | 0.861 | 0.9878 | 10,638 | 32,787 | 33h $\to$ 19h | 211M | 13.3 $\to$ 7.2 GB | 2.14M |
+| ParT (orig. [2202.03772](https://arxiv.org/abs/2202.03772) / opt. [2608.02735](https://arxiv.org/abs/2608.02735)) | 0.861 | 0.9877 *(0.9878 retrain)* | 10,638 *(11,104)* | 32,787 *(30,762)* | 33h $\to$ 19h | 211M | 13.3 $\to$ 7.2 GB | 2.14M |
 | MIParT-L | 0.861 | 0.9878 | 10,753 | 31,250 | 43h | 225M | 53.6 GB | 2.38M |
 | LLoCa-Transformer\* | 0.864 | 0.9882 | 11,628 | 39,216 | 28h $\to$ 12h | 219M | 4.1 GB | 1.98M |
 | LLoCa-ParT\* | 0.864 | 0.9882 | 11,561 | 41,667 | 66h | 315M | 19.9 GB | 2.16M |
-| L-GATr\* | **0.866** | **0.9885** | **12,987** | **47,619** | 166h $\to$ 57h | 2060M $\to$ 352M | 19.0 $\to$ 14.3 GB | 1.08M |
+| L-GATr\* (`sparse`, [2608.02735](https://arxiv.org/abs/2608.02735)) | 0.865 *(0.866 [2411.00446])* | **0.9885** | **12,987** | **47,619** | 166h $\to$ 63h | 2060M $\to$ 352M | 19.0 $\to$ 16.8 GB | 1.08M |
+| L-GATr\* (`dense`, [2608.02735](https://arxiv.org/abs/2608.02735)) | 0.865 | **0.9885** | **12,987** | **47,619** | 166h $\to$ 57h | 2060M $\to$ 1999M | 19.0 $\to$ 14.3 GB | 1.08M |
 | **L-GATr-slim\*** | **0.866** | **0.9885** | **12,121** | **40,113** | **27h $\to$ 16h** | **329M** | **8.1 GB** | **2.03M** |
 
 ---

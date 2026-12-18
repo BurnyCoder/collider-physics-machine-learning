@@ -26,12 +26,12 @@ flowchart LR
 
     subgraph Track1Detail["Track 1 Surgical Extensions on lgatr.LGATrSlim"]
         direction TB
-        LUND["Exact O(1,3) Rest-Frame Lund-Plane Pairwise Bias (ln m^2, ln Delta*, ln kT*, ln z*, pair E)"]
-        NORM["Per-Grade RMSNorm (scalars & 4-vectors normalized separately)"]
-        ATTN["Biased SlimSelfAttention (FP32 Minkowski QK + per-layer gated bias)"]
-        VSGLU["Zero-Init Bidirectional Coupled Vector-Scalar GLU"]
-        CAB["2x CaiT SlimCrossAttention Pooling (K=4 tokens + vector norms)"]
-        OPT["Irrep-Block Optimizer: Per-Block Muon / BlockNorm-AdamW vs. Lion"]
+        LUND["Exact FP64 O(1,3) Rest-Frame Lund-Inspired Pairwise Bias (ln m^2, ln Delta*, ln kT*, ln z*, pair E)"]
+        NORM["Per-Grade Block RMSNorm (joint QKV norm preserved for lightlike stability)"]
+        ATTN["Biased SlimSelfAttention (FP32 Minkowski QK + W_out=0, gamma_l=1 bias)"]
+        VSGLU["Compact Zero-Init Coupled Vector-Scalar GLU (+14.5% params)"]
+        CAB["2x CaiT SlimCrossAttention Pooling (K=4 distinct tokens + vector norms)"]
+        OPT["Irrep-Block Optimizer: Split-Block Muon / BlockNorm-AdamW vs. Lion"]
         LUND --> ATTN
         NORM --> ATTN --> VSGLU --> CAB --> OPT
     end
@@ -73,15 +73,15 @@ Every jet is a snapshot of dozens of flying particles. Heavy particles like top 
 
 ### In Plain ML Terms
 We directly reuse upstream `lgatr`, `lloca`, `tagging-guide`, and `OmniLearned` codebases and test six preregistered hypotheses ([reports/preregistration.md](reports/preregistration.md)):
-1. **Bidirectional vector–scalar coupling + per-grade `RMSNorm`** inside `LGATrSlim` blocks (zero-initialized so step 0 reproduces `L-GATr-slim` exactly).
-2. **Shared $O(1,3)$-invariant rest-frame Lund-plane pairwise attention bias** (~15 MB VRAM with per-layer scalar head gates) plus optional local kNN geometric edges.
-3. **Multi-token CaiT equivariant class-attention pooling** ($K=4$ class tokens via `SlimCrossAttention`).
-4. **Per-irrep-block `Muon` and Spectral/RMS block-normalized `AdamW`** ([arXiv:2609.08381](https://arxiv.org/abs/2609.08381)) to fix the step-size mismatch between vector matrices ($W_v \otimes I_4$) and scalar matrices ($W_s \otimes I_1$).
-5. **Tail-rejection calibration objective** (composite CE + smooth partial-AUC surrogate audited for ECE and mass sculpting).
-6. **Pretrained `OmniLearned` symmetry TTA and zero-init equivariant residual adaptation / dual-paradigm fusion** controlled against an independent logit ensemble.
+1. **Compact bidirectional vector–scalar coupling (+14.5% params, zero-initialized) + per-grade block `RMSNorm`** (preserving joint QKV norm for massless lightlike stability, isolated by ablation `T1-A2`).
+2. **Exact FP64 $O(1,3)$-invariant rest-frame Lund-inspired pairwise attention bias** (~17 MB bias tensor + checkpointed 32-ch pair MLP at $B=32, N=128$; `W_out=0, gamma_l=1`) plus optional local kNN geometric edges.
+3. **Multi-token CaiT equivariant class-attention pooling** ($K=4$ distinct class tokens attending to `[class_tokens, particles]` via `SlimCrossAttention`).
+4. **Split-block `Muon` and Spectral/RMS block-normalized `AdamW`** ([arXiv:2609.08381](https://arxiv.org/abs/2609.08381)) splitting fused QKV/GLU matrices per irrep sub-block to fix the step-size mismatch between vector matrices ($W_v \otimes I_4$) and scalar matrices ($W_s \otimes I_1$).
+5. **Tail-rejection calibration objective** (composite CE + smooth top-$q$ partial-AUC surrogate audited for raw & temperature-scaled ECE, QCD DCorr, and mass-windowed rejection).
+6. **Pretrained `OmniLearned` 4-fold $(\pm\Delta\eta, \pm\Delta\phi)$ logit-averaging TTA (Top & `QG_exp`) and zero-init gated equivariant residual adaptation / dual-paradigm fusion** controlled against val-calibrated logistic stacking.
 
 ### In Expert HEP-ML Terms
-Building on [arXiv:2512.17011](https://arxiv.org/abs/2512.17011), [arXiv:2606.21790](https://arxiv.org/abs/2606.21790), [arXiv:2608.02735](https://arxiv.org/abs/2608.02735), [arXiv:2611.05463](https://arxiv.org/abs/2611.05463), [arXiv:2510.24066](https://arxiv.org/abs/2510.24066), [arXiv:2511.15779](https://arxiv.org/abs/2511.15779), and [arXiv:2609.08381](https://arxiv.org/abs/2609.08381), all Track-1 equivariant trainings execute in **FP32** (preventing the `bfloat16` equivariant accuracy degradation reported in `2608.02735` §2.2) with rest-frame canonicalization, `20 GeV` momentum scaling, and covariant beam+time spurion tokens. All headline claims are evaluated via paired stratified bootstrap 95% CIs ($B=2000$), multi-seed Welch/permutation tests (Holm–Bonferroni adjusted), final-layer $h_s$ Ridge probes ($m_J, N, \tau_{1,2,3}, \tau_{21}, \tau_{32}, \eta$), counterfactual Lorentz-boost sweeps ($\gamma \in \{1, 1.5, 2, 3, 5\}$), and QCD background mass-sculpting audits (JSD & DCorr).
+Building on [arXiv:2512.17011](https://arxiv.org/abs/2512.17011), [arXiv:2606.21790](https://arxiv.org/abs/2606.21790), [arXiv:2608.02735](https://arxiv.org/abs/2608.02735), [arXiv:2611.05463](https://arxiv.org/abs/2611.05463), [arXiv:2510.24066](https://arxiv.org/abs/2510.24066), [arXiv:2511.15779](https://arxiv.org/abs/2511.15779), and [arXiv:2609.08381](https://arxiv.org/abs/2609.08381), all Track-1 equivariant trainings execute in **FP32** (preventing the `bfloat16` equivariant accuracy degradation reported in `2608.02735` §2.2) with metric $g=\operatorname{diag}(+1,-1,-1,-1)$, `20 GeV` momentum scaling, 3 covariant beam+time spurion tokens ($n_\pm=(1,0,0,\pm 1), t=(1,0,0,0)$), and `auxiliary_scalars=None` (guaranteeing exact raw-4-momentum $O(1,3)$ equivariance). Headline claims are tested via 5-seed Welch/paired $t$-tests (Holm–Bonferroni adjusted across the 6 primary tests), paired stratified bootstrap 95% CIs ($B=2000$), mechanistic final-layer $h_s$ Ridge probes ($m_J, N, \tau_{1,2,3}, \tau_{21}, \tau_{32}, \eta$), counterfactual Lorentz-boost sweeps ($\gamma \in \{1, 1.5, 2, 3, 5\}$), and QCD background mass-sculpting audits (DCorr, $\varepsilon_S=0.50$ JSD, and $[140, 210]$ GeV mass-windowed rejection).
 
 ---
 
@@ -124,7 +124,7 @@ See [docs/reproducibility.md](docs/reproducibility.md) and [reports/runs.md](rep
 
 - [x] Full-text review of 13 primary 2022–2026 collider ML & equivariant optimization papers
 - [x] Formal preregistration, run matrix, and repository initialization (pushed pre-results)
-- [ ] Review Pass 1: NeurIPS-style adversarial audit of hypotheses, math & design
+- [x] Review Pass 1: NeurIPS-style adversarial audit of hypotheses, math & design ([reports/reviews/review-01-design.md](reports/reviews/review-01-design.md)) — 9 critical, 8 major, and 10 citation fixes resolved prior to implementation
 - [ ] Core modular codebase (`src/collider_ml/`), TDD test suite, real-time dashboard & Review Pass 2
 - [ ] Track 1: Single-seed main model (`T1-M1`), fast controls/baselines, generalization (`QG_exp`, `JetClass-10M`), matched baselines, causal ablations, linear probes, boost counterfactuals & multi-seed sweeps
 - [ ] Track 2: Pretrained `OmniLearned` (`pretrain_s/m/l`) symmetry TTA, equivariant residual adaptation, dual-paradigm fusion vs. logit-ensemble control, ablations & multi-seed sweeps

@@ -1,43 +1,54 @@
-# Experiment Run Matrix & Resource Telemetry
+# Experiment Run Matrix & Resource Telemetry (Rev 1.1 — Post Review Pass 1)
 
-*Status updated continuously throughout the project. All training runs execute locally on the NVIDIA GeForce RTX 5070 Laptop GPU (8 GB VRAM, \$0 cloud cost).*
+*All training runs execute locally on the NVIDIA GeForce RTX 5070 Laptop GPU (8 GB VRAM, \$0 cloud cost). Total runs are explicitly counted individually (no hidden multi-run bundling) and organized into **Tier-1 Core** (mandatory for all hypotheses $H_1\text{–}H_6$) and **Tier-2 Extended** (additional generalization & sensitivity depth within the 1-week budget).*
 
-## Current Status Summary
-- **Completed Runs**: `0 / 26` planned runs
-- **In Progress**: None (Phase 1–2 setup & preregistration complete; codebase implementation next)
-- **Estimated Total Wall-Clock**: ~75–105 local GPU-hours over 4–6 days (within 1-week budget)
-- **Cloud Cost**: `\$0.00` (100% local RTX 5070 Laptop GPU)
-- **Hardware Ceiling**: 8,151 MiB total VRAM (~5.8 GiB free with desktop active; all runs capped $\le 5.2$ GiB peak VRAM via FP32 micro-batching / BF16+activation checkpointing), 32 GB system RAM, AMD Ryzen 7 260 (8C/16T), `D:\AI` (~194.8 GB free).
+## Resource & Budget Summary
+- **Completed Runs**: `0 / 34` Tier-1 Core runs (`0 / 12` Tier-2 Extended runs; `0 / 46` total individual runs)
+- **In Progress**: None (Review Pass 1 fixes completing; codebase implementation next)
+- **Hardware Ceiling**: NVIDIA RTX 5070 Laptop (8,151 MiB VRAM; ~5.8 GiB free with desktop active; all runs engineered $\le 5.2$ GiB peak VRAM via dynamic batch-local padding, micro-batching + gradient accumulation, and activation checkpointing), AMD Ryzen 7 260 (8C/16T), 32 GB RAM, `D:\AI` (~194.8 GB free).
+- **Cloud Cost**: `\$0.00` (100% local GPU).
+- **Wall-Clock Budget**: Tier-1 Core ~70–95 GPU-hours (~3–4.5 days); Tier-2 Extended ~30–40 GPU-hours (~1.5–2 days) — exact step/hour rates will be measured in Phase 3 hardware benchmark before `T1-M1` starts.
 
 ---
 
-## Planned Run Matrix (Ordered Strictly Per Protocol)
+## Tier-1 Core Run Matrix (34 Individual Runs — Directly Tests $H_{1a}, H_{1b}, H_2, H_3, H_4, H_5, H_{6a/b}$)
 
-| Order | Run ID | Track | Model / Architecture | Key Difference vs. Prior / Baseline | Dataset | Precision | Optimizer / Schedule | Seeds | Est. Peak VRAM | Est. RAM / CPU | Est. Time | Cost | Status |
-| :---: | :--- | :---: | :--- | :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | `T1-M1` | 1 | Extended `L-GATr-slim` (Coupled GLU + Per-Grade Norm + Lund Bias + Multi-Token ClassAttn) | Full proposed Track-1 architecture (run FIRST before baselines) | Top (1.2M) | FP32 | Lion (`3e-5`, WD `2`, Cosine, 200k steps, $B_{\text{eff}}=128$) | 1 (`42`) | ~3.8 GB | ~6 GB / 4T | ~3.5 h | \$0 | Planned |
-| 2 | `T1-C1` | 1 | Shuffled-Label & Permuted-Feature Controls | Verifies zero leakage / reward hacking (`AUC ~ 0.50`) | Top (1.2M) | FP32 | Lion (short 15k steps) | 1 (`42`) | ~2.5 GB | ~4 GB / 4T | ~15 m | \$0 | Planned |
-| 3 | `T1-C2` | 1 | Kinematic PFN (Deep Sets) | Fast classical non-equivariant baseline (<1h batch) | Top (1.2M) | FP32 | AdamW (`1e-3`, Cosine, 20 ep) | 1 (`42`) | ~1.5 GB | ~4 GB / 4T | ~25 m | \$0 | Planned |
-| 4 | `T1-M2` | 1 | Extended `L-GATr-slim` + **Muon** | Tests $H_4$ (irrep-block spectral orthogonalization vs. Lion) | Top (1.2M) | FP32 | Per-block Muon + AdamW 1D | 1 (`42`) | ~3.8 GB | ~6 GB / 4T | ~3.5 h | \$0 | Planned |
-| 5 | `T1-M3` | 1 | Extended `L-GATr-slim` + Partial-AUC Loss | Tests $H_5$ (tail-rejection calibration objective vs. CE) | Top (1.2M) | FP32 | Best of `T1-M1`/`T1-M2` | 1 (`42`) | ~3.8 GB | ~6 GB / 4T | ~3.5 h | \$0 | Planned |
-| 6 | `T1-M4a` | 1 | Extended `L-GATr-slim` (`QG_exp`) | Out-of-task QCD radiation generalization (5-class PID) | QG (1.6M) | FP32 | Lion / best Track-1 opt | 1 (`42`) | ~3.8 GB | ~6 GB / 4T | ~3.5 h | \$0 | Planned |
-| 7 | `T1-M4b` | 1 | Extended `L-GATr-slim` (`JetClass-10M`) | 10-class heavy-resonance validation (10M jets) | JetClass-10M | FP32 | AdamW / Lion ($B_{\text{eff}}=512$ accum) | 1 (`42`) | ~4.4 GB | ~8 GB / 6T | ~5–7 h | \$0 | Planned |
-| 8 | `T1-B1` | 1 | Verbatim `L-GATr-slim` (`lgatr`) | Primary from-scratch SoTA baseline (exact upstream config) | Top (1.2M) | FP32 | Lion (`3e-5`, WD `2`, Cosine, 200k) | 1 (`42`) | ~3.0 GB | ~6 GB / 4T | ~2.5 h | \$0 | Planned |
-| 9 | `T1-B2` | 1 | Parameter-Matched Wider `L-GATr-slim` | Capacity confounder control (matches `T1-M1` params ±3%) | Top (1.2M) | FP32 | Lion (`3e-5`, WD `2`, Cosine, 200k) | 1 (`42`) | ~3.4 GB | ~6 GB / 4T | ~3.0 h | \$0 | Planned |
-| 10 | `T1-B3` | 1 | Verbatim `LLoCa-Transformer` (`lloca`) | Local canonicalization equivariant baseline | Top (1.2M) | FP32 | Lion (`3e-5`, WD `2`, Cosine, 200k) | 1 (`42`) | ~3.2 GB | ~6 GB / 4T | ~2.5 h | \$0 | Planned |
-| 11 | `T1-B4` | 1 | Verbatim `ParT` (`lloca`/`tagging-guide`) | Non-equivariant pairwise attention baseline (matched Lion recipe) | Top (1.2M) | FP32 | Lion (`3e-5`, WD `2`, Cosine, 200k) | 1 (`42`) | ~3.4 GB | ~6 GB / 4T | ~3.0 h | \$0 | Planned |
-| 12 | `T1-B5a/b` | 1 | Verbatim `L-GATr-slim` on `QG_exp` & `JetClass-10M` | Matched generalization baselines | QG / JC-10M | FP32 | Matched to `T1-M4a/b` | 1 each | ~3.5 GB | ~8 GB / 6T | ~7–9 h | \$0 | Planned |
-| 13 | `T1-A1` | 1 | Ablation: `-CoupledGLU` | Removes vector$\leftrightarrow$scalar MLP cross-talk (tests $H_1$) | Top (1.2M) | FP32 | Matched to `T1-M1` | 1 (`42`) | ~3.6 GB | ~6 GB / 4T | ~3.0 h | \$0 | Planned |
-| 14 | `T1-A2` | 1 | Ablation: `-PerGradeNorm` | Reverts to joint `SlimRMSNorm` (tests $H_1$) | Top (1.2M) | FP32 | Matched to `T1-M1` | 1 (`42`) | ~3.8 GB | ~6 GB / 4T | ~3.2 h | \$0 | Planned |
-| 15 | `T1-A3` | 1 | Ablation: `-LundBias` | Removes pairwise Lund attention bias (tests $H_2$) | Top (1.2M) | FP32 | Matched to `T1-M1` | 1 (`42`) | ~3.2 GB | ~6 GB / 4T | ~2.8 h | \$0 | Planned |
-| 16 | `T1-A4` | 1 | Ablation: `LHC-Bias` vs. `O(1,3)-Lund` | Replaces exact $O(1,3)$ Lund bias with detector-frame ParT bias | Top (1.2M) | FP32 | Matched to `T1-M1` | 1 (`42`) | ~3.8 GB | ~6 GB / 4T | ~3.2 h | \$0 | Planned |
-| 17 | `T1-A5` | 1 | Ablation: `-ClassAttn` & `+LocalKNN` | Single global token vs. 2×CaiT; optional kNN local edge branch | Top (1.2M) | FP32 | Matched to `T1-M1` | 1 (`42`) | ~3.8 GB | ~6 GB / 4T | ~6.0 h | \$0 | Planned |
-| 18 | `T1-A6` | 1 | Ablation: `±Spurions` & `BF16` AMP check | Verifies symmetry breaking necessity & FP32 vs. BF16 gap | Top (1.2M) | FP32/BF16 | Matched to `T1-M1` | 1 (`42`) | ~3.0 GB | ~6 GB / 4T | ~4.5 h | \$0 | Planned |
-| 19 | `T1-S1` | 1 | Multi-Seed & Optimizer Sensitivity Sweep | 3–5 seeds of best Track-1 vs. `L-GATr-slim` + `BlockNorm-AdamW`/`AdamW`/`Lion`/`Muon` | Top (1.2M) | FP32 | Multi-optimizer sweep | 3–5 | ~3.8 GB | ~6 GB / 4T | ~18–24 h | \$0 | Planned |
-| 20 | `T2-M1` | 2 | `OmniLearned-s` + Equivariant Residual Adapter | First Track-2 main model (33 MB `pretrain_s` + zero-init equivariant branch) | Top (1.2M) | BF16+FP32 | Lion (`1e-5`, 5× head LR, 10 ep) | 1 (`42`) | ~3.4 GB | ~6 GB / 4T | ~2.0 h | \$0 | Planned |
-| 21 | `T2-B1` | 2 | Verbatim `OmniLearned-s` f.t. + Symmetry TTA | Fast Track-2 baseline + $(\pm\Delta\eta, \pm\Delta\phi)$ symmetry audit ($H_6\text{a}$) | Top (1.2M) | BF16 | Lion (`1e-5`, 5× head LR, 10 ep) | 1 (`42`) | ~2.8 GB | ~6 GB / 4T | ~1.5 h | \$0 | Planned |
-| 22 | `T2-M2` | 2 | `OmniLearned-m` (58M) f.t. vs. `+Equivariant Adapter` | Medium 1B-jet foundation hillclimbing (`pretrain_m`, 604 MB) | Top (1.2M) | BF16+ckpt | Lion (`1e-5`, 5× head LR, 10 ep) | 1 each | ~5.0 GB | ~8 GB / 4T | ~7–9 h | \$0 | Planned |
-| 23 | `T2-M3` | 2 | Dual-Paradigm Fusion vs. Logit-Ensemble Control | Joint representation fusion vs. independent logit averaging ($H_6\text{b}$) | Top & `QG_exp` | BF16+FP32 | Frozen/joint fine-tune | 1–3 | ~4.6 GB | ~8 GB / 4T | ~4–6 h | \$0 | Planned |
-| 24 | `T2-M4` | 2 | `OmniLearned-l` (423M) BF16 LoRA + Equivariant Adapter | Memory-bounded 4.45 GB foundation adaptation in 8 GB VRAM | Top (1.2M) | BF16+LoRA | AdamW / Lion LoRA | 1 (`42`) | ~5.0 GB | ~10 GB / 4T | ~4–6 h | \$0 | Planned |
-| 25 | `T2-A1` | 2 | Track-2 Ablations (`-SymmetryTTA`, `-EquiAdapter`, LoRA rank) | Causal isolation of Track-2 gains | Top (1.2M) | BF16 | Matched | 1 (`42`) | ~4.5 GB | ~6 GB / 4T | ~4–6 h | \$0 | Planned |
-| 26 | `T2-S1` | 2 | Track-2 Multi-Seed Confirmation | 3-seed significance check on best Track-2 vs. `OmniLearned` baseline | Top (1.2M) | BF16+FP32 | Matched | 3 | ~4.5 GB | ~6 GB / 4T | ~8–12 h | \$0 | Planned |
+| Order | Run ID | Track | Model / Architecture | Key Difference | Dataset (Locked Splits) | Precision | Locked Optimizer / Hyperparams | Seed(s) (# Runs) | Est. Peak VRAM | Est. Time (Total) | Cost | Status |
+| :---: | :--- | :---: | :--- | :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
+| 1 | `T1-M1` | 1 | Extended `L-GATr-slim` (Coupled GLU + Per-Grade Block Norm + FP64 Lund Bias + 2×CaiT ClassAttn) | First main model (run FIRST before baselines; `aux=None`, 3 spurions, `units=20`) | Top (1.2M/400k/400k) | FP32 | Lion (`lr=3e-5, wd=2.0, β=(0.9,0.999)`, Cosine, 200k steps, $B_{\text{micro}}=32\times 4=128$) | `42` (1) | ~3.8 GB | ~3.5 h | \$0 | Planned |
+| 2 | `T1-C1a/b` | 1 | Shuffled-Label & Across-Jet Feature-Shuffle Controls | Verifies zero leakage / reward hacking (`AUC = 0.50 ± 0.01`) | Top (1.2M) | FP32 | Lion (`3e-5`, 15k steps, $B=128$) | `42` (2) | ~2.5 GB | ~20 m | \$0 | Planned |
+| 3 | `T1-C2` | 1 | Kinematic PFN (Deep Sets, 3L×128 + 3L×128) | Fast classical baseline (<1h batch) | Top (1.2M) | FP32 | AdamW (`lr=1e-3, wd=1e-2`, Cosine, 20 ep, $B=256$) | `42` (1) | ~1.5 GB | ~25 m | \$0 | Planned |
+| 4 | `T1-M2` | 1 | Extended `L-GATr-slim` + **Val-Selected Irrep-Block Opt (`Muon` / `BlockNorm-AdamW`)** | Tests $H_4$ after 4-LR × 15k-step val-only calibration probe | Top (1.2M) | FP32 | Per-block Muon/BlockNorm (`wd∈{0,0.01}`, Cosine, 200k steps, $B_{\text{eff}}=128$) | `42` (1) | ~3.8 GB | ~4.5 h *(incl. probes)* | \$0 | Planned |
+| 5 | `T1-M3` | 1 | Extended `L-GATr-slim` + Smooth `PartialAUC` Loss | Tests $H_5$ (`λ∈{0.05,0.1,0.2}` val-selected, $q=10\%, m=1, \tau=0.5$) | Top (1.2M) | FP32 | Best opt of `T1-M1`/`T1-M2`, 200k steps | `42` (1) | ~3.8 GB | ~3.5 h | \$0 | Planned |
+| 6 | `T1-M4a` | 1 | Extended `L-GATr-slim` on `QG_exp` | Out-of-task QCD radiation generalization (5-class detector PID) | `QG_exp` (1.6M/200k/200k) | FP32 | Best Track-1 opt, 200k steps, $B_{\text{eff}}=128$ | `42` (1) | ~3.8 GB | ~3.5 h | \$0 | Planned |
+| 7 | `T1-M4b` | 1 | Extended `L-GATr-slim` on `JetClass-10M` | 10-class heavy-resonance validation (17 features) | JetClass (`part0` 10M / 500k val / **full 20M test**) | FP32 | AdamW (`lr=2.5e-4, wd=1e-2`, Cosine 10% warmup, **100k steps**, $B_{\text{micro}}=32\times 16=512$) | `42` (1) | ~4.4 GB | ~8–10 h | \$0 | Planned |
+| 8 | `T1-B1` | 1 | Verbatim `L-GATr-slim` (`lgatr`, `v=32, s=96, 12B, mlp4`) | Primary from-scratch SoTA baseline (matched config) | Top (1.2M) | FP32 | Lion (`3e-5, wd=2.0`, Cosine, 200k steps, $B_{\text{eff}}=128$) | `42` (1) | ~2.8 GB | ~2.5 h | \$0 | Planned |
+| 9 | `T1-B2` | 1 | Parameter-Matched Wider `L-GATr-slim` (`v=36, s=104` ±3% params) | Capacity confounder control for $H_{1a}$ | Top (1.2M) | FP32 | Lion (`3e-5, wd=2.0`, Cosine, 200k steps, $B_{\text{eff}}=128$) | `42` (1) | ~3.2 GB | ~3.0 h | \$0 | Planned |
+| 10 | `T1-B3` | 1 | Verbatim `LLoCa-Transformer` (`lloca`, 12B, 8H, 12s+1v, $1.6\text{M}$) | Compute-matched 200k local canonicalization baseline (noting `2508.14898` used 300k warm-restart) | Top (1.2M) | FP32 | Lion (`3e-5, wd=2.0`, Frames-Net drop `0.1`, Cosine, 200k, $B=128$) | `42` (1) | ~3.0 GB | ~2.5 h | \$0 | Planned |
+| 11 | `T1-B4` | 1 | Verbatim `ParT` (`lloca`/`tagging-guide`, 8+2B, 8H, $2.14\text{M}$) | Non-equivariant pairwise baseline (matched Lion recipe) | Top (1.2M) | FP32 | Lion (`3e-5, wd=2.0`, Cosine, 200k steps, $B_{\text{eff}}=128$) | `42` (1) | ~3.2 GB | ~3.0 h | \$0 | Planned |
+| 12 | `T1-B5a/b` | 1 | Verbatim `L-GATr-slim` on `QG_exp` & `JetClass-10M` | Matched generalization baselines | `QG_exp` & JetClass-10M (20M test) | FP32 | Identical to `T1-M4a/b` | `42` (2) | ~3.4 GB | ~9–11 h | \$0 | Planned |
+| 13 | `T1-A1` | 1 | Ablation: `-CoupledGLU` | Removes bidirectional vector–scalar MLP cross-talk ($H_{1a}$) | Top (1.2M) | FP32 | Identical to `T1-M1` | `42` (1) | ~3.6 GB | ~3.0 h | \$0 | Planned |
+| 14 | `T1-A2` | 1 | Ablation: `-PerGradeNorm` | Reverts to joint `SlimRMSNorm` ($H_{1b}$) | Top (1.2M) | FP32 | Identical to `T1-M1` | `42` (1) | ~3.8 GB | ~3.2 h | \$0 | Planned |
+| 15 | `T1-A3` | 1 | Ablation: `-LundBias` | Removes pairwise Lund-inspired attention bias ($H_2$) | Top (1.2M) | FP32 | Identical to `T1-M1` | `42` (1) | ~3.0 GB | ~2.5 h | \$0 | Planned |
+| 16 | `T1-A4` | 1 | Ablation: `LHC-Bias` (detector-frame ParT bias) | Tests $O(1,3)$ rest-frame Lund bias vs. detector-frame ParT bias ($H_2$) | Top (1.2M) | FP32 | Identical to `T1-M1` | `42` (1) | ~3.8 GB | ~3.2 h | \$0 | Planned |
+| 17 | `T1-A5a` | 1 | Ablation: `-ClassAttn` (single global token) | Tests 2×CaiT multi-token class attention vs. single token ($H_3$) | Top (1.2M) | FP32 | Identical to `T1-M1` | `42` (1) | ~3.6 GB | ~3.0 h | \$0 | Planned |
+| 18 | `T1-S1` | 1 | **Confirmatory 5-Seed Sweep** (4 additional seeds each for: Best Track-1 Lion, Best Track-1 Irrep-Opt, Param-Matched `T1-B2`, Verbatim `T1-B1` — 12 extra runs + seed 42 already done = 4×5 seeds) | Confirmatory statistical tests for $H_{1a}$ and $H_4$ ($n=5$ seeds each!) | Top (1.2M) | FP32 | Matched (`seeds 42, 101, 202, 303, 404`) | 4 extra × 3 core models = (12) *(see note)* | ~3.8 GB | ~28–36 h | \$0 | Planned |
+| 19 | `T2-M1` | 2 | `OmniLearned-s` + Zero-Init Equivariant Residual Adapter | First Track-2 main model (`pretrain_s` 33 MB + 4-block equivariant branch, $\alpha=0$) | Top (1.2M) | BF16+FP32 | Lion (`lr_body=1e-5, lr_head=5e-5, β=(0.95,0.98), wd=0`, Cosine, 10 ep, $B=64$) | `42` (1) | ~3.4 GB | ~1.5 h | \$0 | Planned |
+| 20 | `T2-B1` | 2 | Verbatim `OmniLearned-s` f.t. + 4-fold $(\pm\Delta\eta,\pm\Delta\phi)$ Symmetry TTA | Fast Track-2 baseline + symmetry TTA evaluation ($H_{6a}$) | Top (1.2M) | BF16 | Lion (`1e-5 / 5e-5`, 10 ep, $B=64$) | `42` (1) | ~2.8 GB | ~1.2 h | \$0 | Planned |
+| 21 | `T2-M2a/b` | 2 | `OmniLearned-m` (58M) f.t. vs. `+Equivariant Adapter` | Medium 1B-jet foundation hillclimbing (`pretrain_m` 604 MB) | Top (1.2M) | BF16+ckpt | Lion (`1e-5 / 5e-5`, 10 ep, $B_{\text{micro}}=16\times 2=32$) | `42` (2) | ~5.0 GB | ~7–9 h | \$0 | Planned |
+| 22 | `T2-M3` | 2 | **Dual-Paradigm Fusion** (`OmniLearned-m` + Best Track-1) vs. **Val-Calibrated Logistic Stacking Control** | Tests $H_{6b}$ cross-paradigm representation synergy vs. calibrated stacking | Top (1.2M) | BF16+FP32 | 5 ep fusion head / joint fine-tune ($B=32$) | `42` (1) | ~4.8 GB | ~2.5 h | \$0 | Planned |
+| 23 | `T2-M4` | 2 | `OmniLearned-l` (423M, 4.45 GB) **BF16 LoRA (r=16) + Equivariant Adapter** | Memory-bounded large foundation adaptation (2 epochs = ~18.7k steps at $B_{\text{eff}}=128$ to fit ~6h) | Top (1.2M) | BF16+LoRA | AdamW (`lr=1e-4`, 2 ep, $B_{\text{micro}}=8\times 16=128$) | `42` (1) | ~5.0 GB | ~6.0 h | \$0 | Planned |
+
+*Note on `T1-S1` count*: 4 extra seeds (`101, 202, 303, 404`) × 3 headline models (Track-1 Full Lion, Track-1 Full Irrep-Block Opt, Param-Matched Wider `T1-B2`) = 12 runs (plus `T1-M1`, `T1-M2`, `T1-B2` seed `42` already completed = 5 full seeds each!), directly powering both $H_{1a}$ and $H_4$!
+
+---
+
+## Tier-2 Extended Run Matrix (12 Individual Runs — Additional Ablations, `QG_exp` Transfer & Track-2 Seeds)
+
+| Run ID | Track | Model / Experiment | Purpose | Dataset | Seeds (# Runs) | Est. Time | Status |
+| :--- | :---: | :--- | :--- | :--- | :---: | :---: | :---: |
+| `T1-A5b` | 1 | `+LocalKNN` ($K=10$ Minkowski kNN local geometric block) | Tests whether local kNN edges further help `L-GATr-slim` ([2603.08802](https://arxiv.org/abs/2603.08802)) | Top (1.2M) | `42` (1) | ~3.5 h | Planned |
+| `T1-A6a/b/c` | 1 | `No-Spurions` (unbroken $O(1,3)$), `+AuxiliaryScalars` (`all`), and `BF16` AMP precision ablation | Confirms symmetry-breaking necessity, auxiliary scalar effect, and `2608.02735` §2.2 FP32 requirement | Top (1.2M) | `42` (3) | ~7.5 h | Planned |
+| `T1-S2` | 1 | `AdamW` & `T1-B1` (verbatim `L-GATr-slim`) extra seeds (`101, 202`) | Secondary optimizer baseline (`2609.08381`) + verbatim `L-GATr-slim` 3-seed std | Top (1.2M) | (3) | ~8.0 h | Planned |
+| `T2-M3-QG` | 2 | `OmniLearned-s` f.t. vs. Dual-Paradigm Fusion on `QG_exp` | Out-of-task Track-2 generalization | `QG_exp` (1.6M) | `42` (2) | ~3.5 h | Planned |
+| `T2-S1` | 2 | Track-2 3-Seed Confirmation (`OmniLearned-m` f.t. vs. Dual-Paradigm Fusion, seeds `101, 202`) | Multi-seed Track-2 confirmation ($H_{6b}$) | Top (1.2M) | (3) | ~9–12 h | Planned |

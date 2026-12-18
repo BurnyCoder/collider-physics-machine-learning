@@ -27,4 +27,11 @@
 
 6. **Avoiding PID & metric traps**:
    - Never mix `QG_exp` (5-class detector PID) with `QG_full` (truth hadron subtypes).
-   - Never judge models on single-seed Top $R_{30}$ alone (only ~57–87 bg jets pass out of 200k); always co-report $R_{50}$, AUC, NLL, paired bootstrap 95% CIs, and 3–5 seed spreads.
+   - Never judge models on single-seed Top $R_{30}$ alone (only ~57–87 bg jets pass out of 200k); always co-report $R_{50}$, AUC, NLL, paired bootstrap 95% CIs, and 5-seed Welch/paired $t$-tests.
+
+## Review Pass 1 Learnings (Adversarial Design Audit, 2026-12-18)
+
+7. **Lightlike Block-0 explosion under per-grade QKV norm (C1)**: On massless Top Tagging inputs ($\langle p_i, p_i\rangle_M = 0$), applying per-grade `RMSNorm` ($\epsilon=0.01$) at both block pre-norm and attention QKV norm would multiply `q_v` and `k_v` by $100\times$ each ($10^4\times$ Minkowski logit blowup). Keeping QKV norm joint + setting $\epsilon_v = 1.0$ eliminates this failure mode completely.
+8. **Avoiding hidden +87% parameter bloat & dead-tail gradient bugs (C2)**: Putting cross-projections inside `mlp_ratio=4` expanded dims (`384 x 128`) would add +1.77M params; moving `s->v` to input scalars (`96 -> 128`) and `v->s` to post-GLU scalars (`128 -> 96`) cuts overhead to +14.5% (+295k total) while custom `_freeze_dead_tail_coupled()` preserves final-block $v\to s$ gradients.
+9. **Double-zero-init saddle point avoidance (C3, C9)**: Both the Lund bias (`W_out=0, b_out=0` with `gamma_l=1.0`) and the Track-2 adapter (`alpha=0` with Xavier-init side-branch output) must zero-initialize ONLY ONE factor so step-0 output matches baseline while step-0 gradients remain strictly nonzero.
+10. **Fused QKV/GLU splitting for `Muon` / `BlockNorm` (C7)**: `SlimSelfAttention.linear_in` and `SlimGLU.linear` fuse multiple semantic maps along `dim=0`; per-block orthogonalization must split them into 3 (QKV/vector-GLU) and 2 (scalar-GLU) chunks and route `linear_in`, `linear_out`, and 1D params to AdamW.
