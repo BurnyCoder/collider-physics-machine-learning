@@ -87,7 +87,7 @@ def ensure_collection(api: HfApi, owner: str, title: str) -> str:
     created = api.create_collection(
         title=title,
         namespace=owner,
-        description="Two-track scientific hillclimbing of collider physics jet taggers (Track 1: O(1,3)-equivariant L-GATr-slim extensions; Track 2: pretrained OmniLearned hybrids).",
+        description="Two-track scientific hillclimbing of collider physics jet taggers (O(1,3) L-GATr-slim extensions & OmniLearned hybrids).",
         private=False,
     )
     return created.slug
