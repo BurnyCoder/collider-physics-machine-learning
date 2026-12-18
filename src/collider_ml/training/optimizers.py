@@ -75,9 +75,9 @@ def infer_split_chunks(param_name: str, shape: tuple[int, ...]) -> int:
     out_dim = shape[0]
     if ("attention.linear_in." in param_name or ".in_proj_weight" in param_name) and out_dim % 3 == 0:
         return 3
-    if "mlp.linear_up.weight_v" in param_name and out_dim % 3 == 0:
+    if ("mlp.linear_up.weight_v" in param_name or "mlp.layers.0.linear.weight_v" in param_name) and out_dim % 3 == 0:
         return 3
-    if "mlp.linear_up.linear_s.weight" in param_name and out_dim % 2 == 0:
+    if ("mlp.linear_up.linear_s.weight" in param_name or "mlp.layers.0.linear.linear_s.weight" in param_name) and out_dim % 2 == 0:
         return 2
     if "cross_attn.linear_in_kv." in param_name and out_dim % 2 == 0:
         return 2
@@ -241,16 +241,12 @@ class BlockNormAdamW(Optimizer):
 
     @staticmethod
     def _spectral_norm(mat: torch.Tensor, iters: int = 3, eps: float = 1e-7) -> torch.Tensor:
-        """Estimate top singular value `sigma_max(mat)` via deterministic power iteration in FP32."""
-        m = mat.float()
-        v = torch.ones(m.shape[1], device=m.device, dtype=torch.float32)
-        v = v / (v.norm() + eps)
-        for _ in range(iters):
-            u = m @ v
-            u = u / (u.norm() + eps)
-            v = m.T @ u
-            v = v / (v.norm() + eps)
-        return (u @ (m @ v)).abs().clamp(min=eps)
+        """Compute exact top singular value `sigma_max(mat)` in FP32 (Review Pass 2 M2).
+
+        Uses `torch.linalg.matrix_norm(..., ord=2)` so zero-row-sum or degenerate matrices
+        never collapse power iteration to `eps` and explode the step size.
+        """
+        return torch.linalg.matrix_norm(mat.float(), ord=2).clamp(min=eps)
 
     @torch.no_grad()
     def step(self, closure=None):  # type: ignore[override]
@@ -306,6 +302,15 @@ class BlockNormAdamW(Optimizer):
         return loss
 
 
+def _is_no_decay_param(name: str, param: torch.Tensor, extra_no_decay: set[str]) -> bool:
+    """Return True for biases, norms, tokens, gates, and 1D params excluded from weight decay (M3)."""
+    if param.ndim < 2:
+        return True
+    low = name.lower()
+    tokens = {"bias", "norm", "token", "cls_v_scales", "bias_gate", "adapter_alpha", "res_gate"} | extra_no_decay
+    return any(tok in low for tok in tokens)
+
+
 def build_optimizer(
     model: nn.Module,
     name: str = "lion",
@@ -313,30 +318,67 @@ def build_optimizer(
     weight_decay: float = 2.0,
     adamw_lr: float | None = None,
     adamw_wd: float = 0.01,
+    betas: tuple[float, float] | None = None,
+    body_lr_factor: float = 1.0,
 ) -> Optimizer:
     """Construct preregistered optimizer (`lion`, `adamw`, `muon`, or `blocknorm_adamw`).
 
     Global context:
-        - `lion`: Exact `L-GATr-slim` baseline optimizer (`lr=3e-5, wd=2.0, betas=(0.9, 0.99)`).
+        - `lion`: Exact `L-GATr-slim` baseline (`lr=3e-5, wd=2.0, betas=(0.9, 0.99)`) OR
+          official `OmniLearned` differential fine-tuning (`body_lr_factor=0.2` or `lr_body=lr/5`,
+          `betas=(0.95, 0.98), wd=0.0`, Review Pass 2 M5).
         - `muon`: Split-block FP32 Muon on hidden 2D irrep blocks + AdamW on embedding/head/1D.
-          NOTE: Per Review Pass 1 C7, NEVER pass Lion's `weight_decay=2.0` into Muon/AdamW.
         - `blocknorm_adamw`: Per-block spectrally normalized AdamW (`arXiv:2609.08381`).
+        Excludes tokens, gates, norms, and biases from weight decay (Review Pass 2 M3).
     """
     opt_name = name.lower()
     trainable = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
+    extra_nd: set[str] = set()
+    if hasattr(model, "no_weight_decay") and callable(model.no_weight_decay):
+        extra_nd = {str(x).lower() for x in model.no_weight_decay()}
 
     if opt_name == "lion":
-        # Match tagging-guide / L-GATr-slim exact Lion hyperparameters
-        return Lion([p for _, p in trainable], lr=lr, weight_decay=weight_decay, betas=(0.9, 0.99))
+        lion_betas = tuple(betas) if betas is not None else (0.9, 0.99)
+        if body_lr_factor != 1.0:
+            body_decay, body_nd, head_decay, head_nd = [], [], [], []
+            for pname, p in trainable:
+                is_body = pname.startswith("pet.body.")
+                is_nd = _is_no_decay_param(pname, p, extra_nd)
+                if is_body and not is_nd:
+                    body_decay.append(p)
+                elif is_body and is_nd:
+                    body_nd.append(p)
+                elif not is_nd:
+                    head_decay.append(p)
+                else:
+                    head_nd.append(p)
+            groups = []
+            if body_decay:
+                groups.append({"params": body_decay, "lr": lr * body_lr_factor, "weight_decay": weight_decay})
+            if body_nd:
+                groups.append({"params": body_nd, "lr": lr * body_lr_factor, "weight_decay": 0.0})
+            if head_decay:
+                groups.append({"params": head_decay, "lr": lr, "weight_decay": weight_decay})
+            if head_nd:
+                groups.append({"params": head_nd, "lr": lr, "weight_decay": 0.0})
+            return Lion(groups, lr=lr, weight_decay=weight_decay, betas=lion_betas)
+        decay = [p for n, p in trainable if not _is_no_decay_param(n, p, extra_nd)]
+        no_decay = [p for n, p in trainable if _is_no_decay_param(n, p, extra_nd)]
+        groups = []
+        if decay:
+            groups.append({"params": decay, "weight_decay": weight_decay})
+        if no_decay:
+            groups.append({"params": no_decay, "weight_decay": 0.0})
+        return Lion(groups, lr=lr, weight_decay=weight_decay, betas=lion_betas)
 
     if opt_name == "adamw":
-        # Separate 2D weight decay from 1D biases/norms
-        decay = [p for _, p in trainable if p.ndim >= 2]
-        no_decay = [p for _, p in trainable if p.ndim < 2]
+        aw_betas = tuple(betas) if betas is not None else (0.9, 0.95)
+        decay = [p for n, p in trainable if not _is_no_decay_param(n, p, extra_nd)]
+        no_decay = [p for n, p in trainable if _is_no_decay_param(n, p, extra_nd)]
         return AdamW(
             [{"params": decay, "weight_decay": weight_decay}, {"params": no_decay, "weight_decay": 0.0}],
             lr=lr,
-            betas=(0.9, 0.95),
+            betas=aw_betas,
         )
 
     if opt_name in ("muon", "blocknorm_adamw"):
@@ -349,7 +391,7 @@ def build_optimizer(
             if is_hidden_irrep_matrix(pname, p):
                 k = infer_split_chunks(pname, tuple(p.shape))
                 chunk_buckets[k].append(p)
-            elif p.ndim >= 2:
+            elif not _is_no_decay_param(pname, p, extra_nd):
                 other_decay.append(p)
             else:
                 other_no_decay.append(p)

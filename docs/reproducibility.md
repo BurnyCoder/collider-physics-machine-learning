@@ -23,7 +23,7 @@ uv run python scripts/train.py --config configs/smoke_track1.yaml
 uv run python scripts/train.py --config configs/t1_m1_top.yaml
 
 # Evaluate frozen checkpoint on held-out test split + diagnostics
-uv run python scripts/evaluate.py --checkpoint <path/to/best.pt> --split test
+uv run python scripts/evaluate.py --config configs/t1_m1_top.yaml --checkpoint <path/to/best.pt>
 
 # Regenerate ALL paper tables, README tables, figures, and site JSON from results/
 uv run python scripts/regenerate_all.py

@@ -103,7 +103,7 @@
       <svg id="lossChart" class="chart" viewBox="0 0 560 220"></svg>
     </div>
     <div class="card">
-      <h2>Validation Quality <span>Emerald: AUC · Violet: R50 (scaled)</span></h2>
+      <h2>Validation Quality <span>Emerald: Val ROC AUC</span></h2>
       <svg id="metricChart" class="chart" viewBox="0 0 560 220"></svg>
     </div>
   </section>
@@ -120,6 +120,10 @@
 
   <script>
     let currentRun = null;
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
 
     function drawLineChart(svgId, seriesList) {
       const svg = document.getElementById(svgId);
@@ -167,8 +171,8 @@
       return `
         <div class="jet-card">
           <div class="jet-header">
-            <span>Jet #${sample.index ?? "?"} · True: <b>${sample.true_name ?? sample.true_label}</b></span>
-            <span class="${cls}">${ok ? "CORRECT" : "MISS"} (${(sample.pred_prob * 100).toFixed(1)}%)</span>
+            <span>Jet #${esc(sample.index ?? "?")} · True: <b>${esc(sample.true_name ?? sample.true_label)}</b></span>
+            <span class="${cls}">${ok ? "CORRECT" : "MISS"} (${(Number(sample.pred_prob || 0) * 100).toFixed(1)}%)</span>
           </div>
           <svg width="100%" height="140" viewBox="0 0 ${W} ${H}" style="background:#080d1a;border-radius:6px;">
             <line x1="${W/2}" y1="0" x2="${W/2}" y2="${H}" stroke="#1d2a49"/>
@@ -176,7 +180,7 @@
             ${pts}
           </svg>
           <div class="jet-meta">
-            Pred: <b>${sample.pred_name ?? sample.pred_label}</b> · m<sub>J</sub> = ${(sample.jet_mass ?? 0).toFixed(1)} GeV · p<sub>T</sub> = ${(sample.jet_pt ?? 0).toFixed(0)} GeV · N = ${sample.multiplicity ?? 0}
+            Pred: <b>${esc(sample.pred_name ?? sample.pred_label)}</b> · m<sub>J</sub> = ${Number(sample.jet_mass ?? 0).toFixed(1)} GeV · p<sub>T</sub> = ${Number(sample.jet_pt ?? 0).toFixed(0)} GeV · N = ${esc(sample.multiplicity ?? 0)}
           </div>
         </div>`;
     }

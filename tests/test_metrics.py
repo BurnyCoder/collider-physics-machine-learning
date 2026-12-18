@@ -82,7 +82,7 @@ def test_dcorr_and_mass_sculpting_audit() -> None:
 
     y = np.concatenate([np.zeros(300, dtype=np.int64), np.ones(300, dtype=np.int64)])
     m_all = np.concatenate([rng.normal(90.0, 40.0, 300), rng.normal(173.0, 15.0, 300)])
-    logits = np.where(y == 1, 2.0, -2.0) + rng.normal(0.0, 0.8, 600)
+    logits = np.where(y == 1, 0.8, -0.8) + rng.normal(0.0, 1.0, 600)
     audit = compute_mass_sculpting_audit(y, logits, m_all)
     assert 0.0 <= audit["qcd_jsd_eps50"] <= 1.0
     assert audit["mass_window_r50"] > 1.0

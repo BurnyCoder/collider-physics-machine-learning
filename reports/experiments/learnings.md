@@ -51,3 +51,14 @@
 15. **Windows compatibility notes**:
     - `omnilearned.dataloader` imports POSIX-only `fcntl`; our unified CSR pipeline imports ONLY `omnilearned.network`, `omnilearned.checkpoint`, and `omnilearned.utils`, running natively on Windows with `torch==2.11.0+cu128` (Blackwell RTX 5070) and matching `T1-B2` (`hidden_v=32, hidden_s=112`: `2.672M` params vs. `T1-M1`: `2.717M`, `-1.66%`).
     - Benchmarking verified `T1-M1` runs in pure FP32 at `B_micro=64, grad_accum=2` (`checkpoint_blocks=False`) in only **2.04 GiB peak VRAM** (3.3x faster than `B=32` with checkpointing).
+
+## Review Pass 2 Learnings (Independent Code, Math & Upstream Audit, 2026-12-18)
+
+16. **`OmniLearned` Windows CUDA & pretrain geometry alignment (C1–C3, M4–M5)**:
+    - `PET2` defaults to `attention_backend="auto"` (invoking Triton `flex_attention` on CUDA, which crashes on Windows without `triton`) and `K=15, num_coord=3` (whereas official `omnilearned/cli.py` pretraining uses `K=10, num_coord=2` 2D angular kNN). Passing `attention_backend="sdpa"`, `K=10, num_coord=2`, auto-enabling pretrained `pid_embed`/`add_embed`, adding `LoRAOmniAttention` around `Attention.in_proj_weight`, and matching official differential Lion (`lr_body=1e-5, lr_head=5e-5, wd=0, betas=(0.95, 0.98)`) resolved every Track-2 fidelity gap.
+17. **Packed sparse frames & `frames.matrices` for exact $O(1,3)$ `LLoCa` (C4)**:
+    - Using `frames.inv` instead of `frames.matrices`, padding into `EquiEdgeConv`, and setting lab-frame `gamma_max=5.0, mass_reg=1e-3` broke `LLoCa`'s $O(1,3)$ equivariance (`1.016` error). Packing strictly valid tokens via `ptr`, transforming with `TensorRepsTransform(TensorReps("1x1n"))`, unpacking via `to_dense_batch`'s `dense_mask`, and keeping `gamma_max=None, mass_reg=None` achieved `< 1e-8` FP64 Lorentz equivariance and `< 1e-9` padding isolation.
+18. **Upstream Zenodo `2603256` duplicate-jet artifact discovered**:
+    - SHA-256 fingerprinting of the official Kasieczka et al. (2019) Top Tagging splits (`train.h5` / `val.h5` / `test.h5`) detected ~0.05% (`26 / 50,000` sampled) exact duplicate multi-constituent jets across official splits. We preserve the official 404k test split for literature comparability and log deduplicated sensitivity checks.
+19. **Exact ROC plateau handling (`M1`) & unbiased block U-statistic DCorr (`M10`)**:
+    - Using `searchsorted(tpr, target_tpr, side="left")` prevents `np.interp` from picking the worst rightmost FPR on exact grid plateaus; averaging block U-statistics `dcov2_{xy,xx,yy}` before taking `sqrt` eliminates positive Jensen bias near $\text{DCorr}=0$.

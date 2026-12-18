@@ -91,6 +91,7 @@ def prepare_data_phase(
     max_test = data_cfg.get("max_test_jets")
     shuffle_labels = bool(data_cfg.get("shuffle_labels", False))
     shuffle_features = bool(data_cfg.get("shuffle_features", False))
+    shuffle_test_features = bool(data_cfg.get("shuffle_test_features", False))
     control_seed = int(data_cfg.get("control_seed", 1337))
 
     if ds_name == "synthetic_top":
@@ -139,12 +140,21 @@ def prepare_data_phase(
             control_seed=control_seed,
         )
         val_ds = CSRJetDataset.from_csr_h5(paths["val"], max_jets=max_val, max_constituents=max_const)
-        test_ds = CSRJetDataset.from_csr_h5(paths["test"], max_jets=max_test, max_constituents=max_const)
+        test_ds = CSRJetDataset.from_csr_h5(
+            paths["test"],
+            max_jets=max_test,
+            max_constituents=max_const,
+            shuffle_features=shuffle_test_features,
+            control_seed=control_seed,
+        )
 
-    # Audit zero train/test fingerprint overlap on a fast 5k sample (strictly logs leakage check)
-    tr_fp = compute_jet_fingerprints(train_ds.offsets, train_ds.p4_flat, max_jets=5_000)
-    te_fp = compute_jet_fingerprints(test_ds.offsets, test_ds.p4_flat, max_jets=5_000)
-    overlap = len(tr_fp & te_fp)
+    # Audit zero train/test fingerprint overlap on a fast 5k sample (supports lazy HDF5 datasets)
+    if train_ds.p4_flat is not None and test_ds.p4_flat is not None:
+        tr_fp = compute_jet_fingerprints(train_ds.offsets, train_ds.p4_flat, max_jets=5_000)
+        te_fp = compute_jet_fingerprints(test_ds.offsets, test_ds.p4_flat, max_jets=5_000)
+        overlap = len(tr_fp & te_fp)
+    else:
+        overlap = -1
     logger.info(
         "Prepared dataset '%s' | train=%d, val=%d, test=%d | extra_dim=%d | overlap_audit=%d",
         ds_name,
@@ -273,11 +283,16 @@ def run_lorentz_boost_sweep(
     max_batches: int = 16,
     joint_spurions: bool = True,
 ) -> dict[str, dict[str, float]]:
-    """Evaluate counterfactual Lorentz-boost generalization across gamma in {1, 1.5, 2, 3, 5}."""
+    """Evaluate counterfactual pure Lorentz-boost sweep across gamma in {1, 1.5, 2, 3, 5} (M8).
+
+    Uses exact identity at gamma=1.0, pure boosts (`include_rotation=False`) for gamma > 1.0,
+    and reports preregistered relative logit invariance error `|l(Lambda x) - l(x)| / (|l(x)| + 1e-8)`.
+    """
     if getattr(model, "expects_batch_dict", False):
         return {}
     model.eval()
     sweep: dict[str, dict[str, float]] = {}
+    ref_logits: np.ndarray | None = None
     for g in gammas:
         gen = torch.Generator(device="cpu").manual_seed(int(1000 + round(g * 100)))
         logits_all: list[np.ndarray] = []
@@ -286,13 +301,21 @@ def run_lorentz_boost_sweep(
             if b_idx >= max_batches:
                 break
             p4 = batch["fourmomenta"].clone()
-            lam = random_lorentz_transform((p4.shape[0],), gamma=g, device="cpu", dtype=torch.float64, generator=gen)
-            if joint_spurions:
-                p4 = apply_lorentz_transform(p4, lam)
-            else:
-                # Boost ONLY real constituents while keeping beam/time spurions fixed in lab frame
-                p4_boosted = apply_lorentz_transform(p4, lam)
-                p4 = torch.where(batch["is_spurion"].unsqueeze(-1), p4, p4_boosted)
+            if g > 1.0 + 1e-9:
+                lam = random_lorentz_transform(
+                    (p4.shape[0],),
+                    gamma=g,
+                    include_rotation=False,
+                    device="cpu",
+                    dtype=torch.float64,
+                    generator=gen,
+                )
+                if joint_spurions:
+                    p4 = apply_lorentz_transform(p4, lam)
+                else:
+                    # Boost ONLY real constituents while keeping beam/time spurions fixed in lab frame
+                    p4_boosted = apply_lorentz_transform(p4, lam)
+                    p4 = torch.where(batch["is_spurion"].unsqueeze(-1), p4, p4_boosted)
             lg = model(
                 fourmomenta=p4.to(device),
                 scalars=batch["scalars"].to(device),
@@ -303,22 +326,29 @@ def run_lorentz_boost_sweep(
             targets_all.append(batch["labels"].numpy())
         y_np = np.concatenate(targets_all, axis=0)
         l_np = np.concatenate(logits_all, axis=0)
+        if ref_logits is None:
+            ref_logits = l_np
+        rel_err = np.abs(l_np - ref_logits) / (np.abs(ref_logits) + 1e-8)
+        entry: dict[str, float] = {
+            "rel_logit_err_mean": float(np.mean(rel_err)),
+            "rel_logit_err_max": float(np.max(rel_err)),
+        }
         if l_np.ndim == 1 or l_np.shape[-1] <= 2:
             m = compute_binary_metrics(y_np, l_np)
-            sweep[f"gamma_{g:.1f}"] = {"roc_auc": m["roc_auc"], "accuracy": m["accuracy"], "r50": m["r50"]}
+            entry.update({"roc_auc": m["roc_auc"], "accuracy": m["accuracy"], "r50": m["r50"]})
         else:
             m = compute_multiclass_metrics(y_np, l_np)
-            sweep[f"gamma_{g:.1f}"] = {"macro_ovo_auc": m["macro_ovo_auc"], "accuracy": m["accuracy"]}
+            entry.update({"macro_ovo_auc": m["macro_ovo_auc"], "accuracy": m["accuracy"]})
+        sweep[f"gamma_{g:.1f}"] = entry
     return sweep
 
 
 def _extract_jet_mass_array(ds: CSRJetDataset) -> np.ndarray:
-    """Fast vectorized invariant mass `m_J` over all jets in a CSRJetDataset for mass-sculpting audit."""
+    """Fast invariant mass `m_J` over all jets in a RAM or lazy-HDF5 CSRJetDataset."""
     n = len(ds)
     masses = np.zeros(n, dtype=np.float64)
     for i in range(n):
-        s, e = int(ds.offsets[i]), int(ds.offsets[i + 1])
-        p4 = ds.p4_flat[s:e].astype(np.float64)
+        p4 = ds.get_p4_slice(i).astype(np.float64)
         tot = p4.sum(axis=0)
         m2 = max(tot[0] * tot[0] - (tot[1] ** 2 + tot[2] ** 2 + tot[3] ** 2), 0.0)
         masses[i] = float(np.sqrt(m2))
@@ -332,6 +362,7 @@ def evaluate_and_diagnose_phase(
     cfg: dict[str, Any],
     logger: logging.Logger,
     train_summary: dict[str, Any] | None = None,
+    checkpoint_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     """Phase 4: Evaluate frozen `best.pt` on `val` (for T-scaling) & once on `test` + diagnostics."""
     tcfg = cfg.get("training", {})
@@ -352,6 +383,7 @@ def evaluate_and_diagnose_phase(
 
     loss_fn = CompositeJetLoss(num_classes=num_classes, pauc_weight=0.0)
     run_probes = bool(ecfg.get("run_linear_probes", True))
+    max_probe = int(ecfg.get("max_probe_jets", 10_000))
 
     # 1. Evaluate on validation split to fit temperature scaling strictly without test leakage
     val_out = evaluate_loader(
@@ -364,6 +396,7 @@ def evaluate_and_diagnose_phase(
         amp_dtype=amp_dtype,
         class_names=class_names,
         collect_features=run_probes,
+        max_feature_samples=max_probe,
     )
     val_temp = fit_temperature_scaling(val_out["logits"], val_out["targets"])
     logger.info("Fitted validation temperature T=%.4f (strictly val-only)", val_temp)
@@ -379,6 +412,7 @@ def evaluate_and_diagnose_phase(
         amp_dtype=amp_dtype,
         class_names=class_names,
         collect_features=run_probes,
+        max_feature_samples=max_probe,
     )
     if num_classes == 2:
         test_metrics = compute_binary_metrics(test_out["targets"], test_out["logits"], temperature=val_temp)
@@ -402,22 +436,22 @@ def evaluate_and_diagnose_phase(
         test_masses = _extract_jet_mass_array(data_bundle["test_ds"])
         mass_audit = compute_mass_sculpting_audit(test_out["targets"], test_out["logits"], test_masses)
 
-    # 5. Final-layer h_s Ridge linear probes (arXiv:2606.21790 Table 3)
+    # 5. Final-layer Ridge linear probes on BOTH full pooled AND pure scalar `h_s` (Review Pass 2 M9)
     probe_results: dict[str, Any] = {}
+    probe_results_scalar: dict[str, Any] = {}
     if run_probes and "features" in val_out and "features" in test_out:
-        max_probe = int(ecfg.get("max_probe_jets", 10_000))
         val_ds: CSRJetDataset = data_bundle["val_ds"]
         test_ds: CSRJetDataset = data_bundle["test_ds"]
 
         def _ds_to_padded_np(ds: CSRJetDataset, limit: int) -> tuple[np.ndarray, np.ndarray]:
             n_j = min(len(ds), limit)
-            max_p = max(int(ds.offsets[i + 1] - ds.offsets[i]) for i in range(n_j))
+            slices = [ds.get_p4_slice(i) for i in range(n_j)]
+            max_p = max((len(a) for a in slices), default=1)
             p4_arr = np.zeros((n_j, max_p, 4), dtype=np.float32)
             m_arr = np.zeros((n_j, max_p), dtype=bool)
-            for i in range(n_j):
-                s, e = int(ds.offsets[i]), int(ds.offsets[i + 1])
-                k = e - s
-                p4_arr[i, :k] = ds.p4_flat[s:e]
+            for i, arr in enumerate(slices):
+                k = len(arr)
+                p4_arr[i, :k] = arr
                 m_arr[i, :k] = True
             return p4_arr, m_arr
 
@@ -426,6 +460,10 @@ def evaluate_and_diagnose_phase(
         val_obs = compute_jet_observables(vp4, vm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe))
         test_obs = compute_jet_observables(tp4, tm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe))
         probe_results = run_linear_probes(val_out["features"], val_obs, test_out["features"], test_obs)
+        if "scalar_features" in val_out and "scalar_features" in test_out:
+            probe_results_scalar = run_linear_probes(
+                val_out["scalar_features"], val_obs, test_out["scalar_features"], test_obs
+            )
 
     # 6. Counterfactual Lorentz boost sweep
     boost_sweep: dict[str, Any] = {}
@@ -435,10 +473,11 @@ def evaluate_and_diagnose_phase(
             "fixed_lab_spurions": run_lorentz_boost_sweep(model, data_bundle["test_loader"], device, joint_spurions=False),
         }
 
-    # Optionally save raw test logits to checkpoint_dir for exact paired bootstrap & Dual-Paradigm Fusion
+    # Optionally save raw test logits to configured checkpoint_dir for exact paired bootstrap & Dual-Paradigm Fusion
     run_id = cfg["run_id"]
     if bool(ecfg.get("save_predictions", True)):
-        pred_dir = Path(cfg.get("checkpoint_dir", "D:/AI/collider-physics-machine-learning/checkpoints")) / run_id
+        base_ckpt = Path(checkpoint_dir) if checkpoint_dir is not None else Path(cfg.get("checkpoint_dir", "checkpoints"))
+        pred_dir = base_ckpt / run_id
         pred_dir.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(
             pred_dir / "predictions.npz",
@@ -462,6 +501,7 @@ def evaluate_and_diagnose_phase(
         "bootstrap": bootstrap_res,
         "mass_sculpting": mass_audit,
         "linear_probes": probe_results,
+        "linear_probes_scalar_only": probe_results_scalar,
         "boost_sweep": boost_sweep,
         "samples": test_out["samples"],
         "overlap_audit": data_bundle["overlap_audit"],
@@ -516,12 +556,15 @@ def run_experiment(
             weight_decay=float(ocfg.get("weight_decay", 2.0)),
             adamw_lr=ocfg.get("adamw_lr"),
             adamw_wd=float(ocfg.get("adamw_wd", 0.01)),
+            betas=tuple(ocfg["betas"]) if "betas" in ocfg else None,
+            body_lr_factor=float(ocfg.get("body_lr_factor", 1.0)),
         )
         loss_fn = CompositeJetLoss(
             num_classes=int(data_bundle["num_classes"]),
             pauc_weight=float(lcfg.get("pauc_weight", 0.0)),
-            pauc_tau=float(lcfg.get("pauc_tau", 0.25)),
-            pauc_margin=float(lcfg.get("pauc_margin", 0.5)),
+            pauc_top_q=float(lcfg.get("pauc_top_q", 0.10)),
+            pauc_tau=float(lcfg.get("pauc_tau", 0.5)),
+            pauc_margin=float(lcfg.get("pauc_margin", 1.0)),
             label_smoothing=float(lcfg.get("label_smoothing", 0.0)),
         )
         train_cfg = TrainConfig(
@@ -554,6 +597,14 @@ def run_experiment(
         )
         best_ckpt = Path(train_summary["best_checkpoint"])
 
+    # Guard against silently evaluating random untrained weights when eval_only=True (M7)
+    if eval_only and (best_ckpt is None or not best_ckpt.exists()):
+        override_ckpt = cfg.get("eval_checkpoint")
+        if override_ckpt and Path(override_ckpt).exists():
+            best_ckpt = Path(override_ckpt)
+        else:
+            raise FileNotFoundError(f"eval_only=True requires an existing checkpoint, not found: {best_ckpt}")
+
     # Phase 4: Evaluate & run full physics diagnostics on frozen best checkpoint
     result_payload = evaluate_and_diagnose_phase(
         model=model,
@@ -562,6 +613,7 @@ def run_experiment(
         cfg=cfg,
         logger=logger,
         train_summary=train_summary,
+        checkpoint_dir=ckpt_root,
     )
 
     # Phase 5: Export atomic single-source-of-truth result JSON

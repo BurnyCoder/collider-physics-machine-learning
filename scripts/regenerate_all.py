@@ -65,8 +65,8 @@ PUBLISHED_REFS: list[dict[str, Any]] = [
         "track": "published",
         "dataset": "top",
         "params_m": 3.0,
-        "accuracy": None,
-        "roc_auc": None,
+        "accuracy": 0.944,
+        "roc_auc": 0.9875,
         "r50": 565.0,
         "r50_err": 12.0,
         "r30": 2637.0,
@@ -79,8 +79,8 @@ PUBLISHED_REFS: list[dict[str, Any]] = [
         "track": "published",
         "dataset": "top",
         "params_m": 58.0,
-        "accuracy": None,
-        "roc_auc": None,
+        "accuracy": 0.944,
+        "roc_auc": 0.9880,
         "r50": 656.0,
         "r50_err": 12.0,
         "r30": 3208.0,
@@ -93,8 +93,8 @@ PUBLISHED_REFS: list[dict[str, Any]] = [
         "track": "published",
         "dataset": "top",
         "params_m": 423.0,
-        "accuracy": None,
-        "roc_auc": None,
+        "accuracy": 0.944,
+        "roc_auc": 0.9880,
         "r50": 688.0,
         "r50_err": 9.0,
         "r30": 3486.0,
@@ -331,9 +331,17 @@ def generate_architecture_diagram() -> None:
 
 
 def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
-    """Generate 16:9 X/Twitter whole-paper diagram and high-res NeurIPS conference poster."""
-    best_t1 = max([r for r in runs if r["track"] == "track1" and r.get("r30")], key=lambda r: r["r30"], default=None)
-    best_t2 = max([r for r in runs if r["track"] == "track2" and r.get("r30")], key=lambda r: r["r30"], default=None)
+    """Generate 16:9 X/Twitter whole-paper diagram and distinct 3-column NeurIPS conference poster."""
+    best_t1 = max(
+        [r for r in runs if r["track"] == "track1" and r["dataset"] == "top" and r.get("r30")],
+        key=lambda r: r["r30"],
+        default=None,
+    )
+    best_t2 = max(
+        [r for r in runs if r["track"] == "track2" and r["dataset"] == "top" and r.get("r30")],
+        key=lambda r: r["r30"],
+        default=None,
+    )
 
     # 1. X / Twitter 16:9 single-image whole-paper diagram
     fig, ax = plt.subplots(figsize=(16, 9), dpi=160)
@@ -358,8 +366,34 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
     fig.tight_layout(pad=0.3)
     for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):
         fig.savefig(out_dir / "x_twitter_summary.png", dpi=160, facecolor=fig.get_facecolor())
-        # NeurIPS conference poster (higher aspect & resolution)
-        fig.savefig(out_dir / "neurips_poster.png", dpi=240, facecolor=fig.get_facecolor())
+    plt.close(fig)
+
+    # 2. Distinct 3-column academic NeurIPS conference poster layout (36x24 proportion)
+    fig, ax = plt.subplots(figsize=(18, 12), dpi=180)
+    fig.patch.set_facecolor("#f8fafc")
+    ax.set_facecolor("#f8fafc")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    # Conference poster banner
+    ax.add_patch(patches.Rectangle((0.0, 0.87), 1.0, 0.13, facecolor="#0f172a"))
+    ax.text(0.5, 0.945, "Closing Structural, Optimization & Foundation-Model Gaps in Collider Jet Tagging", ha="center", va="center", fontsize=20, fontweight="bold", color="#ffffff")
+    ax.text(0.5, 0.90, "Libor 'Burny' Burian (Hypercurious Lab, burian.lib@gmail.com)  |  Two-Track Preregistered Study on RTX 5070 8 GB ($0 Cloud)", ha="center", va="center", fontsize=11.5, color="#38bdf8")
+
+    # 3 Poster columns
+    _draw_box(ax, 0.025, 0.48, 0.30, 0.36, "1. Motivation & Bottlenecks", "SURF (arXiv:2511.15779): 1.77x-2.72x R50 headroom.\n\n• L-GATr-slim severs v<->s MLP coupling\n• Missing log-scale pairwise Lund bias\n• Irrep LR mismatch (arXiv:2609.08381)\n• OmniLearned lacks jet-plane & O(1,3) symmetry", "#1e293b", "#0284c7", 12, 9.5)
+    _draw_box(ax, 0.025, 0.06, 0.30, 0.38, "2. Track 1: Extended L-GATr-slim", "Exact O(1,3) FP32 Extensions (2.72M params):\n• PerGradeRMSNorm (eps_v=1.0, joint QKV)\n• Compact CoupledSlimGLU (+14.5% zero-init)\n• Subtraction-free FP64-boosted Lund Bias\n• 4-Token Equivariant CaiT Class Attention\n• Split-Block FP32 Muon & Top-q pAUC Loss", "#0f172a", "#38bdf8", 12, 9.5)
+
+    _draw_box(ax, 0.35, 0.48, 0.30, 0.36, "3. Track 2: OmniLearned Hybrids", "Official 1B-Jet NERSC Checkpoints (s/m/l):\n• Exact 4-Fold (+-deta, +-dphi) Symmetry TTA\n  (Top & QG_exp; strictly blocked on JetClass)\n• Zero-Gated (alpha=0, Xavier out) Equiv Adapter\n• BF16 Rank-16 LoRA (QKV + MLP) on 423M model\n• Dual-Paradigm Fusion vs. Logistic Stacking", "#1e1b4b", "#7c3aed", 12, 9.5)
+    _draw_box(ax, 0.35, 0.06, 0.30, 0.38, "4. Verification & Diagnostics", "• Machine-precision FP64 O(1,3) (< 1e-9)\n• Val-only checkpointing & temperature scaling\n• Paired stratified bootstrap 95% CIs (B=2000)\n• 5-seed t-tests + Holm-Bonferroni control\n• Linear substructure probes (m_J, N, tau_1..3)\n• QCD Mass-Sculpting: DCorr, JSD, Win R50", "#111827", "#10b981", 12, 9.5)
+
+    _draw_box(ax, 0.675, 0.48, 0.30, 0.36, "5. Top Tagging Results Snapshot", f"{t1_txt}\n\n{t2_txt}\n\nPublished Scratch SoTA: L-GATr-slim R30=2264\nPublished Pretrain SoTA: OmniLearned-l R30=3486", "#064e3b", "#34d399", 12, 9.5)
+    _draw_box(ax, 0.675, 0.06, 0.30, 0.38, "6. Open Reproducibility", f"Completed Local Runs: {len(runs)}\nSingle-Source Numbers: scripts/regenerate_all.py\nLive Dashboard: localhost:8765 (FastAPI)\nInteractive Explorer: GitHub Pages (site/)\nCheckpoints: Hugging Face (BurnyCoder)\nCode: github.com/BurnyCoder/\n      collider-physics-machine-learning", "#1e293b", "#f59e0b", 12, 9.5)
+
+    fig.tight_layout(pad=0.25)
+    for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):
+        fig.savefig(out_dir / "neurips_poster.png", dpi=180, facecolor=fig.get_facecolor())
     plt.close(fig)
 
 

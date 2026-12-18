@@ -24,10 +24,14 @@ import torch
 from lgatr.nets.slim import LGATrSlim
 from lloca.backbone.particletransformer import ParticleTransformer
 from lloca.backbone.transformer import Transformer as LLoCaTransformer
-from lloca.equivectors.mlp import MLPVectors
+from lloca.equivectors.mlp import MLPVectors, get_edge_index_and_batch
 from lloca.framesnet.equi_frames import LearnedPDFrames
+from lloca.framesnet.frames import Frames
 from lloca.framesnet.nonequi_frames import IdentityFrames
+from lloca.reps.tensorreps import TensorReps
+from lloca.reps.tensorreps_transform import TensorRepsTransform
 from torch import nn
+from torch_geometric.utils import to_dense_batch
 
 
 class UpstreamLGATrSlimWrapper(nn.Module):
@@ -145,10 +149,12 @@ class UpstreamLLoCaWrapper(nn.Module):
         )
         self.framesnet = LearnedPDFrames(
             equivectors=equiv_factory,
-            gamma_max=5.0,
-            gamma_hardness=1.0,
-            mass_reg=1e-3,
+            gamma_max=None,
+            gamma_hardness=None,
+            mass_reg=None,
         )
+        # Official LLoCa global -> local vector transform (`frames.matrices`, Review Pass 2 C4)
+        self.vec_to_local = TensorRepsTransform(TensorReps("1x1n"))
         # Local canonicalized 4-momentum (4 dims) + scalar inputs
         self.backbone = LLoCaTransformer(
             in_channels=4 + in_s_channels,
@@ -170,37 +176,58 @@ class UpstreamLLoCaWrapper(nn.Module):
         is_spurion: torch.Tensor,
         return_features: bool = False,
     ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
-        """Run `LearnedPDFrames` + `LLoCaTransformer` with masked mean pooling."""
-        scale = torch.where(is_spurion.unsqueeze(-1), 1.0, 1.0 / self.units).to(fourmomenta.dtype)
+        """Run packed sparse `LearnedPDFrames` + `LLoCaTransformer` with exact O(1,3) equivariance.
+
+        Global context (Review Pass 2 C4):
+            Packs strictly valid tokens into sparse `(N_valid, 4)` with exact batch `ptr` before
+            `framesnet` so padded slots NEVER enter the EquiEdgeConv graph or edge statistics,
+            transforms into local frames via `frames.matrices` (`TensorRepsTransform`), and unpacks
+            padded frame slots cleanly to `I_4`.
+        """
+        b, n, _ = fourmomenta.shape
+        device, dtype = fourmomenta.device, fourmomenta.dtype
+        scale = torch.where(is_spurion.unsqueeze(-1), 1.0, 1.0 / self.units).to(dtype)
         p4_scaled = fourmomenta * scale
 
         # Compute reference jet 4-momentum over real constituents for variance preservation
-        valid_part = (mask & (~is_spurion)).unsqueeze(-1).to(p4_scaled.dtype)
+        valid_part = (mask & (~is_spurion)).unsqueeze(-1).to(dtype)
         p_ref = (p4_scaled * valid_part).sum(dim=1)  # (B, 4)
 
-        # Ensure padded tokens have safe timelike dummy 4-momentum before framesnet, masked out in attention
-        safe_p4 = torch.where(
-            mask.unsqueeze(-1),
-            p4_scaled,
-            torch.tensor([1.0, 0.0, 0.0, 0.0], device=p4_scaled.device, dtype=p4_scaled.dtype),
-        )
-        # Initialize LLoCa's EquiEdgeConv edge standardization statistics on the first forward batch
+        # Pack valid tokens into sparse batch + ptr so padded tokens never touch EquiEdgeConv
+        counts = mask.sum(dim=1)  # (B,)
+        ptr = torch.zeros(b + 1, device=device, dtype=torch.long)
+        ptr[1:] = counts.cumsum(dim=0)
+        batch_idx = torch.arange(b, device=device).repeat_interleave(counts)
+        p4_sparse = p4_scaled[mask]  # (N_valid, 4)
+        s_sparse = scalars[mask]  # (N_valid, C_s)
+
         eq_block = getattr(self.framesnet.equivectors, "block", None)
         if eq_block is not None and getattr(eq_block, "include_edges", False) and not bool(eq_block.edge_inited):
-            from lloca.equivectors.mlp import get_edge_index_and_batch
+            edge_idx, _, _ = get_edge_index_and_batch(p4_sparse, ptr=ptr)
+            eq_block.init_standardization(p4_sparse, edge_idx)
 
-            edge_idx, _, _ = get_edge_index_and_batch(safe_p4, ptr=None)
-            eq_block.init_standardization(safe_p4, edge_idx)
-        frames = self.framesnet(safe_p4, scalars=scalars)
-        # Canonicalize particle 4-momenta into their predicted local frames: p_local = L^{-1} p
-        p_local = torch.einsum("bnij,bnj->bni", frames.inv, safe_p4)
-        inputs = torch.cat([p_local, scalars], dim=-1) * mask.unsqueeze(-1).to(p_local.dtype)
+        frames_sparse = self.framesnet(p4_sparse, scalars=s_sparse, ptr=ptr)
+        # Global -> local canonicalization using `frames.matrices` via official TensorRepsTransform
+        p_local_sparse = self.vec_to_local(p4_sparse, frames_sparse)
+        inputs_sparse = torch.cat([p_local_sparse, s_sparse], dim=-1)
 
-        attn_mask = mask[:, None, None, :]
-        h = self.backbone(inputs, frames=frames, p_ref=p_ref, attn_mask=attn_mask)
+        # Unpack sparse inputs and frames cleanly to contiguous prefix `(B, N, ...)` using `dense_mask`
+        inputs_dense, dense_mask = to_dense_batch(
+            inputs_sparse, batch=batch_idx, batch_size=b, max_num_nodes=n, fill_value=0.0
+        )
+        mats_dense, _ = to_dense_batch(
+            frames_sparse.matrices.reshape(-1, 16), batch=batch_idx, batch_size=b, max_num_nodes=n, fill_value=0.0
+        )
+        mats_dense = mats_dense.reshape(b, n, 4, 4)
+        eye4 = torch.eye(4, device=device, dtype=mats_dense.dtype).view(1, 1, 4, 4)
+        mats_dense = torch.where(dense_mask[:, :, None, None], mats_dense, eye4)
+        frames_dense = Frames(matrices=mats_dense, is_global=False)
+
+        attn_mask = dense_mask[:, None, None, :]
+        h = self.backbone(inputs_dense, frames=frames_dense, p_ref=p_ref, attn_mask=attn_mask)
 
         # Masked mean pooling over valid tokens
-        m_f = mask.unsqueeze(-1).to(h.dtype)
+        m_f = dense_mask.unsqueeze(-1).to(h.dtype)
         pooled = (h * m_f).sum(dim=1) / m_f.sum(dim=1).clamp(min=1.0)
         pooled = self.head_norm(pooled)
         logits = self.head(pooled)

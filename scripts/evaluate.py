@@ -11,10 +11,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate a frozen collider-ml checkpoint from YAML config.")
     parser.add_argument("--config", required=True, help="Path to YAML experiment configuration.")
     parser.add_argument("--run-id", type=str, default=None, help="Optional run_id override.")
+    parser.add_argument("--checkpoint", type=str, default=None, help="Optional explicit checkpoint .pt path.")
     args = parser.parse_args()
 
-    overrides = {"run_id": args.run_id} if args.run_id else None
-    run_experiment(args.config, eval_only=True, resume=False, overrides=overrides)
+    overrides = {}
+    if args.run_id:
+        overrides["run_id"] = args.run_id
+    if args.checkpoint:
+        overrides["eval_checkpoint"] = args.checkpoint
+    run_experiment(args.config, eval_only=True, resume=False, overrides=overrides or None)
 
 
 if __name__ == "__main__":

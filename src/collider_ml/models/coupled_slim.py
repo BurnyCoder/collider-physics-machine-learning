@@ -274,11 +274,17 @@ class BiasedSlimSelfAttention(nn.Module):
         if attn_bias is not None and self.use_pair_bias and self.bias_gate is not None:
             sdpa_mask = attn_bias.to(q.dtype) * self.bias_gate.to(q.dtype)
             if key_padding_mask is not None:
-                # key_padding_mask is True for VALID tokens; mask invalid keys with -inf
-                invalid_k = ~key_padding_mask[:, None, None, :]
+                # Guard degenerate empty jets (all keys False) so SDPA never hits all -inf -> NaN
+                has_any = key_padding_mask.any(dim=-1, keepdim=True)
+                safe_k_mask = key_padding_mask.clone()
+                safe_k_mask[:, 0] = safe_k_mask[:, 0] | (~has_any.squeeze(-1))
+                invalid_k = ~safe_k_mask[:, None, None, :]
                 sdpa_mask = sdpa_mask.masked_fill(invalid_k, float("-inf"))
         elif key_padding_mask is not None:
-            sdpa_mask = key_padding_mask[:, None, None, :]
+            has_any = key_padding_mask.any(dim=-1, keepdim=True)
+            safe_k_mask = key_padding_mask.clone()
+            safe_k_mask[:, 0] = safe_k_mask[:, 0] | (~has_any.squeeze(-1))
+            sdpa_mask = safe_k_mask[:, None, None, :]
 
         # Execute attention in FP32 for Lorentz-equivariant precision stability (arXiv:2608.02735 §2.2)
         out = F.scaled_dot_product_attention(q, k, v, attn_mask=sdpa_mask)
@@ -412,18 +418,22 @@ class EquivariantClassAttentionBlock(nn.Module):
         return cls_v + dm_v, cls_s + dm_s
 
 
-def _freeze_dead_tail_coupled(block: ExtendedSlimBlock) -> None:
+def _freeze_dead_tail_coupled(block: ExtendedSlimBlock, use_coupled_glu: bool = True) -> None:
     """Freeze genuinely unused final-block vector-output params when `use_class_attn=False`.
 
-    Global context (Review Pass 1 C2):
-        Unlike upstream `LGATrSlim` where ALL final-block `weight_v` params are dead,
-        with `CoupledSlimMLP` the vector gates (`v_g1, v_g2`) STILL feed `v_to_s_out -> out_s`!
-        Only `linear_down.weight_v` and `s_to_v_gate` cannot receive gradients when `out_v=0`,
-        so we freeze only those exact tensors to prevent zero-norm division in Muon/BlockNorm.
+    Global context (Review Pass 1 C2 & Review Pass 2 P1):
+        - When `use_coupled_glu=True`, vector gates (`v_g1, v_g2`) feed `v_to_s_out -> out_s`;
+          only `linear_down.weight_v` and `s_to_v_gate` are dead.
+        - When `use_coupled_glu=False`, ALL final-block MLP `weight_v` and `norm2.weight_v` are
+          dead (matching upstream `lgatr._freeze_dead_tail`).
     """
     block.mlp.linear_down.weight_v.requires_grad_(False)
     if block.mlp.s_to_v_gate is not None:
         block.mlp.s_to_v_gate.weight.requires_grad_(False)
+    if not use_coupled_glu:
+        block.mlp.linear_up.weight_v.requires_grad_(False)
+        if getattr(block.norm2, "weight_v", None) is not None:
+            block.norm2.weight_v.requires_grad_(False)
 
 
 class ExtendedLGATrSlim(nn.Module):
@@ -541,7 +551,7 @@ class ExtendedLGATrSlim(nn.Module):
                 out_s_channels=out_channels,
             )
             if num_blocks > 0:
-                _freeze_dead_tail_coupled(self.blocks[-1])
+                _freeze_dead_tail_coupled(self.blocks[-1], use_coupled_glu=use_coupled_glu)
 
     def forward(
         self,
@@ -635,6 +645,8 @@ class ExtendedLGATrSlim(nn.Module):
             metric = self.metric.to(device=device, dtype=work_dtype)
             cls_v_sq = ((cls_v.to(work_dtype).square()) * metric[..., None]).sum(dim=-2)  # (B, K, C_v)
             cls_v_inv = signed_log1p(cls_v_sq).to(dtype)
+            # Store pure scalar pooled representation for dimension-controlled linear probes (Review Pass 2 M9)
+            self.last_scalar_features = cls_s.flatten(1).detach()
             pooled = torch.cat([cls_s.flatten(1), cls_v_inv.flatten(1)], dim=-1)
             logits = self.head(self.head_norm(pooled))
             return (logits, pooled) if return_features else logits
@@ -642,5 +654,6 @@ class ExtendedLGATrSlim(nn.Module):
         # Single global-token path (matching upstream LGATrSlimWrapper)
         assert self.linear_out is not None
         _, out_s = self.linear_out(h_v, h_s)
+        self.last_scalar_features = h_s[:, 0].detach()
         logits = out_s[:, 0]
         return (logits, h_s[:, 0]) if return_features else logits

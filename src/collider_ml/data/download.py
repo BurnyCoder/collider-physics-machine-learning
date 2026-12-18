@@ -20,7 +20,9 @@ import tarfile
 from pathlib import Path
 from typing import Any
 
+import awkward as ak
 import h5py
+import hdf5plugin  # noqa: F401  # Registers Blosc/LZ4 HDF5 filters for Zenodo PyTables files
 import numpy as np
 import requests
 import uproot
@@ -143,13 +145,17 @@ def convert_top_h5_to_csr(raw_h5: Path, out_csr_h5: Path, chunk_size: int = 50_0
             float_field = next(n for n in names if n.startswith("values_block") and ds.dtype[n].base.kind == "f")
             int_field = next(n for n in names if n.startswith("values_block") and ds.dtype[n].base.kind in ("i", "u"))
 
-            # Inspect axis2 labels inside PyTables attributes to locate exact `is_signal_new` column
-            int_items_key = f"{int_field}_items"
+            # Verify exact column order from PyTables `values_block_*_kind` / `non_index_axes` metadata (Review Pass 2 C8)
             label_col = -1
-            if int_items_key in src["table"].attrs:
-                raw_items = [x.decode() if isinstance(x, bytes) else str(x) for x in src["table"].attrs[int_items_key]]
-                if "is_signal_new" in raw_items:
-                    label_col = raw_items.index("is_signal_new")
+            kind_key = f"{int_field}_kind"
+            if kind_key in ds.attrs:
+                raw_kind = str(ds.attrs[kind_key])
+                if "is_signal_new" in raw_kind and "ttv" in raw_kind:
+                    label_col = 1 if raw_kind.index("ttv") < raw_kind.index("is_signal_new") else 0
+            elif "non_index_axes" in src["table"].attrs:
+                raw_axes = str(src["table"].attrs["non_index_axes"])
+                if "ttv" in raw_axes and "is_signal_new" in raw_axes:
+                    label_col = 1 if raw_axes.index("ttv") < raw_axes.index("is_signal_new") else 0
 
             # Stream chunks to build CSR arrays cleanly without exceeding 2 GB RAM
             p4_chunks: list[np.ndarray] = []
@@ -175,6 +181,12 @@ def convert_top_h5_to_csr(raw_h5: Path, out_csr_h5: Path, chunk_size: int = 50_0
 
             p4_flat = np.concatenate(p4_chunks, axis=0)
             labels_all = np.concatenate(labels_list, axis=0)
+            # Strictly guard against accidentally reading `ttv` split column instead of binary `is_signal_new`
+            uniq = set(np.unique(labels_all).tolist())
+            if uniq != {0, 1} or not (0.45 < float(labels_all.mean()) < 0.55):
+                raise RuntimeError(
+                    f"Top Tagging label validation failed in {raw_h5.name}: unique={uniq}, mean={labels_all.mean():.4f}"
+                )
         else:
             raise RuntimeError(f"Unrecognized HDF5 schema in {raw_h5}: keys={list(src.keys())}")
 
@@ -311,6 +323,19 @@ def _jetclass_root_to_csr(root_files: list[Path], out_csr_h5: Path, max_per_file
         "part_dzerr",
     ]
 
+    # Group files by class and interleave round-robin across all 10 classes so every prefix is balanced (C5)
+    by_class: dict[int, list[Path]] = {c: [] for c in range(10)}
+    for rf in sorted(root_files):
+        cls_idx = next((idx for pref, idx in prefix_map.items() if rf.name.startswith(pref)), None)
+        if cls_idx is not None:
+            by_class[cls_idx].append(rf)
+    interleaved: list[tuple[int, Path]] = []
+    max_rounds = max((len(v) for v in by_class.values()), default=0)
+    for r_idx in range(max_rounds):
+        for c_idx in range(10):
+            if r_idx < len(by_class[c_idx]):
+                interleaved.append((c_idx, by_class[c_idx][r_idx]))
+
     # Stream directly into resizable HDF5 datasets to stay well within 32 GB RAM for 20M test jets
     with h5py.File(tmp, "w") as dst:
         d_off = dst.create_dataset("offsets", shape=(1,), maxshape=(None,), dtype="int64", chunks=(100_000,))
@@ -322,26 +347,24 @@ def _jetclass_root_to_csr(root_files: list[Path], out_csr_h5: Path, max_per_file
         total_jets = 0
         total_parts = 0
 
-        for rf in tqdm(sorted(root_files), desc=f"JetClass -> {out_csr_h5.name}"):
-            cls_idx = next((idx for pref, idx in prefix_map.items() if rf.name.startswith(pref)), None)
-            if cls_idx is None:
-                continue
+        for cls_idx, rf in tqdm(interleaved, desc=f"JetClass -> {out_csr_h5.name}"):
             with uproot.open(rf) as uf:
                 tree = uf["tree"]
                 arr = tree.arrays(branches, entry_stop=max_per_file, library="ak")
-                n_j = len(arr["part_energy"])
-                counts = np.asarray([len(x) for x in arr["part_energy"]], dtype=np.int64)
-                # Flatten jagged awkward arrays directly into dense float32 blocks
-                e_f = np.asarray(arr["part_energy"].layout.content, dtype=np.float32) if hasattr(arr["part_energy"].layout, "content") else np.concatenate([np.asarray(x, dtype=np.float32) for x in arr["part_energy"]])
-                px_f = np.asarray(arr["part_px"].layout.content, dtype=np.float32) if hasattr(arr["part_px"].layout, "content") else np.concatenate([np.asarray(x, dtype=np.float32) for x in arr["part_px"]])
-                py_f = np.asarray(arr["part_py"].layout.content, dtype=np.float32) if hasattr(arr["part_py"].layout, "content") else np.concatenate([np.asarray(x, dtype=np.float32) for x in arr["part_py"]])
-                pz_f = np.asarray(arr["part_pz"].layout.content, dtype=np.float32) if hasattr(arr["part_pz"].layout, "content") else np.concatenate([np.asarray(x, dtype=np.float32) for x in arr["part_pz"]])
+                # Safe vectorized awkward counts & flattening respecting `entry_stop` slices (Review Pass 2 C6)
+                counts = ak.to_numpy(ak.num(arr["part_energy"], axis=1)).astype(np.int64)
+                n_j = len(counts)
+                e_f = ak.to_numpy(ak.flatten(arr["part_energy"], axis=1)).astype(np.float32)
+                px_f = ak.to_numpy(ak.flatten(arr["part_px"], axis=1)).astype(np.float32)
+                py_f = ak.to_numpy(ak.flatten(arr["part_py"], axis=1)).astype(np.float32)
+                pz_f = ak.to_numpy(ak.flatten(arr["part_pz"], axis=1)).astype(np.float32)
 
                 p4_block = np.stack([e_f, px_f, py_f, pz_f], axis=-1)
+                if len(p4_block) != int(counts.sum()):
+                    raise RuntimeError(f"Awkward flatten length mismatch in {rf.name}: {len(p4_block)} != {int(counts.sum())}")
                 ex_cols = []
                 for bname in branches[4:]:
-                    col = arr[bname]
-                    flat = np.asarray(col.layout.content, dtype=np.float32) if hasattr(col.layout, "content") else np.concatenate([np.asarray(x, dtype=np.float32) for x in col])
+                    flat = ak.to_numpy(ak.flatten(arr[bname], axis=1)).astype(np.float32)
                     # Apply ParT tanh compression to impact parameters d0/dz
                     if bname in ("part_d0val", "part_dzval"):
                         flat = np.tanh(flat)
@@ -387,7 +410,7 @@ def prepare_jetclass_10m_dataset(data_dir: str | Path) -> dict[str, Path]:
     meta = fetch_zenodo_files(ZENODO_RECORDS["jetclass"])
     specs = [
         ("train", "JetClass_Pythia_train_100M_part0.tar", None),
-        # Stratified 500k val = 50k jets from each of the 10 classes in val_5M (1 file per class = 100k, take 50k)
+        # Stratified 500k val = 5 files/class * 10k jets/file = 50k/class * 10 classes = 500k total
         ("val", "JetClass_Pythia_val_5M.tar", 10_000),
         ("test", "JetClass_Pythia_test_20M.tar", None),
     ]

@@ -35,9 +35,10 @@ optimizer:
   weight_decay: 2.0
 
 loss:
-  pauc_weight: 0.25
-  pauc_tau: 0.25
-  pauc_margin: 0.5
+  pauc_weight: 0.1
+  pauc_top_q: 0.10
+  pauc_tau: 0.5
+  pauc_margin: 1.0
 
 training:
   batch_size: 64

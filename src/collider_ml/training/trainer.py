@@ -181,6 +181,7 @@ def evaluate_loader(
     max_batches: int | None = None,
     class_names: tuple[str, ...] = ("QCD", "Top"),
     collect_features: bool = False,
+    max_feature_samples: int | None = None,
 ) -> dict[str, Any]:
     """Run inference over `loader` and return metrics, raw logits/targets, and sample jets."""
     was_training = model.training
@@ -188,6 +189,8 @@ def evaluate_loader(
     all_logits: list[np.ndarray] = []
     all_targets: list[np.ndarray] = []
     all_features: list[np.ndarray] = []
+    all_scalar_features: list[np.ndarray] = []
+    n_feat_collected = 0
     total_loss = 0.0
     n_seen = 0
     sample_jets: list[dict[str, Any]] = []
@@ -197,10 +200,15 @@ def evaluate_loader(
         if max_batches is not None and b_idx >= max_batches:
             break
         batch_dev = _move_batch(batch, device)
+        want_feats = collect_features and (max_feature_samples is None or n_feat_collected < max_feature_samples)
         with amp_ctx:
-            if collect_features:
+            if want_feats:
                 logits, feats = forward_model_batch(model, batch_dev, return_features=True)
-                all_features.append(feats.detach().float().cpu().numpy())
+                f_np = feats.detach().float().cpu().numpy()
+                all_features.append(f_np)
+                if hasattr(model, "last_scalar_features") and model.last_scalar_features is not None:
+                    all_scalar_features.append(model.last_scalar_features.detach().float().cpu().numpy())
+                n_feat_collected += len(f_np)
             else:
                 logits = forward_model_batch(model, batch_dev, return_features=False)
             loss_val, _ = loss_fn(logits, batch_dev["labels"])
@@ -237,7 +245,11 @@ def evaluate_loader(
         "samples": sample_jets,
     }
     if collect_features and all_features:
-        out["features"] = np.concatenate(all_features, axis=0)
+        cat_f = np.concatenate(all_features, axis=0)
+        out["features"] = cat_f[:max_feature_samples] if max_feature_samples is not None else cat_f
+        if all_scalar_features:
+            cat_s = np.concatenate(all_scalar_features, axis=0)
+            out["scalar_features"] = cat_s[:max_feature_samples] if max_feature_samples is not None else cat_s
     return out
 
 
@@ -310,6 +322,7 @@ def train_model(
     best_val_score = -float("inf")
     best_val_metrics: dict[str, Any] = {}
 
+    resumed_mid_epoch = False
     if resume and latest_path.exists():
         logger.info("Resuming run '%s' from atomic checkpoint: %s", cfg.run_id, latest_path)
         ckpt = torch.load(latest_path, map_location=device, weights_only=False)
@@ -318,6 +331,7 @@ def train_model(
         scheduler.load_state_dict(ckpt["scheduler_state"])
         global_step = int(ckpt["global_step"])
         epoch = int(ckpt["epoch"])
+        resumed_mid_epoch = epoch > 0
         best_val_score = float(ckpt.get("best_val_score", -float("inf")))
         best_val_metrics = dict(ckpt.get("best_val_metrics", {}))
         if "rng_states" in ckpt:
@@ -348,7 +362,10 @@ def train_model(
     amp_ctx = torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=cfg.use_amp and device.type == "cuda")
 
     while global_step < cfg.max_steps:
-        epoch += 1
+        if resumed_mid_epoch:
+            resumed_mid_epoch = False
+        else:
+            epoch += 1
         for batch in train_loader:
             batch_dev = _move_batch(batch, device)
             with amp_ctx:
