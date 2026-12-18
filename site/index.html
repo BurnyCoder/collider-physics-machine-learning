@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Collider Physics ML — Two-Track Hillclimbing Explorer</title>
+  <style>
+    :root {
+      --bg: #070b16;
+      --surface: #0f172a;
+      --card: #131f38;
+      --border: #243456;
+      --text: #eef4ff;
+      --muted: #94a8cb;
+      --accent: #38bdf8;
+      --good: #34d399;
+      --warn: #fbbf24;
+      --bad: #fb7185;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(ellipse at top left, #152347 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 24px max(20px, 4vw);
+    }
+    .hero {
+      background: linear-gradient(135deg, rgba(56,189,248,0.12), rgba(167,139,250,0.12));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px 28px;
+      margin-bottom: 22px;
+    }
+    .hero h1 { font-size: clamp(1.45rem, 2.5vw, 2.15rem); letter-spacing: -0.02em; margin-bottom: 8px; }
+    .hero p { color: var(--muted); max-width: 920px; font-size: 0.96rem; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pill {
+      padding: 4px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      border: 1px solid var(--border); background: rgba(15,23,42,0.75); color: var(--accent);
+    }
+    .section {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px 22px; margin-bottom: 20px;
+    }
+    .section h2 { font-size: 1.15rem; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .section h2 span { font-size: 0.8rem; color: var(--muted); font-weight: 400; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    select, button {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 8px; font-size: 0.85rem; cursor: pointer;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; overflow-x: auto; display: block; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #1e2d4f; white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr:hover td { background: rgba(56,189,248,0.06); }
+    .delta-pos { color: var(--good); font-weight: 700; }
+    .delta-neg { color: var(--bad); font-weight: 700; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .bar-row { display: grid; grid-template-columns: 160px 1fr 78px; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 0.82rem; }
+    .bar-track { height: 14px; background: #0a1122; border-radius: 999px; overflow: hidden; border: 1px solid #1e2d4f; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+    .jet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .jet-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .footer { color: var(--muted); font-size: 0.8rem; text-align: center; padding: 12px 0; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <h1>Collider Physics ML — Two-Track Jet-Tagging Hillclimbing Explorer</h1>
+    <p>
+      Interactive, single-source-of-truth dashboard generated directly from raw experimental JSON outputs
+      (<code>results/*.json</code>). Compare from-scratch $O(1,3)$ Lorentz-equivariant extensions to
+      <strong>L-GATr-slim</strong> (Track 1) against pretrained 1B-jet <strong>OmniLearned</strong>
+      hybrids (Track 2) across Top Tagging, Quark–Gluon (<code>QG_exp</code>), and JetClass-10M (full 20M test).
+    </p>
+    <div class="pill-row">
+      <span class="pill">Author: Libor "Burny" Burian · Hypercurious Lab</span>
+      <span class="pill">Hardware: RTX 5070 Laptop 8 GB · $0 Cloud</span>
+      <span class="pill" id="metaUpdated">Data status: Loading site/data.json...</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>1. Interactive Benchmark Leaderboard <span>Filter by dataset &amp; track</span></h2>
+    <div class="controls">
+      <select id="datasetFilter" onchange="renderAll()">
+        <option value="all">All Datasets</option>
+        <option value="top">Top Tagging (404k test)</option>
+        <option value="qg_exp">QG_exp (200k test)</option>
+        <option value="jetclass_10m">JetClass-10M (20M test)</option>
+      </select>
+      <select id="trackFilter" onchange="renderAll()">
+        <option value="all">All Tracks</option>
+        <option value="track1">Track 1 (From-Scratch Equivariant)</option>
+        <option value="track2">Track 2 (Pretrained OmniLearned)</option>
+        <option value="published">Published Reference SoTA</option>
+      </select>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Run / Model</th>
+          <th>Track</th>
+          <th>Dataset</th>
+          <th>Params</th>
+          <th>Accuracy</th>
+          <th>ROC AUC</th>
+          <th>R<sub>50</sub></th>
+          <th>R<sub>30</sub></th>
+          <th>ECE (cal)</th>
+          <th>QCD DCorr</th>
+          <th>Peak VRAM</th>
+        </tr>
+      </thead>
+      <tbody id="leaderBody"></tbody>
+    </table>
+  </div>
+
+  <div class="grid-2">
+    <div class="section">
+      <h2>2. Background Rejection Comparison (R<sub>30</sub>) <span>Higher is better</span></h2>
+      <div id="r30Bars"></div>
+    </div>
+    <div class="section">
+      <h2>3. Linear Probe Substructure Encoding (R<sup>2</sup>) <span>Final-layer h<sub>s</sub> Ridge probes</span></h2>
+      <div id="probeBars"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>4. Concrete Jet Constituent Inputs vs. Model Predictions <span>Ground truth vs. predicted probabilities</span></h2>
+    <div id="jetExamples" class="jet-grid"></div>
+  </div>
+
+  <div class="footer">
+    Generated strictly by <code>scripts/regenerate_all.py</code> from raw JSON outputs ·
+    <a href="https://github.com/BurnyCoder/collider-physics-machine-learning">GitHub Repository</a>
+  </div>
+
+  <script>
+    let DATA = { runs: [], published_refs: [], samples: [], generated_at: "not yet generated" };
+
+    function fmt(v, digits = 4) {
+      return (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toFixed(digits);
+    }
+
+    function renderAll() {
+      const dsF = document.getElementById("datasetFilter").value;
+      const trF = document.getElementById("trackFilter").value;
+      const combined = [...(DATA.runs || []), ...(DATA.published_refs || [])].filter(r => {
+        if (dsF !== "all" && r.dataset !== dsF) return false;
+        if (trF !== "all" && r.track !== trF) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById("leaderBody");
+      tbody.innerHTML = combined.map(r => `
+        <tr>
+          <td><strong>${r.name || r.run_id}</strong></td>
+          <td>${r.track}</td>
+          <td>${r.dataset}</td>
+          <td>${r.params_m !== undefined ? r.params_m.toFixed(2) + "M" : "—"}</td>
+          <td>${fmt(r.accuracy, 4)}</td>
+          <td>${fmt(r.roc_auc, 5)}</td>
+          <td>${r.r50 !== undefined ? Math.round(r.r50) : "—"}</td>
+          <td><strong>${r.r30 !== undefined ? Math.round(r.r30) : "—"}</strong></td>
+          <td>${fmt(r.ece_temp_scaled ?? r.ece_raw, 4)}</td>
+          <td>${fmt(r.qcd_dcorr, 4)}</td>
+          <td>${r.vram_peak_gb !== undefined ? r.vram_peak_gb.toFixed(2) + " GiB" : "—"}</td>
+        </tr>`).join("") || `<tr><td colspan="11" style="color:#94a8cb">No completed runs match this filter yet.</td></tr>`;
+
+      const withR30 = combined.filter(r => r.r30 > 0).sort((a, b) => b.r30 - a.r30).slice(0, 12);
+      const maxR30 = Math.max(...withR30.map(r => r.r30), 1);
+      document.getElementById("r30Bars").innerHTML = withR30.map(r => {
+        const pct = (r.r30 / maxR30) * 100;
+        const col = r.track === "track1" ? "#38bdf8" : (r.track === "track2" ? "#a78bfa" : "#64748b");
+        return `<div class="bar-row">
+          <span title="${r.name || r.run_id}">${(r.name || r.run_id).slice(0, 22)}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div>
+          <strong>${Math.round(r.r30)}</strong>
+        </div>`;
+      }).join("") || `<p style="color:#94a8cb;font-size:0.85rem;">Waiting for completed evaluations.</p>`;
+
+      const probed = (DATA.runs || []).find(r => r.linear_probes && Object.keys(r.linear_probes).length > 0);
+      if (probed) {
+        document.getElementById("probeBars").innerHTML = Object.entries(probed.linear_probes).map(([obs, info]) => {
+          const r2 = Math.max(0, Math.min(1, info.r2 || 0));
+          return `<div class="bar-row">
+            <span>${obs}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${(r2*100).toFixed(1)}%;background:#34d399"></div></div>
+            <strong>${r2.toFixed(3)}</strong>
+          </div>`;
+        }).join("");
+      } else {
+        document.getElementById("probeBars").innerHTML = `<p style="color:#94a8cb;font-size:0.85rem;">Linear probe R² scores populate after first Track-1 evaluation.</p>`;
+      }
+
+      const samples = DATA.samples || [];
+      document.getElementById("jetExamples").innerHTML = samples.slice(0, 8).map(s => {
+        const ok = s.pred_label === s.true_label;
+        const W = 210, H = 135;
+        const pts = (s.constituents || []).map(c => {
+          const cx = W/2 + (c.deta / 1.0) * (W * 0.42);
+          const cy = H/2 - (c.dphi / 1.0) * (H * 0.42);
+          const rad = Math.max(1.8, Math.min(7, Math.log1p(c.pt) * 1.4));
+          return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${s.true_label === 1 ? '#38bdf8' : '#fbbf24'}" fill-opacity="0.78"/>`;
+        }).join("");
+        return `<div class="jet-card">
+          <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:6px;">
+            <span>True: <b>${s.true_name}</b></span>
+            <span class="${ok ? 'delta-pos' : 'delta-neg'}">${ok ? 'HIT' : 'MISS'} (${(s.pred_prob*100).toFixed(1)}%)</span>
+          </div>
+          <svg width="100%" height="135" viewBox="0 0 ${W} ${H}" style="background:#080e1d;border-radius:6px;">
+            <line x1="${W/2}" y1="0" x2="${W/2}" y2="${H}" stroke="#1c2a49"/>
+            <line x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="#1c2a49"/>
+            ${pts}
+          </svg>
+          <div style="font-size:0.75rem;color:#94a8cb;margin-top:6px;">
+            Pred: <b>${s.pred_name}</b> · m<sub>J</sub>=${(s.jet_mass||0).toFixed(1)} GeV · p<sub>T</sub>=${(s.jet_pt||0).toFixed(0)} GeV · N=${s.multiplicity}
+          </div>
+        </div>`;
+      }).join("") || `<p style="color:#94a8cb;font-size:0.85rem;">Sample jet input/output visualizations populate automatically from raw evaluation outputs.</p>`;
+    }
+
+    fetch("data.json")
+      .then(r => r.json())
+      .then(d => {
+        DATA = d;
+        document.getElementById("metaUpdated").textContent = `Updated: ${d.generated_at || "now"} · ${(d.runs||[]).length} completed runs`;
+        renderAll();
+      })
+      .catch(() => {
+        document.getElementById("metaUpdated").textContent = "Run scripts/regenerate_all.py to populate data.json";
+        renderAll();
+      });
+  </script>
+</body>
+</html>
