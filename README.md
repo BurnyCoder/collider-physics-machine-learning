@@ -1,6 +1,6 @@
 # Collider Physics Machine Learning: Two-Track Hillclimbing of SoTA Jet Taggers
 
-> **Project Status (2026-12-18 — Review Pass 2 Passed, 32/32 Tests Passing, Launching Track 1 `T1-M1`)**: Full-text literature review (13 primary 2022–2026 papers), State-of-the-Art (SoTA) review, standardized methods review, formal [preregistration](reports/preregistration.md), Review Pass 1 ([reports/reviews/review-01-design.md](reports/reviews/review-01-design.md)), modular `src/collider_ml/` codebase + 32-test TDD suite + real-time dashboard, and independent Review Pass 2 ([reports/reviews/review-02-code.md](reports/reviews/review-02-code.md)) are complete and verified **before running any model training**. Experimental tables, plots, interactive event displays, and model checkpoints populate programmatically via `scripts/regenerate_all.py` from raw `results/*.json` outputs.
+> **Project Status (2026-12-19 — 40/40 Tests Passing, Track 1 `T1-M1` Actively Training on RTX 5070)**: Full-text literature review (13 primary 2022–2026 papers), State-of-the-Art (SoTA) review, standardized methods review, formal [preregistration](reports/preregistration.md), Review Pass 1 ([reports/reviews/review-01-design.md](reports/reviews/review-01-design.md)), modular `src/collider_ml/` codebase + 40-test TDD suite + strict IEEE FP32 shared-pool CUDA Graph engine + real-time dashboard, and independent Review Pass 2 ([reports/reviews/review-02-code.md](reports/reviews/review-02-code.md)) are complete and merged. `T1-M1` (`ExtendedLGATrSlim`) is currently training on Top Tagging (`4.44 steps/sec`, `99%` GPU util, `2.31 GiB` peak VRAM, `\$0` cloud cost). Experimental tables, plots, interactive event displays, and model checkpoints populate programmatically via `scripts/regenerate_all.py` from raw `results/*.json` outputs.
 
 ![Whole-Paper Summary Diagram (X/Twitter Overview)](assets/figures/x_twitter_summary.png)
 
@@ -61,6 +61,10 @@ flowchart LR
 | OmniLearned-m QG_exp (arXiv:2510.24066) | published | qg_exp | 58.00 | 0.8450 | 0.91620 | 43.2 | 111.2 | --- | --- | --- |
 | ParT_exp QG_exp (arXiv:2202.03772) | published | qg_exp | 2.10 | 0.8400 | 0.91210 | 41.3 | 101.2 | --- | --- | --- |
 <!-- END_AUTO_TABLES -->
+
+### Live Real-Time Training & Jet Event Display Dashboard
+
+![Live Training & Evaluation Dashboard](assets/figures/dashboard_screenshot.png)
 
 ### NeurIPS-Style Conference Poster Overview
 
