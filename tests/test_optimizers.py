@@ -12,9 +12,20 @@ from collider_ml.training.optimizers import (
     build_optimizer,
     compute_irrep_spectral_ratio,
     infer_split_chunks,
+    zeropower_via_newtonschulz5_batched_fp32,
     zeropower_via_newtonschulz5_fp32,
 )
 from collider_ml.training.trainer import build_warmup_cosine_scheduler
+
+
+def test_batched_newton_schulz_matches_single_matrix_fp32() -> None:
+    """Verify shape-batched FP32 Newton-Schulz matches single-matrix calls within FP32 rounding."""
+    torch.manual_seed(17)
+    for shape in ((6, 96, 32), (6, 32, 96), (4, 64, 64)):
+        mats = torch.randn(*shape)
+        batched = zeropower_via_newtonschulz5_batched_fp32(mats, steps=5)
+        singles = torch.stack([zeropower_via_newtonschulz5_fp32(m, steps=5) for m in mats], dim=0)
+        assert float((batched - singles).abs().max().item()) < 1e-6
 
 
 def test_infer_split_chunks_fused_projections() -> None:
