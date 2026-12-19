@@ -12,8 +12,10 @@ Global context:
 
 from __future__ import annotations
 
+import io
 import logging
 import math
+import os
 import random
 import time
 from dataclasses import dataclass
@@ -344,12 +346,37 @@ def evaluate_loader(
     return out
 
 
-def _save_checkpoint_atomic(path: Path, payload: dict[str, Any]) -> None:
-    """Write PyTorch checkpoint atomically so OS restarts cannot corrupt resume files."""
+def _save_checkpoint_atomic(path: Path, payload: dict[str, Any], max_retries: int = 4) -> None:
+    """Write PyTorch checkpoint via in-memory serialization + retry-safe atomic rename.
+
+    Global context:
+        Serializing to `io.BytesIO()` first prevents PyTorch's C++ zipfile writer from failing
+        with `ios_base::badbit` on transient external-drive (D:\\) I/O glitches or antivirus scans,
+        and writes a single contiguous flushed byte block with bounded retry + atomic `.tmp` swap.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
+    buf = io.BytesIO()
+    torch.save(payload, buf)
+    raw_bytes = buf.getvalue()
+    del buf
+
     tmp = path.with_suffix(".pt.tmp")
-    torch.save(payload, tmp)
-    tmp.replace(path)
+    last_exc: BaseException | None = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            with tmp.open("wb") as f:
+                f.write(raw_bytes)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+            return
+        except OSError as exc:
+            last_exc = exc
+            tmp.unlink(missing_ok=True)
+            if attempt < max_retries:
+                time.sleep(2.0 * attempt)
+    assert last_exc is not None
+    raise last_exc
 
 
 def _capture_rng_states() -> dict[str, Any]:
