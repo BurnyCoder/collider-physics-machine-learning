@@ -1,7 +1,7 @@
 # Live Project Progress Report
 
-- **Last Updated**: 2026-12-19 16:00 CET
-- **Overall Progress**: ~58% complete (Review Pass 3 remediations PR #14 complete with `44/44` tests passing and `0` ruff errors; `reports/paper.pdf` rebuilt cleanly to 8 pages with embedded figures and responsive tables; ready to run fast controls `T1-C1b`, `T1-C1a`, `T1-C2`!).
+- **Last Updated**: 2026-12-19 16:45 CET
+- **Overall Progress**: ~62% complete (4 full 404k test-evaluated Top Tagging runs complete: flagship `T1-M2v2`, negative controls `T1-C1b` & `T1-C1a`, and classical `T1-C2` PFN Deep Sets baseline; `44/44` tests passing; `0` ruff errors; ready for Review Pass 4 and regularized flagship `T1-M2v3`!).
 - **Completed**:
   - PRs #1–#10 merged to `main` (`dd4c2ab`, `42/42` pytest passing, `0` ruff errors, live dashboard screenshot in `README.md`, Hugging Face collection live).
   - Datasets & Pretrained Weights ready on `D:\AI`:
@@ -19,10 +19,13 @@
     - **404k Official Test**: `Acc=94.20%`, `AUC=0.98674`, `R50=487.7`, `R30=1999.1`, `NLL(raw/T)=0.14699/0.14512`, `ECE(raw/T)=0.00775/0.00255`.
     - **399,273 Deduplicated Test**: `AUC=0.98673`, `R50=485.5`, `R30=1975.6` (`-4,727` Zenodo duplicates excluded; zero memorization).
     - **Hugging Face Live**: https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c2-top-muon-s42 (in collection `Collider Physics ML Hillclimbing`).
-  - Completed Independent Review Pass 3 (`reports/reviews/review-03-t1-m2v2.md`) and merged all 4C/6M/4m fixes in PR #14 (`smooth_floors=True` `log1p(m^2)` removing the 19-unit FP32 collinear cliff by >1,700×, exact tie-collapsing in `stratified_bootstrap_binary`, checkpoint provenance backfill `vram_peak_gb=2.25 GiB / 6.12 h`, responsive LaTeX tables + embedded figures + scripted macros in 8-page `reports/paper.pdf`, aligned fast-control configs).
-  - Running fast negative controls (`T1-C1b`, `T1-C1a`) and classical PFN Deep Sets baseline (`T1-C2`, <45 min total).
+  - Completed all 3 fast controls & classical baseline (<45 min total, `$0` cloud cost):
+    - **`T1-C1b`** (eval feature-shuffle on frozen `T1-M2v2`): `Acc=0.49889, AUC=0.49857 [0.49673, 0.50015], R50=1.992, R30=3.324, DCorr=0.0` (exact chance; zero evaluation leakage).
+    - **`T1-C1a`** (shuffled-label training on `C2+Muon`, 2k steps): `raw NLL=0.69279 ≈ ln 2`, `Brier=0.24982 ≈ 0.25`, `logit_std=0.00596` ($p \in [0.493, 0.509]$); causally documented untrained step-0 random-projection effect (`step-0 AUC ∈ [0.282, 0.724]` across 5 seeds).
+    - **`T1-C2`** (`PFN` Deep Sets, `57k`, 6.3 ep): `Acc=91.70%, AUC=0.97173, R50=94.8, R30=302.7, QCD DCorr=0.7975, Win R50=17.8` (showing `T1-M2v2` achieves `5.37×` higher windowed `R50=95.6` with *lower* QCD mass sculpting `DCorr=0.6692`!).
+  - Regenerating artifacts, uploading `T1-C2` & `T1-C1a` to Hugging Face, merging PR #15, running Independent Review Pass 4 (`review-04-controls.md`), then launching regularized flagship **`T1-M2v3`** (`configs/t1_m2_c3_top_muon_reg.yaml`, ~5.8 h).
   - Live FastAPI monitoring dashboard daemon active at `http://127.0.0.1:8765`.
 - **Not Done / Planned**: Review Pass 3 → fast controls (`T1-C1a/b`, `T1-C2`, <45 min) + Review Pass 4 → Moonlight-regularized `T1-M2v3` (`wd=0.15, dropout=0.05, 100k` steps) & `T1-M3` (`PartialAUC`) & `T1-M4a/b` (`QG_exp`, `JetClass-10M`) → matched baselines (`T1-B1-Muon`, param-matched `T1-B2-Muon`, `T1-B1`, `T1-B3`, `T1-B4`) → causal ablations & multi-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` + Symmetry TTA + Equivariant Adapter + Dual-Paradigm Fusion vs. Val-Calibrated Stacking) → scripted `reports/paper.pdf`, GitHub Pages explorer, and final audit.
-- **Runs Completed / Left**: `1` full 404k test-evaluated main run + `15` Stage-1 screening probes done; remaining Tier-1 Core & Track-2 runs queued.
-- **Estimated Time for Next Milestone (Fast Controls `T1-C1a/b` + `T1-C2`)**: `< 45 minutes` total.
+- **Runs Completed / Left**: `4` full 404k test-evaluated runs (`T1-M2v2`, `T1-C1b`, `T1-C1a`, `T1-C2`) + `15` Stage-1 screening probes done; remaining Tier-1 Core & Track-2 runs queued.
+- **Estimated Time for Next Milestone (`T1-M2v3`, 100k steps)**: `~5.8 hours` (atomic resumable every 5k steps, `~2.3 GiB` VRAM, `$0` cloud cost).
 - **Cost & Hardware Telemetry**: `\$0.00` cloud cost; RTX 5070 Laptop GPU (`vram_peak = 2.25 GiB`, `<= 74°C`, `~60 W`), AMD Ryzen 7 260, 32 GB RAM, `185+ GB` free on `D:\`.

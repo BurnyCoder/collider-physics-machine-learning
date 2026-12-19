@@ -1,13 +1,16 @@
 # Experimental Results Summary (Auto-Generated)
 
-- **Generated**: `2026-12-19T15:55:39` via `scripts/regenerate_all.py`
-- **Completed Local Runs**: `1`
+- **Generated**: `2026-12-19T16:45:06` via `scripts/regenerate_all.py`
+- **Completed Local Runs**: `4`
 - **Single Source of Truth**: `results/*.json` (zero hand-typed metrics)
 
 ## Combined Benchmark Table
 
 | Run / Model | Track | Dataset | Params (M) | Acc | ROC AUC | R50 | R30 | ECE (cal) | QCD DCorr | Peak VRAM |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| T1-C1a: Shuffled-Label Control (C2+Muon) | track1 | top | 2.33 | 0.5435 | 0.57431 | 2.5 | 4.5 | 0.0048 | 0.0757 | 2.23 |
+| T1-C1b: Eval Feature-Shuffle Control (T1-M2v2) | track1 | top | 2.33 | 0.4989 | 0.49857 | 2.0 | 3.3 | 0.4409 | 0.0000 | --- |
+| T1-C2: PFN Deep Sets Baseline | track1 | top | 0.06 | 0.9170 | 0.97173 | 94.8 | 302.7 | 0.0013 | 0.7975 | 0.10 |
 | T1-M2v2: Coupled-Lund L-GATr-slim (Split-Block Muon, 2.33M) | track1 | top | 2.33 | 0.9420 | 0.98674 | 487.7 | 1999.1 | 0.0025 | 0.6692 | 2.25 |
 | L-GATr-slim (arXiv:2512.17011) | published | top | 2.00 | 0.9420 | 0.98690 | 546.0 | 2264.0 | --- | --- | --- |
 | OmniLearned-s (arXiv:2510.24066) | published | top | 3.00 | 0.9440 | 0.98750 | 565.0 | 2637.0 | --- | --- | --- |

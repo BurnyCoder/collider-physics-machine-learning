@@ -139,7 +139,7 @@ def _make_short_name(run_id: str, full_name: str) -> str:
         "t1_m2_c3_top_muon_reg_s42": "T1-M2v3: C2+RegMuon (2.33M)",
         "t1_c1a_top_shuffled_s42": "T1-C1a: Shuffled-Label Ctrl",
         "t1_c1b_top_featshuffle_s42": "T1-C1b: Feat-Shuffle Ctrl",
-        "t1_c2_top_pfn_s42": "T1-C2: PFN Deep Sets (86k)",
+        "t1_c2_top_pfn_s42": "T1-C2: PFN Deep Sets (57k)",
         "t1_b1_top_muon_s42": "T1-B1: LGATrSlim+Muon (2.03M)",
         "t1_b2_c2_matched_muon_s42": "T1-B2: Matched Slim+Muon (2.34M)",
         "pub_lgatr_slim_top": "L-GATr-slim (Pub, 2.0M)",
@@ -310,6 +310,45 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
                 f"\\newcommand{{\\BestTOneVRAM}}{{{_fmt_num(best_t1.get('vram_peak_gb'), 2)}}}",
                 f"\\newcommand{{\\BestTOneElapsedHr}}{{{_fmt_num(el_hr, 2)}}}",
                 f"\\newcommand{{\\BestTOneBestStep}}{{{best_t1.get('best_step', '---')}}}",
+            ]
+        )
+    by_id = {r["run_id"]: r for r in runs}
+    c1b = by_id.get("t1_c1b_top_featshuffle_s42")
+    if c1b is not None:
+        macros.extend(
+            [
+                f"\\newcommand{{\\CtrlCOneBAcc}}{{{_fmt_num(c1b.get('accuracy'), 5)}}}",
+                f"\\newcommand{{\\CtrlCOneBAUC}}{{{_fmt_num(c1b.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\CtrlCOneBAUCCI}}{{{_ci_str(c1b.get('ci95', {}).get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\CtrlCOneBRFifty}}{{{_fmt_num(c1b.get('r50'), 2)}}}",
+                f"\\newcommand{{\\CtrlCOneBRThirty}}{{{_fmt_num(c1b.get('r30'), 2)}}}",
+                f"\\newcommand{{\\CtrlCOneBDCorr}}{{{_fmt_num(c1b.get('qcd_dcorr'), 4)}}}",
+            ]
+        )
+    c1a = by_id.get("t1_c1a_top_shuffled_s42")
+    if c1a is not None:
+        macros.extend(
+            [
+                f"\\newcommand{{\\CtrlCOneANLL}}{{{_fmt_num(c1a.get('nll'), 5)}}}",
+                f"\\newcommand{{\\CtrlCOneABrier}}{{{_fmt_num(c1a.get('raw', {}).get('test_metrics', {}).get('brier'), 5)}}}",
+                f"\\newcommand{{\\CtrlCOneAAUC}}{{{_fmt_num(c1a.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\CtrlCOneAAcc}}{{{_fmt_num(c1a.get('accuracy'), 5)}}}",
+            ]
+        )
+    c2 = by_id.get("t1_c2_top_pfn_s42")
+    if c2 is not None:
+        macros.extend(
+            [
+                f"\\newcommand{{\\CtrlPfnParams}}{{{_fmt_num(c2.get('params_m'), 3)}}}",
+                f"\\newcommand{{\\CtrlPfnAccPct}}{{{_fmt_num((c2.get('accuracy') or 0.0) * 100.0, 2)}\\%}}",
+                f"\\newcommand{{\\CtrlPfnAUC}}{{{_fmt_num(c2.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\CtrlPfnRFifty}}{{{_fmt_num(c2.get('r50'), 1)}}}",
+                f"\\newcommand{{\\CtrlPfnRThirty}}{{{_fmt_num(c2.get('r30'), 1)}}}",
+                f"\\newcommand{{\\CtrlPfnDCorr}}{{{_fmt_num(c2.get('qcd_dcorr'), 4)}}}",
+                f"\\newcommand{{\\CtrlPfnWinRFifty}}{{{_fmt_num(c2.get('mass_window_r50'), 1)}}}",
+                f"\\newcommand{{\\CtrlPfnWinRThirty}}{{{_fmt_num(c2.get('mass_window_r30'), 1)}}}",
+                f"\\newcommand{{\\CtrlPfnProbeMass}}{{{_fmt_num(c2.get('linear_probes', {}).get('jet_mass', {}).get('r2'), 4)}}}",
+                f"\\newcommand{{\\CtrlPfnProbeTauThreeTwo}}{{{_fmt_num(c2.get('linear_probes', {}).get('tau32', {}).get('r2'), 4)}}}",
             ]
         )
     (PAPER_GEN_DIR / "metrics_macros.tex").write_text("\n".join(macros) + "\n", encoding="utf-8")
