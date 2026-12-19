@@ -31,10 +31,10 @@ flowchart LR
     subgraph Track1Detail["Track 1 Surgical Extensions on lgatr.LGATrSlim"]
         direction TB
         LUND["Exact FP64 O(1,3) Rest-Frame Lund-Inspired Pairwise Bias (ln m^2, ln Delta*, ln kT*, ln z*, pair E)"]
-        NORM["Per-Grade Block RMSNorm (joint QKV norm preserved for lightlike stability)"]
+        NORM["Joint SlimRMSNorm (C2 active; PerGradeNorm Stage-1 falsified)"]
         ATTN["Biased SlimSelfAttention (FP32 Minkowski QK + W_out=0, gamma_l=1 bias)"]
-        VSGLU["Compact Zero-Init Coupled Vector-Scalar GLU (+14.5% params)"]
-        CAB["2x CaiT SlimCrossAttention Pooling (K=4 distinct tokens + vector norms)"]
+        VSGLU["Compact Zero-Init Coupled Vector-Scalar GLU (+14.5% GLU / +14.6% total)"]
+        CAB["12-Block Global Token Readout (end-only CaiT Stage-1 falsified)"]
         OPT["Irrep-Block Optimizer: Split-Block Muon / BlockNorm-AdamW vs. Lion"]
         LUND --> ATTN
         NORM --> ATTN --> VSGLU --> CAB --> OPT
@@ -82,7 +82,7 @@ flowchart LR
 
 | Model | Paradigm | Top Acc | Top AUC | Top $R_{50}$ ($\varepsilon_S=0.5$) | Top $R_{30}$ ($\varepsilon_S=0.3$) | Params | Source |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| `PFN` | Deep Sets (scratch) | 0.932 | 0.9819 | $247 \pm 3$ | $888 \pm 17$ | 86k | [arXiv:1810.05165](https://arxiv.org/abs/1810.05165) |
+| `PFN` | Deep Sets (scratch) | 0.932 | 0.9819 | $247 \pm 3$ | $888 \pm 17$ | 86k | [1810.05165](https://arxiv.org/abs/1810.05165) / [1902.08570](https://arxiv.org/abs/1902.08570) |
 | `ParticleNet` | kNN EdgeConv GNN (scratch) | 0.940 | 0.9858 | $397 \pm 7$ | $1615 \pm 93$ | 370k | [arXiv:1902.08570](https://arxiv.org/abs/1902.08570) |
 | `ParT` (Lion, longer) | Pairwise Transformer (scratch) | 0.9416 | 0.9865 | $485 \pm 15$ | $1808 \pm 33$ | 2.14M | [arXiv:2512.17011](https://arxiv.org/abs/2512.17011) |
 | `MIParT` | 64-ch MIA + ParT (scratch) | 0.942 | 0.9868 | $505 \pm 8$ | $2010 \pm 97$ | 721k | [arXiv:2407.08682](https://arxiv.org/abs/2407.08682) |
@@ -140,8 +140,8 @@ uv sync
 uv run pytest tests/ -v
 # Start live training & jet-prediction dashboard (http://127.0.0.1:8765):
 uv run uvicorn collider_ml.dashboard.server:app --port 8765
-# Run Track 1 main model (atomic resumable, FP32):
-uv run python scripts/train.py --config configs/t1_m1_top.yaml
+# Run Track 1 regularized flagship (atomic resumable, FP32):
+uv run python scripts/train.py --config configs/t1_m2_c3_top_muon_reg.yaml
 # Regenerate all LaTeX tables, figures, site/data.json, and summaries from results/*.json:
 uv run python scripts/regenerate_all.py
 ```

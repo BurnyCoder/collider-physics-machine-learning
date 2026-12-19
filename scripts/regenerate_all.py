@@ -215,7 +215,7 @@ def load_all_results() -> list[dict[str, Any]]:
                 if td
                 else {},
                 "qcd_dcorr": ms.get("qcd_dcorr"),
-                "qcd_dcorr_std": ms.get("qcd_dcorr_std"),
+                "qcd_dcorr_std": ms.get("qcd_dcorr_se") if ms.get("qcd_dcorr_se") is not None else ms.get("qcd_dcorr_std"),
                 "qcd_jsd_eps50": ms.get("qcd_jsd_eps50"),
                 "mass_window_r50": ms.get("mass_window_r50"),
                 "mass_window_r30": ms.get("mass_window_r30"),
@@ -239,9 +239,10 @@ def _fmt_num(val: float | None, digits: int = 4) -> str:
 def _fmt_pm(val: float | None, err: float | None, digits: int = 1) -> str:
     if val is None or not math.isfinite(val):
         return "---"
+    d = 2 if (digits == 1 and abs(val) < 10.0) else digits
     if err is not None and math.isfinite(err) and err > 0:
-        return f"{val:.{digits}f} $\\pm$ {err:.{digits}f}"
-    return f"{val:.{digits}f}"
+        return f"{val:.{d}f} $\\pm$ {err:.{d}f}"
+    return f"{val:.{d}f}"
 
 
 def _tex_escape(s: str) -> str:
@@ -388,8 +389,9 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
         _build_table(
             t1_main + [p for p in PUBLISHED_REFS if p["dataset"] == "top"],
             "Track 1 main methods, matched baselines, controls, and published Top Tagging references. "
-            "Uncertainties on local single-seed runs are stratified test bootstrap standard deviations ($B=2000$); "
-            "published references report multi-seed training standard deviations from their original papers.",
+            "Uncertainties on local single-seed runs are stratified test bootstrap standard deviations "
+            "($B=2000$ for main/baseline runs; $B=500$ for negative controls); published references report "
+            "multi-seed training standard deviations from their original papers.",
             "tab:main",
         ),
         encoding="utf-8",
@@ -458,9 +460,9 @@ def generate_architecture_diagram() -> None:
 
     _draw_box(ax, 0.04, 0.56, 0.15, 0.21, "Raw 4-Momenta\n+ 3 Spurions", "(E, px, py, pz) / 20 GeV\nn+, n-, t; aux=None", "#162a4d", "#38bdf8")
     _draw_box(ax, 0.23, 0.68, 0.18, 0.12, "FP64 Rest-Frame Lund Bias", "ln(m^2, Delta*, kT*, z*, fE*)\nCheckpointed 5->32->32->H (W_out=0)", "#1b3a4b", "#22d3ee", 9, 7.5)
-    _draw_box(ax, 0.23, 0.53, 0.18, 0.12, "SlimLinear In + PerGrade", "Norm1/2: eps_v=1.0, eps_s=1e-2\nQKV stays joint SlimRMSNorm", "#1e293b", "#60a5fa", 9, 7.5)
+    _draw_box(ax, 0.23, 0.53, 0.18, 0.12, "SlimLinear + Joint Norm", "Joint SlimRMSNorm (C2 active)\nPerGradeNorm: Stage-1 falsified", "#1e293b", "#60a5fa", 9, 7.5)
     _draw_box(ax, 0.45, 0.54, 0.21, 0.24, "12x ExtendedSlimBlock", "BiasedSlimSelfAttention (gate=1)\n+ Compact CoupledSlimGLU (+14.5%)\ns->v gate & v->s slog(u_v) (zero-init)", "#1e1b4b", "#818cf8", 9.5, 7.8)
-    _draw_box(ax, 0.70, 0.56, 0.13, 0.21, "2x Equivariant\nClass-Attn", "K=4 CaiT tokens\nSlimCrossAttention\n+ slog(<v,v>_M)", "#2e1065", "#a78bfa", 9, 7.5)
+    _draw_box(ax, 0.70, 0.56, 0.13, 0.21, "Global Token\nReadout", "12-block Global Token\n(End-only CaiT:\nStage-1 falsified)", "#2e1065", "#a78bfa", 9, 7.5)
     _draw_box(ax, 0.86, 0.56, 0.10, 0.21, "Irrep-Block\nOpt & Loss", "Split FP32 Muon\n/ BlockNorm / Lion\nCE + lambda pAUC", "#064e3b", "#34d399", 9, 7.5)
 
     for (x1, y1, x2, y2) in [(0.19, 0.70, 0.23, 0.74), (0.19, 0.62, 0.23, 0.59), (0.41, 0.74, 0.45, 0.70), (0.41, 0.59, 0.45, 0.62), (0.66, 0.66, 0.70, 0.66), (0.83, 0.66, 0.86, 0.66)]:
@@ -698,12 +700,19 @@ def main() -> None:
     runs = load_all_results()
     SITE_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Export clean JSON for GitHub Pages interactive explorer
-    samples = next((r["samples"] for r in runs if r.get("samples")), [])
+    # Export clean JSON for GitHub Pages interactive explorer (select samples from best main run, never controls!)
+    sample_run = max(
+        [r for r in runs if r.get("category") == "main" and r.get("samples")],
+        key=lambda r: float(r.get("r30") or 0.0),
+        default=next((r for r in runs if r.get("samples")), None),
+    )
+    samples = sample_run["samples"] if sample_run is not None else []
     site_payload = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "runs": [{k: v for k, v in r.items() if k != "raw"} for r in runs],
         "published_refs": PUBLISHED_REFS,
+        "samples_run_id": sample_run["run_id"] if sample_run is not None else None,
+        "samples_run_name": sample_run["name"] if sample_run is not None else None,
         "samples": samples,
     }
     atomic_write_json(SITE_DIR / "data.json", site_payload)

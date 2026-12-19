@@ -181,35 +181,46 @@
           <td>${r.vram_peak_gb != null ? Number(r.vram_peak_gb).toFixed(2) + " GiB" : "—"}</td>
         </tr>`).join("") || `<tr><td colspan="11" style="color:#94a8cb">No completed runs match this filter yet.</td></tr>`;
 
-      const withR30 = combined.filter(r => r.r30 != null && Number(r.r30) > 0).sort((a, b) => b.r30 - a.r30).slice(0, 12);
+      const withR30 = combined
+        .filter(r => r.r30 != null && Number(r.r30) >= 10 && (dsF !== "all" || r.dataset === "top"))
+        .sort((a, b) => b.r30 - a.r30)
+        .slice(0, 12);
       const maxR30 = Math.max(...withR30.map(r => Number(r.r30)), 1);
       document.getElementById("r30Bars").innerHTML = withR30.map(r => {
         const pct = (Number(r.r30) / maxR30) * 100;
         const col = r.track === "track1" ? "#38bdf8" : (r.track === "track2" ? "#a78bfa" : "#64748b");
-        const label = esc(r.name || r.run_id);
+        const label = esc(r.short_name || r.name || r.run_id);
         return `<div class="bar-row">
-          <span title="${label}">${label.slice(0, 22)}</span>
+          <span title="${esc(r.name || r.run_id)}">${label.slice(0, 26)}</span>
           <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div>
           <strong>${Math.round(Number(r.r30))}</strong>
         </div>`;
       }).join("") || `<p style="color:#94a8cb;font-size:0.85rem;">Waiting for completed evaluations.</p>`;
 
-      const probed = (DATA.runs || []).find(r => r.linear_probes && Object.keys(r.linear_probes).length > 0);
+      const probedMain = (DATA.runs || [])
+        .filter(r => r.category === "main" && r.linear_probes && Object.keys(r.linear_probes).length > 0)
+        .sort((a, b) => Number(b.r30 || 0) - Number(a.r30 || 0))[0];
+      const probed = probedMain || (DATA.runs || []).find(r => r.linear_probes && Object.keys(r.linear_probes).length > 0);
       if (probed) {
-        document.getElementById("probeBars").innerHTML = Object.entries(probed.linear_probes).map(([obs, info]) => {
-          const r2 = Math.max(0, Math.min(1, Number(info.r2 || 0)));
-          return `<div class="bar-row">
-            <span>${esc(obs)}</span>
-            <div class="bar-track"><div class="bar-fill" style="width:${(r2*100).toFixed(1)}%;background:#34d399"></div></div>
-            <strong>${r2.toFixed(3)}</strong>
-          </div>`;
-        }).join("");
+        document.getElementById("probeBars").innerHTML =
+          `<p style="color:#94a8cb;font-size:0.78rem;margin:0 0 8px;">Model: <b>${esc(probed.short_name || probed.name)}</b></p>` +
+          Object.entries(probed.linear_probes).map(([obs, info]) => {
+            const r2 = Math.max(0, Math.min(1, Number(info.r2 || 0)));
+            return `<div class="bar-row">
+              <span>${esc(obs)}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:${(r2*100).toFixed(1)}%;background:#34d399"></div></div>
+              <strong>${r2.toFixed(3)}</strong>
+            </div>`;
+          }).join("");
       } else {
         document.getElementById("probeBars").innerHTML = `<p style="color:#94a8cb;font-size:0.85rem;">Linear probe R² scores populate after first Track-1 evaluation.</p>`;
       }
 
       const samples = DATA.samples || [];
-      document.getElementById("jetExamples").innerHTML = samples.slice(0, 8).map(s => {
+      const sampleHeader = DATA.samples_run_name
+        ? `<div style="grid-column:1/-1;color:#94a8cb;font-size:0.8rem;">Showing canonical test jets from: <b>${esc(DATA.samples_run_name)}</b></div>`
+        : "";
+      document.getElementById("jetExamples").innerHTML = (samples.length ? sampleHeader : "") + samples.slice(0, 8).map(s => {
         const ok = s.pred_label === s.true_label;
         const W = 210, H = 135;
         const pts = (s.constituents || []).map(c => {
