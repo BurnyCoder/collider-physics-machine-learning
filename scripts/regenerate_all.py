@@ -132,6 +132,28 @@ PUBLISHED_REFS: list[dict[str, Any]] = [
 ]
 
 
+def _make_short_name(run_id: str, full_name: str) -> str:
+    """Create a concise, never-truncated display label for matplotlib plots."""
+    mapping = {
+        "t1_m2_c2_top_muon_s42": "T1-M2v2: C2+Muon (2.33M)",
+        "t1_m2_c3_top_muon_reg_s42": "T1-M2v3: C2+RegMuon (2.33M)",
+        "t1_c1a_top_shuffled_s42": "T1-C1a: Shuffled-Label Ctrl",
+        "t1_c1b_top_featshuffle_s42": "T1-C1b: Feat-Shuffle Ctrl",
+        "t1_c2_top_pfn_s42": "T1-C2: PFN Deep Sets (86k)",
+        "t1_b1_top_muon_s42": "T1-B1: LGATrSlim+Muon (2.03M)",
+        "t1_b2_c2_matched_muon_s42": "T1-B2: Matched Slim+Muon (2.34M)",
+        "pub_lgatr_slim_top": "L-GATr-slim (Pub, 2.0M)",
+        "pub_omnilearned_s_top": "OmniLearned-s (Pub, 3M)",
+        "pub_omnilearned_m_top": "OmniLearned-m (Pub, 58M)",
+        "pub_omnilearned_l_top": "OmniLearned-l (Pub, 423M)",
+    }
+    if run_id in mapping:
+        return mapping[run_id]
+    if len(full_name) <= 32:
+        return full_name
+    return full_name[:29].rstrip() + "..."
+
+
 def load_all_results() -> list[dict[str, Any]]:
     """Read every valid `results/*.json` experiment record sorted by run_id."""
     if not RESULTS_DIR.exists():
@@ -147,17 +169,22 @@ def load_all_results() -> list[dict[str, Any]]:
         if "run_id" not in raw:
             raw["run_id"] = path.stem
         tm = raw.get("test_metrics", {})
+        td = raw.get("test_metrics_dedup", {})
         ms = raw.get("mass_sculpting", {})
         hw = raw.get("hardware", {})
         boot = raw.get("bootstrap", {}).get("model_a", {})
+        run_id = raw["run_id"]
+        name = raw.get("display_name", run_id)
         records.append(
             {
-                "run_id": raw["run_id"],
-                "name": raw.get("display_name", raw["run_id"]),
+                "run_id": run_id,
+                "name": name,
+                "short_name": _make_short_name(run_id, name),
                 "track": raw.get("track", "track1"),
                 "category": raw.get("category", "main"),
                 "dataset": raw.get("dataset", "top"),
                 "seed": raw.get("seed", 42),
+                "best_step": raw.get("best_step"),
                 "params_m": round(float(raw.get("n_params", 0)) / 1e6, 3),
                 "accuracy": tm.get("accuracy"),
                 "roc_auc": tm.get("roc_auc", tm.get("macro_ovo_auc")),
@@ -166,11 +193,32 @@ def load_all_results() -> list[dict[str, Any]]:
                 "r30": tm.get("r30"),
                 "r30_err": boot.get("r30", {}).get("std"),
                 "nll": tm.get("nll"),
+                "nll_temp_scaled": tm.get("nll_temp_scaled"),
+                "val_temperature": tm.get("val_temperature"),
                 "ece_raw": tm.get("ece_raw"),
                 "ece_temp_scaled": tm.get("ece_temp_scaled"),
+                "ci95": {
+                    k: [boot[k]["ci95_low"], boot[k]["ci95_high"]]
+                    for k in ("accuracy", "roc_auc", "r50", "r30")
+                    if k in boot and "ci95_low" in boot[k]
+                },
+                "test_metrics_dedup": {
+                    "accuracy": td.get("accuracy"),
+                    "roc_auc": td.get("roc_auc"),
+                    "r50": td.get("r50"),
+                    "r30": td.get("r30"),
+                    "nll_temp_scaled": td.get("nll_temp_scaled"),
+                    "ece_temp_scaled": td.get("ece_temp_scaled"),
+                    "n_excluded_duplicates": td.get("n_excluded_duplicates"),
+                    "n_evaluated": td.get("n_evaluated"),
+                }
+                if td
+                else {},
                 "qcd_dcorr": ms.get("qcd_dcorr"),
+                "qcd_dcorr_std": ms.get("qcd_dcorr_std"),
                 "qcd_jsd_eps50": ms.get("qcd_jsd_eps50"),
                 "mass_window_r50": ms.get("mass_window_r50"),
+                "mass_window_r30": ms.get("mass_window_r30"),
                 "vram_peak_gb": hw.get("vram_peak_gb"),
                 "elapsed_sec": raw.get("elapsed_sec"),
                 "linear_probes": raw.get("linear_probes", {}),
@@ -201,12 +249,69 @@ def _tex_escape(s: str) -> str:
 
 
 def write_latex_tables(runs: list[dict[str, Any]]) -> None:
-    """Emit booktabs LaTeX tables and metric macros into `paper/generated/`."""
+    """Emit responsive booktabs LaTeX tables and scripted metric macros into `paper/generated/`."""
     PAPER_GEN_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Metric macros
+    best_t1 = max(
+        [r for r in runs if r["track"] == "track1" and r["category"] == "main" and r["dataset"] == "top" and r.get("r30")],
+        key=lambda r: float(r["r30"]),
+        default=None,
+    )
+
+    def _ci_str(ci: list[float] | None, digits: int = 1) -> str:
+        if not ci or len(ci) != 2:
+            return "---"
+        return f"[{ci[0]:.{digits}f}, {ci[1]:.{digits}f}]"
+
+    # Scripted LaTeX metric macros (single source of truth for paper prose)
     macros = [f"% Auto-generated {datetime.now().isoformat(timespec='seconds')} by scripts/regenerate_all.py"]
     macros.append(f"\\newcommand{{\\NumCompletedRuns}}{{{len(runs)}}}")
+    if best_t1 is not None:
+        lp = best_t1.get("linear_probes", {})
+        td = best_t1.get("test_metrics_dedup", {})
+        ci = best_t1.get("ci95", {})
+        el_hr = float(best_t1["elapsed_sec"]) / 3600.0 if best_t1.get("elapsed_sec") else None
+        macros.extend(
+            [
+                f"\\newcommand{{\\BestTOneName}}{{{_tex_escape(best_t1['short_name'])}}}",
+                f"\\newcommand{{\\BestTOneParams}}{{{_fmt_num(best_t1.get('params_m'), 2)}}}",
+                f"\\newcommand{{\\BestTOneAcc}}{{{_fmt_num(best_t1.get('accuracy'), 5)}}}",
+                f"\\newcommand{{\\BestTOneAccPct}}{{{_fmt_num((best_t1.get('accuracy') or 0.0) * 100.0, 2)}\\%}}",
+                f"\\newcommand{{\\BestTOneAccCI}}{{{_ci_str(ci.get('accuracy'), 5)}}}",
+                f"\\newcommand{{\\BestTOneAUC}}{{{_fmt_num(best_t1.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\BestTOneAUCCI}}{{{_ci_str(ci.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\BestTOneRFifty}}{{{_fmt_num(best_t1.get('r50'), 1)}}}",
+                f"\\newcommand{{\\BestTOneRFiftyCI}}{{{_ci_str(ci.get('r50'), 1)}}}",
+                f"\\newcommand{{\\BestTOneRThirty}}{{{_fmt_num(best_t1.get('r30'), 1)}}}",
+                f"\\newcommand{{\\BestTOneRThirtyCI}}{{{_ci_str(ci.get('r30'), 1)}}}",
+                f"\\newcommand{{\\BestTOneNLLRaw}}{{{_fmt_num(best_t1.get('nll'), 5)}}}",
+                f"\\newcommand{{\\BestTOneNLLCal}}{{{_fmt_num(best_t1.get('nll_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\BestTOneValTemp}}{{{_fmt_num(best_t1.get('val_temperature'), 4)}}}",
+                f"\\newcommand{{\\BestTOneECERaw}}{{{_fmt_num(best_t1.get('ece_raw'), 5)}}}",
+                f"\\newcommand{{\\BestTOneECECal}}{{{_fmt_num(best_t1.get('ece_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\BestTOneDedupN}}{{{td.get('n_evaluated', '---')}}}",
+                f"\\newcommand{{\\BestTOneDedupExcl}}{{{td.get('n_excluded_duplicates', '---')}}}",
+                f"\\newcommand{{\\BestTOneDedupAUC}}{{{_fmt_num(td.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\BestTOneDedupRFifty}}{{{_fmt_num(td.get('r50'), 1)}}}",
+                f"\\newcommand{{\\BestTOneDedupRThirty}}{{{_fmt_num(td.get('r30'), 1)}}}",
+                f"\\newcommand{{\\BestTOneDCorr}}{{{_fmt_num(best_t1.get('qcd_dcorr'), 4)}}}",
+                f"\\newcommand{{\\BestTOneDCorrStd}}{{{_fmt_num(best_t1.get('qcd_dcorr_std'), 4)}}}",
+                f"\\newcommand{{\\BestTOneJSD}}{{{_fmt_num(best_t1.get('qcd_jsd_eps50'), 4)}}}",
+                f"\\newcommand{{\\BestTOneWinRFifty}}{{{_fmt_num(best_t1.get('mass_window_r50'), 1)}}}",
+                f"\\newcommand{{\\BestTOneWinRThirty}}{{{_fmt_num(best_t1.get('mass_window_r30'), 1)}}}",
+                f"\\newcommand{{\\BestTOneProbeMass}}{{{_fmt_num(lp.get('jet_mass', {}).get('r2'), 4)}}}",
+                f"\\newcommand{{\\BestTOneProbeMult}}{{{_fmt_num(lp.get('multiplicity', {}).get('r2'), 4)}}}",
+                f"\\newcommand{{\\BestTOneProbeTauOne}}{{{_fmt_num(lp.get('tau1', {}).get('r2'), 4)}}}",
+                f"\\newcommand{{\\BestTOneProbeTauTwo}}{{{_fmt_num(lp.get('tau2', {}).get('r2'), 4)}}}",
+                f"\\newcommand{{\\BestTOneProbeTauThree}}{{{_fmt_num(lp.get('tau3', {}).get('r2'), 4)}}}",
+                f"\\newcommand{{\\BestTOneProbeTauTwoOne}}{{{_fmt_num(lp.get('tau21', {}).get('r2'), 4)}}}",
+                f"\\newcommand{{\\BestTOneProbeTauThreeTwo}}{{{_fmt_num(lp.get('tau32', {}).get('r2'), 4)}}}",
+                f"\\newcommand{{\\BestTOneProbeEta}}{{{_fmt_num(lp.get('jet_eta', {}).get('r2'), 4)}}}",
+                f"\\newcommand{{\\BestTOneVRAM}}{{{_fmt_num(best_t1.get('vram_peak_gb'), 2)}}}",
+                f"\\newcommand{{\\BestTOneElapsedHr}}{{{_fmt_num(el_hr, 2)}}}",
+                f"\\newcommand{{\\BestTOneBestStep}}{{{best_t1.get('best_step', '---')}}}",
+            ]
+        )
     (PAPER_GEN_DIR / "metrics_macros.tex").write_text("\n".join(macros) + "\n", encoding="utf-8")
 
     def _build_table(rows: list[dict[str, Any]], caption: str, label: str) -> str:
@@ -216,6 +321,7 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
             "\\small",
             f"\\caption{{{caption}}}",
             f"\\label{{{label}}}",
+            "\\resizebox{\\linewidth}{!}{%",
             "\\begin{tabular}{llrrrrrr}",
             "\\toprule",
             "Model / Run & Dataset & Params (M) & Acc & AUC & $R_{50}$ & $R_{30}$ & ECE$_{\\text{cal}}$ \\\\",
@@ -225,13 +331,14 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
             lines.append("\\multicolumn{8}{c}{\\emph{No completed runs in this section yet.}} \\\\")
         for r in rows:
             ece = r.get("ece_temp_scaled") if r.get("ece_temp_scaled") is not None else r.get("ece_raw")
+            disp = r.get("short_name") or r["name"]
             lines.append(
-                f"{_tex_escape(r['name'])} & {_tex_escape(r['dataset'])} & "
+                f"{_tex_escape(disp)} & {_tex_escape(r['dataset'])} & "
                 f"{_fmt_num(r.get('params_m'), 2)} & {_fmt_num(r.get('accuracy'), 4)} & "
                 f"{_fmt_num(r.get('roc_auc'), 5)} & {_fmt_pm(r.get('r50'), r.get('r50_err'), 1)} & "
                 f"{_fmt_pm(r.get('r30'), r.get('r30_err'), 1)} & {_fmt_num(ece, 4)} \\\\"
             )
-        lines.extend(["\\bottomrule", "\\end{tabular}", "\\end{table}"])
+        lines.extend(["\\bottomrule", "\\end{tabular}%", "}", "\\end{table}"])
         return "\n".join(lines) + "\n"
 
     t1_main = [r for r in runs if r["track"] == "track1" and r["category"] in ("main", "baseline", "control")]
@@ -239,7 +346,13 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
     t2_runs = [r for r in runs if r["track"] == "track2"]
 
     (PAPER_GEN_DIR / "table_main.tex").write_text(
-        _build_table(t1_main + [p for p in PUBLISHED_REFS if p["dataset"] == "top"], "Track 1 main methods, matched baselines, controls, and published references.", "tab:main"),
+        _build_table(
+            t1_main + [p for p in PUBLISHED_REFS if p["dataset"] == "top"],
+            "Track 1 main methods, matched baselines, controls, and published Top Tagging references. "
+            "Uncertainties on local single-seed runs are stratified test bootstrap standard deviations ($B=2000$); "
+            "published references report multi-seed training standard deviations from their original papers.",
+            "tab:main",
+        ),
         encoding="utf-8",
     )
     (PAPER_GEN_DIR / "table_ablations.tex").write_text(
@@ -251,13 +364,14 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
         encoding="utf-8",
     )
 
-    # Diagnostics table (mass sculpting + top linear probe R^2)
+    # Diagnostics table (mass sculpting + top linear probe R^2 + peak VRAM)
     diag_lines = [
         "\\begin{table}[t]",
         "\\centering",
         "\\small",
-        "\\caption{Mass-sculpting audit (QCD DCorr, $\\varepsilon_S=0.50$ JSD, $[140,210]$ GeV windowed $R_{50}$) and linear probe $R^2(m_J)$.}",
+        "\\caption{Mass-sculpting audit (QCD DCorr, $\\varepsilon_S=0.50$ JSD, $[140,210]$ GeV windowed $R_{50}$), linear probe $R^2(m_J)$, and peak VRAM.}",
         "\\label{tab:diagnostics}",
+        "\\resizebox{\\linewidth}{!}{%",
         "\\begin{tabular}{lrrrrr}",
         "\\toprule",
         "Run & QCD DCorr & JSD$_{\\varepsilon=0.5}$ & Win $R_{50}$ & Probe $R^2(m_J)$ & Peak VRAM (GiB) \\\\",
@@ -267,12 +381,13 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
         diag_lines.append("\\multicolumn{6}{c}{\\emph{Pending completed evaluations.}} \\\\")
     for r in runs:
         probe_m = r.get("linear_probes", {}).get("jet_mass", {}).get("r2")
+        disp = r.get("short_name") or r["name"]
         diag_lines.append(
-            f"{_tex_escape(r['name'])} & {_fmt_num(r.get('qcd_dcorr'), 4)} & "
+            f"{_tex_escape(disp)} & {_fmt_num(r.get('qcd_dcorr'), 4)} & "
             f"{_fmt_num(r.get('qcd_jsd_eps50'), 4)} & {_fmt_num(r.get('mass_window_r50'), 1)} & "
             f"{_fmt_num(probe_m, 4)} & {_fmt_num(r.get('vram_peak_gb'), 2)} \\\\"
         )
-    diag_lines.extend(["\\bottomrule", "\\end{tabular}", "\\end{table}\n"])
+    diag_lines.extend(["\\bottomrule", "\\end{tabular}%", "}", "\\end{table}\n"])
     (PAPER_GEN_DIR / "table_diagnostics.tex").write_text("\n".join(diag_lines), encoding="utf-8")
 
 
@@ -333,17 +448,17 @@ def generate_architecture_diagram() -> None:
 def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
     """Generate 16:9 X/Twitter whole-paper diagram and distinct 3-column NeurIPS conference poster."""
     best_t1 = max(
-        [r for r in runs if r["track"] == "track1" and r["dataset"] == "top" and r.get("r30")],
-        key=lambda r: r["r30"],
+        [r for r in runs if r["track"] == "track1" and r["category"] == "main" and r["dataset"] == "top" and r.get("r30")],
+        key=lambda r: float(r["r30"]),
         default=None,
     )
     best_t2 = max(
-        [r for r in runs if r["track"] == "track2" and r["dataset"] == "top" and r.get("r30")],
-        key=lambda r: r["r30"],
+        [r for r in runs if r["track"] == "track2" and r["category"] == "main" and r["dataset"] == "top" and r.get("r30")],
+        key=lambda r: float(r["r30"]),
         default=None,
     )
 
-    # 1. X / Twitter 16:9 single-image whole-paper diagram
+    # 1. X / Twitter 16:9 single-image whole-paper diagram (concise wrapped labels; zero border overflow)
     fig, ax = plt.subplots(figsize=(16, 9), dpi=160)
     fig.patch.set_facecolor("#070d1d")
     ax.set_facecolor("#070d1d")
@@ -354,14 +469,26 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
     ax.text(0.5, 0.93, "Hillclimbing Collider Physics Jet Taggers on a Single 8 GB GPU", ha="center", va="center", fontsize=22, fontweight="bold", color="#f8fafc")
     ax.text(0.5, 0.875, "Two-Track Open Research: Explicit O(1,3) L-GATr-slim Extensions vs. 1B-Jet Pretrained OmniLearned Hybrids", ha="center", va="center", fontsize=12.5, color="#38bdf8")
 
-    _draw_box(ax, 0.04, 0.47, 0.28, 0.34, "1. What Was Broken?", "• L-GATr-slim severs v<->s MLP coupling\n• No log-scale Lund pairwise bias\n• Irrep LR mismatch (arXiv:2609.08381)\n• Pretrained OmniLearned lacks symmetry", "#13223e", "#38bdf8", 13, 10)
-    _draw_box(ax, 0.36, 0.47, 0.28, 0.34, "2. Surgical Fixes (Zero-Init)", "• CoupledSlimGLU (+14.5% params)\n• Per-Grade Norm (eps_v=1.0, joint QKV)\n• FP64 Jet-Rest-Frame Lund Bias\n• 4-Token CaiT Equivariant Pooling\n• Split-Block FP32 Muon & 4-Fold TTA", "#1e1b4b", "#a78bfa", 13, 10)
+    _draw_box(ax, 0.04, 0.47, 0.28, 0.34, "1. What Was Broken?", "• L-GATr-slim severs v<->s MLP coupling\n• No log-scale Lund pairwise bias\n• Irrep LR mismatch (arXiv:2609.08381)\n• Pretrained OmniLearned lacks symmetry", "#13223e", "#38bdf8", 13, 9.8)
+    _draw_box(ax, 0.36, 0.47, 0.28, 0.34, "2. Verified vs. Falsified (Stage-1)", "+ CoupledSlimGLU (+14.6% zero-init)\n+ FP64 Rest-Frame Lund Bias\n+ Split-Block FP32 Muon (3.6x faster)\n- Falsified (early): PerGradeNorm,\n  end-only CaiT ClassAttn (aux=none)", "#1e1b4b", "#a78bfa", 12.5, 9.5)
 
-    t1_txt = f"Best Track 1: {best_t1['name']}\nAUC={_fmt_num(best_t1['roc_auc'], 5)} | R50={_fmt_num(best_t1['r50'], 1)} | R30={_fmt_num(best_t1['r30'], 1)}" if best_t1 else "Track 1: Running preregistered suite\n(Baseline L-GATr-slim R30 = 2264 +- 93)"
-    t2_txt = f"Best Track 2: {best_t2['name']}\nAUC={_fmt_num(best_t2['roc_auc'], 5)} | R50={_fmt_num(best_t2['r50'], 1)} | R30={_fmt_num(best_t2['r30'], 1)}" if best_t2 else "Track 2: OmniLearned s/m/l Hybrids\n(Baseline OmniLearned-m R30 = 3208 +- 176)"
-    _draw_box(ax, 0.68, 0.47, 0.28, 0.34, "3. Empirical Results", f"{t1_txt}\n\n{t2_txt}\nCompleted runs: {len(runs)}", "#0c352f", "#34d399", 13, 9.5)
+    t1_txt = (
+        f"Best Track 1 ({best_t1['short_name']}):\n"
+        f"Acc={_fmt_num(best_t1['accuracy'], 4)} | AUC={_fmt_num(best_t1['roc_auc'], 5)}\n"
+        f"R50={_fmt_num(best_t1['r50'], 1)} | R30={_fmt_num(best_t1['r30'], 1)}"
+        if best_t1
+        else "Track 1: Running preregistered suite\n(Baseline L-GATr-slim R30 = 2264 +- 93)"
+    )
+    t2_txt = (
+        f"Best Track 2 ({best_t2['short_name']}):\n"
+        f"Acc={_fmt_num(best_t2['accuracy'], 4)} | AUC={_fmt_num(best_t2['roc_auc'], 5)}\n"
+        f"R50={_fmt_num(best_t2['r50'], 1)} | R30={_fmt_num(best_t2['r30'], 1)}"
+        if best_t2
+        else "Track 2: OmniLearned s/m/l Hybrids\n(Pub OmniLearned-m R30 = 3208 +- 176)"
+    )
+    _draw_box(ax, 0.68, 0.47, 0.28, 0.34, "3. Empirical Results", f"{t1_txt}\n\n{t2_txt}\nCompleted runs: {len(runs)}", "#0c352f", "#34d399", 13, 9.2)
 
-    _draw_box(ax, 0.04, 0.10, 0.92, 0.30, "4. Scientific Rigor & Open Reproducibility", "Preregistered Hypotheses & Falsification Criteria  |  Zero Test Leakage (Val-Only Selection & Temperature Scaling)  |  Paired Stratified Bootstrap 95% CIs (B=2000)\n5-Seed Confirmatory t-Tests + Holm-Bonferroni  |  Final-Layer Linear Substructure Probes  |  QCD Mass-Sculpting Audit (DCorr, JSD, Windowed R50)\nLibor 'Burny' Burian (Hypercurious Lab)  |  github.com/BurnyCoder/collider-physics-machine-learning  |  RTX 5070 8 GB ($0 Cloud Cost)", "#111827", "#fbbf24", 13, 10)
+    _draw_box(ax, 0.04, 0.10, 0.92, 0.30, "4. Scientific Rigor & Open Reproducibility", "Preregistered Hypotheses & Falsification Criteria  |  Zero Test Leakage (Val-Only Selection & Temperature Scaling)  |  Paired Stratified Bootstrap 95% CIs (B=2000)\nDeduplicated Test Audit (-4,727 Zenodo dups)  |  Final-Layer Linear Substructure Probes  |  QCD Mass-Sculpting Audit (DCorr, JSD, Windowed R50)\nLibor 'Burny' Burian (Hypercurious Lab)  |  github.com/BurnyCoder/collider-physics-machine-learning  |  RTX 5070 8 GB ($0 Cloud Cost)", "#111827", "#fbbf24", 13, 9.8)
 
     fig.tight_layout(pad=0.3)
     for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):
@@ -383,12 +510,12 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
 
     # 3 Poster columns
     _draw_box(ax, 0.025, 0.48, 0.30, 0.36, "1. Motivation & Bottlenecks", "SURF (arXiv:2511.15779): 1.77x-2.72x R50 headroom.\n\n• L-GATr-slim severs v<->s MLP coupling\n• Missing log-scale pairwise Lund bias\n• Irrep LR mismatch (arXiv:2609.08381)\n• OmniLearned lacks jet-plane & O(1,3) symmetry", "#1e293b", "#0284c7", 12, 9.5)
-    _draw_box(ax, 0.025, 0.06, 0.30, 0.38, "2. Track 1: Extended L-GATr-slim", "Exact O(1,3) FP32 Extensions (2.72M params):\n• PerGradeRMSNorm (eps_v=1.0, joint QKV)\n• Compact CoupledSlimGLU (+14.5% zero-init)\n• Subtraction-free FP64-boosted Lund Bias\n• 4-Token Equivariant CaiT Class Attention\n• Split-Block FP32 Muon & Top-q pAUC Loss", "#0f172a", "#38bdf8", 12, 9.5)
+    _draw_box(ax, 0.025, 0.06, 0.30, 0.38, "2. Track 1: Extended L-GATr-slim", "Promoted Flagship C2 (2.33M FP32, <=2.3 GiB):\n+ Joint SlimRMSNorm + 12-block GlobalToken\n+ Compact CoupledSlimGLU (+14.6% zero-init)\n+ FP64-boosted Rest-Frame Lund Bias\n+ Batched Split-Block FP32 Muon\n- Early-screened OUT: PerGradeNorm, end-only CaiT", "#0f172a", "#38bdf8", 12, 9.3)
 
     _draw_box(ax, 0.35, 0.48, 0.30, 0.36, "3. Track 2: OmniLearned Hybrids", "Official 1B-Jet NERSC Checkpoints (s/m/l):\n• Exact 4-Fold (+-deta, +-dphi) Symmetry TTA\n  (Top & QG_exp; strictly blocked on JetClass)\n• Zero-Gated (alpha=0, Xavier out) Equiv Adapter\n• BF16 Rank-16 LoRA (QKV + MLP) on 423M model\n• Dual-Paradigm Fusion vs. Logistic Stacking", "#1e1b4b", "#7c3aed", 12, 9.5)
-    _draw_box(ax, 0.35, 0.06, 0.30, 0.38, "4. Verification & Diagnostics", "• Machine-precision FP64 O(1,3) (< 1e-9)\n• Val-only checkpointing & temperature scaling\n• Paired stratified bootstrap 95% CIs (B=2000)\n• 5-seed t-tests + Holm-Bonferroni control\n• Linear substructure probes (m_J, N, tau_1..3)\n• QCD Mass-Sculpting: DCorr, JSD, Win R50", "#111827", "#10b981", 12, 9.5)
+    _draw_box(ax, 0.35, 0.06, 0.30, 0.38, "4. Verification & Diagnostics", "• Machine-precision FP64 O(1,3) (< 1e-7)\n• Val-only checkpointing & temperature scaling\n• Paired stratified bootstrap 95% CIs (B=2000)\n• Dedup 399k test audit (-4,727 Zenodo dups)\n• Linear substructure probes (m_J, N, tau_1..3)\n• QCD Mass-Sculpting: DCorr, JSD, Win R50", "#111827", "#10b981", 12, 9.5)
 
-    _draw_box(ax, 0.675, 0.48, 0.30, 0.36, "5. Top Tagging Results Snapshot", f"{t1_txt}\n\n{t2_txt}\n\nPublished Scratch SoTA: L-GATr-slim R30=2264\nPublished Pretrain SoTA: OmniLearned-l R30=3486", "#064e3b", "#34d399", 12, 9.5)
+    _draw_box(ax, 0.675, 0.48, 0.30, 0.36, "5. Top Tagging Results Snapshot", f"{t1_txt}\n\n{t2_txt}\n\nPub Scratch SoTA: L-GATr-slim R30=2264\nPub Pretrain SoTA: OmniLearned-l R30=3486", "#064e3b", "#34d399", 12, 9.0)
     _draw_box(ax, 0.675, 0.06, 0.30, 0.38, "6. Open Reproducibility", f"Completed Local Runs: {len(runs)}\nSingle-Source Numbers: scripts/regenerate_all.py\nLive Dashboard: localhost:8765 (FastAPI)\nInteractive Explorer: GitHub Pages (site/)\nCheckpoints: Hugging Face (BurnyCoder)\nCode: github.com/BurnyCoder/\n      collider-physics-machine-learning", "#1e293b", "#f59e0b", 12, 9.5)
 
     fig.tight_layout(pad=0.25)
@@ -398,16 +525,27 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
 
 
 def generate_leaderboard_and_samples(runs: list[dict[str, Any]]) -> None:
-    """Plot R_30/R_50 leaderboard with error bars and sample jet visualizations."""
-    combined = [r for r in (runs + PUBLISHED_REFS) if r.get("dataset") == "top" and r.get("r30")]
+    """Plot R_30/R_50 leaderboard with clear uncertainty legend and sample jet visualizations."""
+    pub_top = [
+        {**p, "short_name": _make_short_name(p["run_id"], p["name"])}
+        for p in PUBLISHED_REFS
+        if p.get("dataset") == "top" and p.get("r30")
+    ]
+    local_top = [
+        r for r in runs if r.get("dataset") == "top" and r.get("r30") and float(r["r30"]) >= 10.0
+    ]
+    combined = local_top + pub_top
     combined.sort(key=lambda r: float(r["r30"]), reverse=False)
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, max(4.2, 0.55 * max(len(combined), 4))), dpi=180)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, max(4.6, 0.62 * max(len(combined), 4))), dpi=180)
     fig.patch.set_facecolor("#ffffff")
     if combined:
-        names = [r["name"][:30] for r in combined]
+        names = [r.get("short_name", r["name"]) for r in combined]
         y_pos = np.arange(len(names))
-        colors = ["#0284c7" if r["track"] == "track1" else ("#7c3aed" if r["track"] == "track2" else "#64748b") for r in combined]
+        colors = [
+            "#0284c7" if r["track"] == "track1" else ("#7c3aed" if r["track"] == "track2" else "#64748b")
+            for r in combined
+        ]
         r30s = [float(r["r30"]) for r in combined]
         r30e = [float(r.get("r30_err") or 0.0) for r in combined]
         r50s = [float(r.get("r50") or 0.0) for r in combined]
@@ -415,7 +553,7 @@ def generate_leaderboard_and_samples(runs: list[dict[str, Any]]) -> None:
 
         ax1.barh(y_pos, r30s, xerr=r30e, color=colors, capsize=3, alpha=0.9)
         ax1.set_yticks(y_pos)
-        ax1.set_yticklabels(names, fontsize=8.5)
+        ax1.set_yticklabels(names, fontsize=9)
         ax1.set_xlabel("Background Rejection $R_{30} = 1/\\mathrm{FPR}(\\varepsilon_S=0.30)$ (higher is better)")
         ax1.set_title("Top Tagging — $R_{30}$ (Zero Baseline)")
         ax1.set_xlim(left=0)
@@ -429,13 +567,24 @@ def generate_leaderboard_and_samples(runs: list[dict[str, Any]]) -> None:
         ax2.set_xlim(left=0)
         ax2.grid(axis="x", linestyle="--", alpha=0.4)
 
-    fig.tight_layout()
+        # Explicit uncertainty distinction legend (Review Pass 3 M1: avoid comparing bootstrap std vs multi-seed std silently)
+        legend_handles = [
+            patches.Patch(color="#0284c7", label="Track 1 Local (1-seed bootstrap std, B=2000)"),
+            patches.Patch(color="#7c3aed", label="Track 2 Local (1-seed bootstrap std, B=2000)"),
+            patches.Patch(color="#64748b", label="Published Reference (multi-seed std)"),
+        ]
+        fig.legend(handles=legend_handles, loc="lower center", ncol=3, frameon=False, fontsize=8.5)
+        fig.subplots_adjust(bottom=0.18)
+
+    fig.tight_layout(rect=(0.0, 0.07, 1.0, 1.0))
     for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):
         fig.savefig(out_dir / "leaderboard_comparison.png", dpi=180)
     plt.close(fig)
 
-    # Sample jet input/output visualizations from the best or most recent run with samples
-    sample_run = next((r for r in runs if r.get("samples")), None)
+    # Sample jet input/output visualizations from the best Track-1/Track-2 main run with samples
+    sample_run = next((r for r in runs if r.get("category") == "main" and r.get("samples")), None) or next(
+        (r for r in runs if r.get("samples")), None
+    )
     if sample_run:
         samples = sample_run["samples"][:6]
         fig, axes = plt.subplots(2, 3, figsize=(12, 7.2), dpi=160)

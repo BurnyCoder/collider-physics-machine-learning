@@ -1,6 +1,6 @@
 # Collider Physics Machine Learning: Two-Track Hillclimbing of SoTA Jet Taggers
 
-> **Project Status (2026-12-19 — 40/40 Tests Passing, Track 1 `T1-M1` Actively Training on RTX 5070)**: Full-text literature review (13 primary 2022–2026 papers), State-of-the-Art (SoTA) review, standardized methods review, formal [preregistration](reports/preregistration.md), Review Pass 1 ([reports/reviews/review-01-design.md](reports/reviews/review-01-design.md)), modular `src/collider_ml/` codebase + 40-test TDD suite + strict IEEE FP32 shared-pool CUDA Graph engine + real-time dashboard, and independent Review Pass 2 ([reports/reviews/review-02-code.md](reports/reviews/review-02-code.md)) are complete and merged. `T1-M1` (`ExtendedLGATrSlim`) is currently training on Top Tagging (`4.44 steps/sec`, `99%` GPU util, `2.31 GiB` peak VRAM, `\$0` cloud cost). Experimental tables, plots, interactive event displays, and model checkpoints populate programmatically via `scripts/regenerate_all.py` from raw `results/*.json` outputs.
+> **Project Status (2026-12-19 — 44/44 Tests Passing, First Flagship `T1-M2v2` Evaluated on 404k Test & Uploaded to Hugging Face, Review Pass 3 Complete)**: Full-text literature review (13 primary 2022–2026 papers), State-of-the-Art (SoTA) review, standardized methods review, formal [preregistration](reports/preregistration.md), modular `src/collider_ml/` codebase + 44-test TDD suite + strict IEEE FP32 shared-pool CUDA Graph engine + real-time dashboard, 15 Stage-1 val-only causal screening probes, first full 404k test-evaluated flagship run **`T1-M2v2`** (`Acc=94.20%, AUC=0.98674, R50=487.7, R30=1999.1`, dedup `AUC=0.98673`, `2.25 GiB` peak VRAM, `\$0` cloud cost; live on [Hugging Face](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)), and Independent Adversarial Reviews 1–3 ([reports/reviews/](reports/reviews/)) are complete. Next up: fast controls (`T1-C1b`, `T1-C1a`, `T1-C2`, <45 min total) followed by regularized flagship `T1-M2v3`. Experimental tables, plots, interactive event displays, and `reports/paper.pdf` populate programmatically via `scripts/regenerate_all.py` from raw `results/*.json` outputs.
 
 ![Whole-Paper Summary Diagram (X/Twitter Overview)](assets/figures/x_twitter_summary.png)
 
@@ -54,7 +54,7 @@ flowchart LR
 <!-- BEGIN_AUTO_TABLES -->
 | Run / Model | Track | Dataset | Params (M) | Acc | ROC AUC | R50 | R30 | ECE (cal) | QCD DCorr | Peak VRAM |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| T1-M2v2: Coupled-Lund L-GATr-slim (Split-Block Muon, 2.33M) | track1 | top | 2.33 | 0.9420 | 0.98674 | 487.7 | 1999.1 | 0.0025 | 0.6692 | --- |
+| T1-M2v2: Coupled-Lund L-GATr-slim (Split-Block Muon, 2.33M) | track1 | top | 2.33 | 0.9420 | 0.98674 | 487.7 | 1999.1 | 0.0025 | 0.6692 | 2.25 |
 | L-GATr-slim (arXiv:2512.17011) | published | top | 2.00 | 0.9420 | 0.98690 | 546.0 | 2264.0 | --- | --- | --- |
 | OmniLearned-s (arXiv:2510.24066) | published | top | 3.00 | 0.9440 | 0.98750 | 565.0 | 2637.0 | --- | --- | --- |
 | OmniLearned-m (arXiv:2510.24066) | published | top | 58.00 | 0.9440 | 0.98800 | 656.0 | 3208.0 | --- | --- | --- |
@@ -161,8 +161,9 @@ See [docs/reproducibility.md](docs/reproducibility.md) and [reports/runs.md](rep
 - [x] Full-text review of 13 primary 2022–2026 collider ML & equivariant optimization papers
 - [x] Formal preregistration, run matrix, and repository initialization (pushed pre-results)
 - [x] Review Pass 1: NeurIPS-style adversarial audit of hypotheses, math & design ([reports/reviews/review-01-design.md](reports/reviews/review-01-design.md)) — 9 critical, 8 major, and 10 citation fixes resolved prior to implementation
-- [x] Core modular codebase (`src/collider_ml/`), TDD test suite (32/32 passing), real-time dashboard & scripted artifact regenerator
+- [x] Core modular codebase (`src/collider_ml/`), TDD test suite (44/44 passing), real-time dashboard & scripted artifact regenerator
 - [x] Review Pass 2: Independent adversarial code, math & upstream fidelity audit ([reports/reviews/review-02-code.md](reports/reviews/review-02-code.md)) — 9 critical, 13 major, and 11 polish items fixed & regression-tested prior to training
-- [ ] Track 1: Single-seed main model (`T1-M1`), fast controls/baselines, generalization (`QG_exp`, `JetClass-10M`), matched baselines, causal ablations, linear probes, boost counterfactuals & multi-seed sweeps
+- [x] Track 1 Stage-1 causal screening (15 val-only probes) + first full 404k test-evaluated flagship **`T1-M2v2`** (`Acc=94.20%, AUC=0.98674, R50=487.7, R30=1999.1`, uploaded to Hugging Face) + Independent Review Pass 3 ([reports/reviews/review-03-t1-m2v2.md](reports/reviews/review-03-t1-m2v2.md))
+- [ ] Track 1 remaining: Fast controls (`T1-C1b`, `T1-C1a`, `T1-C2`), regularized `T1-M2v3`, `T1-M3` (pAUC), generalization (`QG_exp`, `JetClass-10M`), matched baselines, causal ablations & 5-seed sweeps
 - [ ] Track 2: Pretrained `OmniLearned` (`pretrain_s/m/l`) symmetry TTA, equivariant residual adaptation, dual-paradigm fusion vs. logit-ensemble control, ablations & multi-seed sweeps
-- [ ] Scripted arXiv/NeurIPS paper (`reports/paper.pdf`), interactive GitHub Pages deployment & Hugging Face model collection
+- [ ] Final scripted arXiv/NeurIPS paper (`reports/paper.pdf`), live GitHub Pages deployment & complete Hugging Face model collection

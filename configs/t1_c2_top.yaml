@@ -1,5 +1,5 @@
 run_id: t1_c2_top_pfn_s42
-display_name: "T1-C2: PFN Deep Sets Control"
+display_name: "T1-C2: PFN Deep Sets Baseline"
 track: track1
 category: control
 dataset: top

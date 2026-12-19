@@ -52,7 +52,7 @@ Full-text inspection of the 2024--2026 literature uncovers four concrete bottlen
 We build directly upon the official codebases and mathematical formulations of \texttt{L-GATr} \citep{brehmer2024lgatr,spinner2024lgatr_tagging}, \texttt{L-GATr-slim} \citep{petitjean2025lgatrslim}, \texttt{LLoCa} \citep{favaro2025lloca}, \texttt{ParT} \citep{qu2022part}, \texttt{MIParT} \citep{wu2024mipart}, \texttt{IAFormer} \citep{esmail2025iaformer}, \texttt{OmniLearned} \citep{bhimji2025omnilearned}, and the unified benchmarking framework of \citet{favaro2026taggingguide}, incorporating insights from \citet{agarwal2026whatdo}, \citet{manolache2026lr}, and \citet{bahl2026topspin}.
 
 \section{Methodology}
-\subsection{Track 1: Surgical $O(1,3)$-Equivariant Extensions to \texttt{L-GATr-slim}}
+\subsection{Track 1: Surgical \texorpdfstring{$O(1,3)$}{O(1,3)}-Equivariant Extensions to \texttt{L-GATr-slim}}
 Given constituent 4-momenta $p_i = (E_i, \vec{p}_i) \in \mathbb{R}^{1,3}$ (scaled by $u = 20\text{ GeV}$) and beam/time reference spurions $\{n_+, n_-, t\}$, we preserve exact raw-input $O(1,3)$ equivariance (excluding lab-frame auxiliary scalars in the primary specification) and introduce four zero-initialized extensions:
 \begin{itemize}
   \item \textbf{Per-grade pre-block \texttt{RMSNorm}}: Separately normalizes scalar and 4-vector streams in \texttt{norm1}/\texttt{norm2} with $\epsilon_v = 1.0, \epsilon_s = 10^{-2}$ \citep{bahl2026topspin}, while retaining joint \texttt{SlimRMSNorm} inside QKV attention to prevent $10^4\times$ lightlike amplification at Block 0.
@@ -62,28 +62,60 @@ Given constituent 4-momenta $p_i = (E_i, \vec{p}_i) \in \mathbb{R}^{1,3}$ (scale
 \end{itemize}
 
 \subsection{Irrep-Block Optimization and Tail-Aware Objective}
-Following \citet{manolache2026lr}, we implement split-block FP32 \texttt{Muon} and \texttt{BlockNorm-AdamW}, splitting fused QKV (3-way) and GLU (3-way vector, 2-way scalar) weight tensors into independent logical blocks prior to FP32 quintic Newton--Schulz orthogonalization with aspect scaling $\sqrt{\max(1, m/n)}$. For Neyman--Pearson tail rejection ($R_{30}, R_{50}$), we also evaluate a smooth top-$q$ hard-negative Partial-AUC composite loss $\mathcal{L}_{\text{CE}} + \lambda \mathcal{L}_{\text{pAUC}}$ \citep{zhu2022dro_pauc}.
+Following \citet{manolache2026lr}, \citet{jordan2024muon}, and \citet{liu2025moonlight}, we implement split-block FP32 \texttt{Muon} and \texttt{BlockNorm-AdamW}, splitting fused QKV (3-way) and GLU (3-way vector, 2-way scalar) weight tensors into independent logical blocks prior to shape-batched FP32 quintic Newton--Schulz orthogonalization with rectangular scaling $\sqrt{\max(1, m/n)}$ \citep{jordan2024muon}. For Neyman--Pearson tail rejection ($R_{30}, R_{50}$), we also evaluate a smooth top-$q$ hard-negative Partial-AUC composite loss $\mathcal{L}_{\text{CE}} + \lambda \mathcal{L}_{\text{pAUC}}$ \citep{zhu2022dro_pauc}.
 
 \subsection{Track 2: Pretrained \texttt{OmniLearned} Hybridization}
 Starting from official NERSC \texttt{OmniLearned} weights (\texttt{pretrain\_s/m/l}), we test: (i) exact 4-fold detector-plane reflection TTA $(\pm\Delta\eta, \pm\Delta\phi)$ on Top and \texttt{QG\_exp} (explicitly excluded on JetClass due to magnetic-field/impact-parameter asymmetry); (ii) zero-gated ($\tanh(\alpha)=0$, Xavier-initialized output) equivariant residual adapters; (iii) Dual-Paradigm Fusion of frozen Track-1 and Track-2 representations versus val-calibrated logistic stacking; and (iv) BF16 LoRA fine-tuning of \texttt{OmniLearned-l} \citep{hu2021lora}.
 
 \section{Experimental Setup \& Preregistration}
-All hypotheses, primary metrics, controls, and falsification criteria were preregistered in \texttt{reports/preregistration.md} prior to running experiments. Track-1 models train strictly in FP32 \citep{favaro2026taggingguide} with dynamic batch-local padding and gradient accumulation ($\le 5.2\text{ GiB}$ peak VRAM). All hyperparameter selection, early stopping, and temperature scaling \citep{guo2017calibration} use the validation split strictly.
+All hypotheses, primary metrics, controls, and falsification criteria were preregistered in \texttt{reports/\allowbreak preregistration.md} prior to running experiments. Track-1 models train strictly in IEEE FP32 (\texttt{allow\_tf32=False}) \citep{favaro2026taggingguide} with dynamic batch-local padding, within-macrobatch length sorting, and shared-pool bucketed CUDA Graphs ($\le 5.2\text{ GiB}$ peak VRAM). All hyperparameter selection, early stopping, and temperature scaling \citep{guo2017calibration} use the validation split strictly; frozen checkpoints are evaluated once on the official held-out test set.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/architecture_diagram.png}
+  \caption{Two-track architecture and data-flow diagram: Track 1 surgical zero-initialized extensions to \texttt{L-GATr-slim} trained in strict IEEE FP32, alongside Track 2 pretrained 1B-jet \texttt{OmniLearned} symmetry TTA, zero-gated equivariant residual adaptation, and dual-paradigm fusion.}
+  \label{fig:architecture}
+\end{figure}
 
 \section{Results}
-All tables and figures below are generated strictly by \texttt{scripts/regenerate\_all.py} from raw JSON files in \texttt{results/}.
+All tables, inline metric macros, and leaderboard figures below are generated strictly by \texttt{scripts/\allowbreak regenerate\_all.py} from raw JSON files in \texttt{results/} (currently \NumCompletedRuns{} completed test-evaluated run(s)).
+
+\subsection{Stage-1 Val-Only Causal Screening (Early-Horizon Falsifications)}
+Before committing multi-hour runs, we paused the initial all-4-extension \texttt{T1-M1} prototype (\texttt{Lion 3e-5}, \texttt{aux=none}) at step 50k after diagnosing underfitting and ran 15 controlled 2.5k--5k-step validation-only probes ($B_{\text{eff}}=128$, 32k canonical val jets, 200k cosine horizon, zero test access). Two preregistered hypotheses were falsified in early-horizon screening: (i) $H_{1b}$ (\texttt{PerGradeRMSNorm}) lost to joint \texttt{SlimRMSNorm} at both $\epsilon_v=1.0$ ($+0.0368$ NLL at 2.5k) and exact \citet{bahl2026topspin} $\epsilon_v=0.01$ ($+0.0050$ NLL at 5k); and (ii) $H_3$ (end-only CaiT \texttt{ClassAttn} replacing the 12-block prepended global token) hurt $+0.0086$ NLL at 5k under \texttt{aux=none}. Conversely, $H_{1a}$ (\texttt{CoupledSlimGLU}), $H_2$ (\texttt{RestFrameLundBias}), and $H_4$ (\texttt{SplitBlockMuon}) delivered large additive gains: at step 5k, \texttt{SplitBlockMuon} alone improved verbatim \texttt{L-GATr-slim} from $0.18139$ to $0.16791$ val NLL ($-0.0135$), and adding \texttt{CoupledSlimGLU} + \texttt{RestFrameLundBias} (\texttt{C2}, $2.33\text{M}$) pushed val NLL further to $0.15974$ ($\text{AUC}=0.98345$).
+
+\subsection{Track 1 Main Evaluation (\texttt{T1-M2v2})}
+Promoting the Stage-1 winner \texttt{C2} (\emph{post-hoc refined from Stage-1 screening}, \texttt{SplitBlockMuon} $\text{lr}=5\times 10^{-4}$, $\text{wd}=0.01$, no dropout, pure raw 4-momenta \texttt{aux=none}), \BestTOneName{} (\BestTOneParams{}M parameters, peak \BestTOneVRAM{}\,GiB VRAM, \BestTOneElapsedHr{}\,h wall-clock) reached its best validation AUC at step \BestTOneBestStep{} (Epoch 8, while $\text{lr}=3.5\times 10^{-4}$ remained unannealed) before overfitting in Epochs 9--11. Evaluated once on the full 404,000 official Top Tagging test set (Table~\ref{tab:main}, Figure~\ref{fig:leaderboard}), it achieved \textbf{Acc = \BestTOneAccPct{}} (\BestTOneAccCI{}), \textbf{ROC AUC = \BestTOneAUC{}} (\BestTOneAUCCI{}), \textbf{$R_{50}$ = \BestTOneRFifty{}} (\BestTOneRFiftyCI{}), \textbf{$R_{30}$ = \BestTOneRThirty{}} (\BestTOneRThirtyCI{}), and validation-temperature-scaled ($T=\BestTOneValTemp{}$) NLL \BestTOneNLLCal{} / ECE \BestTOneECECal{}. Excluding all \BestTOneDedupExcl{} exact official Zenodo train--test duplicate jets ($1.1700\%$, leaving \BestTOneDedupN{} unique test jets) shifted AUC by $-0.00001$ (\BestTOneDedupAUC{}) and $R_{50}$ to \BestTOneDedupRFifty{} ($R_{30}=\BestTOneDedupRThirty{}$), confirming zero duplicate memorization. Note that single-seed local comparisons against published multi-seed models remain preliminary until matched local baselines and 5-seed sweeps complete.
 
 \IfFileExists{generated/table_main.tex}{\input{generated/table_main.tex}}{\emph{Pending experimental execution; run \texttt{scripts/regenerate\_all.py} once results are written.}}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/leaderboard_comparison.png}
+  \caption{Top Tagging background rejection $R_{30}$ and $R_{50}$ (zero baseline). Local single-seed error bars show stratified test bootstrap std ($B=2000$); published references show multi-seed training std.}
+  \label{fig:leaderboard}
+\end{figure}
 
 \IfFileExists{generated/table_ablations.tex}{\input{generated/table_ablations.tex}}{}
 
 \IfFileExists{generated/table_track2.tex}{\input{generated/table_track2.tex}}{}
 
 \section{Diagnostics: Linear Probes, Lorentz Boosts, and Mass Sculpting}
+Table~\ref{tab:diagnostics} summarizes our physics diagnostics for \BestTOneName{}.
+\begin{itemize}
+  \item \textbf{Final-layer scalar linear probes (96-dim global token $h_s[:,0]$)}: Ridge regression fitted strictly on \texttt{val} and evaluated on \texttt{test} recovers $R^2(m_J)=\BestTOneProbeMass{}$, $R^2(\tau_1)=\BestTOneProbeTauOne{}$, $R^2(\tau_2)=\BestTOneProbeTauTwo{}$, $R^2(N)=\BestTOneProbeMult{}$, $R^2(\tau_3)=\BestTOneProbeTauThree{}$, $R^2(\tau_{32})=\BestTOneProbeTauThreeTwo{}$, and $R^2(\tau_{21})=\BestTOneProbeTauTwoOne{}$, with zero frame-dependent pseudorapidity leakage ($R^2(\eta)=\BestTOneProbeEta{}$).
+  \item \textbf{Exact $O(1,3)$ boost invariance and FP32 collinear rounding}: Under pure boosts $\gamma \in \{1.0, 1.5, 2.0, 3.0, 5.0\}$ on 1,024 canonical test jets with co-boosted spurions, the frozen \texttt{T1-M2v2} checkpoint is mathematically $O(1,3)$-invariant to FP64 machine precision ($\max |\Delta\text{logit}| = 9.95\times 10^{-8}$ at $\gamma=3.0$). Under FP32-rounded boosted inputs, accuracy remained $0.95898$ at $\gamma\in\{1.0, 1.5, 2.0, 5.0\}$ and $0.95703$ at $\gamma=3.0$ (2/1,024 boundary flips, mean relative logit error $0.023$--$0.034$), traced to hard clamping $\max(m_{ij}^2, 10^{-10})$ on collinear Delphes towers where FP32 rounding perturbs $m_i^2$ by $\pm\mathcal{O}(10^{-2})\text{ GeV}^2$. Replacing the hard clamp with smooth hadron-scale floors $\ln(1 + m_{ij}^2/\text{GeV}^2)$ (\texttt{smooth\_floors=True}) eliminates this cliff by $>10^3\times$ for \texttt{T1-M2v3} onward.
+  \item \textbf{QCD mass-sculpting audit}: Background sculpting yields $\text{DCorr} = \BestTOneDCorr{} \pm \BestTOneDCorrStd{}$, $\text{JSD}_{\varepsilon_S=0.50} = \BestTOneJSD{}$, and $[140, 210]$\,GeV mass-windowed rejection $R_{50} = \BestTOneWinRFifty{}$ / $R_{30} = \BestTOneWinRThirty{}$.
+\end{itemize}
+
 \IfFileExists{generated/table_diagnostics.tex}{\input{generated/table_diagnostics.tex}}{\emph{Diagnostic results pending experimental completion.}}
 
 \section{Discussion, Limitations \& Conclusion}
-We summarize verified improvements, falsified hypotheses, local-hardware constraints (8\,GB VRAM budget), and open directions for combining explicit Lorentz equivariance with billion-jet pretraining.
+Our initial results establish three concrete scientific findings and clear limitations:
+\begin{enumerate}
+  \item \textbf{Early negative results}: Under raw 4-momentum inputs (\texttt{aux=none}), \texttt{PerGradeRMSNorm} ($H_{1b}$) and replacing the 12-block global token with end-only CaiT \texttt{ClassAttn} ($H_3$) degraded validation loss in 2.5k--5k screening; keeping joint \texttt{SlimRMSNorm} and the 12-block global token was decisively superior.
+  \item \textbf{Regularization scaling under \texttt{SplitBlockMuon}}: \texttt{T1-M2v2} ($\text{wd}=0.01$, no dropout, $\eta\lambda = 5\times 10^{-6}$, $12\times$ weaker than upstream \texttt{Lion}'s $\eta\lambda = 6\times 10^{-5}$) reached competitive raw-4-vector accuracy (\BestTOneAccPct{}, $\text{AUC}=\BestTOneAUC{}$) by Epoch 8 even before cosine annealing, then overfit. Matching effective per-step weight decay (\texttt{wd}=0.15), enabling dropout ($p=0.05$), adding smooth Lund floors, and annealing over a 100k-step horizon (\texttt{T1-M2v3}) directly targets this bottleneck.
+  \item \textbf{Current limitations}: Only one full 404k test run (\texttt{T1-M2v2}, single seed 42) has completed thus far; fast controls (\texttt{T1-C1a/b}, \texttt{T1-C2}), matched local baselines (\texttt{T1-B1..B5}), full causal ablations, 5-seed significance tests, \texttt{QG\_exp}/JetClass generalization, and Track-2 \texttt{OmniLearned} hybridization runs are queued next.
+\end{enumerate}
 
 \section*{AI Disclosure Statement}
 This codebase and manuscript were written by Antigravity (an autonomous AI coding and research assistant), and human cleanup and rewriting are in progress, while a human (Libor ``Burny'' Burian) provided the exact specification that Antigravity executed.
@@ -93,6 +125,13 @@ This codebase and manuscript were written by Antigravity (an autonomous AI codin
 
 \appendix
 \section{Architecture Diagrams, Output Examples, and Hyperparameter Tables}
-Generated plots and concrete jet input/output visualizations are automatically inserted here upon running \texttt{scripts/regenerate\_all.py}.
+Figure~\ref{fig:samples} displays concrete constituent-level $(\Delta\eta, \Delta\phi)$ inputs alongside ground-truth labels and frozen-model predictions automatically extracted from \texttt{results/*.json}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/sample_jets_comparison.png}
+  \caption{Concrete Top Tagging test jets in $(\Delta\eta, \Delta\phi)$ space (marker area $\propto \ln(1 + p_T)$) showing ground-truth class, model prediction probability, and jet kinematics.}
+  \label{fig:samples}
+\end{figure}
 
 \end{document}

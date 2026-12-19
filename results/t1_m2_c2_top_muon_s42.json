@@ -1961,5 +1961,15 @@
       "run_boost_sweep": true,
       "save_predictions": true
     }
+  },
+  "elapsed_sec": 22015.42,
+  "best_step": 75000,
+  "best_checkpoint": "D:\\AI\\collider-physics-machine-learning\\checkpoints\\t1_m2_c2_top_muon_s42\\best.pt",
+  "hardware": {
+    "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "vram_peak_gb": 2.246,
+    "vram_total_gb": 7.933,
+    "ram_used_gb": 19.39,
+    "ram_total_gb": 31.31
   }
 }

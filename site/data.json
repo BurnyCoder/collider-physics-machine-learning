@@ -1,13 +1,15 @@
 {
-  "generated_at": "2026-12-19T15:31:47",
+  "generated_at": "2026-12-19T15:55:34",
   "runs": [
     {
       "run_id": "t1_m2_c2_top_muon_s42",
       "name": "T1-M2v2: Coupled-Lund L-GATr-slim (Split-Block Muon, 2.33M)",
+      "short_name": "T1-M2v2: C2+Muon (2.33M)",
       "track": "track1",
       "category": "main",
       "dataset": "top",
       "seed": 42,
+      "best_step": 75000,
       "params_m": 2.327,
       "accuracy": 0.9419653465346535,
       "roc_auc": 0.9867421864142047,
@@ -16,13 +18,45 @@
       "r30": 1999.1485148514853,
       "r30_err": 205.5409578564666,
       "nll": 0.14698805512235286,
+      "nll_temp_scaled": 0.1451185696699979,
+      "val_temperature": 1.179312585828045,
       "ece_raw": 0.007746936972212045,
       "ece_temp_scaled": 0.002548723437015298,
+      "ci95": {
+        "accuracy": [
+          0.941267202970297,
+          0.9427129331683168
+        ],
+        "roc_auc": [
+          0.9864733359984755,
+          0.9870157810611391
+        ],
+        "r50": [
+          445.7262693156733,
+          544.2425876010782
+        ],
+        "r30": [
+          1655.0327868852457,
+          2462.3658536585367
+        ]
+      },
+      "test_metrics_dedup": {
+        "accuracy": 0.9419019067154554,
+        "roc_auc": 0.9867254725611516,
+        "r50": 485.48661800486616,
+        "r30": 1975.5940594059405,
+        "nll_temp_scaled": 0.14520029628486045,
+        "ece_temp_scaled": 0.0024839352422737905,
+        "n_excluded_duplicates": 4727,
+        "n_evaluated": 399273
+      },
       "qcd_dcorr": 0.6692281801378941,
+      "qcd_dcorr_std": null,
       "qcd_jsd_eps50": 0.6382927339828299,
       "mass_window_r50": 95.55631399317407,
-      "vram_peak_gb": null,
-      "elapsed_sec": null,
+      "mass_window_r30": 399.9714285714286,
+      "vram_peak_gb": 2.246,
+      "elapsed_sec": 22015.42,
       "linear_probes": {
         "jet_mass": {
           "r2": 0.9213719355043075,
