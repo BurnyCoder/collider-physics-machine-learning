@@ -3,14 +3,14 @@
 *All training runs execute locally on the NVIDIA GeForce RTX 5070 Laptop GPU (8 GB VRAM, \$0 cloud cost). Total runs are explicitly counted individually (no hidden multi-run bundling) and organized into **Tier-1 Core** (mandatory for all hypotheses $H_1\text{–}H_6$) and **Tier-2 Extended** (additional generalization & sensitivity depth within the 1-week budget).*
 
 ## Resource & Budget Summary
-- **Completed Runs**: `0 / 34` full Tier-1 Core runs + **`15` Stage-1 causal screening & LR calibration probes completed** (including `T1-M1` paused atomically at `step 50,000` + 14 controlled 2.5k–5k A/B probes documented in `reports/experiments/t1_stage1_screening/experiment.md`)
-- **In Progress**: Launching **`T1-M2v2`** (`configs/t1_m2_c2_top_muon.yaml`, `[POST-HOC REFINED FROM STAGE-1 SCREENING]`: `SlimRMSNorm + CoupledSlimMLP + RestFrameLundBias + GlobalToken`, `2.33M` params, shape-batched FP32 `SplitBlockMuon(lr=5e-4, adamw_lr=3e-4, wd=0.01)`, 200,000 steps, ~11.9 h at `4.68 st/s`, `<= 2.6 GiB` VRAM)
-- **Hardware Ceiling**: NVIDIA RTX 5070 Laptop (8,151 MiB VRAM; ~5.8 GiB free with desktop active; strict IEEE FP32 + shared-pool CUDA Graphs keeps peak VRAM `2.3–2.8 GiB`!), AMD Ryzen 7 260 (8C/16T), 32 GB RAM, `D:\AI` (~185.9 GB free).
+- **Completed Runs**: **`1` full 404k test-evaluated Track-1 main model (`T1-M2v2`, `t1_m2_c2_top_muon_s42`: `Acc=94.20%, AUC=0.98674, R50=487.7, R30=1999.1`, dedup `AUC=0.98673`, uploaded to Hugging Face!)** + **`15` Stage-1 causal screening & LR calibration probes completed**
+- **In Progress**: Independent Review Pass 3 (`review-03-t1-m2v2.md`), followed immediately by fast controls (`T1-C1a/b`, `T1-C2`, <45 min total) and Moonlight-regularized `T1-M2v3` (`wd=0.15, dropout=0.05, 100k` steps, ~5.8 h)
+- **Hardware Ceiling**: NVIDIA RTX 5070 Laptop (8,151 MiB VRAM; ~5.8 GiB free with desktop active; strict IEEE FP32 + shared-pool CUDA Graphs keeps peak VRAM `2.25–2.8 GiB`!), AMD Ryzen 7 260 (8C/16T), 32 GB RAM, `D:\AI` (~185.8 GB free).
 - **Cloud Cost**: `\$0.00` (100% local GPU).
 - **Measured Wall-Clock Rates (RTX 5070, Strict IEEE FP32 + CUDA Graphs, `B_eff=128`)**:
-  - `T1-M2v2` (`ExtendedLGATrSlim-v2`, `2.33M` + batched `SplitBlockMuon`): `4.65–4.76 st/s` → `~11.8 h` per 200k steps
-  - `T1-B1` / `T1-B1-Muon` (Verbatim `LGATrSlim`, `2.03M`): `6.92–7.47 st/s` → `~7.5–8.0 h` per 200k steps
-  - `T1-B2-Muon` (Param-matched `v=32, s=104`, `2.34M`): `~6.4 st/s` → `~8.7 h` per 200k steps
+  - `T1-M2v2` / `T1-M2v3` (`ExtendedLGATrSlim-v2`, `2.33M` + batched `SplitBlockMuon`): `4.68–4.76 st/s` → `~5.8 h` per 100k steps (`~11.8 h` per 200k steps)
+  - `T1-B1` / `T1-B1-Muon` (Verbatim `LGATrSlim`, `2.03M`): `6.92–7.47 st/s` → `~3.8–4.0 h` per 100k steps
+  - `T1-B2-Muon` (Param-matched `v=32, s=104`, `2.34M`): `~6.4 st/s` → `~4.3 h` per 100k steps
 
 ---
 

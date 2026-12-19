@@ -1,7 +1,7 @@
 # Live Project Progress Report
 
-- **Last Updated**: 2026-12-19 08:48 CET
-- **Overall Progress**: ~46% complete (Phase 5 active — Stage-1 causal screening, mechanistic probing, batched `SplitBlockMuon` vectorization, and LR calibration 100% complete; launching full 200,000-step flagship Track-1 run `T1-M2v2` next).
+- **Last Updated**: 2026-12-19 15:35 CET
+- **Overall Progress**: ~55% complete (Phase 5 active — FIRST full 404k test-evaluated Track-1 flagship model **`T1-M2v2`** COMPLETED, regenerated via `scripts/regenerate_all.py`, and uploaded live to Hugging Face: **`TEST Acc=94.20%, ROC AUC=0.98674 [0.98647, 0.98702], R50=487.7 [445.7, 544.2], R30=1999.1 [1655.0, 2462.4], val-T-scaled NLL=0.14512, ECE=0.00255`**; dedup `AUC=0.98673, R50=485.5`!).
 - **Completed**:
   - PRs #1–#10 merged to `main` (`dd4c2ab`, `42/42` pytest passing, `0` ruff errors, live dashboard screenshot in `README.md`, Hugging Face collection live).
   - Datasets & Pretrained Weights ready on `D:\AI`:
@@ -15,9 +15,13 @@
     - Isolated **three additive positive breakthroughs**: $H_{1a}$ (`CoupledSlimMLP`), $H_2$ (`RestFrameLundBias`), and $H_4$ (`SplitBlockMuon`).
     - **Flagship Winner (`Y_c2_muon5e4`, `[POST-HOC REFINED FROM STAGE-1 SCREENING]`)**: `SlimRMSNorm + CoupledSlimMLP + RestFrameLundBias + GlobalToken` (`2,327,284` params) + `SplitBlockMuon(lr=5e-4, adamw_lr=3e-4, wd=0.01)` hit **`val_loss=0.15974, acc=93.52%, AUC=0.98345, ECE=0.0036`** at step 5,000 (`0.53` epochs, pure `aux=none`), beating 50k-step `T1-M1 (Lion)`, 5k-step verbatim `LGATrSlim (Lion)` (`0.18139`), 5k-step verbatim `LGATrSlim (SplitBlockMuon)` (`0.16791`), and 5k-step exact upstream `aux=all` `L-GATr-slim` (`0.17359`)!
 - **Currently Doing**:
-  - Pushing updated configs (`configs/t1_m2_c2_top_muon.yaml`, `configs/t1_b1_top_muon.yaml`, `configs/t1_b2_c2_matched_muon.yaml`) and Stage-1 screening reports to GitHub `main`, then launching **`T1-M2v2`** (`t1_m2_c2_top_muon_s42`, 200,000 steps, strict IEEE FP32 + CUDA Graphs, ~11.8 h).
+  - Completed **`T1-M2v2`** (`t1_m2_c2_top_muon_s42`, val-early-stopped cleanly at step 100k after Epoch-8 peak `step 75k` `best.pt`):
+    - **404k Official Test**: `Acc=94.20%`, `AUC=0.98674`, `R50=487.7`, `R30=1999.1`, `NLL(raw/T)=0.14699/0.14512`, `ECE(raw/T)=0.00775/0.00255`.
+    - **399,273 Deduplicated Test**: `AUC=0.98673`, `R50=485.5`, `R30=1975.6` (`-4,727` Zenodo duplicates excluded; zero memorization).
+    - **Hugging Face Live**: https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c2-top-muon-s42 (in collection `Collider Physics ML Hillclimbing`).
+  - Pushing PR #13 to GitHub `main`, running Independent Review Pass 3 (`review-03-t1-m2v2.md`), then running fast controls (`T1-C1a/b`, `T1-C2`, <45 min) and Moonlight-regularized `T1-M2v3` (`wd=0.15, dropout=0.05, 100k` steps).
   - Live FastAPI monitoring dashboard daemon active at `http://127.0.0.1:8765`.
-- **Not Done / Planned**: Complete `T1-M2v2` (200k steps) + full 404k test eval + HF upload + Review Pass 3 → fast controls (`T1-C1a/b`, `T1-C2`, <1h) → `T1-B1-Muon` & `T1-B2-Muon` (`v=32, s=104`, 2.34M) → `T1-M3` (`PartialAUC`), `T1-M4a/b` (`QG_exp`, `JetClass-10M`), ablations & multi-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` + Symmetry TTA + Equivariant Adapter + Dual-Paradigm Fusion vs. Val-Calibrated Stacking) → scripted `reports/paper.pdf`, GitHub Pages explorer, and final audit.
-- **Runs Completed / Left**: `15` Stage-1 screening probes done; `0` full 200k test-evaluated runs done (`1` launching now), full Tier-1 Core & Track-2 matrix queued.
-- **Estimated Time for Current Run (`T1-M2v2`)**: `~11.8 hours` (`200,000` steps at `~4.68 st/s`, atomic checkpoint every `5,000` steps = ~18 min).
-- **Cost & Hardware Telemetry**: `\$0.00` cloud cost; RTX 5070 Laptop GPU (`<= 2.6 GiB` peak VRAM per run, `~98%` util), AMD Ryzen 7 260, 32 GB RAM, `185+ GB` free on `D:\`.
+- **Not Done / Planned**: Review Pass 3 → fast controls (`T1-C1a/b`, `T1-C2`, <45 min) + Review Pass 4 → Moonlight-regularized `T1-M2v3` (`wd=0.15, dropout=0.05, 100k` steps) & `T1-M3` (`PartialAUC`) & `T1-M4a/b` (`QG_exp`, `JetClass-10M`) → matched baselines (`T1-B1-Muon`, param-matched `T1-B2-Muon`, `T1-B1`, `T1-B3`, `T1-B4`) → causal ablations & multi-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` + Symmetry TTA + Equivariant Adapter + Dual-Paradigm Fusion vs. Val-Calibrated Stacking) → scripted `reports/paper.pdf`, GitHub Pages explorer, and final audit.
+- **Runs Completed / Left**: `1` full 404k test-evaluated main run + `15` Stage-1 screening probes done; remaining Tier-1 Core & Track-2 runs queued.
+- **Estimated Time for Next Milestone (Fast Controls `T1-C1a/b` + `T1-C2`)**: `< 45 minutes` total.
+- **Cost & Hardware Telemetry**: `\$0.00` cloud cost; RTX 5070 Laptop GPU (`vram_peak = 2.25 GiB`, `<= 74°C`, `~60 W`), AMD Ryzen 7 260, 32 GB RAM, `185+ GB` free on `D:\`.
