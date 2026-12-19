@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T16:45:00",
+  "generated_at": "2026-12-19T16:59:15",
   "runs": [
     {
       "run_id": "t1_c1a_top_shuffled_s42",
@@ -51,7 +51,7 @@
         "n_evaluated": 399273
       },
       "qcd_dcorr": 0.07574405208278907,
-      "qcd_dcorr_std": null,
+      "qcd_dcorr_std": 0.0025211029480946626,
       "qcd_jsd_eps50": 0.0016062575839669452,
       "mass_window_r50": 2.564858922682301,
       "mass_window_r30": 4.87006435901896,
@@ -1731,7 +1731,7 @@
         "n_evaluated": 399273
       },
       "qcd_dcorr": 0.0,
-      "qcd_dcorr_std": null,
+      "qcd_dcorr_std": 0.0,
       "qcd_jsd_eps50": 1.552584863493096e-05,
       "mass_window_r50": 1.9793566631318489,
       "mass_window_r30": 3.2896251909293857,
@@ -3536,7 +3536,7 @@
         "n_evaluated": 399273
       },
       "qcd_dcorr": 0.7975397948342889,
-      "qcd_dcorr_std": null,
+      "qcd_dcorr_std": 0.0017691888007256918,
       "qcd_jsd_eps50": 0.6529460364045254,
       "mass_window_r50": 17.787801778907244,
       "mass_window_r30": 54.259689922480625,
@@ -5271,7 +5271,7 @@
         "n_evaluated": 399273
       },
       "qcd_dcorr": 0.6692281801378941,
-      "qcd_dcorr_std": null,
+      "qcd_dcorr_std": 0.0026382537717334733,
       "qcd_jsd_eps50": 0.6382927339828299,
       "mass_window_r50": 95.55631399317407,
       "mass_window_r30": 399.9714285714286,
@@ -7118,17 +7118,19 @@
       "source": "https://arxiv.org/abs/2202.03772"
     }
   ],
+  "samples_run_id": "t1_m2_c2_top_muon_s42",
+  "samples_run_name": "T1-M2v2: Coupled-Lund L-GATr-slim (Split-Block Muon, 2.33M)",
   "samples": [
     {
       "index": 0,
       "true_label": 0,
       "true_name": "QCD",
-      "pred_label": 1,
-      "pred_name": "Top",
-      "pred_prob": 0.5022,
+      "pred_label": 0,
+      "pred_name": "QCD",
+      "pred_prob": 0.99991,
       "probabilities": [
-        0.4978,
-        0.5022
+        0.99991,
+        9e-05
       ],
       "jet_pt": 604.31,
       "jet_eta": -0.346,
@@ -7228,10 +7230,10 @@
       "true_name": "Top",
       "pred_label": 1,
       "pred_name": "Top",
-      "pred_prob": 0.50493,
+      "pred_prob": 1.0,
       "probabilities": [
-        0.49507,
-        0.50493
+        0.0,
+        1.0
       ],
       "jet_pt": 551.76,
       "jet_eta": 0.289,
@@ -7434,12 +7436,12 @@
       "index": 1,
       "true_label": 0,
       "true_name": "QCD",
-      "pred_label": 1,
-      "pred_name": "Top",
-      "pred_prob": 0.50139,
+      "pred_label": 0,
+      "pred_name": "QCD",
+      "pred_prob": 0.99317,
       "probabilities": [
-        0.49861,
-        0.50139
+        0.99317,
+        0.00683
       ],
       "jet_pt": 564.02,
       "jet_eta": 0.701,
@@ -7654,10 +7656,10 @@
       "true_name": "Top",
       "pred_label": 1,
       "pred_name": "Top",
-      "pred_prob": 0.50103,
+      "pred_prob": 0.99973,
       "probabilities": [
-        0.49897,
-        0.50103
+        0.00027,
+        0.99973
       ],
       "jet_pt": 636.02,
       "jet_eta": 0.667,
@@ -7872,10 +7874,10 @@
       "true_name": "QCD",
       "pred_label": 0,
       "pred_name": "QCD",
-      "pred_prob": 0.5,
+      "pred_prob": 0.99982,
       "probabilities": [
-        0.5,
-        0.5
+        0.99982,
+        0.00018
       ],
       "jet_pt": 646.01,
       "jet_eta": -1.77,
@@ -8090,10 +8092,10 @@
       "true_name": "Top",
       "pred_label": 1,
       "pred_name": "Top",
-      "pred_prob": 0.50033,
+      "pred_prob": 0.99955,
       "probabilities": [
-        0.49967,
-        0.50033
+        0.00045,
+        0.99955
       ],
       "jet_pt": 646.02,
       "jet_eta": -1.016,
@@ -8306,12 +8308,12 @@
       "index": 3,
       "true_label": 0,
       "true_name": "QCD",
-      "pred_label": 1,
-      "pred_name": "Top",
-      "pred_prob": 0.5007,
+      "pred_label": 0,
+      "pred_name": "QCD",
+      "pred_prob": 0.70692,
       "probabilities": [
-        0.4993,
-        0.5007
+        0.70692,
+        0.29308
       ],
       "jet_pt": 577.56,
       "jet_eta": -0.519,
@@ -8526,10 +8528,10 @@
       "true_name": "Top",
       "pred_label": 1,
       "pred_name": "Top",
-      "pred_prob": 0.50235,
+      "pred_prob": 0.99957,
       "probabilities": [
-        0.49765,
-        0.50235
+        0.00043,
+        0.99957
       ],
       "jet_pt": 566.76,
       "jet_eta": 0.594,

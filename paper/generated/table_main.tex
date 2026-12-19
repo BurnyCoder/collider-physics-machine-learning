@@ -1,15 +1,15 @@
 \begin{table}[t]
 \centering
 \small
-\caption{Track 1 main methods, matched baselines, controls, and published Top Tagging references. Uncertainties on local single-seed runs are stratified test bootstrap standard deviations ($B=2000$); published references report multi-seed training standard deviations from their original papers.}
+\caption{Track 1 main methods, matched baselines, controls, and published Top Tagging references. Uncertainties on local single-seed runs are stratified test bootstrap standard deviations ($B=2000$ for main/baseline runs; $B=500$ for negative controls); published references report multi-seed training standard deviations from their original papers.}
 \label{tab:main}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{llrrrrrr}
 \toprule
 Model / Run & Dataset & Params (M) & Acc & AUC & $R_{50}$ & $R_{30}$ & ECE$_{\text{cal}}$ \\
 \midrule
-T1-C1a: Shuffled-Label Ctrl & top & 2.33 & 0.5435 & 0.57431 & 2.5 $\pm$ 0.0 & 4.5 $\pm$ 0.0 & 0.0048 \\
-T1-C1b: Feat-Shuffle Ctrl & top & 2.33 & 0.4989 & 0.49857 & 2.0 $\pm$ 0.0 & 3.3 $\pm$ 0.0 & 0.4409 \\
+T1-C1a: Shuffled-Label Ctrl & top & 2.33 & 0.5435 & 0.57431 & 2.48 $\pm$ 0.01 & 4.54 $\pm$ 0.03 & 0.0048 \\
+T1-C1b: Feat-Shuffle Ctrl & top & 2.33 & 0.4989 & 0.49857 & 1.99 $\pm$ 0.01 & 3.32 $\pm$ 0.02 & 0.4409 \\
 T1-C2: PFN Deep Sets (57k) & top & 0.06 & 0.9170 & 0.97173 & 94.8 $\pm$ 2.1 & 302.7 $\pm$ 11.9 & 0.0013 \\
 T1-M2v2: C2+Muon (2.33M) & top & 2.33 & 0.9420 & 0.98674 & 487.7 $\pm$ 24.7 & 1999.1 $\pm$ 205.5 & 0.0025 \\
 L-GATr-slim (arXiv:2512.17011) & top & 2.00 & 0.9420 & 0.98690 & 546.0 $\pm$ 7.0 & 2264.0 $\pm$ 93.0 & --- \\

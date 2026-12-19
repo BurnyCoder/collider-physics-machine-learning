@@ -3,7 +3,7 @@
 - **Last Updated**: 2026-12-19 16:45 CET
 - **Overall Progress**: ~62% complete (4 full 404k test-evaluated Top Tagging runs complete: flagship `T1-M2v2`, negative controls `T1-C1b` & `T1-C1a`, and classical `T1-C2` PFN Deep Sets baseline; `44/44` tests passing; `0` ruff errors; ready for Review Pass 4 and regularized flagship `T1-M2v3`!).
 - **Completed**:
-  - PRs #1–#10 merged to `main` (`dd4c2ab`, `42/42` pytest passing, `0` ruff errors, live dashboard screenshot in `README.md`, Hugging Face collection live).
+  - PRs #1–#15 merged to `main` (`45/45` pytest passing, `0` ruff errors, live dashboard screenshot in `README.md`, 3 models live in Hugging Face collection).
   - Datasets & Pretrained Weights ready on `D:\AI`:
     - **Top Tagging CSR** (`1.211M / 403k / 404k`, MD5-verified, plus full-split `4,727` (`1.1700%`) exact train–test duplicate audit).
     - **`QG_exp` CSR** (`1.6M / 200k / 200k`, MD5-verified Zenodo `3164691`, strictly 5-class detector PID + charge).
@@ -25,7 +25,7 @@
     - **`T1-C2`** (`PFN` Deep Sets, `57k`, 6.3 ep): `Acc=91.70%, AUC=0.97173, R50=94.8, R30=302.7, QCD DCorr=0.7975, Win R50=17.8` (showing `T1-M2v2` achieves `5.37×` higher windowed `R50=95.6` with *lower* QCD mass sculpting `DCorr=0.6692`!).
   - Regenerating artifacts, uploading `T1-C2` & `T1-C1a` to Hugging Face, merging PR #15, running Independent Review Pass 4 (`review-04-controls.md`), then launching regularized flagship **`T1-M2v3`** (`configs/t1_m2_c3_top_muon_reg.yaml`, ~5.8 h).
   - Live FastAPI monitoring dashboard daemon active at `http://127.0.0.1:8765`.
-- **Not Done / Planned**: Review Pass 3 → fast controls (`T1-C1a/b`, `T1-C2`, <45 min) + Review Pass 4 → Moonlight-regularized `T1-M2v3` (`wd=0.15, dropout=0.05, 100k` steps) & `T1-M3` (`PartialAUC`) & `T1-M4a/b` (`QG_exp`, `JetClass-10M`) → matched baselines (`T1-B1-Muon`, param-matched `T1-B2-Muon`, `T1-B1`, `T1-B3`, `T1-B4`) → causal ablations & multi-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` + Symmetry TTA + Equivariant Adapter + Dual-Paradigm Fusion vs. Val-Calibrated Stacking) → scripted `reports/paper.pdf`, GitHub Pages explorer, and final audit.
+- **Not Done / Planned**: Moonlight-regularized `T1-M2v3` (`wd=0.15, dropout=0.05, smooth_floors=true, 100k` steps) + Review Pass 5 → `T1-M3` (`PartialAUC`) & `T1-M4a/b` (`QG_exp`, `JetClass-10M`) → matched regularized baselines (`T1-B1-Muon-Reg`, param-matched `T1-B2-Muon-Reg`, `T1-B1` Lion, `T1-B3`, `T1-B4`) → causal ablations & multi-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` + Symmetry TTA + Equivariant Adapter + Dual-Paradigm Fusion vs. Val-Calibrated Stacking) → final `reports/paper.pdf`, GitHub Pages explorer, and final audit.
 - **Runs Completed / Left**: `4` full 404k test-evaluated runs (`T1-M2v2`, `T1-C1b`, `T1-C1a`, `T1-C2`) + `15` Stage-1 screening probes done; remaining Tier-1 Core & Track-2 runs queued.
 - **Estimated Time for Next Milestone (`T1-M2v3`, 100k steps)**: `~5.8 hours` (atomic resumable every 5k steps, `~2.3 GiB` VRAM, `$0` cloud cost).
 - **Cost & Hardware Telemetry**: `\$0.00` cloud cost; RTX 5070 Laptop GPU (`vram_peak = 2.25 GiB`, `<= 74°C`, `~60 W`), AMD Ryzen 7 260, 32 GB RAM, `185+ GB` free on `D:\`.
