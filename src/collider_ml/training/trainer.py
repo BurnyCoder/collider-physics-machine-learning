@@ -34,6 +34,11 @@ from collider_ml.evaluation.metrics import (
     compute_multiclass_metrics,
     logits_to_probs_np,
 )
+from collider_ml.training.cuda_graphs import (
+    BucketedCUDAGraphEvalRunner,
+    BucketedCUDAGraphTrainRunner,
+    model_supports_cuda_graphs,
+)
 from collider_ml.training.losses import CompositeJetLoss
 from collider_ml.training.optimizers import compute_irrep_spectral_ratio
 from collider_ml.utils import append_jsonl, atomic_write_json, get_hardware_telemetry
@@ -45,12 +50,16 @@ class TrainConfig:
 
     run_id: str
     num_classes: int = 2
+    batch_size: int = 32
+    eval_batch_size: int = 64
+    in_s_channels: int = 4
     max_steps: int = 200_000
     warmup_steps: int = 5_000
     grad_accum_steps: int = 4
     grad_clip_norm: float = 1.0
     use_amp: bool = False  # Strictly False (FP32) for Track 1 Lorentz-equivariant models
     amp_dtype: str = "bfloat16"
+    use_cuda_graphs: bool = False
     val_interval_steps: int = 2_000
     log_interval_steps: int = 100
     max_val_batches: int | None = None
@@ -182,15 +191,16 @@ def evaluate_loader(
     class_names: tuple[str, ...] = ("QCD", "Top"),
     collect_features: bool = False,
     max_feature_samples: int | None = None,
+    eval_graph_runner: BucketedCUDAGraphEvalRunner | None = None,
 ) -> dict[str, Any]:
     """Run inference over `loader`, restore canonical dataset index order, and return metrics/samples.
 
     Global context:
-        Supports both standard sequential loaders and length-sorted evaluation loaders
-        (`LengthSortedBatchSampler`, ~3.34x faster): always sorts collected logits, targets,
-        features, and concrete example jets back into ascending canonical `indices` order so
-        `predictions.npz`, paired bootstrap CIs, linear probes, and side-by-side model examples
-        remain 100% index-aligned and free of multiplicity-ordering bias.
+        Supports sequential loaders, length-sorted evaluation loaders (`LengthSortedBatchSampler`),
+        and forward-only CUDA Graph replay (`BucketedCUDAGraphEvalRunner`). Always sorts collected
+        logits, targets, and linear-probe features back into ascending canonical `indices` order,
+        and selects deterministic class-balanced lowest-index canonical sample jets (e.g., 4 QCD +
+        4 Top) so every model is compared on the exact same jets across dashboard, README, and paper.
     """
     was_training = model.training
     model.eval()
@@ -202,15 +212,17 @@ def evaluate_loader(
     all_feat_indices: list[np.ndarray] = []
     total_loss = 0.0
     n_seen = 0
-    sample_jets_by_idx: dict[int, dict[str, Any]] = {}
-    fallback_samples: list[dict[str, Any]] = []
     max_canonical_samples = 8
+    per_class_quota = max(1, max_canonical_samples // max(num_classes, 1))
+    # Map class_id -> list of `(canonical_index, sample_dict)` keeping lowest indices per class
+    samples_by_class: dict[int, list[tuple[int, dict[str, Any]]]] = {}
 
     amp_ctx = torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp and device.type == "cuda")
     for b_idx, batch in enumerate(loader):
         if max_batches is not None and b_idx >= max_batches:
             break
         batch_idx_np = batch["indices"].detach().cpu().numpy()
+        batch_lbl_np = batch["labels"].detach().cpu().numpy()
         batch_dev = _move_batch(batch, device)
 
         # Collect linear-probe features strictly on canonical indices `[0, max_feature_samples)`
@@ -236,31 +248,44 @@ def evaluate_loader(
                     s_np = model.last_scalar_features.detach().float().cpu().numpy()
                     all_scalar_features.append(s_np[feat_keep])
             else:
-                logits = forward_model_batch(model, batch_dev, return_features=False)
-            loss_val, _ = loss_fn(logits, batch_dev["labels"])
+                g_logits = eval_graph_runner.forward(batch_dev) if eval_graph_runner is not None else None
+                logits = g_logits if g_logits is not None else forward_model_batch(model, batch_dev, return_features=False)
+            loss_val, _ = loss_fn.compute_tensors(logits, batch_dev["labels"])
 
         bs = int(batch_dev["labels"].shape[0])
-        total_loss += float(loss_val.item()) * bs
+        total_loss += float(loss_val.detach().item()) * bs
         n_seen += bs
         all_logits.append(logits.detach().float().cpu().numpy())
-        all_targets.append(batch_dev["labels"].detach().cpu().numpy())
+        all_targets.append(batch_lbl_np)
         all_indices.append(batch_idx_np)
 
-        # Capture canonical jets `[0, 8)` so all models are compared on identical example jets
-        if not fallback_samples:
-            fallback_samples = extract_sample_jet_predictions(batch, logits, class_names=class_names, max_samples=max_canonical_samples)
-        if len(sample_jets_by_idx) < max_canonical_samples:
-            hit_positions = np.flatnonzero(batch_idx_np < max_canonical_samples)
-            if len(hit_positions) > 0:
-                sub_batch = {
-                    k: (v[hit_positions] if isinstance(v, torch.Tensor) and v.shape[0] == bs else v)
-                    for k, v in batch.items()
-                }
-                sub_logits = logits[torch.as_tensor(hit_positions, device=logits.device)]
-                for s_rec in extract_sample_jet_predictions(
-                    sub_batch, sub_logits, class_names=class_names, max_samples=len(hit_positions)
-                ):
-                    sample_jets_by_idx[int(s_rec["index"])] = s_rec
+        # Maintain deterministic class-balanced lowest-index canonical sample jets (e.g. 4 QCD + 4 Top)
+        candidate_pos: list[int] = []
+        for pos in range(bs):
+            cls = int(batch_lbl_np[pos])
+            idx_val = int(batch_idx_np[pos])
+            bucket = samples_by_class.get(cls)
+            if bucket is None or len(bucket) < per_class_quota or idx_val < bucket[-1][0]:
+                candidate_pos.append(pos)
+        if candidate_pos:
+            pos_arr = np.asarray(candidate_pos, dtype=np.int64)
+            sub_batch = {
+                k: (v[pos_arr] if isinstance(v, torch.Tensor) and v.shape[0] == bs else v)
+                for k, v in batch.items()
+            }
+            sub_logits = logits[torch.as_tensor(pos_arr, device=logits.device)]
+            for s_rec in extract_sample_jet_predictions(
+                sub_batch, sub_logits, class_names=class_names, max_samples=len(candidate_pos)
+            ):
+                cls = int(s_rec["true_label"])
+                idx_val = int(s_rec["index"])
+                bucket = samples_by_class.setdefault(cls, [])
+                if any(existing_idx == idx_val for existing_idx, _ in bucket):
+                    continue
+                bucket.append((idx_val, s_rec))
+                bucket.sort(key=lambda pair: pair[0])
+                if len(bucket) > per_class_quota:
+                    del bucket[per_class_quota:]
 
     if was_training:
         model.train()
@@ -276,11 +301,18 @@ def evaluate_loader(
         targets_np = targets_np[order]
         indices_np = indices_np[order]
 
-    sample_jets = (
-        [sample_jets_by_idx[k] for k in sorted(sample_jets_by_idx)[:max_canonical_samples]]
-        if sample_jets_by_idx
-        else fallback_samples
-    )
+    # Interleave classes cleanly (e.g., QCD, Top, QCD, Top, ...) sorted by canonical index within class
+    sample_jets: list[dict[str, Any]] = []
+    sorted_classes = sorted(samples_by_class.keys())
+    for slot in range(per_class_quota):
+        for cls in sorted_classes:
+            bucket = samples_by_class[cls]
+            if slot < len(bucket):
+                sample_jets.append(bucket[slot][1])
+            if len(sample_jets) >= max_canonical_samples:
+                break
+        if len(sample_jets) >= max_canonical_samples:
+            break
     mean_loss = total_loss / max(1, n_seen)
 
     if num_classes == 2:
@@ -360,6 +392,10 @@ def train_model(
     `total_steps`, `elapsed_sec`, and peak hardware stats.
     """
     device = torch.device(cfg.device if torch.cuda.is_available() or cfg.device == "cpu" else "cpu")
+    if device.type == "cuda" and not cfg.use_amp:
+        # Strict IEEE FP32 required for O(1,3) equivariance (TF32 inflates boost error 300x to 3.85e-2)
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
     model.to(device)
     amp_dtype = torch.bfloat16 if cfg.amp_dtype == "bfloat16" else torch.float16
 
@@ -400,10 +436,34 @@ def train_model(
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
 
+    # Optional shared-pool bucketed CUDA Graphs (3x-8.6x faster in strict IEEE FP32 on Windows WDDM)
+    train_graph_runner: BucketedCUDAGraphTrainRunner | None = None
+    eval_graph_runner: BucketedCUDAGraphEvalRunner | None = None
+    if cfg.use_cuda_graphs and device.type == "cuda" and model_supports_cuda_graphs(model, loss_fn):
+        train_graph_runner = BucketedCUDAGraphTrainRunner(
+            model=model,
+            loss_fn=loss_fn,
+            batch_size=cfg.batch_size,
+            grad_accum_steps=cfg.grad_accum_steps,
+            in_s_channels=cfg.in_s_channels,
+            device=device,
+            use_amp=cfg.use_amp,
+            amp_dtype=amp_dtype,
+            logger=logger,
+        )
+        eval_graph_runner = BucketedCUDAGraphEvalRunner(
+            model=model,
+            batch_size=cfg.eval_batch_size,
+            in_s_channels=cfg.in_s_channels,
+            device=device,
+            use_amp=cfg.use_amp,
+            amp_dtype=amp_dtype,
+        )
+
     n_params = sum(p.numel() for p in model.parameters())
     n_trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     logger.info(
-        "Starting run '%s' on %s | params=%d (trainable=%d) | max_steps=%d | accum=%d | amp=%s",
+        "Starting run '%s' on %s | params=%d (trainable=%d) | max_steps=%d | accum=%d | amp=%s | cudagraph=%s",
         cfg.run_id,
         device,
         n_params,
@@ -411,13 +471,18 @@ def train_model(
         cfg.max_steps,
         cfg.grad_accum_steps,
         cfg.use_amp,
+        train_graph_runner is not None,
     )
 
     start_time = time.time()
     model.train()
-    optimizer.zero_grad(set_to_none=True)
+    # CRITICAL: `set_to_none=False` preserves fixed `p.grad` addresses required by CUDA Graph replay
+    zero_set_none = train_graph_runner is None
+    optimizer.zero_grad(set_to_none=zero_set_none)
     accum_counter = 0
     accum_loss_parts: dict[str, float] = {}
+    accum_total_gpu = torch.zeros((), device=device, dtype=torch.float32)
+    accum_ce_gpu = torch.zeros((), device=device, dtype=torch.float32)
     amp_ctx = torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=cfg.use_amp and device.type == "cuda")
 
     while global_step < cfg.max_steps:
@@ -427,34 +492,43 @@ def train_model(
             epoch += 1
         for batch in train_loader:
             batch_dev = _move_batch(batch, device)
-            with amp_ctx:
-                logits = forward_model_batch(model, batch_dev, return_features=False)
-                loss, parts = loss_fn(logits, batch_dev["labels"])
-                scaled_loss = loss / float(cfg.grad_accum_steps)
-
-            scaled_loss.backward()
-            for k, v in parts.items():
-                accum_loss_parts[k] = accum_loss_parts.get(k, 0.0) + v / float(cfg.grad_accum_steps)
+            graph_out = train_graph_runner.step_microbatch(batch_dev) if train_graph_runner is not None else None
+            if graph_out is not None:
+                tot_t, ce_t = graph_out
+                accum_total_gpu.add_(tot_t.detach())
+                accum_ce_gpu.add_(ce_t.detach())
+            else:
+                with amp_ctx:
+                    logits = forward_model_batch(model, batch_dev, return_features=False)
+                    loss, parts = loss_fn(logits, batch_dev["labels"])
+                    scaled_loss = loss / float(cfg.grad_accum_steps)
+                scaled_loss.backward()
+                for k, v in parts.items():
+                    accum_loss_parts[k] = accum_loss_parts.get(k, 0.0) + v / float(cfg.grad_accum_steps)
             accum_counter += 1
 
             if accum_counter < cfg.grad_accum_steps:
                 continue
 
             # Clip gradients, measure optional irrep ratio, step optimizer & scheduler
-            grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip_norm).item())
-            irrep_stats = (
-                compute_irrep_spectral_ratio(model)
-                if (global_step + 1) % cfg.log_interval_steps == 0 or global_step == 0
-                else {}
-            )
+            will_log = (global_step + 1) % cfg.log_interval_steps == 0 or global_step == 0 or (global_step + 1) == cfg.max_steps
+            gnorm_tensor = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip_norm)
+            irrep_stats = compute_irrep_spectral_ratio(model) if will_log else {}
 
             optimizer.step()
             scheduler.step()
-            optimizer.zero_grad(set_to_none=True)
+            optimizer.zero_grad(set_to_none=zero_set_none)
             global_step += 1
 
-            # Periodic live training telemetry
-            if global_step % cfg.log_interval_steps == 0 or global_step == 1 or global_step == cfg.max_steps:
+            # Periodic live training telemetry (sync scalars to CPU ONLY on logged steps!)
+            if will_log:
+                grad_norm = float(gnorm_tensor.item())
+                if train_graph_runner is not None and not accum_loss_parts:
+                    inv_acc = 1.0 / float(cfg.grad_accum_steps)
+                    accum_loss_parts = {
+                        "loss_ce": float(accum_ce_gpu.item()) * inv_acc,
+                        "loss_total": float(accum_total_gpu.item()) * inv_acc,
+                    }
                 elapsed = max(time.time() - start_time, 1e-6)
                 hw = get_hardware_telemetry(device)
                 cur_lr = float(optimizer.param_groups[0]["lr"])
@@ -483,6 +557,8 @@ def train_model(
 
             accum_counter = 0
             accum_loss_parts = {}
+            accum_total_gpu.zero_()
+            accum_ce_gpu.zero_()
 
             # Periodic validation + atomic checkpointing
             if global_step % cfg.val_interval_steps == 0 or global_step == cfg.max_steps:
@@ -496,6 +572,7 @@ def train_model(
                     amp_dtype=amp_dtype,
                     max_batches=cfg.max_val_batches,
                     class_names=cfg.class_names,
+                    eval_graph_runner=eval_graph_runner,
                 )
                 vm = val_out["metrics"]
                 val_score = float(vm["primary_val_score"])
@@ -549,6 +626,12 @@ def train_model(
 
     total_elapsed = time.time() - start_time
     final_hw = get_hardware_telemetry(device)
+    if train_graph_runner is not None:
+        train_graph_runner.clear()
+    if eval_graph_runner is not None:
+        eval_graph_runner.clear()
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
     return {
         "run_id": cfg.run_id,
         "total_steps": global_step,

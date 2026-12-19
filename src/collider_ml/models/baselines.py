@@ -127,6 +127,9 @@ class UpstreamLLoCaWrapper(nn.Module):
         `attn_reps` preserving exact Lorentz equivariance (Favaro et al. arXiv:2508.14898).
     """
 
+    # Sparse valid-token packing (`p4_scaled[mask]`) has data-dependent length -> eager mode only
+    supports_cuda_graphs = False
+
     def __init__(
         self,
         in_s_channels: int,

@@ -35,9 +35,10 @@ model:
 
 training:
   batch_size: 32
-  eval_batch_size: 128
+  eval_batch_size: 64
   grad_accum_steps: 4
   use_amp: false
+  use_cuda_graphs: true
   device: cuda
 
 evaluation:

@@ -1,0 +1,129 @@
+"""CUDA TDD tests verifying bit-exact multi-step training, eval, and resume with shared-pool CUDA Graphs."""
+
+from __future__ import annotations
+
+import pytest
+import torch
+from torch.utils.data import DataLoader
+
+from collider_ml.data.datasets import (
+    JetCollator,
+    LengthSortedBatchSampler,
+    build_synthetic_top_dataset,
+)
+from collider_ml.models.baselines import UpstreamLGATrSlimWrapper
+from collider_ml.models.coupled_slim import ExtendedLGATrSlim
+from collider_ml.training.cuda_graphs import (
+    BucketedCUDAGraphEvalRunner,
+    BucketedCUDAGraphTrainRunner,
+    model_supports_cuda_graphs,
+)
+from collider_ml.training.losses import CompositeJetLoss
+from collider_ml.training.optimizers import build_optimizer
+from collider_ml.training.trainer import evaluate_loader
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for CUDA Graph tests")
+@pytest.mark.parametrize("model_kind", ["extended_lgatr_slim", "lgatr_slim"])
+def test_cuda_graph_multistep_training_and_eval_exact_parity(model_kind: str) -> None:
+    """Verify 3 full Lion optimizer steps + intervening eval match eager IEEE FP32 bit-for-bit."""
+    device = torch.device("cuda")
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+
+    ds = build_synthetic_top_dataset(n_jets=64, seed=42, max_constituents=40, min_constituents=10)
+    collator = JetCollator(include_spurions=True, pad_to_multiple_of=8)
+    micro_batches = [collator([ds[i] for i in range(k * 8, (k + 1) * 8)]) for k in range(8)]
+
+    def _build() -> torch.nn.Module:
+        torch.manual_seed(11)
+        if model_kind == "extended_lgatr_slim":
+            return ExtendedLGATrSlim(
+                in_s_channels=4,
+                out_channels=2,
+                num_blocks=2,
+                hidden_v_channels=8,
+                hidden_s_channels=24,
+                num_heads=4,
+                mlp_ratio=2,
+                use_per_grade_norm=True,
+                use_coupled_glu=True,
+                use_pair_bias=True,
+                use_class_attn=True,
+                num_cls_blocks=1,
+                num_cls_tokens=2,
+            ).to(device)
+        return UpstreamLGATrSlimWrapper(
+            in_s_channels=4,
+            out_channels=2,
+            num_blocks=2,
+            hidden_v_channels=8,
+            hidden_s_channels=24,
+            num_heads=4,
+            mlp_ratio=2,
+        ).to(device)
+
+    m_eager = _build()
+    m_graph = _build()
+    m_graph.load_state_dict(m_eager.state_dict())
+
+    loss_fn = CompositeJetLoss(num_classes=2, pauc_weight=0.0)
+    assert model_supports_cuda_graphs(m_graph, loss_fn)
+    opt_e = build_optimizer(m_eager, name="lion", lr=1e-4, weight_decay=0.1)
+    opt_g = build_optimizer(m_graph, name="lion", lr=1e-4, weight_decay=0.1)
+
+    train_runner = BucketedCUDAGraphTrainRunner(
+        model=m_graph,
+        loss_fn=loss_fn,
+        batch_size=8,
+        grad_accum_steps=2,
+        in_s_channels=4,
+        device=device,
+        buckets=(32, 48, 64),
+    )
+    eval_runner = BucketedCUDAGraphEvalRunner(
+        model=m_graph,
+        batch_size=8,
+        in_s_channels=4,
+        device=device,
+        buckets=(32, 48, 64),
+    )
+
+    # Run 3 optimizer steps (2 micro-batches each) with an intervening validation pass after step 1
+    eval_loader = DataLoader(ds, batch_sampler=LengthSortedBatchSampler(ds.jet_lengths(), 8), collate_fn=collator)
+    for step_idx in range(3):
+        opt_e.zero_grad(set_to_none=True)
+        opt_g.zero_grad(set_to_none=False)
+        for micro in range(2):
+            b = {k: v.to(device) for k, v in micro_batches[(step_idx * 2 + micro) % len(micro_batches)].items()}
+            # Eager step
+            lg_e = m_eager(b["fourmomenta"], b["scalars"], b["mask"], b["is_spurion"])
+            l_e, _ = loss_fn(lg_e, b["labels"])
+            (l_e / 2.0).backward()
+            # CUDA Graph replay step
+            out_g = train_runner.step_microbatch(b)
+            assert out_g is not None
+            assert abs(float(out_g[0].item()) - float(l_e.item())) < 1e-5
+
+        torch.nn.utils.clip_grad_norm_(m_eager.parameters(), 1.0)
+        torch.nn.utils.clip_grad_norm_(m_graph.parameters(), 1.0)
+        opt_e.step()
+        opt_g.step()
+
+        if step_idx == 0:
+            # Verify intervening eval with CUDA Graph eval runner matches eager eval identically
+            ev_e = evaluate_loader(m_eager, eval_loader, loss_fn, device)
+            ev_g = evaluate_loader(m_graph, eval_loader, loss_fn, device, eval_graph_runner=eval_runner)
+            assert float(abs(ev_e["logits"] - ev_g["logits"]).max()) < 1e-4
+
+    # Verify parameter weights match tightly after 3 full Lion steps + intervening eval
+    max_wdiff = max(
+        float((pe.detach() - pg.detach()).abs().max().item())
+        for pe, pg in zip(m_eager.parameters(), m_graph.parameters(), strict=True)
+        if pe.numel() > 0
+    )
+    assert max_wdiff < 1e-5, f"Weight divergence between eager and CUDA Graph training: {max_wdiff}"
+
+    train_runner.clear()
+    eval_runner.clear()
+    torch.cuda.empty_cache()

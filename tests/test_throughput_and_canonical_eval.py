@@ -148,9 +148,13 @@ def test_length_sorted_eval_matches_canonical_order_exactly() -> None:
     assert np.max(np.abs(out_seq["logits"] - out_srt["logits"])) < 1e-4
     assert np.max(np.abs(out_seq["features"] - out_srt["features"])) < 1e-4
     assert np.max(np.abs(out_seq["scalar_features"] - out_srt["scalar_features"])) < 1e-4
-    # Identical canonical jets 0..7 in identical order
-    assert [s["index"] for s in out_seq["samples"]] == list(range(8))
-    assert [s["index"] for s in out_srt["samples"]] == list(range(8))
+    # Identical class-balanced canonical sample jets (4 class-0 + 4 class-1) in identical order
+    seq_ids = [s["index"] for s in out_seq["samples"]]
+    srt_ids = [s["index"] for s in out_srt["samples"]]
+    assert seq_ids == srt_ids
+    assert len(seq_ids) == 8
+    sample_labels = [s["true_label"] for s in out_srt["samples"]]
+    assert sample_labels.count(0) == 4 and sample_labels.count(1) == 4
 
 
 def test_pad_to_multiple_of_8_invariance_on_lgatr_slim_baseline() -> None:
