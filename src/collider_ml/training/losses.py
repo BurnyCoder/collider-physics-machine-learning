@@ -110,18 +110,23 @@ class CompositeJetLoss(nn.Module):
         if pauc_weight > 0.0 and num_classes != 2:
             raise ValueError("SmoothPartialAUCLoss is preregistered for binary tasks (num_classes == 2).")
 
-    def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
-        """Return `(total_loss, component_dict)` for logging."""
+    def compute_tensors(self, logits: torch.Tensor, targets: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Compute `(total_loss, ce_loss)` strictly as GPU/CPU tensors with ZERO `.item()` CPU syncs."""
         if logits.ndim == 1 or logits.shape[-1] == 1:
             ce = F.binary_cross_entropy_with_logits(logits.view(-1), targets.float().view(-1))
         else:
             ce = F.cross_entropy(logits, targets.long().view(-1), label_smoothing=self.label_smoothing)
 
         total = ce
+        if self.pauc is not None and self.pauc_weight > 0.0:
+            total = ce + self.pauc_weight * self.pauc(logits, targets)
+        return total, ce
+
+    def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
+        """Return `(total_loss, component_dict)` for logging."""
+        total, ce = self.compute_tensors(logits, targets)
         parts = {"loss_ce": float(ce.detach().item())}
         if self.pauc is not None and self.pauc_weight > 0.0:
-            pauc_val = self.pauc(logits, targets)
-            total = ce + self.pauc_weight * pauc_val
-            parts["loss_pauc"] = float(pauc_val.detach().item())
+            parts["loss_pauc"] = float(((total - ce) / self.pauc_weight).detach().item())
         parts["loss_total"] = float(total.detach().item())
         return total, parts

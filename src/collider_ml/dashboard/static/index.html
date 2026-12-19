@@ -136,9 +136,12 @@
       }
       const xs = allPts.map(p => p.x), ys = allPts.map(p => p.y);
       const minX = Math.min(...xs), maxX = Math.max(...xs) === minX ? minX + 1 : Math.max(...xs);
-      const minY = Math.min(...ys), maxY = Math.max(...ys) === minY ? minY + 1 : Math.max(...ys);
+      const rawMinY = Math.min(...ys), rawMaxY = Math.max(...ys);
+      const yPad = Math.max(0.02, Math.abs(rawMaxY) * 0.05);
+      const minY = rawMaxY === rawMinY ? rawMinY - yPad : rawMinY;
+      const maxY = rawMaxY === rawMinY ? rawMaxY + yPad : rawMaxY;
       const sx = x => padL + ((x - minX) / (maxX - minX)) * (W - padL - padR);
-      const sy = y => H - padB - ((y - minY) / (maxY - minY)) * (H - padT - padB);
+      const sy = y => H - padB - ((y - minY) / Math.max(maxY - minY, 1e-6)) * (H - padT - padB);
 
       let html = "";
       for (let i = 0; i <= 4; i++) {
@@ -151,8 +154,15 @@
       html += `<text x="${W - padR}" y="${H - 8}" fill="#7f95bc" font-size="10" text-anchor="end">step ${maxX}</text>`;
       for (const s of seriesList) {
         if (!s.points.length) continue;
-        const d = s.points.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(" ");
-        html += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" />`;
+        if (s.points.length > 1) {
+          const d = s.points.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(" ");
+          html += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" />`;
+        }
+        if (s.points.length <= 40) {
+          for (const p of s.points) {
+            html += `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="3.2" fill="${s.color}" />`;
+          }
+        }
       }
       svg.innerHTML = html;
     }

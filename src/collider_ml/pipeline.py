@@ -62,6 +62,7 @@ from collider_ml.models.baselines import (
 )
 from collider_ml.models.coupled_slim import ExtendedLGATrSlim
 from collider_ml.models.omnilearned_wrapper import OmniLearnedHybrid
+from collider_ml.training.cuda_graphs import BucketedCUDAGraphEvalRunner, model_supports_cuda_graphs
 from collider_ml.training.losses import CompositeJetLoss
 from collider_ml.training.optimizers import build_optimizer
 from collider_ml.training.trainer import (
@@ -482,12 +483,29 @@ def evaluate_and_diagnose_phase(
         logger.info("Loading frozen checkpoint for evaluation: %s", checkpoint_path)
         ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
         model.load_state_dict(ckpt["model_state"])
+    if device.type == "cuda" and not use_amp:
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
     model.to(device)
     model.eval()
 
     loss_fn = CompositeJetLoss(num_classes=num_classes, pauc_weight=0.0)
     run_probes = bool(ecfg.get("run_linear_probes", True))
     max_probe = int(ecfg.get("max_probe_jets", 10_000))
+    use_eval_graphs = bool(tcfg.get("use_cuda_graphs", device.type == "cuda"))
+    eval_bs = int(tcfg.get("eval_batch_size", max(int(tcfg.get("batch_size", 32)), 64)))
+    eval_graph_runner = (
+        BucketedCUDAGraphEvalRunner(
+            model=model,
+            batch_size=eval_bs,
+            in_s_channels=int(data_bundle["in_s_channels"]),
+            device=device,
+            use_amp=use_amp,
+            amp_dtype=amp_dtype,
+        )
+        if use_eval_graphs and device.type == "cuda" and model_supports_cuda_graphs(model)
+        else None
+    )
 
     # 1. Evaluate on validation split to fit temperature scaling strictly without test leakage
     val_out = evaluate_loader(
@@ -501,6 +519,7 @@ def evaluate_and_diagnose_phase(
         class_names=class_names,
         collect_features=run_probes,
         max_feature_samples=max_probe,
+        eval_graph_runner=eval_graph_runner,
     )
     val_temp = fit_temperature_scaling(val_out["logits"], val_out["targets"])
     logger.info("Fitted validation temperature T=%.4f (strictly val-only)", val_temp)
@@ -517,7 +536,10 @@ def evaluate_and_diagnose_phase(
         class_names=class_names,
         collect_features=run_probes,
         max_feature_samples=max_probe,
+        eval_graph_runner=eval_graph_runner,
     )
+    if eval_graph_runner is not None:
+        eval_graph_runner.clear()
     if num_classes == 2:
         test_metrics = compute_binary_metrics(test_out["targets"], test_out["logits"], temperature=val_temp)
     else:
@@ -704,15 +726,23 @@ def run_experiment(
             pauc_margin=float(lcfg.get("pauc_margin", 1.0)),
             label_smoothing=float(lcfg.get("label_smoothing", 0.0)),
         )
+        bs_train = int(tcfg_raw.get("batch_size", 32))
+        bs_eval = int(tcfg_raw.get("eval_batch_size", max(bs_train, 64)))
+        dev_str = str(tcfg_raw.get("device", env["DEVICE"]))
+        default_cg = (dev_str == "cuda") and torch.cuda.is_available() and (float(lcfg.get("pauc_weight", 0.0)) <= 0.0)
         train_cfg = TrainConfig(
             run_id=run_id,
             num_classes=int(data_bundle["num_classes"]),
+            batch_size=bs_train,
+            eval_batch_size=bs_eval,
+            in_s_channels=int(data_bundle["in_s_channels"]),
             max_steps=int(tcfg_raw.get("max_steps", 200_000)),
             warmup_steps=int(tcfg_raw.get("warmup_steps", 5_000)),
             grad_accum_steps=int(tcfg_raw.get("grad_accum_steps", 4)),
             grad_clip_norm=float(tcfg_raw.get("grad_clip_norm", 1.0)),
             use_amp=bool(tcfg_raw.get("use_amp", False)),
             amp_dtype=str(tcfg_raw.get("amp_dtype", "bfloat16")),
+            use_cuda_graphs=bool(tcfg_raw.get("use_cuda_graphs", default_cg)),
             val_interval_steps=int(tcfg_raw.get("val_interval_steps", 2_000)),
             log_interval_steps=int(tcfg_raw.get("log_interval_steps", 100)),
             max_val_batches=tcfg_raw.get("max_val_batches"),
@@ -720,7 +750,7 @@ def run_experiment(
             class_names=data_bundle["class_names"],
             checkpoint_dir=ckpt_root,
             logs_dir=env["LOGS_DIR"],
-            device=str(tcfg_raw.get("device", env["DEVICE"])),
+            device=dev_str,
         )
         train_summary = train_model(
             model=model,
