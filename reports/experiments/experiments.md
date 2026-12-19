@@ -45,4 +45,9 @@
   - **Promoted Flagship (`T1-M2v2`, `[POST-HOC REFINED FROM STAGE-1 SCREENING]`)**: `SlimRMSNorm + CoupledSlimMLP + RestFrameLundBias + GlobalToken` (`2,327,284` params) + `SplitBlockMuon(lr=5e-4, adamw_lr=3e-4, wd=0.01)` hit **`val_loss=0.15974, acc=93.52%, AUC=0.98345, ECE=0.0036`** at step 5,000 (`0.53` epochs, pure `aux=none`), beating both 50k-step `T1-M1 (Lion)` and 5k-step upstream `aux=all` `L-GATr-slim`!
 
 ### 2. Full-Horizon Test-Evaluated Runs
-*(Flagship `T1-M2v2` (`t1_m2_c2_top_muon_s42`, 200k steps) launching next; all final test metrics populate programmatically from `results/*.json` via `scripts/regenerate_all.py`.)*
+*(All final test metrics below are populated strictly from single-source `results/*.json` via `scripts/regenerate_all.py`; full reports in `reports/experiments/<run_id>/`.)*
+
+- **`T1-M2v2` (`t1_m2_c2_top_muon_s42`)** — `[POST-HOC REFINED FROM STAGE-1 SCREENING]`: `ExtendedLGATrSlim` (`SlimRMSNorm + CoupledSlimMLP + RestFrameLundBias + 12-block GlobalToken`, `2,327,284` params, `aux=none`, strict IEEE FP32, `SplitBlockMuon lr=5e-4, wd=0.01`, val-early-stopped at `step 100k`, `best.pt` at `step 75k`):
+  - **Official 404k Test**: `Acc = 0.94197 [0.94127, 0.94271]`, `ROC AUC = 0.98674 [0.98647, 0.98702]`, `$R_{50}$ = 487.7 [445.7, 544.2]`, `$R_{30}$ = 1999.1 [1655.0, 2462.4]`, raw NLL `0.14699` / val-$T$-scaled (`T=1.1793`) NLL **`0.14512`**, val-$T$-scaled ECE **`0.00255`**.
+  - **Deduplicated 399,273 Test (`-4,727` Zenodo duplicates)**: `AUC = 0.98673`, `$R_{50}$ = 485.5`, `$R_{30}$ = 1975.6` (zero duplicate memorization).
+  - **Hugging Face**: https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c2-top-muon-s42 | **Report**: [t1_m2_c2_top_muon_s42/experiment.md](t1_m2_c2_top_muon_s42/experiment.md).
