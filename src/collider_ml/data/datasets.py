@@ -217,9 +217,10 @@ class CSRJetDataset(Dataset):
         return np.minimum(raw_lengths, self.max_constituents).astype(np.int32)
 
     def get_p4_slice(self, idx: int) -> np.ndarray:
-        """Read constituent 4-momenta for jet `idx` from RAM or lazy HDF5 cleanly."""
-        s = int(self.offsets[idx])
-        e = min(int(self.offsets[idx + 1]), s + self.max_constituents)
+        """Read constituent 4-momenta for jet `idx` from RAM or lazy HDF5 (respecting `feature_perm`)."""
+        feat_idx = int(self.feature_perm[idx]) if self.feature_perm is not None else idx
+        s = int(self.offsets[feat_idx])
+        e = min(int(self.offsets[feat_idx + 1]), s + self.max_constituents)
         if self.p4_flat is not None:
             return self.p4_flat[s:e]
         return np.asarray(self._ensure_h5()["p4"][s:e], dtype=np.float32)

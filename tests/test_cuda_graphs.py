@@ -209,3 +209,71 @@ def test_cuda_checkpoint_rng_restore_roundtrip(tmp_path) -> None:
     # Confirm subsequent CPU & CUDA RNG calls succeed cleanly
     _ = torch.rand(4)
     _ = torch.rand(4, device="cuda")
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for CUDA Graph dropout test")
+def test_cuda_graph_dropout_fresh_masks_and_eval_determinism() -> None:
+    """Verify `dropout_prob=0.05` produces fresh masks across graph replays & exact eval determinism."""
+    device = torch.device("cuda")
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+
+    torch.manual_seed(17)
+    model = ExtendedLGATrSlim(
+        in_s_channels=4,
+        out_channels=2,
+        num_blocks=2,
+        hidden_v_channels=8,
+        hidden_s_channels=24,
+        num_heads=4,
+        mlp_ratio=2,
+        dropout_prob=0.10,
+        use_per_grade_norm=False,
+        use_coupled_glu=True,
+        use_pair_bias=True,
+        pair_smooth_floors=True,
+        use_class_attn=False,
+    ).to(device)
+    ds = build_synthetic_top_dataset(n_jets=16, seed=9, max_constituents=24, min_constituents=10)
+    collator = JetCollator(include_spurions=True, pad_to_multiple_of=8)
+    batch = {k: v.to(device) for k, v in collator([ds[i] for i in range(8)]).items()}
+
+    loss_fn = CompositeJetLoss(num_classes=2, pauc_weight=0.0)
+    train_runner = BucketedCUDAGraphTrainRunner(
+        model=model,
+        loss_fn=loss_fn,
+        batch_size=8,
+        grad_accum_steps=1,
+        in_s_channels=4,
+        device=device,
+        buckets=(32,),
+    )
+    eval_runner = BucketedCUDAGraphEvalRunner(
+        model=model,
+        batch_size=8,
+        in_s_channels=4,
+        device=device,
+        buckets=(32,),
+    )
+
+    # Two back-to-back train replays on identical input must draw distinct Philox dropout masks
+    model.zero_grad(set_to_none=False)
+    out1 = train_runner.step_microbatch(batch)
+    assert out1 is not None
+    l1 = float(out1[0].item())
+    model.zero_grad(set_to_none=False)
+    out2 = train_runner.step_microbatch(batch)
+    assert out2 is not None
+    l2 = float(out2[0].item())
+    assert abs(l1 - l2) > 1e-6, f"Expected distinct stochastic dropout replays, got l1={l1}, l2={l2}"
+
+    # Eval graph runner must match eager eval bit-tightly (dropout disabled)
+    model.eval()
+    with torch.no_grad():
+        lg_eager = model(batch["fourmomenta"], batch["scalars"], batch["mask"], batch["is_spurion"])
+        lg_graph = eval_runner.forward(batch)
+    assert lg_graph is not None
+    assert float((lg_eager - lg_graph).abs().max().item()) < 1e-5
+    train_runner.clear()
+    eval_runner.clear()
+    torch.cuda.empty_cache()

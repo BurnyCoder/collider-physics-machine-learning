@@ -670,7 +670,7 @@ def train_model(
             if global_step >= cfg.max_steps:
                 break
 
-    total_elapsed = time.time() - start_time
+    total_elapsed = prior_elapsed_sec + (time.time() - start_time)
     final_hw = get_hardware_telemetry(device)
     if train_graph_runner is not None:
         train_graph_runner.clear()
