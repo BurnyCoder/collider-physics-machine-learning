@@ -127,3 +127,17 @@ def test_cuda_graph_multistep_training_and_eval_exact_parity(model_kind: str) ->
     train_runner.clear()
     eval_runner.clear()
     torch.cuda.empty_cache()
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for CUDA RNG resume test")
+def test_cuda_checkpoint_rng_restore_roundtrip(tmp_path) -> None:
+    """Verify `_capture_rng_states` -> `torch.load(..., map_location='cuda')` -> `_restore_rng_states`."""
+    from collider_ml.training.trainer import _capture_rng_states, _restore_rng_states
+
+    ckpt_path = tmp_path / "rng_cuda.pt"
+    torch.save({"rng_states": _capture_rng_states()}, ckpt_path)
+    loaded = torch.load(ckpt_path, map_location=torch.device("cuda"), weights_only=False)
+    _restore_rng_states(loaded["rng_states"])
+    # Confirm subsequent CPU & CUDA RNG calls succeed cleanly
+    _ = torch.rand(4)
+    _ = torch.rand(4, device="cuda")
