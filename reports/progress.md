@@ -1,20 +1,23 @@
 # Live Project Progress Report
 
-- **Last Updated**: 2026-12-19 01:18 CET
-- **Overall Progress**: ~38% complete (Phases 1–4 complete; Phase 5 active — `T1-M1` passed warmup at **`step 5,000 / 200,000`** with **`val_auc = 0.97737, acc = 92.41%, R50 = 179.0, R30 = 594.5, ECE = 0.0029`** in a 37-second CUDA Graph validation pass; `OmniLearned-m` downloaded; live balanced dashboard screenshot captured and added to `README.md`).
+- **Last Updated**: 2026-12-19 08:48 CET
+- **Overall Progress**: ~46% complete (Phase 5 active — Stage-1 causal screening, mechanistic probing, batched `SplitBlockMuon` vectorization, and LR calibration 100% complete; launching full 200,000-step flagship Track-1 run `T1-M2v2` next).
 - **Completed**:
-  - PRs #1–#9 merged to `main` (`40/40` pytest passing, `0` ruff errors).
-  - Official Top Tagging CSR prepared (`D:\AI\shared\datasets\collider\top\csr`, MD5-verified), `OmniLearned-s` (`34.6 MB`) and `OmniLearned-m` (`633.5 MB`) downloaded to `D:\AI\shared\models\omnilearned`.
-  - **Full-split Zenodo `2603256` integrity audit completed**: uncovered **`4,727` (`1.1700%`)** exact multi-constituent train–test duplicates (`4,692` train–val, `1,569` val–test), verified raw row-for-row (`test[672] == train[629567]`); automated `test_metrics_dedup` sensitivity co-reporting added to `pipeline.py`.
-  - **Strict IEEE FP32 Shared-Pool CUDA Graph + Unbiased Throughput Engine**: eliminated Windows WDDM's 256 ms/micro-batch launch overhead (`max_gdiff = 0.00e+00`, `allow_tf32=False` enforced), raising `T1-M1` throughput **`2.78×`** (`1.60 -> 4.44 steps/sec`, `68% -> 99%` GPU util) while slashing total GPU memory from `7.53 -> 4.33 GiB` (zero WDDM paging).
+  - PRs #1–#10 merged to `main` (`dd4c2ab`, `42/42` pytest passing, `0` ruff errors, live dashboard screenshot in `README.md`, Hugging Face collection live).
+  - Datasets & Pretrained Weights ready on `D:\AI`:
+    - **Top Tagging CSR** (`1.211M / 403k / 404k`, MD5-verified, plus full-split `4,727` (`1.1700%`) exact train–test duplicate audit).
+    - **`QG_exp` CSR** (`1.6M / 200k / 200k`, MD5-verified Zenodo `3164691`, strictly 5-class detector PID + charge).
+    - **All 3 official 1B-jet `OmniLearned` checkpoints**: `s` (`34.6 MB`), `m` (`633.5 MB`), `l` (`4,670.9 MB`).
+  - **PR #10 (`perf/batched-split-block-muon`)**: Shape-grouped batched `torch.bmm` FP32 Newton-Schulz + foreach AdamW accelerated `SplitBlockMuon` by **`3.57×`** (`1.32 → 4.71 st/s`, `< 1e-6` exact parity), plus permanent multi-bucket CUDA Graph accumulation test (`max_gdiff = 5.59e-7`).
+  - **Stage-1 Diagnostic & Causal Screening (`15` controlled runs, strictly val-only, zero test touch)**:
+    - Paused `T1-M1` atomically at `step 50,000` (`val_loss=0.1647, acc=93.29%, AUC=0.98245, R50=260.4`; linear probes: `jet_mass R^2=0.9968`, `multiplicity R^2=0.9975`, `tau3 R^2=0.8747`, `tau21 R^2=0.6681`, `jet_eta R^2=-0.0048`).
+    - Isolated **two genuine negative results**: $H_{1b}$ (`PerGradeRMSNorm` trailed joint `SlimRMSNorm` at both `eps_v=1.0` and exact Bahl et al. `eps_v=0.01`) and $H_3$ (end-only `ClassAttn` replacing the 12-block global token hurt `+0.0086` NLL under raw `aux=none`).
+    - Isolated **three additive positive breakthroughs**: $H_{1a}$ (`CoupledSlimMLP`), $H_2$ (`RestFrameLundBias`), and $H_4$ (`SplitBlockMuon`).
+    - **Flagship Winner (`Y_c2_muon5e4`, `[POST-HOC REFINED FROM STAGE-1 SCREENING]`)**: `SlimRMSNorm + CoupledSlimMLP + RestFrameLundBias + GlobalToken` (`2,327,284` params) + `SplitBlockMuon(lr=5e-4, adamw_lr=3e-4, wd=0.01)` hit **`val_loss=0.15974, acc=93.52%, AUC=0.98345, ECE=0.0036`** at step 5,000 (`0.53` epochs, pure `aux=none`), beating 50k-step `T1-M1 (Lion)`, 5k-step verbatim `LGATrSlim (Lion)` (`0.18139`), 5k-step verbatim `LGATrSlim (SplitBlockMuon)` (`0.16791`), and 5k-step exact upstream `aux=all` `L-GATr-slim` (`0.17359`)!
 - **Currently Doing**:
-  - **`T1-M1`** (`configs/t1_m1_top.yaml`, `ExtendedLGATrSlim`, `2,717,268` params, pure FP32, Lion `3e-5`, `B_micro=32×4=128`, CUDA Graphs) actively training on RTX 5070 Laptop GPU (`step 5,200+ / 200,000`, `val@2500: AUC=0.95987, R50=47.2, R30=119.8` $\to$ `val@5000: AUC=0.97737, R50=179.0, R30=594.5, ECE=0.0029`, `vram_peak = 2.31 GiB`, `99%` GPU util, `59.7 W`, `69°C`).
-  - Live FastAPI dashboard daemon running at `http://127.0.0.1:8765` (screenshot saved to `assets/figures/dashboard_screenshot.png`).
-  - Streaming-downloading official `OmniLearned-l` checkpoint (`4.45 GB`) to `D:\AI\shared\models\omnilearned` on disk/network (zero GPU impact) to prep Track 2 `T2-M4`.
-- **Not Done / Planned**: Complete `T1-M1` training + full 404k test eval + HF upload + Review Pass 3 $\to$ fast controls (`T1-C1a/b`, `T1-C2`) $\to$ `T1-M2`, `T1-M3`, `T1-M4a/b` $\to$ baselines (`T1-B1..B5`) $\to$ ablations (`T1-A1..A5a`) $\to$ 5-seed `T1-S1` $\to$ Track 2 (`T2-M1`, `T2-B1`, `T2-M2..M4`, `T2-S1`) $\to$ scripted `reports/paper.pdf`, GitHub Pages UI, and final audit.
-- **Runs Completed / Left**: `0` full benchmark runs finished, **`1` (`T1-M1`) actively training (step 5,200+/200,000)**, `33` Tier-1 Core + `12` Tier-2 Extended remaining.
-- **Estimated Remaining Time**: ~12.0 hours for full 200,000 steps of `T1-M1` (`4.44 steps/sec`, `200k` steps = ~21 epochs).
-- **Positive / Negative Empirical Results So Far**:
-  - *Positive*: `T1-M1` jumped from **`AUC = 0.95987, R50 = 47.2, R30 = 119.8` (step 2,500)** $\to$ **`AUC = 0.97737, R50 = 179.0, R30 = 594.5, ECE = 0.0029` (step 5,000, still 53% of epoch 1)**, classifying all 8 canonical validation jets (4 QCD including hard high-mass 157–227 GeV QCD + 4 Top) correctly! Live irrep spectral ratio $R = \sigma_v / \sigma_s$ empirically confirmed a **$20\text{–}40\times$ early gradient mismatch** (`1.80 -> 0.025–0.058`) directly motivating $H_4$ (`T1-M2`).
-  - *Negative / Integrity findings*: TF32 matmul degraded $\gamma=2$ $O(1,3)$ Lorentz equivariance by **300×** (`1.18e-4 -> 3.85e-2`) -> programmatically banned for Track 1; official Zenodo `2603256` Top Tagging dataset contains `4,727` (`1.1700%`) exact train–test duplicate jets -> co-reported via `test_metrics_dedup`.
-- **Cost & Hardware Telemetry**: `\$0.00` spent; NVIDIA GeForce RTX 5070 Laptop GPU (`vram_peak = 2.31 GiB`, `4.33/8.15 GiB` total GPU mem, `99%` util, `69°C`, `59.7 W`), AMD Ryzen 7 260, `27.6/31.3 GB` RAM.
+  - Pushing updated configs (`configs/t1_m2_c2_top_muon.yaml`, `configs/t1_b1_top_muon.yaml`, `configs/t1_b2_c2_matched_muon.yaml`) and Stage-1 screening reports to GitHub `main`, then launching **`T1-M2v2`** (`t1_m2_c2_top_muon_s42`, 200,000 steps, strict IEEE FP32 + CUDA Graphs, ~11.8 h).
+  - Live FastAPI monitoring dashboard daemon active at `http://127.0.0.1:8765`.
+- **Not Done / Planned**: Complete `T1-M2v2` (200k steps) + full 404k test eval + HF upload + Review Pass 3 → fast controls (`T1-C1a/b`, `T1-C2`, <1h) → `T1-B1-Muon` & `T1-B2-Muon` (`v=32, s=104`, 2.34M) → `T1-M3` (`PartialAUC`), `T1-M4a/b` (`QG_exp`, `JetClass-10M`), ablations & multi-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` + Symmetry TTA + Equivariant Adapter + Dual-Paradigm Fusion vs. Val-Calibrated Stacking) → scripted `reports/paper.pdf`, GitHub Pages explorer, and final audit.
+- **Runs Completed / Left**: `15` Stage-1 screening probes done; `0` full 200k test-evaluated runs done (`1` launching now), full Tier-1 Core & Track-2 matrix queued.
+- **Estimated Time for Current Run (`T1-M2v2`)**: `~11.8 hours` (`200,000` steps at `~4.68 st/s`, atomic checkpoint every `5,000` steps = ~18 min).
+- **Cost & Hardware Telemetry**: `\$0.00` cloud cost; RTX 5070 Laptop GPU (`<= 2.6 GiB` peak VRAM per run, `~98%` util), AMD Ryzen 7 260, 32 GB RAM, `185+ GB` free on `D:\`.

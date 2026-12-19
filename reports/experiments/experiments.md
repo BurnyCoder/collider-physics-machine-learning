@@ -38,4 +38,11 @@
 
 ## Executed Project Experiments
 
-*(No project runs executed yet — strictly preregistered prior to training. Per-experiment subfolders `reports/experiments/<run_id>/` and scripted tables will populate automatically after each run.)*
+### 1. Stage-1 Diagnostic, Causal Ablation & LR Screening (`reports/experiments/t1_stage1_screening/`)
+- Executed strictly on Top Tagging `train`/`val` (zero `test` access) in strict IEEE FP32 (`allow_tf32=False`) with shared-pool CUDA Graphs (`B_eff=128`, seed `42`):
+  - **Negative results**: Early causal screening falsified $H_{1b}$ (`PerGradeRMSNorm` trailed joint `SlimRMSNorm` at both `eps_v=1.0` and Bahl et al. `eps_v=0.01`) and $H_3$ (removing the 12-block global token in favor of end-only CaiT `ClassAttn` degraded val NLL by `+0.0086` under raw `aux=none` inputs).
+  - **Positive results**: Confirmed strong, additive gains from $H_{1a}$ (`CoupledSlimMLP`, `-0.0302` NLL at step 2.5k and linear-probe $R^2$ jumping to `m_J=0.9968`, `N=0.9975`, `tau3=0.8747`, `tau21=0.6681`), $H_2$ (`RestFrameLundBias`), and $H_4$ (shape-batched FP32 `SplitBlockMuon`, `-0.0135` NLL over `Lion` on verbatim `LGATrSlim` and `-0.0292` NLL over `AdamW`).
+  - **Promoted Flagship (`T1-M2v2`, `[POST-HOC REFINED FROM STAGE-1 SCREENING]`)**: `SlimRMSNorm + CoupledSlimMLP + RestFrameLundBias + GlobalToken` (`2,327,284` params) + `SplitBlockMuon(lr=5e-4, adamw_lr=3e-4, wd=0.01)` hit **`val_loss=0.15974, acc=93.52%, AUC=0.98345, ECE=0.0036`** at step 5,000 (`0.53` epochs, pure `aux=none`), beating both 50k-step `T1-M1 (Lion)` and 5k-step upstream `aux=all` `L-GATr-slim`!
+
+### 2. Full-Horizon Test-Evaluated Runs
+*(Flagship `T1-M2v2` (`t1_m2_c2_top_muon_s42`, 200k steps) launching next; all final test metrics populate programmatically from `results/*.json` via `scripts/regenerate_all.py`.)*
