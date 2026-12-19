@@ -365,15 +365,17 @@ def _capture_rng_states() -> dict[str, Any]:
 
 
 def _restore_rng_states(state: dict[str, Any]) -> None:
-    """Restore saved Python, NumPy, CPU Torch, and CUDA RNG states."""
+    """Restore saved Python, NumPy, CPU Torch, and CUDA RNG states (always on CPU ByteTensors)."""
     if "python" in state:
         random.setstate(state["python"])
     if "numpy" in state:
         np.random.set_state(state["numpy"])
     if "torch_cpu" in state:
-        torch.set_rng_state(state["torch_cpu"])
+        # `torch.load(..., map_location="cuda")` moves saved ByteTensors to GPU; move back to CPU
+        torch.set_rng_state(state["torch_cpu"].detach().to(device="cpu", dtype=torch.uint8))
     if "torch_cuda" in state and torch.cuda.is_available():
-        torch.cuda.set_rng_state_all(state["torch_cuda"])
+        cuda_states = [s.detach().to(device="cpu", dtype=torch.uint8) for s in state["torch_cuda"]]
+        torch.cuda.set_rng_state_all(cuda_states)
 
 
 def train_model(
