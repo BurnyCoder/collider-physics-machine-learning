@@ -1,10 +1,10 @@
 run_id: t1_c1b_top_featshuffle_s42
-display_name: "T1-C1b: Eval Feature-Shuffle Negative Control"
+display_name: "T1-C1b: Eval Feature-Shuffle Control (T1-M2v2)"
 track: track1
 category: control
 dataset: top
 seed: 42
-eval_checkpoint: D:/AI/collider-physics-machine-learning/checkpoints/t1_m1_top_s42/best.pt
+eval_checkpoint: D:/AI/collider-physics-machine-learning/checkpoints/t1_m2_c2_top_muon_s42/best.pt
 
 data:
   max_constituents: 128
@@ -22,14 +22,13 @@ model:
   num_heads: 8
   mlp_ratio: 4
   dropout_prob: null
-  use_per_grade_norm: true
+  use_per_grade_norm: false
   use_coupled_glu: true
   use_pair_bias: true
   pair_bias_mode: lund_rest
+  pair_smooth_floors: false
   pair_hidden_dim: 32
-  use_class_attn: true
-  num_cls_blocks: 2
-  num_cls_tokens: 4
+  use_class_attn: false
   units: 20.0
   checkpoint_blocks: false
 

@@ -1,5 +1,5 @@
 run_id: t1_c1a_top_shuffled_s42
-display_name: "T1-C1a: Shuffled-Label Negative Control"
+display_name: "T1-C1a: Shuffled-Label Control (C2+Muon)"
 track: track1
 category: control
 dataset: top
@@ -20,21 +20,23 @@ model:
   hidden_s_channels: 96
   num_heads: 8
   mlp_ratio: 4
-  use_per_grade_norm: true
+  dropout_prob: null
+  use_per_grade_norm: false
   use_coupled_glu: true
   use_pair_bias: true
   pair_bias_mode: lund_rest
+  pair_smooth_floors: true
   pair_hidden_dim: 32
-  use_class_attn: true
-  num_cls_blocks: 2
-  num_cls_tokens: 4
+  use_class_attn: false
   units: 20.0
   checkpoint_blocks: false
 
 optimizer:
-  name: lion
-  lr: 3.0e-5
-  weight_decay: 2.0
+  name: muon
+  lr: 5.0e-4
+  weight_decay: 0.01
+  adamw_lr: 3.0e-4
+  adamw_wd: 0.01
 
 loss:
   pauc_weight: 0.0
@@ -44,11 +46,11 @@ training:
   eval_batch_size: 64
   grad_accum_steps: 4
   grad_clip_norm: 1.0
-  max_steps: 1000
+  max_steps: 2000
   warmup_steps: 200
-  val_interval_steps: 500
+  val_interval_steps: 1000
   log_interval_steps: 100
-  max_val_batches: 400
+  max_val_batches: 500
   use_amp: false
   use_cuda_graphs: true
   device: cuda

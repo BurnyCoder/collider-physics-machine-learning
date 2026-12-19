@@ -8,8 +8,9 @@ Global context:
          blocks (`3` for QKV, `3` for `weight_v` in GLU, `2` for `weight_s` in GLU) BEFORE
          applying Newton-Schulz orthogonalization or spectral/RMS block normalization.
       2. Newton-Schulz runs strictly in FP32 with aspect scaling `sqrt(max(1, m / n))`
-         (matching Moonlight / arXiv:2502.16982) so tall/wide vector vs scalar irrep blocks
-         have matched RMS update scale and preserve exact O(1,3) equivariance.
+         (Keller Jordan 2024 standard Muon rectangular scaling; cf. Moonlight arXiv:2502.16982
+         Eq. 2 which uses `0.2 * sqrt(max(m, n))` for AdamW LR matching) so tall/wide vector vs
+         scalar irrep blocks have matched RMS update scale and preserve exact O(1,3) equivariance.
       3. Input embedding (`linear_in`), output readout (`linear_out`/`head`), pairwise bias
          MLP (`pair_encoder`), class tokens, norms, biases, and 1D params route to AdamW.
       4. Exposes `compute_irrep_spectral_ratio` to log the vector-vs-scalar update singular
@@ -68,8 +69,9 @@ def zeropower_via_newtonschulz5_fp32(grad: torch.Tensor, steps: int = 5, eps: fl
     Local explanation:
         Computes `U V^T` approximation of the SVD `G = U S V^T` using Keller Jordan's quintic
         coefficients `(a=3.4445, b=-4.7750, c=2.0315)`, then rescales by `sqrt(max(1, m/n))`
-        so rectangular blocks of differing aspect ratios (`C_v=32` vs `C_s=96`) share matched
-        RMS update magnitude (Moonlight Eq. 2). Runs in FP32 (NOT bf16) for Lorentz precision.
+        (Keller Jordan 2024 Muon rectangular scaling; cf. Moonlight arXiv:2502.16982 Eq. 2
+        `0.2 * sqrt(max(m, n))`) so rectangular blocks of differing aspect ratios (`C_v=32` vs
+        `C_s=96`) maintain balanced update norms. Runs in FP32 (NOT bf16) for Lorentz precision.
     """
     if grad.ndim != 2:
         raise ValueError(f"Expected 2D matrix for Newton-Schulz, got shape {tuple(grad.shape)}")

@@ -68,6 +68,23 @@ def test_paired_bootstrap_and_holm_bonferroni() -> None:
     assert hb["H3"]["reject_null"] is False
 
 
+def test_stratified_bootstrap_constant_predictor_auc_half() -> None:
+    """Verify tie-collapsing in `stratified_bootstrap_binary` gives AUC=0.50 on constant logits (Review Pass 3 C2)."""
+    y = np.concatenate([np.zeros(400, dtype=np.int64), np.ones(400, dtype=np.int64)])
+    const_logits = np.zeros((800, 2), dtype=np.float32)
+
+    direct = compute_binary_metrics(y, const_logits)
+    boot = stratified_bootstrap_binary(y, const_logits, n_bootstrap=100, seed=7)
+
+    assert abs(direct["roc_auc"] - 0.5) < 1e-12
+    assert abs(boot["model_a"]["roc_auc"]["mean"] - 0.5) < 1e-12
+    assert abs(boot["model_a"]["roc_auc"]["ci95_low"] - 0.5) < 1e-12
+    assert abs(boot["model_a"]["roc_auc"]["ci95_high"] - 0.5) < 1e-12
+    # At constant score, linear-interpolated ROC gives FPR=TPR=0.5 -> R50=2.0 and FPR=TPR=0.3 -> R30=1/0.3
+    assert abs(boot["model_a"]["r50"]["mean"] - direct["r50"]) < 1e-6
+    assert abs(boot["model_a"]["r30"]["mean"] - direct["r30"]) < 1e-6
+
+
 def test_dcorr_and_mass_sculpting_audit() -> None:
     """Verify unbiased DCorr distinguishes independent vs. correlated mass sculpting."""
     rng = np.random.default_rng(7)

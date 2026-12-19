@@ -1,13 +1,15 @@
 \begin{table}[t]
 \centering
 \small
-\caption{Mass-sculpting audit (QCD DCorr, $\varepsilon_S=0.50$ JSD, $[140,210]$ GeV windowed $R_{50}$) and linear probe $R^2(m_J)$.}
+\caption{Mass-sculpting audit (QCD DCorr, $\varepsilon_S=0.50$ JSD, $[140,210]$ GeV windowed $R_{50}$), linear probe $R^2(m_J)$, and peak VRAM.}
 \label{tab:diagnostics}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{lrrrrr}
 \toprule
 Run & QCD DCorr & JSD$_{\varepsilon=0.5}$ & Win $R_{50}$ & Probe $R^2(m_J)$ & Peak VRAM (GiB) \\
 \midrule
-T1-M2v2: Coupled-Lund L-GATr-slim (Split-Block Muon, 2.33M) & 0.6692 & 0.6383 & 95.6 & 0.9214 & --- \\
+T1-M2v2: C2+Muon (2.33M) & 0.6692 & 0.6383 & 95.6 & 0.9214 & 2.25 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}

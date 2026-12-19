@@ -460,6 +460,7 @@ class ExtendedLGATrSlim(nn.Module):
         use_pair_bias: bool = True,
         pair_bias_mode: str = "lund_rest",
         pair_hidden_dim: int = 32,
+        pair_smooth_floors: bool = False,
         use_class_attn: bool = True,
         num_cls_blocks: int = 2,
         num_cls_tokens: int = 4,
@@ -493,6 +494,7 @@ class ExtendedLGATrSlim(nn.Module):
                 mode=pair_bias_mode,
                 hidden_dim=pair_hidden_dim,
                 checkpoint_mlp=True,
+                smooth_floors=pair_smooth_floors,
             )
             if use_pair_bias
             else None

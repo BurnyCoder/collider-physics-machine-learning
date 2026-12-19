@@ -52,6 +52,38 @@ def test_rest_frame_lund_features_exact_lorentz_invariance(massive: bool) -> Non
     assert max_diff < 1e-4, f"Rest-frame Lund feature Lorentz invariance error={max_diff} (massive={massive})"
 
 
+def test_rest_frame_lund_smooth_floors_eliminates_collinear_fp32_cliff() -> None:
+    """Verify `smooth_floors=True` removes the 19-unit FP32 collinear tower jump under boosts (Review Pass 3 C1)."""
+    # Build two jets with exact collinear massless Delphes-like towers (Delta_ij^* = 0, m_ij^2 = 0)
+    p_base = torch.tensor(
+        [
+            [50.0, 0.0, 0.0, 50.0],
+            [25.0, 0.0, 0.0, 25.0],  # strictly collinear with constituent 0
+            [40.0, 12.0, 9.0, 37.07],
+            [30.0, -8.0, 5.0, 28.48],
+        ],
+        dtype=torch.float32,
+    )
+    p4 = p_base.unsqueeze(0)
+    mask = torch.ones((1, 4), dtype=torch.bool)
+    gen = torch.Generator().manual_seed(77)
+    lam = random_lorentz_transform((1,), gamma=3.0, dtype=torch.float64, generator=gen)
+    # Cast boosted 4-momenta back to FP32 just like the FP32 boost sweep
+    p4_boost_fp32 = apply_lorentz_transform(p4.double(), lam).float()
+
+    f_legacy_a, _ = compute_rest_frame_lund_features(p4, mask, smooth_floors=False)
+    f_legacy_b, _ = compute_rest_frame_lund_features(p4_boost_fp32, mask, smooth_floors=False)
+    f_smooth_a, _ = compute_rest_frame_lund_features(p4, mask, smooth_floors=True)
+    f_smooth_b, _ = compute_rest_frame_lund_features(p4_boost_fp32, mask, smooth_floors=True)
+
+    legacy_err = (f_legacy_a - f_legacy_b).abs().max().item()
+    smooth_err = (f_smooth_a - f_smooth_b).abs().max().item()
+    assert smooth_err < 2e-2, f"smooth_floors=True still had high collinear FP32 boost error: {smooth_err}"
+    assert smooth_err < legacy_err * 0.05 or legacy_err < 2e-2, (
+        f"Expected smooth_floors ({smooth_err}) to dramatically improve over legacy ({legacy_err})"
+    )
+
+
 @pytest.mark.parametrize("massive", [False, True])
 def test_extended_lgatr_slim_exact_lorentz_invariance_fp64(massive: bool) -> None:
     """Verify full ExtendedLGATrSlim (with non-zero coupled GLU, Lund bias & CaiT) is O(1,3)-invariant."""
