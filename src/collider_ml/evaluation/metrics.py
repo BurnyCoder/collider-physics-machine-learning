@@ -159,6 +159,14 @@ def fit_temperature_scaling(val_logits: np.ndarray, val_targets: np.ndarray) -> 
     return float(torch.exp(log_temp).clamp(min=1e-3, max=1e3).item())
 
 
+def logits_to_log_odds_np(logits: np.ndarray) -> np.ndarray:
+    """Convert 1-logit or 2-logit binary array into exact FP64 log-odds `z = l_1 - l_0` (avoids sigmoid saturation)."""
+    arr = np.asarray(logits, dtype=np.float64)
+    if arr.ndim == 1 or arr.shape[-1] == 1:
+        return arr.reshape(-1)
+    return arr[:, 1] - arr[:, 0]
+
+
 def compute_binary_metrics(
     y_true: np.ndarray,
     logits: np.ndarray,
@@ -174,11 +182,13 @@ def compute_binary_metrics(
     probs = logits_to_probs_np(arr)
     p_sig = probs if probs.ndim == 1 else probs[:, 1]
     p_clip = np.clip(p_sig, 1e-12, 1.0 - 1e-12)
+    # Rank strictly on FP64 log-odds so extreme |z| > 36.7 never saturates sigmoid to exact 1.0 ties
+    log_odds = logits_to_log_odds_np(arr)
 
-    acc = float(np.mean((p_sig >= 0.5).astype(np.int64) == y))
-    auc = float(roc_auc_score(y, p_sig))
-    r50 = background_rejection_at_tpr(y, p_sig, 0.50)
-    r30 = background_rejection_at_tpr(y, p_sig, 0.30)
+    acc = float(np.mean((log_odds >= 0.0).astype(np.int64) == y))
+    auc = float(roc_auc_score(y, log_odds))
+    r50 = background_rejection_at_tpr(y, log_odds, 0.50)
+    r30 = background_rejection_at_tpr(y, log_odds, 0.30)
     nll = float(-np.mean(y * np.log(p_clip) + (1 - y) * np.log(1.0 - p_clip)))
     brier = float(np.mean((p_sig - y) ** 2))
     ece_raw = compute_ece(y, p_sig, n_bins=15)
@@ -280,12 +290,8 @@ def stratified_bootstrap_binary(
     """
     rng = np.random.default_rng(seed)
     y = np.asarray(y_true, dtype=np.int64).reshape(-1)
-    pa = logits_to_probs_np(logits_a)
-    sa = pa if pa.ndim == 1 else pa[:, 1]
-    sb: np.ndarray | None = None
-    if logits_b is not None:
-        pb = logits_to_probs_np(logits_b)
-        sb = pb if pb.ndim == 1 else pb[:, 1]
+    sa = logits_to_log_odds_np(logits_a)
+    sb: np.ndarray | None = logits_to_log_odds_np(logits_b) if logits_b is not None else None
 
     pos_idx = np.flatnonzero(y == 1)
     neg_idx = np.flatnonzero(y == 0)
@@ -295,23 +301,39 @@ def stratified_bootstrap_binary(
     samples_a = {k: np.empty(n_bootstrap, dtype=np.float64) for k in ("r30", "r50", "roc_auc", "accuracy")}
     diffs = {k: np.empty(n_bootstrap, dtype=np.float64) for k in ("r30", "r50", "roc_auc", "accuracy")} if sb is not None else None
 
-    def _fast_roc_stats(y_arr: np.ndarray, s_arr: np.ndarray) -> tuple[float, float, float, float]:
-        """Single-sort vectorized R30, R50, ROC AUC, and accuracy (10x faster than 3x sklearn sorts)."""
-        order = np.argsort(-s_arr, kind="mergesort")
+    def _interp_rej(tpr_arr: np.ndarray, fpr_arr: np.ndarray, target: float, min_fpr: float) -> float:
+        idx = int(np.searchsorted(tpr_arr, target, side="left"))
+        if idx <= 0:
+            f_val = float(fpr_arr[0])
+        elif idx >= len(tpr_arr):
+            f_val = float(fpr_arr[-1])
+        elif abs(float(tpr_arr[idx]) - target) <= 1e-12:
+            f_val = float(fpr_arr[idx])
+        else:
+            t0, t1 = float(tpr_arr[idx - 1]), float(tpr_arr[idx])
+            f0, f1 = float(fpr_arr[idx - 1]), float(fpr_arr[idx])
+            w = (target - t0) / max(t1 - t0, 1e-15)
+            f_val = f0 + w * (f1 - f0)
+        return float(1.0 / max(f_val, min_fpr))
+
+    def _fast_roc_stats(y_arr: np.ndarray, z_arr: np.ndarray) -> tuple[float, float, float, float]:
+        """Tie-exact vectorized R30, R50, ROC AUC, and accuracy matching `sklearn.metrics.roc_curve` (Review Pass 3 C2)."""
+        order = np.argsort(-z_arr, kind="mergesort")
+        z_ord = z_arr[order]
         y_ord = y_arr[order]
-        tp = np.cumsum(y_ord)
-        fp = np.cumsum(1 - y_ord)
+        # Collapse identical scores strictly into one ROC step so tied/constant predictors yield AUC=0.50 (never 1.0!)
+        distinct = np.flatnonzero(np.diff(z_ord) != 0)
+        t_idx = np.r_[distinct, len(y_ord) - 1]
+        tp_cum = np.cumsum(y_ord)
+        tp = np.r_[0, tp_cum[t_idx]]
+        fp = np.r_[0, (1 + t_idx) - tp_cum[t_idx]]
         tpr = tp / float(n_pos)
         fpr = fp / float(n_neg)
-        # Trapezoidal ROC AUC
         auc = float(np.trapezoid(tpr, fpr)) if hasattr(np, "trapezoid") else float(np.trapz(tpr, fpr))
-        # Exact first-crossing FPR at TPR=0.30 and TPR=0.50 (matches M1 searchsorted left)
-        i30 = int(np.searchsorted(tpr, 0.30, side="left"))
-        i50 = int(np.searchsorted(tpr, 0.50, side="left"))
         min_fpr = 0.5 / n_neg
-        r30 = 1.0 / max(float(fpr[min(i30, len(fpr) - 1)]), min_fpr)
-        r50 = 1.0 / max(float(fpr[min(i50, len(fpr) - 1)]), min_fpr)
-        acc = float(np.mean((s_arr >= 0.5).astype(np.int64) == y_arr))
+        r30 = _interp_rej(tpr, fpr, 0.30, min_fpr)
+        r50 = _interp_rej(tpr, fpr, 0.50, min_fpr)
+        acc = float(np.mean((z_arr >= 0.0).astype(np.int64) == y_arr))
         return r30, r50, auc, acc
 
     y_boot = np.concatenate([np.ones(n_pos, dtype=np.int64), np.zeros(n_neg, dtype=np.int64)])

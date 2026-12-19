@@ -159,47 +159,49 @@ class BucketedCUDAGraphTrainRunner:
         side_stream = torch.cuda.Stream(device=self.device)
         side_stream.wait_stream(torch.cuda.current_stream(device=self.device))
 
-        # Capture largest bucket first so shared pool pre-allocates peak workspace cleanly
-        for bucket_n in reversed(self.buckets):
-            bufs = _make_dummy_static_inputs(
-                self.batch_size, bucket_n, self.in_s_channels, self.device, include_labels=True
-            )
-            with torch.cuda.stream(side_stream):
-                for _ in range(3):
-                    self.model.zero_grad(set_to_none=False)
+        # Isolate synthetic warmup/capture RNG so restored dropout/training RNG is never clobbered (Review Pass 3 M4)
+        with torch.random.fork_rng(devices=[self.device]):
+            # Capture largest bucket first so shared pool pre-allocates peak workspace cleanly
+            for bucket_n in reversed(self.buckets):
+                bufs = _make_dummy_static_inputs(
+                    self.batch_size, bucket_n, self.in_s_channels, self.device, include_labels=True
+                )
+                with torch.cuda.stream(side_stream):
+                    for _ in range(3):
+                        self.model.zero_grad(set_to_none=False)
+                        with amp_ctx:
+                            lg = self.model(
+                                fourmomenta=bufs["fourmomenta"],
+                                scalars=bufs["scalars"],
+                                mask=bufs["mask"],
+                                is_spurion=bufs["is_spurion"],
+                                return_features=False,
+                            )
+                            tot_l, _ = self.loss_fn.compute_tensors(lg, bufs["labels"])
+                            scaled = tot_l / float(self.grad_accum_steps)
+                        scaled.backward()
+                    del lg, tot_l, scaled
+                torch.cuda.current_stream(device=self.device).wait_stream(side_stream)
+
+                g = torch.cuda.CUDAGraph()
+                self.model.zero_grad(set_to_none=False)
+                with torch.cuda.graph(g, pool=self.pool, stream=side_stream):
                     with amp_ctx:
-                        lg = self.model(
+                        s_lg = self.model(
                             fourmomenta=bufs["fourmomenta"],
                             scalars=bufs["scalars"],
                             mask=bufs["mask"],
                             is_spurion=bufs["is_spurion"],
                             return_features=False,
                         )
-                        tot_l, _ = self.loss_fn.compute_tensors(lg, bufs["labels"])
-                        scaled = tot_l / float(self.grad_accum_steps)
-                    scaled.backward()
-                del lg, tot_l, scaled
-            torch.cuda.current_stream(device=self.device).wait_stream(side_stream)
+                        s_tot, s_ce = self.loss_fn.compute_tensors(s_lg, bufs["labels"])
+                        s_scaled = s_tot / float(self.grad_accum_steps)
+                    s_scaled.backward()
 
-            g = torch.cuda.CUDAGraph()
-            self.model.zero_grad(set_to_none=False)
-            with torch.cuda.graph(g, pool=self.pool, stream=side_stream):
-                with amp_ctx:
-                    s_lg = self.model(
-                        fourmomenta=bufs["fourmomenta"],
-                        scalars=bufs["scalars"],
-                        mask=bufs["mask"],
-                        is_spurion=bufs["is_spurion"],
-                        return_features=False,
-                    )
-                    s_tot, s_ce = self.loss_fn.compute_tensors(s_lg, bufs["labels"])
-                    s_scaled = s_tot / float(self.grad_accum_steps)
-                s_scaled.backward()
-
-            self._graphs[bucket_n] = g
-            self._static_inputs[bucket_n] = bufs
-            self._static_total[bucket_n] = s_tot
-            self._static_ce[bucket_n] = s_ce
+                self._graphs[bucket_n] = g
+                self._static_inputs[bucket_n] = bufs
+                self._static_total[bucket_n] = s_tot
+                self._static_ce[bucket_n] = s_ce
 
         # Zero gradients completely so step 0 starts spotless
         self.model.zero_grad(set_to_none=False)

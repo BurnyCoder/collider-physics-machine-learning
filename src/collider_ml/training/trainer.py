@@ -13,6 +13,7 @@ Global context:
 from __future__ import annotations
 
 import io
+import json
 import logging
 import math
 import os
@@ -447,6 +448,7 @@ def train_model(
     best_val_metrics: dict[str, Any] = {}
 
     resumed_mid_epoch = False
+    prior_elapsed_sec = 0.0
     if resume and latest_path.exists():
         logger.info("Resuming run '%s' from atomic checkpoint: %s", cfg.run_id, latest_path)
         ckpt = torch.load(latest_path, map_location=device, weights_only=False)
@@ -456,10 +458,23 @@ def train_model(
         global_step = int(ckpt["global_step"])
         epoch = int(ckpt["epoch"])
         resumed_mid_epoch = epoch > 0
+        prior_elapsed_sec = float(ckpt.get("elapsed_sec", 0.0))
         best_val_score = float(ckpt.get("best_val_score", -float("inf")))
         best_val_metrics = dict(ckpt.get("best_val_metrics", {}))
         if "rng_states" in ckpt:
             _restore_rng_states(ckpt["rng_states"])
+        # Truncate any post-checkpoint JSONL telemetry so resumed steps never duplicate (Review Pass 3 M4)
+        if metrics_jsonl.exists():
+            kept_lines: list[str] = []
+            for raw_line in metrics_jsonl.read_text(encoding="utf-8").splitlines():
+                if not raw_line.strip():
+                    continue
+                try:
+                    if int(json.loads(raw_line).get("step", 0)) <= global_step:
+                        kept_lines.append(raw_line)
+                except ValueError:
+                    continue
+            metrics_jsonl.write_text("\n".join(kept_lines) + ("\n" if kept_lines else ""), encoding="utf-8")
         logger.info("Resumed cleanly at step=%d, epoch=%d, best_val_score=%.6f", global_step, epoch, best_val_score)
 
     if device.type == "cuda":
@@ -636,6 +651,8 @@ def train_model(
                     "run_id": cfg.run_id,
                     "global_step": global_step,
                     "epoch": epoch,
+                    "elapsed_sec": round(prior_elapsed_sec + (time.time() - start_time), 2),
+                    "hardware": hw,
                     "model_state": model.state_dict(),
                     "optimizer_state": optimizer.state_dict(),
                     "scheduler_state": scheduler.state_dict(),

@@ -52,6 +52,7 @@ from collider_ml.evaluation.metrics import (
     compute_binary_metrics,
     compute_multiclass_metrics,
     fit_temperature_scaling,
+    logits_to_log_odds_np,
     stratified_bootstrap_binary,
 )
 from collider_ml.models.baselines import (
@@ -439,8 +440,26 @@ def run_lorentz_boost_sweep(
             "rel_logit_err_max": float(np.max(rel_err)),
         }
         if l_np.ndim == 1 or l_np.shape[-1] <= 2:
+            # Gauge-invariant binary log-odds and probability drift (immune to 2-logit shift gauge)
+            z_cur = logits_to_log_odds_np(l_np)
+            z_ref = logits_to_log_odds_np(ref_logits)
+            abs_z = np.abs(z_cur - z_ref)
+            p_cur = 1.0 / (1.0 + np.exp(-np.clip(z_cur, -60.0, 60.0)))
+            p_ref = 1.0 / (1.0 + np.exp(-np.clip(z_ref, -60.0, 60.0)))
+            abs_p = np.abs(p_cur - p_ref)
             m = compute_binary_metrics(y_np, l_np)
-            entry.update({"roc_auc": m["roc_auc"], "accuracy": m["accuracy"], "r50": m["r50"]})
+            entry.update(
+                {
+                    "abs_log_odds_err_mean": float(np.mean(abs_z)),
+                    "abs_log_odds_err_p99": float(np.percentile(abs_z, 99.0)),
+                    "abs_log_odds_err_max": float(np.max(abs_z)),
+                    "abs_prob_err_mean": float(np.mean(abs_p)),
+                    "abs_prob_err_max": float(np.max(abs_p)),
+                    "roc_auc": m["roc_auc"],
+                    "accuracy": m["accuracy"],
+                    "r50": m["r50"],
+                }
+            )
         else:
             m = compute_multiclass_metrics(y_np, l_np)
             entry.update({"macro_ovo_auc": m["macro_ovo_auc"], "accuracy": m["accuracy"]})
@@ -479,10 +498,17 @@ def evaluate_and_diagnose_phase(
     num_classes = int(data_bundle["num_classes"])
     class_names = data_bundle["class_names"]
 
+    ckpt_meta: dict[str, Any] = {}
     if checkpoint_path is not None and Path(checkpoint_path).exists():
         logger.info("Loading frozen checkpoint for evaluation: %s", checkpoint_path)
         ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
         model.load_state_dict(ckpt["model_state"])
+        ckpt_meta = {
+            "best_step": int(ckpt["global_step"]) if "global_step" in ckpt else None,
+            "elapsed_sec": float(ckpt["elapsed_sec"]) if ckpt.get("elapsed_sec") is not None else None,
+            "hardware": ckpt.get("hardware") if isinstance(ckpt.get("hardware"), dict) else None,
+            "best_checkpoint": str(checkpoint_path),
+        }
     if device.type == "cuda" and not use_amp:
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
@@ -670,6 +696,17 @@ def evaluate_and_diagnose_phase(
         result_payload["elapsed_sec"] = train_summary.get("elapsed_sec")
         result_payload["hardware"] = train_summary.get("hardware", {})
         result_payload["best_checkpoint"] = train_summary.get("best_checkpoint")
+        if ckpt_meta.get("best_step") is not None:
+            result_payload["best_step"] = ckpt_meta["best_step"]
+    elif ckpt_meta:
+        # Preserve provenance metadata when running standalone `eval_only=True` (Review Pass 3 C4)
+        if ckpt_meta.get("elapsed_sec") is not None:
+            result_payload["elapsed_sec"] = ckpt_meta["elapsed_sec"]
+        if ckpt_meta.get("hardware") is not None:
+            result_payload["hardware"] = ckpt_meta["hardware"]
+        if ckpt_meta.get("best_step") is not None:
+            result_payload["best_step"] = ckpt_meta["best_step"]
+        result_payload["best_checkpoint"] = ckpt_meta["best_checkpoint"]
     return result_payload
 
 

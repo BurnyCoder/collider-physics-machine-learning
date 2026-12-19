@@ -30,6 +30,7 @@ def compute_rest_frame_lund_features(
     fourmomenta: torch.Tensor,
     valid_particle_mask: torch.Tensor,
     eps: float = 1e-5,
+    smooth_floors: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute five exact O(1,3)-invariant rest-frame Lund-inspired pairwise log features in FP64.
 
@@ -116,14 +117,27 @@ def compute_rest_frame_lund_features(
     mi2 = m2_self.unsqueeze(2)
     mj2 = m2_self.unsqueeze(1)
     mass_cross = (mi2 * p_j.square() + mj2 * p_i.square() + mi2 * mj2) / (e_i * e_j + p_i * p_j).clamp(min=1e-12)
-    m2_ij = (mi2 + mj2 + 2.0 * mass_cross + p_i * p_j * delta_raw.square()).clamp(min=eps * eps)
+    m2_raw = (mi2 + mj2 + 2.0 * mass_cross + p_i * p_j * delta_raw.square()).clamp(min=0.0)
 
     # Rest-frame Altarelli-Parisi splitting fraction z_ij^*, Durham k_T,ij^*, and jet energy fraction
     e_min = torch.minimum(e_i, e_j)
     e_sum = (e_i + e_j).clamp(min=eps)
-    z_ij = (e_min / e_sum).clamp(min=eps)
-    kt_ij = (e_min * delta_ij).clamp(min=eps)
-    fe_ij = (e_sum / jet_m_w[:, None, None]).clamp(min=eps)
+    if smooth_floors:
+        # Smooth physics-scale additive floors (Review Pass 3 C1):
+        # - `m2_raw + 1.0` (= log1p(m^2 / GeV^2), 1 GeV hadronization scale) eliminates the 19-unit
+        #   FP32 log-mass cliff (-23.03 -> -3.87) when boosted collinear Delphes towers round
+        #   m_i^2 = +-O(1e-2) GeV^2 across zero, while preserving full W/t resonance resolution.
+        # - `1e-3` angular/kT/z/fE floors sit cleanly below calorimeter resolution.
+        m2_ij = m2_raw + 1.0
+        delta_ij = delta_raw + 1e-3
+        kt_ij = (e_min * delta_raw) + 1e-3
+        z_ij = (e_min / e_sum) + 1e-3
+        fe_ij = (e_sum / jet_m_w[:, None, None]) + 1e-3
+    else:
+        m2_ij = m2_raw.clamp(min=eps * eps)
+        z_ij = (e_min / e_sum).clamp(min=eps)
+        kt_ij = (e_min * delta_ij).clamp(min=eps)
+        fe_ij = (e_sum / jet_m_w[:, None, None]).clamp(min=eps)
 
     # Stack five log-scale features
     feats = torch.stack(
@@ -215,6 +229,7 @@ class PairwiseAttentionBiasEncoder(nn.Module):
         in_features: int = 5,
         hidden_dim: int = 32,
         checkpoint_mlp: bool = True,
+        smooth_floors: bool = False,
     ) -> None:
         super().__init__()
         if mode not in ("lund_rest", "lhc_part"):
@@ -222,6 +237,7 @@ class PairwiseAttentionBiasEncoder(nn.Module):
         self.num_heads = num_heads
         self.mode = mode
         self.checkpoint_mlp = checkpoint_mlp
+        self.smooth_floors = bool(smooth_floors)
 
         # Compact 3-layer pointwise MLP with LayerNorm & GELU over pairwise features
         self.in_norm = nn.LayerNorm(in_features)
@@ -251,7 +267,9 @@ class PairwiseAttentionBiasEncoder(nn.Module):
         """Return zero-masked shared pairwise attention bias of shape `(B, H, N, N)`."""
         with torch.no_grad():
             if self.mode == "lund_rest":
-                feats, pair_mask = compute_rest_frame_lund_features(fourmomenta, valid_particle_mask)
+                feats, pair_mask = compute_rest_frame_lund_features(
+                    fourmomenta, valid_particle_mask, smooth_floors=self.smooth_floors
+                )
             else:
                 feats, pair_mask = compute_lhc_detector_pair_features(fourmomenta, valid_particle_mask)
 
