@@ -331,6 +331,21 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
                 f"\\newcommand{{\\TMTwoVTwoWinRFifty}}{{{_fmt_num(m2v2.get('mass_window_r50'), 1)}}}",
             ]
         )
+    b1reg = by_id.get("t1_b1_top_muon_reg_s42")
+    if b1reg is not None:
+        macros.extend(
+            [
+                f"\\newcommand{{\\TBOneRegAccPct}}{{{_fmt_num((b1reg.get('accuracy') or 0.0) * 100.0, 2)}\\%}}",
+                f"\\newcommand{{\\TBOneRegAUC}}{{{_fmt_num(b1reg.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\TBOneRegRFifty}}{{{_fmt_num(b1reg.get('r50'), 1)}}}",
+                f"\\newcommand{{\\TBOneRegRThirty}}{{{_fmt_num(b1reg.get('r30'), 1)}}}",
+                f"\\newcommand{{\\TBOneRegNLLCal}}{{{_fmt_num(b1reg.get('nll_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\TBOneRegECECal}}{{{_fmt_num(b1reg.get('ece_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\TBOneRegWinRFifty}}{{{_fmt_num(b1reg.get('mass_window_r50'), 1)}}}",
+                f"\\newcommand{{\\TBOneRegWinRThirty}}{{{_fmt_num(b1reg.get('mass_window_r30'), 1)}}}",
+                f"\\newcommand{{\\TBOneRegDCorr}}{{{_fmt_num(b1reg.get('qcd_dcorr'), 4)}}}",
+            ]
+        )
     c1b = by_id.get("t1_c1b_top_featshuffle_s42")
     if c1b is not None:
         macros.extend(
