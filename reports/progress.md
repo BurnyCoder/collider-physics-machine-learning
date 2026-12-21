@@ -1,7 +1,7 @@
 # Live Project Progress Report
 
-- **Last Updated**: 2026-12-19 16:45 CET
-- **Overall Progress**: ~62% complete (4 full 404k test-evaluated Top Tagging runs complete: flagship `T1-M2v2`, negative controls `T1-C1b` & `T1-C1a`, and classical `T1-C2` PFN Deep Sets baseline; `44/44` tests passing; `0` ruff errors; ready for Review Pass 4 and regularized flagship `T1-M2v3`!).
+- **Last Updated**: 2026-12-21 18:05 CET
+- **Overall Progress**: ~48% of full two-track 46-run matrix (`100%` infra/reviews 1–4/TDD `45/45`; **`5` full 404k test-evaluated runs complete + `15` Stage-1 probes**). **NEW FLAGSHIP RECORD `T1-M2v3`**: **`Acc = 94.30% [94.22%, 94.37%]`**, **`ROC AUC = 0.98730 [0.98704, 0.98756]`**, **`R50 = 573.6 [516.4, 639.0]`**, **`R30 = 2347.8 [1941.5, 2969.3]`** (dedup `399,273` jets: `AUC=0.98730, R50=575.0, R30=2375.4`; val-$T$-scaled `NLL=0.14189, ECE=0.00143`; **0/1,024 boost flips** across $\gamma \in \{1, 1.5, 2, 3, 5\}$; `2.31 GiB` VRAM, `6.57 h`, `\$0.00` cloud cost)!
 - **Completed**:
   - PRs #1–#15 merged to `main` (`45/45` pytest passing, `0` ruff errors, live dashboard screenshot in `README.md`, 3 models live in Hugging Face collection).
   - Datasets & Pretrained Weights ready on `D:\AI`:
@@ -23,9 +23,16 @@
     - **`T1-C1b`** (eval feature-shuffle on frozen `T1-M2v2`): `Acc=0.49889, AUC=0.49857 [0.49673, 0.50015], R50=1.992, R30=3.324, DCorr=0.0` (exact chance; zero evaluation leakage).
     - **`T1-C1a`** (shuffled-label training on `C2+Muon`, 2k steps): `raw NLL=0.69279 ≈ ln 2`, `Brier=0.24982 ≈ 0.25`, `logit_std=0.00596` ($p \in [0.493, 0.509]$); causally documented untrained step-0 random-projection effect (`step-0 AUC ∈ [0.282, 0.724]` across 5 seeds).
     - **`T1-C2`** (`PFN` Deep Sets, `57k`, 6.3 ep): `Acc=91.70%, AUC=0.97173, R50=94.8, R30=302.7, QCD DCorr=0.7975, Win R50=17.8` (showing `T1-M2v2` achieves `5.37×` higher windowed `R50=95.6` with *lower* QCD mass sculpting `DCorr=0.6692`!).
-  - Regenerating artifacts, uploading `T1-C2` & `T1-C1a` to Hugging Face, merging PR #15, running Independent Review Pass 4 (`review-04-controls.md`), then launching regularized flagship **`T1-M2v3`** (`configs/t1_m2_c3_top_muon_reg.yaml`, ~5.8 h).
+  - **NEW FLAGSHIP RECORD `T1-M2v3` (`t1_m2_c3_top_muon_reg_s42`)**: `C2` (`2.33M`, `aux=none`, `dropout=0.05`, `pair_smooth_floors=true`, `SplitBlockMuon lr=5e-4, wd=0.15, 100k` cosine, `6.57 h`, `2.31 GiB` VRAM, `best.pt` at `step 100k`):
+    - Official 404k Test: **`Acc=94.30%`, `AUC=0.98730 [0.98704, 0.98756]`, `R50=573.6 [516.4, 639.0]`, `R30=2347.8 [1941.5, 2969.3]`, val-$T$-scaled `NLL=0.14189 / ECE=0.00143`**.
+    - Exact paired bootstrap vs. `T1-M2v2` (`B=2000`): **`ΔAUC=+0.00056 [+0.00048, +0.00064]` ($P=1.000$)**, **`ΔR50=+84.4 [+40.3, +129.3]` ($P=1.000$)**, `ΔAcc=+0.098%` ($P=1.000$), `ΔR30=+370.2` ($P=0.967$).
+    - Deduplicated 399,273 test (`-4,727` Zenodo dups): `AUC=0.98730, R50=575.0, R30=2375.4` (zero memorization).
+    - Smooth-floor boost sweep ($\gamma=1..5$): **0/1,024 flips**, `abs_prob_err_mean <= 1.5e-4`, `38–130×` lower logit drift.
+    - Mass-windowed `[140, 210]` GeV: `R50=108.5 / R30=474.5` (`6.10× / 8.75×` above PFN).
+    - Linear probes (`96d h_s`): `m_J=0.9785`, `N=0.9442`, `tau1=0.9597`, `tau2=0.9051`, `tau3=0.8537`, `tau21=0.5629`, `tau32=0.5933`, `eta=0.2054`.
+  - Publishing `T1-M2v3` to `README.md`, `paper.pdf`, `site/data.json`, GitHub PR #17, and Hugging Face collection (`BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42`), then running Independent Review Pass 5 (`review-05-t1-m2v3.md`) and launching matched regularized baselines **`T1-B1-Muon-Reg`** (~3.8 h) & **`T1-B2-Muon-Reg`** (~4.3 h).
   - Live FastAPI monitoring dashboard daemon active at `http://127.0.0.1:8765`.
 - **Not Done / Planned**: Moonlight-regularized `T1-M2v3` (`wd=0.15, dropout=0.05, smooth_floors=true, 100k` steps) + Review Pass 5 → `T1-M3` (`PartialAUC`) & `T1-M4a/b` (`QG_exp`, `JetClass-10M`) → matched regularized baselines (`T1-B1-Muon-Reg`, param-matched `T1-B2-Muon-Reg`, `T1-B1` Lion, `T1-B3`, `T1-B4`) → causal ablations & multi-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` + Symmetry TTA + Equivariant Adapter + Dual-Paradigm Fusion vs. Val-Calibrated Stacking) → final `reports/paper.pdf`, GitHub Pages explorer, and final audit.
-- **Runs Completed / Left**: `4` full 404k test-evaluated runs (`T1-M2v2`, `T1-C1b`, `T1-C1a`, `T1-C2`) + `15` Stage-1 screening probes done; remaining Tier-1 Core & Track-2 runs queued.
-- **Estimated Time for Next Milestone (`T1-M2v3`, 100k steps)**: `~5.8 hours` (atomic resumable every 5k steps, `~2.3 GiB` VRAM, `$0` cloud cost).
+- **Runs Completed / Left**: `5` full 404k test-evaluated runs (`T1-M2v3`, `T1-M2v2`, `T1-C1b`, `T1-C1a`, `T1-C2`) + `15` Stage-1 screening probes done; remaining Tier-1 Core & Track-2 runs queued.
+- **Estimated Time for Next Milestone (`T1-B1-Muon-Reg` & `T1-B2-Muon-Reg`, 100k steps each)**: `~3.8 h` + `~4.3 h` = `~8.1 h` total (`~2.2 GiB` VRAM, `$0` cloud cost).
 - **Cost & Hardware Telemetry**: `\$0.00` cloud cost; RTX 5070 Laptop GPU (`vram_peak = 2.25 GiB`, `<= 74°C`, `~60 W`), AMD Ryzen 7 260, 32 GB RAM, `185+ GB` free on `D:\`.

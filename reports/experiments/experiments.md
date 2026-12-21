@@ -47,6 +47,12 @@
 ### 2. Full-Horizon Test-Evaluated Runs
 *(All final test metrics below are populated strictly from single-source `results/*.json` via `scripts/regenerate_all.py`; full reports in `reports/experiments/<run_id>/`.)*
 
+- **`T1-M2v3` (`t1_m2_c3_top_muon_reg_s42`)** — `[POST-HOC COMPOSITE REGULARIZATION REFINEMENT — NEW LOCAL RECORD]`: `ExtendedLGATrSlim` (`C2`, `2,327,284` params, `aux=none`, strict IEEE FP32, `dropout_prob=0.05`, `pair_smooth_floors=true`, `SplitBlockMuon lr=5e-4, wd=0.15, 100k` cosine, `6.57 h`, `2.31 GiB` VRAM, `best.pt` at `step 100k`):
+  - **Official 404k Test**: **`Acc = 0.94295 [0.94222, 0.94366]`**, **`ROC AUC = 0.98730 [0.98704, 0.98756]`**, **`$R_{50}$ = 573.6 [516.4, 639.0]`**, **`$R_{30}$ = 2347.8 [1941.5, 2969.3]`**, val-$T$-scaled (`T=1.1268`) NLL **`0.14189`**, ECE **`0.00143`**.
+  - **Paired Bootstrap vs. `T1-M2v2` (`B=2000`)**: `ΔAUC = +0.00056 [+0.00048, +0.00064]` ($P=1.000$), `ΔR50 = +84.4 [+40.3, +129.3]` ($P=1.000$), `ΔAcc = +0.00098` ($P=1.000$), `ΔR30 = +370.2 [-32.2, +823.7]` ($P=0.967$).
+  - **Deduplicated 399,273 Test (`-4,727` Zenodo dups)**: **`AUC = 0.98730`, `$R_{50}$ = 575.0`, `$R_{30}$ = 2375.4`** (zero memorization).
+  - **Exact $O(1,3)$ Boost Sweep ($\gamma \in \{1, 1.5, 2, 3, 5\}$)**: **0/1,024 flips** (`Acc=0.96094`, `R50=504.0` identical at every $\gamma$; `abs_prob_err_mean = 1.3e-5..1.5e-4`).
+  - **Hugging Face**: https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42 | **Report**: [t1_m2_c3_top_muon_reg_s42/experiment.md](t1_m2_c3_top_muon_reg_s42/experiment.md).
 - **`T1-M2v2` (`t1_m2_c2_top_muon_s42`)** — `[POST-HOC REFINED FROM STAGE-1 SCREENING]`: `ExtendedLGATrSlim` (`SlimRMSNorm + CoupledSlimMLP + RestFrameLundBias + 12-block GlobalToken`, `2,327,284` params, `aux=none`, strict IEEE FP32, `SplitBlockMuon lr=5e-4, wd=0.01`, val-early-stopped at `step 100k`, `best.pt` at `step 75k`):
   - **Official 404k Test**: `Acc = 0.94197 [0.94127, 0.94271]`, `ROC AUC = 0.98674 [0.98647, 0.98702]`, `$R_{50}$ = 487.7 [445.7, 544.2]`, `$R_{30}$ = 1999.1 [1655.0, 2462.4]`, raw NLL `0.14699` / val-$T$-scaled (`T=1.1793`) NLL **`0.14512`**, val-$T$-scaled ECE **`0.00255`**.
   - **Deduplicated 399,273 Test (`-4,727` Zenodo duplicates)**: `AUC = 0.98673`, `$R_{50}$ = 485.5`, `$R_{30}$ = 1975.6` (zero duplicate memorization).
