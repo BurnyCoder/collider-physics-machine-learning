@@ -114,6 +114,7 @@ class UpstreamLGATrSlimWrapper(nn.Module):
             _, out_s = self.net(vectors_in, scalars_in, attn_mask=attn_mask)
         finally:
             handle.remove()
+        self.last_scalar_features = captured["h_s"]
         return out_s[:, 0], captured["h_s"]
 
 

@@ -3,7 +3,7 @@
 - **Last Updated**: 2026-12-21 18:05 CET
 - **Overall Progress**: ~48% of full two-track 46-run matrix (`100%` infra/reviews 1–4/TDD `45/45`; **`5` full 404k test-evaluated runs complete + `15` Stage-1 probes**). **NEW FLAGSHIP RECORD `T1-M2v3`**: **`Acc = 94.30% [94.22%, 94.37%]`**, **`ROC AUC = 0.98730 [0.98704, 0.98756]`**, **`R50 = 573.6 [516.4, 639.0]`**, **`R30 = 2347.8 [1941.5, 2969.3]`** (dedup `399,273` jets: `AUC=0.98730, R50=575.0, R30=2375.4`; val-$T$-scaled `NLL=0.14189, ECE=0.00143`; **0/1,024 boost flips** across $\gamma \in \{1, 1.5, 2, 3, 5\}$; `2.31 GiB` VRAM, `6.57 h`, `\$0.00` cloud cost)!
 - **Completed**:
-  - PRs #1–#15 merged to `main` (`45/45` pytest passing, `0` ruff errors, live dashboard screenshot in `README.md`, 3 models live in Hugging Face collection).
+  - PRs #1–#18 merged to `main` (`45/45` pytest passing, `0` ruff errors, live dashboard screenshot in `README.md`, 4 models live in Hugging Face collection).
   - Datasets & Pretrained Weights ready on `D:\AI`:
     - **Top Tagging CSR** (`1.211M / 403k / 404k`, MD5-verified, plus full-split `4,727` (`1.1700%`) exact train–test duplicate audit).
     - **`QG_exp` CSR** (`1.6M / 200k / 200k`, MD5-verified Zenodo `3164691`, strictly 5-class detector PID + charge).
@@ -27,12 +27,12 @@
     - Official 404k Test: **`Acc=94.30%`, `AUC=0.98730 [0.98704, 0.98756]`, `R50=573.6 [516.4, 639.0]`, `R30=2347.8 [1941.5, 2969.3]`, val-$T$-scaled `NLL=0.14189 / ECE=0.00143`**.
     - Exact paired bootstrap vs. `T1-M2v2` (`B=2000`): **`ΔAUC=+0.00056 [+0.00048, +0.00064]` ($P=1.000$)**, **`ΔR50=+84.4 [+40.3, +129.3]` ($P=1.000$)**, `ΔAcc=+0.098%` ($P=1.000$), `ΔR30=+370.2` ($P=0.967$).
     - Deduplicated 399,273 test (`-4,727` Zenodo dups): `AUC=0.98730, R50=575.0, R30=2375.4` (zero memorization).
-    - Smooth-floor boost sweep ($\gamma=1..5$): **0/1,024 flips**, `abs_prob_err_mean <= 1.5e-4`, `38–130×` lower logit drift.
+    - Smooth-floor boost sweep ($\gamma=1..5$): **0/1,024 flips**, `abs_prob_err_mean <= 1.5e-4` (max `0.012` in FP32 vs. `≤ 7.7e-10` in FP64), `17–129×` lower raw relative logit drift.
     - Mass-windowed `[140, 210]` GeV: `R50=108.5 / R30=474.5` (`6.10× / 8.75×` above PFN).
     - Linear probes (`96d h_s`): `m_J=0.9785`, `N=0.9442`, `tau1=0.9597`, `tau2=0.9051`, `tau3=0.8537`, `tau21=0.5629`, `tau32=0.5933`, `eta=0.2054`.
   - Publishing `T1-M2v3` to `README.md`, `paper.pdf`, `site/data.json`, GitHub PR #17, and Hugging Face collection (`BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42`), then running Independent Review Pass 5 (`review-05-t1-m2v3.md`) and launching matched regularized baselines **`T1-B1-Muon-Reg`** (~3.8 h) & **`T1-B2-Muon-Reg`** (~4.3 h).
   - Live FastAPI monitoring dashboard daemon active at `http://127.0.0.1:8765`.
-- **Not Done / Planned**: Moonlight-regularized `T1-M2v3` (`wd=0.15, dropout=0.05, smooth_floors=true, 100k` steps) + Review Pass 5 → `T1-M3` (`PartialAUC`) & `T1-M4a/b` (`QG_exp`, `JetClass-10M`) → matched regularized baselines (`T1-B1-Muon-Reg`, param-matched `T1-B2-Muon-Reg`, `T1-B1` Lion, `T1-B3`, `T1-B4`) → causal ablations & multi-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` + Symmetry TTA + Equivariant Adapter + Dual-Paradigm Fusion vs. Val-Calibrated Stacking) → final `reports/paper.pdf`, GitHub Pages explorer, and final audit.
+- **Not Done / Planned**: Matched regularized baselines (`T1-B1-Muon-Reg`, param-matched `T1-B2-Muon-Reg`) + Review Pass 6 → `T1-M3` (`PartialAUC`) & `T1-M4a/b` (`QG_exp`, `JetClass-10M`) → additional baselines (`T1-B1` Lion, `T1-B3` LLoCa, `T1-B4` ParT) → causal ablations & 5-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` + Symmetry TTA + Equivariant Adapter + Dual-Paradigm Fusion vs. Val-Calibrated Stacking) → final `reports/paper.pdf`, GitHub Pages explorer, and final audit.
 - **Runs Completed / Left**: `5` full 404k test-evaluated runs (`T1-M2v3`, `T1-M2v2`, `T1-C1b`, `T1-C1a`, `T1-C2`) + `15` Stage-1 screening probes done; remaining Tier-1 Core & Track-2 runs queued.
-- **Estimated Time for Next Milestone (`T1-B1-Muon-Reg` & `T1-B2-Muon-Reg`, 100k steps each)**: `~3.8 h` + `~4.3 h` = `~8.1 h` total (`~2.2 GiB` VRAM, `$0` cloud cost).
-- **Cost & Hardware Telemetry**: `\$0.00` cloud cost; RTX 5070 Laptop GPU (`vram_peak = 2.25 GiB`, `<= 74°C`, `~60 W`), AMD Ryzen 7 260, 32 GB RAM, `185+ GB` free on `D:\`.
+- **Estimated Time for Next Milestone (`T1-B1-Muon-Reg` & `T1-B2-Muon-Reg`, 100k steps each)**: `~3.8 h` + `~4.3 h` = `~8.1 h` total (`~1.7–1.8 GiB` VRAM, `$0` cloud cost).
+- **Cost & Hardware Telemetry**: `\$0.00` cloud cost; RTX 5070 Laptop GPU (`vram_peak = 2.31 GiB`, `<= 74°C`, `~59 W`), AMD Ryzen 7 260, 32 GB RAM, `180+ GB` free on `D:\`.

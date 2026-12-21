@@ -1,0 +1,19 @@
+# Independent Adversarial Review Pass 5 — `T1-M2v3` Verification & `T1-B1/B2-Muon-Reg` Pre-Flight Audit
+
+- **Date**: 2026-12-21
+- **Mode**: Independent NeurIPS-style adversarial review (ignoring all prior reviews in `reports/reviews/`; directly recomputing metrics, deduplication, paired bootstrap, FP64/FP32 boost sweeps from frozen `best.pt` & `predictions.npz`, auditing all cross-document claims, and live GPU testing `T1-B1/B2-Muon-Reg`).
+- **Verdict**: **Zero Critical Issues — Pre-Flight GO for `T1-B1-Muon-Reg` & `T1-B2-Muon-Reg`** (all 5 Major doc/methodology precision findings and 4 Minor polish items remediated immediately in PR #18 before launching matched baselines).
+
+## 1. Independently Verified Clean
+1. **Zero Test Leakage & Bit-for-Bit Parity (`T1-M2v3`)**: `0.00e+00` diff across all val/test/dedup/bootstrap metrics recomputed directly from `predictions.npz`; `best.pt` (`step 100,000`) & `T=1.126825` fitted strictly on `val`; on the `4,727` Zenodo duplicate-only subset, `T1-M2v3` scored *lower* (`AUC=0.98711`, `NLL_cal=0.14288`) than on the `399,273` strictly disjoint test jets (`AUC=0.98730`, `R50=575.0`, `R30=2375.4`), proving zero duplicate memorization.
+2. **Exact Paired Stratified Bootstrap (`T1-M2v3 - T1-M2v2`, `B=2000`)**: `ΔAcc = +0.000983` ($P=1.000$), `ΔAUC = +0.000555 [+0.000476, +0.000636]` ($P=1.000$), `ΔR50 = +84.36 [+40.28, +129.32]` ($P=1.000$), `ΔR30 = +370.17 [-32.23, +823.72]` ($P=0.967$).
+3. **Exact $O(1,3)$ Equivariance (`T1-M2v3`)**: Verified actual `0 / 1,024` decision flips across $\gamma \in \{1.0, 1.5, 2.0, 3.0, 5.0\}$; on the two worst $\gamma=5.0$ jets (858 & 699), FP64 exact boost error is `≤ 7.72e-10` (confirming `abs_prob_err_max = 0.01185` / `abs_log_odds_err_max = 0.399` are pure FP32 Minkowski cancellation under $\gamma^2=25\times$ boost scaling).
+4. **Live GPU Pre-Flight for `T1-B1-Muon-Reg` (`2,030,626` params) & `T1-B2-Muon-Reg` (`2,339,042` params, `+0.51%` vs. `T1-M2v3`)**: All 94 trainable hidden 2D matrices inside `net.blocks.0..11` route to `SplitBlockMuon` with exact 1/2/3-way chunking; `BucketedCUDAGraphTrainRunner` + `SlimDropout(0.05)` draws fresh independent masks per replay (`1.68 / 1.78 GiB` peak alloc VRAM) with `0.000e+00 / 5.96e-8` eval graph parity and padding invariance.
+
+## 2. Major & Minor Findings Remediated in PR #18
+- **[M1] `README.md:32` Mislabeled `mean` vs. `max` Boost Probability Drift**: Corrected `1.5e-4` to `mean prob drift ≤ 1.5e-4, max 0.012` and disclosed `abs_prob_err_max = 0.01185` / `abs_log_odds_err_max = 0.399` alongside FP64 `≤ 7.7e-10` across `README.md`, `paper/main.tex`, and `experiment.md`.
+- **[M2] Relative Logit-Error Reduction Range**: Corrected `38–130×` to exact `17–129×` (including $\gamma=5.0$: `17.4×`) across all 5 files.
+- **[M3] Stale `5.4×` Windowed Ratio in `paper/main.tex:98`**: Replaced with scripted macro `\BestTOneVsPfnWinRFiftyRatio` (`6.1×`) and `\BestTOneVsPfnWinRThirtyRatio` (`8.8×`).
+- **[M4] `tau21 = 0.494` Citation Attribution & $\tau_N$ Estimator Caveat**: Attributed `0.494` accurately to full 16D `L-GATr` $h_s$ (`arXiv:2606.21790` Table 4) rather than `L-GATr-slim`, and noted our 5-iter spherical $k$-means $\tau_N$ (`n=2,000`) estimator caveat.
+- **[M5] Distinct $n_+/n_-$ Scalar Tag Symmetry Clarification (`lorentz.py:215`)**: Corrected docstring (`O(2)_z` when fixed with distinct $n_+/n_-$ scalar tags; exact $O(1,3)$ when co-transformed) and explained how distinct $n_+/n_-$ tags enable `T1-M2v3` to decode signed $\eta$ (`R^2=0.2054`) and centrality $|\eta|$ (`R^2=0.778`).
+- **[Minor]**: Added `t1_b1/b2_top_muon_reg_s42` & `QG_exp` `_make_short_name` entries in `regenerate_all.py`, populated `self.last_scalar_features` on `UpstreamLGATrSlimWrapper`, updated `paper/main.tex` date (`December 21, 2026`), fixed raw backticks & Appendix A title, labeled paired bootstrap mean $\Delta$ explicitly, and cleaned stale lines in `progress.md` / `runs.md` / `README.md`.
