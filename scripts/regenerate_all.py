@@ -314,6 +314,19 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
             ]
         )
     by_id = {r["run_id"]: r for r in runs}
+    m2v2 = by_id.get("t1_m2_c2_top_muon_s42")
+    if m2v2 is not None:
+        macros.extend(
+            [
+                f"\\newcommand{{\\TMTwoVTwoAccPct}}{{{_fmt_num((m2v2.get('accuracy') or 0.0) * 100.0, 2)}\\%}}",
+                f"\\newcommand{{\\TMTwoVTwoAUC}}{{{_fmt_num(m2v2.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\TMTwoVTwoRFifty}}{{{_fmt_num(m2v2.get('r50'), 1)}}}",
+                f"\\newcommand{{\\TMTwoVTwoRThirty}}{{{_fmt_num(m2v2.get('r30'), 1)}}}",
+                f"\\newcommand{{\\TMTwoVTwoECECal}}{{{_fmt_num(m2v2.get('ece_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\TMTwoVTwoNLLCal}}{{{_fmt_num(m2v2.get('nll_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\TMTwoVTwoWinRFifty}}{{{_fmt_num(m2v2.get('mass_window_r50'), 1)}}}",
+            ]
+        )
     c1b = by_id.get("t1_c1b_top_featshuffle_s42")
     if c1b is not None:
         macros.extend(
@@ -623,13 +636,19 @@ def generate_leaderboard_and_samples(runs: list[dict[str, Any]]) -> None:
     plt.close(fig)
 
     # Sample jet input/output visualizations from the best Track-1/Track-2 main run with samples
-    sample_run = next((r for r in runs if r.get("category") == "main" and r.get("samples")), None) or next(
-        (r for r in runs if r.get("samples")), None
+    sample_run = max(
+        [r for r in runs if r.get("category") == "main" and r.get("samples")],
+        key=lambda r: float(r.get("r30") or 0.0),
+        default=next((r for r in runs if r.get("samples")), None),
     )
     if sample_run:
         samples = sample_run["samples"][:6]
         fig, axes = plt.subplots(2, 3, figsize=(12, 7.2), dpi=160)
-        fig.suptitle(f"Concrete Jet Constituent Inputs vs. Predictions ({sample_run['name']})", fontsize=13, fontweight="bold")
+        fig.suptitle(
+            f"Concrete Jet Constituent Inputs vs. Predictions ({sample_run.get('short_name', sample_run['name'])})",
+            fontsize=12.5,
+            fontweight="bold",
+        )
         for idx, ax in enumerate(axes.flat):
             if idx >= len(samples):
                 ax.axis("off")

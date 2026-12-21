@@ -1,6 +1,9 @@
 # Collider Physics Machine Learning: Two-Track Hillclimbing of SoTA Jet Taggers
 
-> **Project Status (2026-12-19 — 44/44 Tests Passing, 4 Full 404k Test Runs Completed & Live on Hugging Face)**: Full-text literature review (13 primary 2022–2026 papers), State-of-the-Art (SoTA) review, standardized methods review, formal [preregistration](reports/preregistration.md), modular `src/collider_ml/` codebase + 44-test TDD suite + strict IEEE FP32 shared-pool CUDA Graph engine + real-time dashboard, 15 Stage-1 val-only causal screening probes, flagship **`T1-M2v2`** (`Acc=94.20%, AUC=0.98674, R50=487.7, R30=1999.1`, dedup `AUC=0.98673`, `2.25 GiB` peak VRAM), negative controls **`T1-C1b`** (`AUC=0.49857`, zero eval leakage) & **`T1-C1a`** (`raw NLL=0.69279 ≈ ln 2`, zero training leakage), classical **`T1-C2` PFN Deep Sets** (`Acc=91.70%, AUC=0.97173, R50=94.8, DCorr=0.7975` vs. `T1-M2v2`'s lower sculpting `0.6692`), and Independent Reviews 1–3 are complete (`\$0` cloud cost; live on [Hugging Face](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)). Next: Review Pass 4 $\to$ regularized flagship **`T1-M2v3`** (`wd=0.15, dropout=0.05, smooth_floors=true, 100k` steps). All tables, figures, site data, and `reports/paper.pdf` are generated strictly by `scripts/regenerate_all.py` from raw `results/*.json`.
+> **Project Status (2026-12-21 — 45/45 Tests Passing, 5 Full 404k Test Runs Completed & Live on Hugging Face — NEW FLAGSHIP RECORD `T1-M2v3`)**:
+> - **Latest Flagship (`T1-M2v3`, pure raw 4-momenta `aux=none`, 2.33M params, 10.5 epochs, `2.31 GiB` VRAM, `\$0` cloud cost)**: Official 404,000-jet Top Tagging test **`Acc = 94.30% [94.22%, 94.37%]`**, **`ROC AUC = 0.98730 [0.98704, 0.98756]`**, **`R50 = 573.6 [516.4, 639.0]`**, **`R30 = 2347.8 [1941.5, 2969.3]`**, val-$T$-scaled **`NLL = 0.14189` / `ECE = 0.00143`** — **outperforming published from-scratch SoTA `L-GATr-slim` (`94.20% / 0.9869 / 546±7 / 2264±93`) and full 16D `L-GATr` (`94.23% / 0.9870 / 540±20 / 2240±70`) on single-seed point estimates, with ZERO duplicate memorization (`399,273` dedup test: `AUC = 0.98730, R50 = 575.0, R30 = 2375.4`) and `0 / 1,024` decision flips across Lorentz boosts $\gamma \in \{1.0, 1.5, 2.0, 3.0, 5.0\}$ ($v = 0 \to 0.98c$)**! *(Single-seed preliminary comparison pending exact regularization-matched local baselines `T1-B1/B2-Muon-Reg` and 5-seed sweeps queued next.)*
+> - **Completed So Far (~48% of full two-track program)**: 13-paper full-text literature/SoTA/methods reviews, formal [preregistration](reports/preregistration.md), 45-test TDD suite + strict IEEE FP32 shared-pool CUDA Graph engine (`3–8.6×` speedup) + shape-batched `SplitBlockMuon` (`3.57×` speedup) + live dashboard (`localhost:8765`), 15 Stage-1 val-only causal screening probes, 5 full 404k test runs (`T1-M2v3`, `T1-M2v2`, `T1-C1b`, `T1-C1a`, `T1-C2`), Independent Adversarial Reviews 1–4 ([reports/reviews/](reports/reviews/)), 9-page scripted [paper.pdf](reports/paper.pdf), and 4 models live in our [Hugging Face collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb).
+> - **Next Up**: Independent Review Pass 5 $\to$ matched regularized local baselines `T1-B1-Muon-Reg` (`2.03M`, ~3.8 h) & param-matched `T1-B2-Muon-Reg` (`2.34M`, ~4.3 h) $\to$ remaining Track-1 baselines/ablations/`QG_exp`/5-seed sweeps $\to$ Track-2 1B-jet pretrained `OmniLearned-s/m/l` TTA, equivariant adapters, LoRA & Dual-Paradigm Fusion. All tables, figures, `site/data.json`, and `reports/paper.pdf` regenerate strictly via `scripts/regenerate_all.py` from raw `results/*.json`.
 
 ![Whole-Paper Summary Diagram (X/Twitter Overview)](assets/figures/x_twitter_summary.png)
 
@@ -15,6 +18,42 @@ Today, two very different AI philosophies hold the world records on jet tagging.
 By reading 13 recent collider-AI papers in full and auditing both official codebases line by line, we uncovered concrete, fixable bottlenecks in both leaders. In `L-GATr-slim`, stripping down the architecture for a $6\times$ speedup severed direct communication between its **vector** (4-momentum direction) and **scalar** (energy/invariant) channels inside every MLP block, omitted **pairwise interaction features** (which encode decay-mass fingerprints like the $W$ boson and top quark), and left its vector and scalar weight matrices updating at mismatched speeds under standard optimizers ([Manolache & Niepert, 2026](https://arxiv.org/abs/2609.08381)). Meanwhile, `OmniLearned` does not respect exact geometric symmetries around the jet axis and has never been fused with explicit Lorentz-equivariant geometry ([Bresó-Pla et al., 2026](https://arxiv.org/abs/2603.08802)).
 
 This repository tests **six preregistered, falsifiable hypotheses** across two tracks—entirely on a single consumer laptop GPU (**NVIDIA RTX 5070 Laptop, 8 GB VRAM, \$0 cloud cost**)—with matched-capacity baselines, negative controls, causal ablations, linear physics probes, Lorentz-boost stress tests, multi-seed significance testing, a real-time training dashboard, an interactive web explorer, Hugging Face model releases, and a scripted arXiv/NeurIPS-style paper.
+
+---
+
+## Highlight Results: What Worked & What Didn't (Positive & Negative Findings)
+
+![Top Tagging Background Rejection Leaderboard (R30 and R50)](assets/figures/leaderboard_comparison.png)
+
+### Side-by-Side Comparison on Official 404,000 Top Tagging Test Jets
+
+| Model / Run | Inputs / Setup | Acc | ROC AUC | $R_{50}$ | $R_{30}$ | Windowed `[140, 210]` GeV $R_{50}$ | Boost Flips ($\gamma=1..5$) | Status / Source |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`T1-M2v3` (Ours, `2.33M`, 1 seed)** | Raw 4-vec (`aux=none`), `C2 + Reg-Muon + Smooth Lund`, 10.5 ep | **94.30%** | **0.98730** | **573.6** *(dedup 575.0)* | **2347.8** *(dedup 2375.4)* | **108.5** *(R30: 474.5)* | **0 / 1,024** *(max prob drift `1.5e-4`)* | [T1-M2v3 Report](reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md) |
+| `T1-M2v2` (Ours, `2.33M`, 1 seed) | Raw 4-vec (`aux=none`), `C2 + Muon (wd=0.01)`, unannealed Ep-8 | 94.20% | 0.98674 | 487.7 | 1999.1 | 95.6 *(R30: 400.0)* | 2 / 1,024 *(hard `1e-10` clamp)* | [T1-M2v2 Report](reports/experiments/t1_m2_c2_top_muon_s42/experiment.md) |
+| `T1-C2` (Ours, `PFN`, `57k`, 6.3 ep) | 7 detector features, Deep Sets classical lower bound | 91.70% | 0.97173 | 94.8 | 302.7 | 17.8 *(R30: 54.3)* | N/A *(non-equivariant)* | [T1-C2 Report](reports/experiments/t1_c2_top_pfn_s42/experiment.md) |
+| `T1-C1b` / `T1-C1a` (Negative Controls) | Feature-shuffled test (`C1b`) / Shuffled train labels (`C1a`) | 49.89% / 54.35% | 0.49857 / 0.57431* | 2.0 / 2.5 | 3.3 / 4.5 | 2.0 / — | Zero leakage confirmed | [C1b](reports/experiments/t1_c1b_top_featshuffle_s42/experiment.md) · [C1a](reports/experiments/t1_c1a_top_shuffled_s42/experiment.md) |
+| `L-GATr-slim` (Published Scratch SoTA) | `aux=all` (7 Weaver scalars), Lion, 2.0M (multi-seed) | 94.20% | 0.9869 | $546 \pm 7$ | $2264 \pm 93$ | — | — | [arXiv:2512.17011](https://arxiv.org/abs/2512.17011) |
+| `L-GATr` (Published 16D Clifford) | Full 16D multivector, 1.1M (multi-seed) | 94.23% | 0.9870 | $540 \pm 20$ | $2240 \pm 70$ | — | — | [arXiv:2411.00446](https://arxiv.org/abs/2411.00446) |
+| `OmniLearned-s` (Published 1B Pretrain) | Pretrained on 1B jets + fine-tuned, 3M (multi-seed) | 94.4% | 0.9875 | $565 \pm 12$ | $2637 \pm 128$ | — | — | [arXiv:2510.24066](https://arxiv.org/abs/2510.24066) |
+
+*\*On `T1-C1a`, shuffled-label training drove raw test NLL to exact coin-flip entropy (`0.69279 vs. ln 2 = 0.69315`) and Brier to `0.24982` ($p \in [0.493, 0.509]$); single-seed rank-invariant AUC on unshuffled real labels reflects random-feature projection sign (verified by 5 completely untrained step-0 networks spanning `AUC ∈ [0.282, 0.724]`).*
+
+### Key Positive Findings
+- **Decisive paired gain from Moonlight-scale regularization + smooth Lund floors (`T1-M2v3` vs. `T1-M2v2`)**: Exact paired stratified bootstrap ($B=2000$) on all 404k test jets shows **$\Delta\text{ROC AUC} = +0.00056$ `[+0.00048, +0.00064]` ($P=1.000$)**, **$\Delta R_{50} = +84.4$ `[+40.3, +129.3]` ($P=1.000$)**, **$\Delta\text{Acc} = +0.098\%$ ($P=1.000$)**, and **$\Delta R_{30} = +370.2$ ($P=0.967$)**, cutting calibrated ECE nearly in half (`0.00255 → 0.00143`) and eliminating Epoch-8 memorization completely.
+- **Additive Stage-1 causal gains ($H_{1a}, H_2, H_4$)**: At step 5k (`aux=none`, strict IEEE FP32), `SplitBlockMuon` alone cut verbatim `L-GATr-slim` val NLL `-0.0135` (`0.18139 → 0.16791`), and adding zero-init `CoupledSlimGLU` + `RestFrameLundBias` (`C2`) cut it further to `0.15974` (`AUC = 0.98345`), beating 5k-step upstream `aux=all` `L-GATr-slim` (`0.17359`).
+- **Exact $O(1,3)$ boost stability & stronger physical representations**: Smooth hadron-scale Lund floors ($\ln(1 + m_{ij}^2/\text{GeV}^2)$) gave **0 / 1,024 flips** across $\gamma \in \{1.0, 1.5, 2.0, 3.0, 5.0\}$ (`38–130×` lower logit drift than `T1-M2v2`). Final-layer 96-dim `h_s` linear probes beat published `L-GATr-slim` ([arXiv:2606.21790](https://arxiv.org/abs/2606.21790)) on `m_J` (`0.9785 vs. 0.953`), `multiplicity` (`0.9442 vs. 0.827`), `tau3` (`0.8537 vs. 0.766`), and `tau21` (`0.5629 vs. 0.494`), while mass-windowed `[140, 210]` GeV rejection reached `R50 = 108.5 / R30 = 474.5` (`6.1× / 8.8×` above `T1-C2` PFN).
+- **Zero train–test duplicate memorization**: Excluding all `4,727` (`1.1700%`) official Zenodo `2603256` train–test duplicate jets kept `T1-M2v3` AUC identical (`0.98730`) and slightly improved $R_{50}$ (`575.0`) and $R_{30}$ (`2375.4`).
+
+### Key Negative Findings & Falsifications (Reported Honestly)
+- **$H_{1b}$ falsified in Stage-1 screening (`PerGradeRMSNorm`)**: Lost to joint `SlimRMSNorm` at both `eps_v = 1.0` (`+0.0368` NLL at step 2.5k) and exact [Bahl et al.](https://arxiv.org/abs/2611.05463) `eps_v = 0.01` (`+0.0050` NLL at step 5k).
+- **$H_3$ falsified in Stage-1 screening (end-only CaiT `ClassAttn`)**: Replacing the 12-block prepended global token with end-only CaiT class attention degraded val NLL by `+0.0086` at step 5k under `aux=none`.
+- **Unregularized `SplitBlockMuon` (`wd = 0.01`) memorized after Epoch 8 (`T1-M2v2`)**: Its per-step decay (`5e-6`, `12×` weaker than upstream `Lion`) caused val loss to degrade `0.1493 → 0.1646` across Epochs 8–11 before cosine annealing completed (fixed in `T1-M2v3` via `wd = 0.15 + dropout = 0.05`).
+- **FP32 collinear tower cliff (`T1-M2v2`, Review Pass 3)**: Hard `clamp(min=1e-10)` in `ln(m_ij^2)` amplified FP32 rounding of collinear Delphes towers into a `+19.16` feature jump (`2/1,024` flips at $\gamma=3.0$ despite FP64 exactness `9.95e-8`); eliminated in `T1-M2v3` via `ln(1 + m_ij^2/GeV^2)`.
+
+### Concrete Test Jet Inputs vs. `T1-M2v3` Predictions
+
+![Concrete Jet Constituent Inputs vs. Predictions](assets/figures/sample_jets_comparison.png)
 
 ---
 
@@ -58,6 +97,7 @@ flowchart LR
 | T1-C1b: Eval Feature-Shuffle Control (T1-M2v2) | track1 | top | 2.33 | 0.4989 | 0.49857 | 2.0 | 3.3 | 0.4409 | 0.0000 | --- |
 | T1-C2: PFN Deep Sets Baseline | track1 | top | 0.06 | 0.9170 | 0.97173 | 94.8 | 302.7 | 0.0013 | 0.7975 | 0.10 |
 | T1-M2v2: Coupled-Lund L-GATr-slim (Split-Block Muon, 2.33M) | track1 | top | 2.33 | 0.9420 | 0.98674 | 487.7 | 1999.1 | 0.0025 | 0.6692 | 2.25 |
+| T1-M2v3: Coupled-Lund L-GATr-slim (Reg-Muon + Smooth Lund, 2.33M) | track1 | top | 2.33 | 0.9430 | 0.98730 | 573.6 | 2347.8 | 0.0014 | 0.6644 | 2.31 |
 | L-GATr-slim (arXiv:2512.17011) | published | top | 2.00 | 0.9420 | 0.98690 | 546.0 | 2264.0 | --- | --- | --- |
 | OmniLearned-s (arXiv:2510.24066) | published | top | 3.00 | 0.9440 | 0.98750 | 565.0 | 2637.0 | --- | --- | --- |
 | OmniLearned-m (arXiv:2510.24066) | published | top | 58.00 | 0.9440 | 0.98800 | 656.0 | 3208.0 | --- | --- | --- |
@@ -166,8 +206,8 @@ See [docs/reproducibility.md](docs/reproducibility.md) and [reports/runs.md](rep
 - [x] Review Pass 1: NeurIPS-style adversarial audit of hypotheses, math & design ([reports/reviews/review-01-design.md](reports/reviews/review-01-design.md)) — 9 critical, 8 major, and 10 citation fixes resolved prior to implementation
 - [x] Core modular codebase (`src/collider_ml/`), TDD test suite (44/44 passing), real-time dashboard & scripted artifact regenerator
 - [x] Review Pass 2: Independent adversarial code, math & upstream fidelity audit ([reports/reviews/review-02-code.md](reports/reviews/review-02-code.md)) — 9 critical, 13 major, and 11 polish items fixed & regression-tested prior to training
-- [x] Track 1 Stage-1 causal screening (15 val-only probes) + first full 404k test-evaluated flagship **`T1-M2v2`** (`Acc=94.20%, AUC=0.98674, R50=487.7, R30=1999.1`, uploaded to Hugging Face) + Independent Review Pass 3 ([reports/reviews/review-03-t1-m2v2.md](reports/reviews/review-03-t1-m2v2.md))
-- [x] Fast negative controls & classical baseline (`T1-C1b` feature-shuffle `AUC=0.49857`, `T1-C1a` shuffled-label `NLL=0.69279`, `T1-C2` PFN Deep Sets `AUC=0.97173`, uploaded to Hugging Face)
-- [ ] Track 1 remaining: Regularized flagship `T1-M2v3`, `T1-M3` (pAUC), generalization (`QG_exp`, `JetClass-10M`), matched baselines (`T1-B1..B5`), causal ablations & 5-seed sweeps
+- [x] Track 1 Stage-1 causal screening (15 val-only probes) + flagship **`T1-M2v2`** (`94.20% / 0.98674 / R50=487.7 / R30=1999.1`) + fast controls (`T1-C1b`, `T1-C1a`, `T1-C2`) + Independent Reviews 3–4 ([reports/reviews/](reports/reviews/))
+- [x] Regularized flagship **`T1-M2v3`** (`94.30% / 0.98730 / R50=573.6 / R30=2347.8`, dedup `0.98730 / 575.0 / 2375.4`, `0/1,024` boost flips, uploaded to Hugging Face)
+- [ ] Track 1 remaining: Matched regularized baselines (`T1-B1-Muon-Reg`, param-matched `T1-B2-Muon-Reg`), `T1-B1 (Lion)` / `T1-B3 (LLoCa)` / `T1-B4 (ParT)`, `T1-M3` (pAUC), generalization (`QG_exp`, `JetClass-10M`), causal ablations & 5-seed sweeps
 - [ ] Track 2: Pretrained `OmniLearned` (`pretrain_s/m/l`) symmetry TTA, equivariant residual adaptation, dual-paradigm fusion vs. logit-ensemble control, ablations & multi-seed sweeps
 - [ ] Final scripted arXiv/NeurIPS paper (`reports/paper.pdf`), live GitHub Pages deployment & complete Hugging Face model collection
