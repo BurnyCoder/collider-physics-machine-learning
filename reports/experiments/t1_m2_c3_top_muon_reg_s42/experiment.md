@@ -20,12 +20,12 @@
 ## 2. Official 404,000 Test Results & Exact Paired Bootstrap vs. `T1-M2v2`
 *(All values verified verbatim from `results/t1_m2_c3_top_muon_reg_s42.json` and paired `predictions.npz`.)*
 
-| Metric | `T1-M2v3` Official 404k Test | Bootstrap 95% CI (`B=2000`) | Dedup Test (`399,273` jets, `-4,727` dups) | Paired $\Delta$ (`T1-M2v3 − T1-M2v2`, 95% CI) |
+| Metric | `T1-M2v3` Official 404k Test | Bootstrap 95% CI (`B=2000`) | Dedup Test (`399,273` jets, `-4,727` dups) | Paired Bootstrap Mean $\Delta$ (`T1-M2v3 − T1-M2v2`, 95% CI) |
 |---|---:|---|---:|---|
 | **Accuracy** | **`0.94295`** (`94.30%`) | `[0.94222, 0.94366]` | `0.94292` | **`+0.00098`** `[+0.00060, +0.00138]` ($P>0 = 1.000$) |
 | **ROC AUC** | **`0.98730`** | `[0.98704, 0.98756]` | **`0.98730`** | **`+0.00056`** `[+0.00048, +0.00064]` ($P>0 = 1.000$) |
-| **$R_{50}$** | **`573.6`** | `[516.4, 639.0]` | **`575.0`** | **`+84.4`** `[+40.3, +129.3]` ($P>0 = 1.000$) |
-| **$R_{30}$** | **`2347.8`** | `[1941.5, 2969.3]` | **`2375.4`** | `+370.2` `[-32.2, +823.7]` ($P>0 = 0.967$) |
+| **$R_{50}$** | **`573.6`** | `[516.4, 639.0]` | **`575.0`** | **`+84.4`** `[+40.3, +129.3]` ($P>0 = 1.000$; point diff `+85.9`) |
+| **$R_{30}$** | **`2347.8`** | `[1941.5, 2969.3]` | **`2375.4`** | `+370.2` `[-32.2, +823.7]` ($P>0 = 0.967$; point diff `+348.7`) |
 | **Test NLL (raw / val-$T$ `T=1.1268`)** | `0.14286` / **`0.14189`** | — | `0.14285` / **`0.14187`** | `-0.00323` val-$T$ NLL |
 | **ECE (raw / val-$T$)** | `0.00759` / **`0.00143`** | — | `0.00763` / `0.00149` | `-0.00112` calibrated ECE |
 
@@ -33,14 +33,14 @@
 
 ## 3. Physics Diagnostics (Boost Invariance, Mass Sculpting, Linear Probes)
 - **Exact $O(1,3)$ Lorentz-Boost Sweep with Smooth Lund Floors (`1,024` canonical test jets, FP32-rounded inputs)**:
-  - **Joint co-boosted spurions (all 5 $\gamma$ values)**: **ZERO decision flips across all boosts $\gamma \in \{1.0, 1.5, 2.0, 3.0, 5.0\}$ ($v = 0 \to 0.98c$)!** Accuracy stayed **`0.96094` (`984/1,024`) identically** and $R_{50}$ stayed **`504.0` identically** at every $\gamma$. Mean gauge-invariant probability drift `abs_prob_err_mean` was `1.34e-5` ($\gamma=1.5$), `2.13e-5` ($\gamma=2.0$), `6.11e-5` ($\gamma=3.0$), and `1.50e-4` ($\gamma=5.0$); mean raw relative logit error dropped `38–130×` vs. `T1-M2v2` (`0.00020`, `0.00038`, `0.00090`, `0.00169`, vs. `T1-M2v2`'s `0.023–0.034`).
+  - **Joint co-boosted spurions (all 5 $\gamma$ values)**: **ZERO decision flips across all boosts $\gamma \in \{1.0, 1.5, 2.0, 3.0, 5.0\}$ ($v = 0 \to 0.98c$)!** Accuracy stayed **`0.96094` (`984/1,024`) identically** and $R_{50}$ stayed **`504.0` identically** at every $\gamma$. Mean gauge-invariant probability drift `abs_prob_err_mean` was `1.34e-5` ($\gamma=1.5$), `2.13e-5` ($\gamma=2.0$), `6.11e-5` ($\gamma=3.0$), and `1.50e-4` ($\gamma=5.0$; worst single jet `abs_prob_err_max = 0.01185` and deep-tail `abs_log_odds_err_max = 0.3989`, verified in FP64 to be $\le 7.72\times 10^{-10}$, confirming pure IEEE FP32 Minkowski cancellation under $\gamma^2=25\times$ boost scaling); mean raw relative logit error dropped `17–129×` vs. `T1-M2v2` (`0.00020`, `0.00038`, `0.00090`, `0.00169`, vs. `T1-M2v2`'s `0.023–0.034`).
   - **Fixed lab-frame spurions (symmetry-broken counterfactual)**: Accuracy collapsed monotonically `0.96094` ($\gamma=1.0$) $\to$ `0.93848` ($\gamma=1.5$) $\to$ `0.93359` ($\gamma=2.0$) $\to$ `0.90820` ($\gamma=3.0$) $\to$ `0.87109` ($\gamma=5.0$; `R50: 504.0 → 126.0`).
 - **QCD Mass-Sculpting Audit**: `qcd_dcorr = 0.6644 ± 0.0025`, `qcd_jsd_eps50 = 0.6397`, mass-windowed `[140, 210]` GeV: **`R50 = 108.5`** (`+13.5%` over `T1-M2v2` `95.6`, **`6.10×`** over PFN `17.8`), **`R30 = 474.5`** (`+18.6%` over `T1-M2v2` `400.0`, **`8.75×`** over PFN `54.3`).
 - **96-dim Global-Token Scalar Linear Probes (`h_s[:, 0]`, all 9 observables, Ridge fitted on `val`, scored on `test`)**:
   - `jet_mass R^2 = 0.9785` (up from `T1-M2v2` `0.9214`, published `L-GATr-slim` `0.953`, approaching full 16D `L-GATr` `0.983`)
   - `multiplicity R^2 = 0.9442` (up from `0.8056`, beating both published `L-GATr-slim` `0.827` and full 16D `L-GATr` `0.923`)
   - `tau1 R^2 = 0.9597`, `tau2 R^2 = 0.9051`, **`tau3 R^2 = 0.8537`** (beating both published `L-GATr-slim` `0.766` and full 16D `L-GATr` `0.809`), **`tau21 R^2 = 0.5629`** (beating published `L-GATr` `0.494`), **`tau32 R^2 = 0.5933`**.
-  - `jet_pt R^2 = 0.1701`, `jet_eta R^2 = 0.2054` *(honestly noted: unlike unannealed `T1-M2v2`, converged `T1-M2v3` extracts beam-relative pseudorapidity via covariant spurion inner products $\langle p, n_\pm \rangle_M$ — strictly $O(1,3)$-invariant when spurions co-transform, as confirmed by 0/1,024 joint-boost flips)*.
+  - `jet_pt R^2 = 0.1701`, `jet_eta R^2 = 0.2054` *(honestly noted: because `JetCollator` assigns distinct scalar type tags to $n_+$ and $n_-$, converged `T1-M2v3` extracts beam-relative pseudorapidity via $\langle p, n_\pm \rangle_M$ and centrality $|\eta|$ at $R^2 = 0.778$; this preserves exact co-transformed $O(1,3)$ invariance—0/1,024 flips, FP64 $\le 7.7\times 10^{-10}$—while reducing fixed-spurion lab symmetry to $O(2)_z$ transverse rotations/reflections; note also $\tau_N$ uses our 5-iter spherical $k$-means estimator on $n=2{,}000$ jets)*.
 
 ## 4. Interpretation & Next Step
 On single seed 42 from **pure raw 4-momenta (`aux=none`, zero pretraining, 10.5 epochs)**, `T1-M2v3` achieves higher point estimates on every metric (`Acc = 94.30%, AUC = 0.98730, R50 = 573.6, R30 = 2347.8`) than published from-scratch SoTA `L-GATr-slim` (`94.20% / 0.9869 / 546±7 / 2264±93`, trained with `aux=all`), full 16D `L-GATr` (`94.23% / 0.9870 / 540±20 / 2240±70`), `IAFormer`, `MIParT`, and `LLoCa-Transformer`, and beats `T1-M2v2` with $P(\Delta > 0) = 1.000$ on AUC, $R_{50}$, and accuracy. **Scientific caveat**: because `T1-M2v3` is a single-seed composite regularization refinement, establishing causal attribution to our architectural extensions ($H_{1a} + H_2$) vs. `Reg-Muon` requires running the exact optimizer- and regularization-matched local baselines **`T1-B1-Muon-Reg`** (`2.03M`) and param-matched **`T1-B2-Muon-Reg`** (`2.34M`), followed by single-factor causal ablations and 5-seed confirmation (`T1-S1`).

@@ -1,6 +1,6 @@
 # Experimental Results Summary (Auto-Generated)
 
-- **Generated**: `2026-12-21T18:04:41` via `scripts/regenerate_all.py`
+- **Generated**: `2026-12-21T18:20:27` via `scripts/regenerate_all.py`
 - **Completed Local Runs**: `5`
 - **Single Source of Truth**: `results/*.json` (zero hand-typed metrics)
 

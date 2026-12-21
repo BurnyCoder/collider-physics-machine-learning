@@ -141,7 +141,11 @@ def _make_short_name(run_id: str, full_name: str) -> str:
         "t1_c1b_top_featshuffle_s42": "T1-C1b: Feat-Shuffle Ctrl",
         "t1_c2_top_pfn_s42": "T1-C2: PFN Deep Sets (57k)",
         "t1_b1_top_muon_s42": "T1-B1: LGATrSlim+Muon (2.03M)",
+        "t1_b1_top_muon_reg_s42": "T1-B1: LGATrSlim+RegMuon (2.03M)",
         "t1_b2_c2_matched_muon_s42": "T1-B2: Matched Slim+Muon (2.34M)",
+        "t1_b2_c2_matched_muon_reg_s42": "T1-B2: Matched Slim+RegMuon (2.34M)",
+        "t1_m4a_qg_exp_muon_reg_s42": "T1-M4a: C2+RegMuon QG_exp",
+        "t1_b5a_qg_exp_muon_reg_s42": "T1-B5a: LGATrSlim QG_exp",
         "pub_lgatr_slim_top": "L-GATr-slim (Pub, 2.0M)",
         "pub_omnilearned_s_top": "OmniLearned-s (Pub, 3M)",
         "pub_omnilearned_m_top": "OmniLearned-m (Pub, 58M)",
@@ -365,6 +369,15 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
                 f"\\newcommand{{\\CtrlPfnProbeTauThreeTwo}}{{{_fmt_num(c2.get('linear_probes', {}).get('tau32', {}).get('r2'), 4)}}}",
             ]
         )
+        if best_t1 is not None and best_t1.get("mass_window_r50") and c2.get("mass_window_r50"):
+            r50_ratio = float(best_t1["mass_window_r50"]) / float(c2["mass_window_r50"])
+            r30_ratio = float(best_t1["mass_window_r30"]) / float(c2["mass_window_r30"])
+            macros.extend(
+                [
+                    f"\\newcommand{{\\BestTOneVsPfnWinRFiftyRatio}}{{{r50_ratio:.1f}}}",
+                    f"\\newcommand{{\\BestTOneVsPfnWinRThirtyRatio}}{{{r30_ratio:.1f}}}",
+                ]
+            )
     (PAPER_GEN_DIR / "metrics_macros.tex").write_text("\n".join(macros) + "\n", encoding="utf-8")
 
     def _build_table(rows: list[dict[str, Any]], caption: str, label: str) -> str:

@@ -212,8 +212,9 @@ def build_beam_time_spurions(
     Global context:
         Matches `heidelberg-hepml/tagger-quantization` & `arXiv:2611.05463` App. B Eq. (55):
         two lightlike beams n_+ = (1, 0, 0, +1), n_- = (1, 0, 0, -1) and lab time t = (1, 0, 0, 0).
-        Holding these fixed yields exact SO(2)_z x| {1, R_x(pi)} x {1, P} collider symmetry;
-        transforming them jointly with particle 4-momenta preserves exact O(1,3) equivariance.
+        Holding these fixed with distinct scalar type tags for n_+ and n_- preserves exact O(2)_z
+        transverse rotational/reflection symmetry (while distinct tags allow signed eta decoding via
+        <p, n_+- >_M); transforming them jointly with constituent 4-momenta preserves exact O(1,3).
     """
     vecs = []
     if include_beams:
