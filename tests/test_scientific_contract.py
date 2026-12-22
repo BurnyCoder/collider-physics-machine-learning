@@ -1,5 +1,7 @@
 """Adversarial checks against the registered equations and experiment identities."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -68,6 +70,47 @@ def test_paired_contrast_cannot_silently_change_test_or_accept_invalid_p():
         stratified_bootstrap_binary(
             np.array([0, 1]), np.array([1, 2]), np.array([1, 2, 3]), n_bootstrap=2
         )
+
+
+@pytest.mark.parametrize("paired", [True, False])
+def test_roundoff_cannot_supply_between_seed_variation(paired):
+    # Decimal inputs can differ in their last bit even under a constant treatment effect.
+    if paired:
+        a, b = [0.1, 0.2, 0.3], [0.0, 0.1, 0.2]
+    else:
+        a, b = [0.7, 0.7, np.nextafter(0.7, 1)], [0.65] * 3
+    with pytest.raises(ValueError, match="variance"):
+        multi_seed_comparison(a, b, paired=paired)
+
+
+def test_seed_comparisons_against_base_r():
+    # See tests/reference_seed_tests.R for the paired and unequal-size Welch design.
+    a, b = [0.83, 0.71, 0.76, 0.62, 0.865], [0.64, 0.70, 0.645, 0.59, 0.78]
+    reference = np.loadtxt(Path(__file__).with_name("seed_reference.tsv"), skiprows=1, usecols=range(4))
+    for paired, row in zip((True, False), reference, strict=True):
+        test = multi_seed_comparison(a, b if paired else b + [0.68], paired=paired)
+        values = [test[k] for k in ("t_stat", "p_value", "ci95_low", "ci95_high")]
+        np.testing.assert_allclose(values, row, rtol=0, atol=1e-11)
+
+
+def test_paired_t_summary_uses_within_pair_differences():
+    # Centering the arms independently would round the contrast to zero.
+    b = np.full(5, 1e12)
+    a = b + [0.0, 0.0, 0.0, 0.0, 0.000244140625]
+    result = multi_seed_comparison(a, b)
+    assert result["diff_mean"] == np.mean(a - b) > 0
+    assert result["t_stat"] == pytest.approx(1.0)
+    assert result["ci95_low"] < 0 < result["ci95_high"]
+
+
+@pytest.mark.parametrize("value", [-0.1, np.inf, np.nan])
+def test_seed_summaries_require_valid_bootstrap_sd(value):
+    with pytest.raises(ValueError, match="standard deviation"):
+        multi_seed_comparison([0.6, 0.7, 0.8], [0.5] * 3, bootstrap_std_a=value)
+
+
+def test_holm_boundary_matches_the_registered_strict_cutoff():
+    assert not holm_bonferroni({"H1": 0.025, "H2": 1.0})["H1"]["reject_null"]
 
 
 @pytest.mark.parametrize("negative_count", [1, 7, 11, 25, 30])
