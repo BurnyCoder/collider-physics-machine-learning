@@ -249,6 +249,20 @@ The PFN sums learned embeddings of seven detector features. They are relative ps
 
 \textbf{Reporting.} This study concerns simulated benchmarks. No human subjects, detector-data analysis or discovery test is involved. We distinguish exploratory checks and missing controls following \citet{lones2021pitfalls} and the \href{https://neurips.cc/public/guides/PaperChecklist}{NeurIPS checklist}. The \repo{scripts/regenerate_all.py}{publication script} rebuilds numerical tables and scientific figures from repository evidence.
 
+\newpage
+\section{Post hoc verification and negative control design}
+The \repo{reports/reviews/validation-control-protocol.md}{follow-up protocol} separates a label-blind replay of the released scores from a validation-only investigation of training with shuffled labels. Only the original study contributes to the test comparisons above. A ranking on jets with true evaluation labels need not be random just because training targets were permuted. Even a fixed random representation can correlate with a physical feature. A separate assessment panel checks how choosing between checkpoints affects this diagnostic.
+\paragraph{Why the two shuffles differ.}
+Fix scores $s_i$ from a trained or untrained network. Given class counts $n_+$ and $n_-$, a uniform permutation of \emph{evaluation} labels makes each ordered pair of distinct rows equally likely to receive the labels $(1,0)$. If $h(a,b)=\mathbf{1}[a>b]+\tfrac12\mathbf{1}[a=b]$, then $h(a,b)+h(b,a)=1$. Consequently, for $n=n_++n_-$ and both counts positive,
+\[
+  \mathbb{E}_{\pi}\big[\mathrm{AUC}(s,y_\pi)\mid s,n_+,n_-\big]
+  =\frac{1}{n(n-1)}\sum_{i\ne j}h(s_i,s_j)=\tfrac12 .
+\]
+Permuting only training labels, as in C1a, leaves the clean evaluation labels associated with their inputs. For example, a fixed score proportional to mass can rank jets even as its scale approaches zero. This argument shows a possibility. It cannot explain the archived run on its own. Our fixed-score reference differs from resampling labels and refitting the entire classifier as in \href{https://jmlr.org/papers/v11/ojala10a.html}{Ojala and Garriga}.
+
+\paragraph{Distinguishing starting scores, fitting and selection.}
+Hold the training seed fixed and vary the permutation, then hold the permutation fixed and vary the seed. Compare step zero, both validation checkpoints and the checkpoint selected on the original validation prefix (A). The primary follow-up measurement is the final fixed-step AUC on a separate validation panel (B). We exclude training matches, earlier validation matches and repeats from B using the same ordered fingerprint rule as above. Panel B is outside checkpoint selection in this diagnostic, but belongs to an already used development split. The \href{https://jmlr.org/papers/v11/cawley10a.html}{finite-sample selection problem} motivates separating these panels. Neither the two slices nor the number of jets establishes training-population uncertainty.
+
 \input{generated/supplement.tex}
 \section*{AI disclosure}
 Codex wrote this codebase and paper from the exact specification supplied by a human. Human cleanup and rewriting are in progress.
