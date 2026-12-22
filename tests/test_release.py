@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from collider_ml.publication.cards import card, receipts
+from collider_ml.publication.cards import DESCRIPTION, card, receipts
 from collider_ml.publication.data import ROOT, load_study
 from collider_ml.release import load_release, validate_candidate
 
@@ -17,6 +17,7 @@ def study():
 
 
 def test_cards_match_study_and_distinguish_controls(study):
+    assert 0 < len(DESCRIPTION) <= 150  # Limit enforced by the Hub collection API.
     for k, r in study["runs"].items():
         if k == "C1b":
             with pytest.raises(ValueError, match="reused"):
