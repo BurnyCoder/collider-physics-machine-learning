@@ -2,7 +2,7 @@
 
 A jet is a spray of particles. A fast top quark can decay into several smaller sprays that a detector reconstructs as one jet. Other processes in quantum chromodynamics (QCD) can look similar. On [simulated Top jets](https://zenodo.org/records/2603256), we asked whether a network could tell them apart more reliably by comparing particle pairs in the jet’s own rest frame and letting two kinds of internal features interact.
 
-We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compared it with a wider version of the original network. **For these fitted models, the extension ranked jets better and gave lower log loss.** The amount of background it can reject is less certain. We have one training seed, repeated jets across splits, and a shuffled-label check that missed its target. The study cannot establish a general advantage or identify which change helped.
+We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compared it with a wider version of the original network. **For these fitted models, the extension ranked jets better and gave lower log loss.** The larger [resampling check](reports/reviews/precision.md) favors it over the wider model at one background rejection cut. That result does not extend to the other cut or the original-width model. We have one benchmark training seed, repeated jets across splits, and a shuffled-label check that missed its target. The study cannot establish a general advantage or identify which change helped.
 
 We also trained from scratch to separate quark and gluon jets using particle identities. That comparison still lacks a completed local baseline. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
 
@@ -23,7 +23,7 @@ Across 404,000 Top test jets, M2v3 scored **94.295%** accuracy and **0.987298** 
 | B2 | filtered | -0.003050 [-0.003439, -0.002643] | +0.000569 [0.000495, 0.000640] | +41.50 [2.62, 83.75] | +83.38 [-315.84, 556.64] |
 <!-- END headline -->
 
-![Observed full and filtered test differences with paired intervals and an explicit zero line. Both full-sample rejection intervals touch or cross zero.](assets/figures/paired_intervals.png)
+![Observed full and filtered test differences with paired intervals and an explicit zero line. Both full-sample rejection intervals in the original resampling calculation touch or cross zero.](assets/figures/paired_intervals.png)
 
 **Reading the scores.** Accuracy counts correct decisions at probability 0.5. ROC AUC measures how often a signal jet ranks above a background jet, giving half credit for ties. Negative log likelihood (NLL) penalizes confident mistakes. NLL(T) uses one temperature fitted to validation scores. R50 and R30 are the reciprocals of the background fractions accepted when retaining 50% and 30% of signal. Small numbers of surviving background jets make these ratios noisy. [Definitions and uncertainty](reports/standardized-methods-review.md) · [Paired results](results/_score_audit.json)
 

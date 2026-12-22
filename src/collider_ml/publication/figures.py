@@ -135,7 +135,7 @@ def contrasts(data):
     title(
         fig,
         "What changes over the wider baseline?",
-        "M2v3 minus B2  ·  observed differences with paired 95% jet bootstrap intervals  ·  dashed line marks no change",
+        f"M2v3 minus B2  ·  paired 95% intervals from {data['runs']['M2v3']['replicates']:,} draws  ·  dashed line marks no change",
     )
     fig.subplots_adjust(left=0.10, right=0.96, top=0.775, bottom=0.105, wspace=0.30, hspace=0.64)
     for ax, (metric, caption) in zip(
@@ -482,7 +482,7 @@ def summary(data):
     )
     ax.text(0.058, 0.175, "Marker area scales with pT", color="#bfd3eb", size=11)
     ax.text(0.348, 0.615, "M2v3 minus B2", color="white", size=16, weight="bold")
-    ax.text(0.60, 0.615, "Difference  [95% paired interval]", color="#bfd3eb", size=12)
+    ax.text(0.60, 0.615, f"Δ  [95% CI, {r['replicates']:,} paired draws]", color="#bfd3eb", size=12)
     for i, (metric, label) in enumerate(
         [
             ("nll", "Log loss  ↓"),
@@ -616,7 +616,7 @@ def poster(data):
     ax.text(
         0.044,
         0.263,
-        "04    M2v3 minus B2   /   paired jet bootstrap, 95% intervals",
+        f"04    M2v3 minus B2   /   paired 95% CI, {r['replicates']:,} draws",
         size=14.5,
         color=BLUE,
         weight="bold",
@@ -634,7 +634,7 @@ def poster(data):
     ax.text(
         0.661,
         0.218,
-        f"One training seed. Ranking and loss improve.\nBoth full rejection intervals include zero.\nShuffled-label AUC {c['full']['roc_auc']:.4f} fails the control.\nNo test of the pretrained track.",
+        f"One training seed. Ranking and loss improve.\nBoth full rejection intervals here include zero.\nShuffled-label AUC {c['full']['roc_auc']:.4f} fails the control.\nNo test of the pretrained track.",
         color=INK,
         va="top",
         size=12.5,

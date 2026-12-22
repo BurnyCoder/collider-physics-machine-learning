@@ -52,19 +52,43 @@ function pairPlot(values, metric) {
     ${row(a,"Full","#145197")}${row(b,"Filtered","#007566")}</article>`;
 }
 
+// Compare simulation precision on the same pair of checkpoints without changing the displayed interval.
+function precision(base) {
+  const box=$("mcIntervals"), r=data.precision;
+  if (!r?.panels) {
+    box.innerHTML=noData("This snapshot has no simulation check.");
+    return;
+  }
+  const limits=pair=>`[${signed(pair[0],2)}, ${signed(pair[1],2)}]`;
+  const rows=[];
+  for(const sample of ["full","filtered"]) {
+    for(const key of r.metrics) {
+      const row=r.panels[sample][base][key], old=data.pairs[base][sample][key];
+      rows.push([sample, key.toUpperCase(), limits([old.ci95_low,old.ci95_high]),
+        limits(row.pooled), limits(row.mc[0]), `${row.lower_positive} / ${r.blocks}`]);
+    }
+  }
+  box.innerHTML=`<p><b>M2v3 minus ${esc(base)}.</b> The same test rows were resampled in ${count(r.blocks)} independent blocks.
+    More draws reduce numerical error in the reported endpoints. They do not add independent training runs.</p>
+    ${table(["Panel","Metric",`${count(r.length)} draws`,`${count(r.blocks*r.length)} draws`,"MC interval for lower limit","Lower > 0"],rows,"Rejection interval precision")}
+    <p>The draw columns show paired 95% jet intervals. MC gives a 95% Monte Carlo interval for the lower endpoint alone.
+    The last column counts blocks with a positive lower bound. It has no p-value interpretation.</p>`;
+}
+
 function paired() {
   const base = $("baseline").value;
   const pair = data.pairs[base];
+  precision(base);
   $("pairNote").textContent = `Each point is the observed difference. The line and brackets show a 95% paired bootstrap interval from ${count(runs.M2v3.replicates)} resamples of the same jets. The dashed line marks zero. Each metric has its own scale.`;
   $("pairCards").innerHTML = ["nll","roc_auc","r50","r30","accuracy","nll_temp_scaled"]
     .map(m=>pairPlot(pair,m)).join("");
   const main = runs.M2v3;
   const context = {
-    B2:"Both full-sample rejection intervals include zero. After exclusions only the R50 interval is entirely positive. The result depends on the sample policy.",
+    B2:"Both full-sample rejection intervals include zero. After exclusions only the R50 interval is entirely positive. The larger simulation puts the R50 lower endpoint above zero on both panels.",
     B1:"The loss and ranking differences favor M2v3. Both rejection intervals include zero on both panels.",
     M2v2:"R50 is higher on both panels. R30 clears zero only after filtering. Numerical floors, regularization and schedule changed together."
   };
-  $("pairRead").textContent = `${context[base]} Full test · ${count(main.full_n)} jets. Filtered · ${count(main.filtered_n)}. Accuracy differences are proportions. Each interval concerns these checkpoints, with one training seed.`;
+  $("pairRead").textContent = `Original ${count(main.replicates)} resamples · ${context[base]} See the simulation check for endpoint uncertainty. Full test · ${count(main.full_n)} jets. Filtered · ${count(main.filtered_n)}. Accuracy differences are proportions. Each interval concerns these checkpoints, with one training seed.`;
   const rows = [];
   for (const [ds,s] of Object.entries(data.splits)) {
     const m = s.rounded;
@@ -313,6 +337,29 @@ function controls() {
   controlDetail();
 }
 
+// Compare eager first-batch statistics with the log and count all prediction mismatches.
+function controlReplay(r) {
+  const x = data.controls.replay?.runs[r.run_id];
+  if (!x) return "";
+  const first = x.first;
+  const checks = Object.values(x.panels).flatMap(s=>Object.values(s));
+  const sumField = name=>count(checks.reduce((n,s)=>n+s[name],0));
+  const rows=["assigned","original"].map(name=>{
+    const f=first[name];
+    return [name==="assigned"?"Training permutation":"Original labels",fmt(f.loss_ce,6),
+      fmt(f.grad_norm,5),f.loss_error.toExponential(2),f.norm_error.toExponential(2),f.matches?"Yes":"No"];
+  });
+  return `<details><summary>Check the loss and released parameters</summary>
+    <p>On the first ${count(first.n)} training jets the permutation changed ${count(first.different_targets)} labels.
+    The log recorded loss ${fmt(first.logged.loss_ce,6)} and gradient norm ${fmt(first.logged.grad_norm,5)}
+    before clipping. The same jets and initial parameters were used for both comparisons.</p>
+    ${table(["Targets","Loss","Norm","Absolute loss error","Absolute norm error","Both within tolerance"],rows,"First update")}
+    <p>Replaying A and B across the three states reproduced ${sumField("same_rows")}/${sumField("n")}
+    predictions exactly, with ${sumField("changed_decisions")} class changes.
+    This checks the first batch and released states. Other updates and historical targets cannot be inferred from this alone.
+    ${link(root+"reports/reviews/validation-controls.md#which-targets-drove-the-first-update","Evidence and tolerances ↗")}</p></details>`;
+}
+
 function controlDetail() {
   const {steps,records}=data.controls;
   const r=records.find(d=>d.cell===Number($("controlCell").value));
@@ -331,10 +378,18 @@ function controlDetail() {
   const diff=b?.selected_minus_final;
   const sample=ex[0][0];
   const label=b?"B":"A";
+  const q=b?r.assessment_positive/data.controls.inputs.size:0;
+  const entropy=q>0&&q<1?-q*Math.log(q)-(1-q)*Math.log1p(-q):0;
+  const prevalence=b?`<p>Fixed step · ${fmt(b[steps.at(-1)].class_one_fraction*100,3)}% predicted top.
+    A constant 50% prediction gives loss ${fmt(Math.LN2,7)}. Fitting a constant to the panel’s
+    own ${fmt(q*100,4)}% top fraction gives ${fmt(entropy,7)}.
+    The latter is a post hoc reference that uses B labels and played no role in the fit or selection.</p>`:"";
   $("controlDetail").innerHTML=`<p><b>Cell ${r.cell}</b> · A chose step ${count(a.selected)}. Filtered A chose ${count(a.filtered_selected)}.
     ${b?`Selected minus final B AUC was ${signed(diff.estimate,6)} [${fmt(diff.ci95_low,6)}, ${fmt(diff.ci95_high,6)}].`:"B assessment is pending."}</p>
     ${table(["Step","A AUC","Filtered A","B AUC","B loss","B Brier","B log-odds SD","Label reference"],rows,"Negative control by training step")}
     <p>The reference is the central 95% of AUCs after randomly reassigning B labels to fixed scores. Loss is raw negative log likelihood in nats. Small scores can still order jets.</p>
+    ${prevalence}
+    ${controlReplay(r)}
     <div class="two-col"><div class="jet">${jet(sample,null,ex[0])}</div><div>
     <h3>First ${label} jet · #${count(sample.index)}</h3>
     <p>True class ${esc(sample.true_name)} · ${fmt(sample.jet_mass,2)} GeV · ${count(sample.constituents.length)} of ${count(sample.multiplicity)} particles shown. Area follows transverse momentum.</p>
@@ -385,7 +440,7 @@ function inputComparison() {
 
 function render() {
   const m = runs.M2v3;
-  $("verdict").textContent = `Ranking improved and log loss fell for these fitted models. Rejection is uncertain. One training seed, repeated inputs and a failed label-shuffle control (AUC ${fmt(runs.C1a.full.roc_auc,6)} outside 0.49–0.51) limit the claim.`;
+  $("verdict").textContent = `Ranking improved and log loss fell for these fitted models. The larger simulation favors M2v3 at R50 against B2. R30 and both rejection comparisons with B1 are unresolved. One benchmark training seed, repeated inputs and a failed label-shuffle control (AUC ${fmt(runs.C1a.full.roc_auc,6)} outside 0.49–0.51) limit the claim.`;
   const s = m.samples[1];
   $("preview").innerHTML = jet(s,"M2v3");
   $("previewLabel").textContent = `Test jet #${s.index} · ${s.true_name} · M2v3 P(top) ${fmt(s.probabilities[1],5)} ↘`;

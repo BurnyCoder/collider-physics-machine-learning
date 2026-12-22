@@ -48,7 +48,7 @@ for jet tagging with a slim Lorentz transformer}\\[6pt]
 \end{center}
 
 \begin{abstract}
-We test a transformer that combines direct scalar--vector interactions with a learned attention bias from particle pairs in a jet's rest frame. On \TopN{} simulated Top test jets, its selected checkpoint exceeds a wider L-GATr-slim control by \DeltaAuc{} in ROC AUC and reduces mean negative log likelihood by \DeltaLoss{} nats. Paired resampling gives a positive ranking difference and a negative loss difference on both the full and overlap-filtered samples. The full-sample interval for background rejection at 50\% signal efficiency touches zero difference. A shuffled-training-label control yields AUC \ShuffleAuc{}, outside its prespecified band. We also identify repeated jets across splits. The evidence supports a comparison of these fitted checkpoints. It cannot identify either component's effect, establish independence from training seed or support a discovery claim.
+We test a transformer that combines direct scalar--vector interactions with a learned attention bias from particle pairs in a jet's rest frame. On \TopN{} simulated Top test jets, its selected checkpoint exceeds a wider L-GATr-slim control by \DeltaAuc{} in ROC AUC and reduces mean negative log likelihood by \DeltaLoss{} nats. Paired resampling gives a positive ranking difference and a negative loss difference on both the full and overlap-filtered samples. At 50\% signal efficiency, a larger resampling calculation gives positive bounds against that wider control. The original lower bound was zero. Neither calculation resolves a gain at 30\% efficiency or against the original-width baseline. A shuffled-training-label control yields AUC \ShuffleAuc{}, outside its prespecified band. We also identify repeated jets across splits. The evidence supports a comparison of these fitted checkpoints. It cannot identify either component's effect, establish independence from training seed or support a discovery claim.
 \end{abstract}
 
 \section{Introduction}
@@ -149,14 +149,14 @@ We reconstructed the selection prefix and the full validation and test metrics f
 B1 is the \href{https://github.com/heidelberg-hepml/lgatr}{upstream slim backbone} in a local wrapper. B2 widens its scalar channels from 96 to 104 to approximate M2v3's parameter count. All three share the regularized optimizer family, update budget and validation schedule. The published slim recipe instead used Lion \citep{lion,petitjean2025lgatrslim}. M2v3 required \RunHours{} reported hours versus \BaseHours{} for B2. Parameter matching leaves a compute difference. M2v2 also differs in dropout, decay, schedule and restart history.
 
 \results{paired}{M2v3 minus the named comparator on Top. Negative NLL and positive AUC differences favor M2v3. Brackets give conditional 95\% intervals from the \repo{results/_score_audit.json}{paired replay}.}{\footnotesize}
-\results{tail}{Rejection differences on the same resampled jets. Positive differences favor M2v3. The lower full-sample endpoint against B2 at 50\% efficiency is zero.}{\footnotesize}
+\results{tail}{Rejection differences on the same resampled jets. Positive differences favor M2v3. At 50\% efficiency, the lower full-sample endpoint against B2 is zero in \Repetitions{} draws. See Appendix~\ref{sec:precision} for simulation error.}{\footnotesize}
 
 \plot{paired_intervals}{Effects by panel and metric. The reference line marks equality. Full and filtered estimates use much of the same data and are not independent replications. \repo{reports/summary.md}{Complete table}.}{paired}
 
 \newpage
 \subsection{What changes across endpoints?}
 
-M2v3 shows better observed ranking and lower raw NLL than both local slim controls on both panels. The lower endpoint for the full-sample $R_{50}$ difference against B2 touches zero. Exclusion moves it above zero. The $R_{30}$ intervals against B2 include both signs. The point estimate is sensitive to small changes in the number of surviving background jets. For M2v3, about \PassFifty{} of \TopNeg{} survive at 50\% efficiency and \PassThirty{} at 30\%, yielding rejections \RejectFifty{} and \RejectThirty{}. AUC is a different estimand. Its precision cannot resolve uncertainty at an extreme cut.
+M2v3 shows better observed ranking and lower raw NLL than both local slim controls on both panels. In the original \Repetitions{} draws, the lower endpoint for the $R_{50}$ difference against B2 is zero on the full sample and positive after filtering. With \SimulationCount{} paired draws per sample, the corresponding intervals are $\SimulationFull{}$ and $\SimulationKept{}$ (Appendix~\ref{sec:precision}). Both lower endpoints are positive. This conditional result does not account for the original selection or training variance. The $R_{30}$ intervals against B2 include both signs. The point estimate is sensitive to small changes in the number of surviving background jets. For M2v3, about \PassFifty{} of \TopNeg{} survive at 50\% efficiency and \PassThirty{} at 30\%, yielding rejections \RejectFifty{} and \RejectThirty{}. AUC is a different estimand. Its precision cannot resolve uncertainty at an extreme cut.
 
 \plot{training_curves}{Unsmoothed validation records. The displayed series use the first \Prefix{} validation jets of the corresponding task. The logged best step can precede the end of training. B5a was paused. Curves do not represent variation across training seeds. \repo{results/_provenance.json}{Telemetry}.}{curves}
 
@@ -217,7 +217,7 @@ We estimate N-subjettiness \citep{thaler2011nsubjettiness} on the first \ShortPr
 
 \section{Conclusion}
 
-For these checkpoints, the extended network shows better ranking and lower log loss on Top than two local baselines. Its high-rejection advantage is uncertain. New claims require disjoint development and evaluation groups, investigation of the shuffled-label failure, crossed ablations, paired seeds and evaluation under distribution shift. The main practical result is an auditable set of comparisons and a clear separation between observed improvements and still-open explanations.
+For these checkpoints, the extended network shows better ranking and lower log loss on Top than two local baselines. A positive rejection interval against the wider model at 50\% signal efficiency in the expanded simulation does not extend to both cuts or both baselines. New claims require disjoint development and evaluation groups, investigation of the shuffled-label failure, crossed ablations, paired seeds and evaluation under distribution shift. The main practical result is an auditable set of comparisons and a clear separation between observed improvements and still-open explanations.
 
 \newpage
 \begingroup\small\interlinepenalty=10000

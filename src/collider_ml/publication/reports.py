@@ -6,8 +6,9 @@ from pathlib import Path
 import yaml
 
 from . import control_reports as controls
-from . import replay, sensitivity
+from . import precision, probes, replay, sensitivity
 from . import tables as t
+from .control_check import replay_summary
 from .data import DATASETS, HUB, OLD, PAUSED, ROOT, read, update, write
 
 REPORTS = ROOT / "reports"
@@ -15,7 +16,7 @@ EXPERIMENTS = REPORTS / "experiments"
 NOTES = {
     "M2v3": (
         "Compare a joint vector–scalar GLU and smooth rest-frame pair bias with two regularized slim baselines.",
-        "The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. Against both, the full-sample intervals for both rejection measures include zero. Combined changes, post hoc selection and one seed limit attribution.",
+        "The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. In the original paired analysis the full-sample intervals for both rejection measures against either control include zero. With more draws the R50 bounds against B2 are positive on both panels. R30 and both rejection comparisons with B1 remain inconclusive. Combined changes, post hoc selection and one seed limit attribution.",
         "Use one-change-at-a-time ablations of the two coupling paths and the bias, crossed with the regularization recipe. Hold both compute and update budgets in view.",
     ),
     "B2": (
@@ -78,7 +79,11 @@ def headline(d):
         f"to B2’s {b['seconds'] / 3600:.2f}. The following differences use the same test rows for both models. "
         f"Brackets give 95% percentile intervals over {r['replicates']:,} class-stratified paired bootstrap "
         f"draws. They condition on these checkpoints and temperatures.\n\n"
-    ) + t.paired(d, compact=True)
+    ) + t.paired(d, compact=True) + (
+        f"\n\n**How much does the simulation matter?** {precision.headline(d)} "
+        "R30 against B2 and both rejection intervals against B1 still span zero. "
+        "[Endpoint precision](reports/reviews/precision.md)"
+    )
 
 
 def control(d):
@@ -108,8 +113,10 @@ def checks(d):
         f"- **Repeated jets.** {e['train_val']:,} validation rows matched training. "
         f"{e['train_test']:,} test rows matched training and {e['val_test']:,} matched validation. "
         f"Removing either kind of test overlap and keeping one copy per remaining input left "
-        f"{r['filtered_n']:,} jets. The AUC and log-loss differences persist. The filtered R50 interval "
-        "excludes zero, while the full interval touches zero. Filtering cannot undo development on overlapping data. "
+        f"{r['filtered_n']:,} jets. The AUC and log-loss differences persist. In the original "
+        f"{r['replicates']:,} draws the R50 interval against B2 touched zero on the full sample "
+        "and excluded zero after filtering. See the [larger simulation](reports/reviews/precision.md) "
+        "for uncertainty in these bounds. Filtering cannot undo development on overlapping data. "
         "[Source audit](results/_split_audit.json)\n"
         f"- {control(d)} [Controls and calibration](reports/experiments/t1_c1a_top_shuffled_s42/experiment.md)\n"
         f"- **Boosts and probes.** At γ = 5 the archived mean relative logit error under joint boosts was "
@@ -451,7 +458,7 @@ Accuracy differences are proportions. Lower NLL and higher values for the other 
 
 For example, the observed M2v3–B2 AUC difference is {m["full"]["roc_auc"]:.8f} − {b["full"]["roc_auc"]:.8f} = {d["pairs"]["B2"]["full"]["roc_auc"]["estimate"]:.8f}. For each paired draw we recomputed both AUCs and subtracted. The empirical 2.5% and 97.5% quantiles are {d["pairs"]["B2"]["full"]["roc_auc"]["ci95_low"]:.8f} and {d["pairs"]["B2"]["full"]["roc_auc"]["ci95_high"]:.8f}. Zero lies outside this interval. That addresses finite test samples at fixed weights. A training-seed test would require independent fits.
 
-At the full M2v3 R50 and R30 operating points, about {m["false_positives"]["r50"]:,} and {m["false_positives"]["r30"]:,} of {counts[0]:,} background jets survive. For instance, {counts[0]:,} / {m["false_positives"]["r50"]:,} = {m["full"]["r50"]:.2f} at 50% signal efficiency. R30 is sensitive to very few events. Both full-sample rejection intervals against B2 include zero. The filtered R50 interval excludes zero. Its sign is fragile across sample policies. Against M2v2 the R50 difference is positive in both analyses, but changes to floors, dropout, decay and horizon occurred together. Its R30 interval excludes zero only after filtering.
+At the full M2v3 R50 and R30 operating points, about {m["false_positives"]["r50"]:,} and {m["false_positives"]["r30"]:,} of {counts[0]:,} background jets survive. For instance, {counts[0]:,} / {m["false_positives"]["r50"]:,} = {m["full"]["r50"]:.2f} at 50% signal efficiency. R30 is sensitive to very few events. In the original {m["replicates"]:,} draws both full-sample rejection intervals against B2 include zero. The filtered R50 interval excludes zero. See the [new simulation](reviews/precision.md) for the numerical uncertainty of those endpoints. Against M2v2 the R50 difference is positive in both analyses, but changes to floors, dropout, decay and horizon occurred together. Its R30 interval excludes zero only after filtering.
 
 ## Source and split checks
 
@@ -532,7 +539,16 @@ def render(d):
     files, matrix = config_tables(d)
     c = d["controls"]
     update(REPORTS / "reviews/input-sensitivity.md", sensitivity.generated_sections(d))
+    update(REPORTS / "reviews/precision.md", {
+        "precis": precision.headline(d), "intervals": precision.comparisons(d), "power": precision.design(d),
+    })
+    pc = d["probe_check"]
+    update(REPORTS / "reviews/probe-sensitivity.md", {
+        "shapes": probes.shapes(pc), "readouts": probes.readouts(pc),
+    })
     status = controls.summary(c)
+    if c["replay"]:
+        status += "\n\n" + replay_summary(c)
     detail = status + "\n\n" + controls.interpretation(c)
     section = "## Follow-up with shuffled training labels"
     thumb = ""
@@ -556,6 +572,11 @@ def render(d):
                     extra += "\n\n![Pooled and within-bin AUC with common support and conditional intervals](assets/figures/conditional_auc.png)"
                 else:
                     extra += "\n\n" + sensitivity.physical_text(d)
+            if path.name != "README.md":
+                extra += "\n\n### How stable are the rejection intervals?\n\n" + precision.headline(d)
+                extra += f" [All endpoints and replication assumptions]({prefix}precision.md)"
+            extra += "\n\n### Which jet properties can a linear model read out?\n\n"
+            extra += probes.interpretation(pc) + f" [Targets and controls]({prefix}probe-sensitivity.md)"
             update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
@@ -595,6 +616,10 @@ def render(d):
         summary_text += "\n## Verification from the released models\n\n" + replay.findings(d, "reviews/")
     summary_text += f"\n\n{section}\n\n{detail}\n\n[Protocol, scores and uncertainty](reviews/validation-controls.md)"
     summary_text += "\n\n## Input checks\n\n" + sensitivity.headline(d, "reviews/")
+    summary_text += "\n\n## Bootstrap precision\n\n" + precision.headline(d)
+    summary_text += " [All endpoints and replication assumptions](reviews/precision.md)"
+    summary_text += "\n\n## Probe definitions\n\n" + probes.interpretation(pc)
+    summary_text += " [Targets and controls](reviews/probe-sensitivity.md)"
     write(REPORTS / "summary.md", summary_text)
     for key, r in d["runs"].items():
         experiment(d, key, r, files[r["id"]])
