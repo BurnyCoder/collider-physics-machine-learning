@@ -2,7 +2,7 @@
 
 [Fixed protocol](validation-control-protocol.md) · [Code](../../scripts/audit_release.py) · [Source archives](../../results/frozen/README.md) · [All differences and boost arrays](../../results/replay/) · [Reproduction commands](../../docs/reproducibility.md#verify-the-weights-against-the-frozen-outputs)
 
-Replayed **7 of 8** archived evaluations from pinned parameters. Of 5,649,000 validation and test predictions, 5,649,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs.
+Replayed **8 of 8** archived evaluations from pinned parameters. Of 6,049,000 validation and test predictions, 6,049,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs.
 
 ## Logit and probability differences
 
@@ -24,6 +24,8 @@ Each row compares a complete split. The model received no labels or row numbers.
 | [C1a](../../results/replay/C1a.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [C1b](../../results/replay/C1b.json) | val | 403,000 | 403,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [C1b](../../results/replay/C1b.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [M4a](../../results/replay/M4a.json) | val | 200,000 | 200,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [M4a](../../results/replay/M4a.json) | test | 200,000 | 200,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 Flagged 0 outputs. Review the corresponding `inspect_rows` and saved replacements. Exact matching can verify a release against a recovered output. It cannot rule out undocumented runs, shared events or adaptive test use.
 
@@ -45,6 +47,9 @@ Each γ column counts decisions that differ from the unboosted prediction on the
 | M2v2 | Joint FP32 | 1024 | 0 | 0 | 0 | 2 | 2 | 3 | 21.6 | 0.176 | 0 |
 | M2v2 | Fixed lab FP32 | 1024 | 0 | 54 | 89 | 127 | 199 | 262 | 282 | 0.9798 | 0 |
 | M2v2 | Joint FP64 | 1024 | 0 | 0 | 0 | 0 | 0 | 0 | 6.572e-06 | 7.902e-08 | 0 |
+| M4a | Joint FP32 | 1024 | 0 | 0 | 0 | 0 | 0 | 0 | 7.482 | 0.05571 | 0 |
+| M4a | Fixed lab FP32 | 1024 | 0 | 64 | 83 | 115 | 143 | 198 | 123.6 | 0.7365 | 0 |
+| M4a | Joint FP64 | 1024 | 0 | 0 | 0 | 0 | 0 | 0 | 5.94e-09 | 2.412e-10 | 0 |
 
 **Joint FP32 decision changes.** Original zero-based test indices below. Opposing changes can cancel in accuracy. The historical hard-floor and smooth-floor runs also differ in regularization, optimizer schedule and training history. This comparison cannot isolate smoothing.
 
@@ -55,7 +60,7 @@ Each γ column counts decisions that differ from the unboosted prediction on the
 
 ## Linear readouts
 
-Recomputed 81 readouts using the same validation prefix and linear model. The largest absolute difference in test R² was 3.1419e-14. 0 ridge penalties differed. The [method limits](../standardized-methods-review.md) apply even when replay agrees. The predictions can depend on rounding in feature extraction and linear algebra.
+Recomputed 99 readouts using the same validation prefix and linear model. The largest absolute difference in test R² was 3.1419e-14. 0 ridge penalties differed. The [method limits](../standardized-methods-review.md) apply even when replay agrees. The predictions can depend on rounding in feature extraction and linear algebra.
 
 | Key | Readout | Target | Validation n | Test n | Old α | New α | Old R² | New R² | ΔR² |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -140,6 +145,24 @@ Recomputed 81 readouts using the same validation prefix and linear model. The la
 | C2 | pooled | tau3 | 2000 | 2000 | 0.31623 | 0.31623 | 0.727649 | 0.727649 | -1.7319e-14 |
 | C2 | pooled | tau21 | 2000 | 2000 | 0.31623 | 0.31623 | 0.347640 | 0.347640 | +2.6312e-14 |
 | C2 | pooled | tau32 | 2000 | 2000 | 0.31623 | 0.31623 | 0.408299 | 0.408299 | -7.5495e-15 |
+| M4a | pooled | jet_mass | 10000 | 10000 | 0.31623 | 0.31623 | 0.889624 | 0.889624 | -1.3323e-15 |
+| M4a | pooled | jet_pt | 10000 | 10000 | 3.1623 | 3.1623 | 0.010051 | 0.010051 | +2.2204e-16 |
+| M4a | pooled | jet_eta | 10000 | 10000 | 0.31623 | 0.31623 | 0.371836 | 0.371836 | -1.1102e-16 |
+| M4a | pooled | multiplicity | 10000 | 10000 | 0.31623 | 0.31623 | 0.939765 | 0.939765 | +1.6653e-15 |
+| M4a | pooled | tau1 | 2000 | 2000 | 0.31623 | 0.31623 | 0.865652 | 0.865652 | +0 |
+| M4a | pooled | tau2 | 2000 | 2000 | 0.31623 | 0.31623 | 0.808705 | 0.808705 | +0 |
+| M4a | pooled | tau3 | 2000 | 2000 | 0.31623 | 0.31623 | 0.881065 | 0.881065 | +0 |
+| M4a | pooled | tau21 | 2000 | 2000 | 0.31623 | 0.31623 | 0.695001 | 0.695001 | +0 |
+| M4a | pooled | tau32 | 2000 | 2000 | 31.623 | 31.623 | 0.222664 | 0.222664 | +0 |
+| M4a | scalar | jet_mass | 10000 | 10000 | 0.31623 | 0.31623 | 0.889624 | 0.889624 | -1.3323e-15 |
+| M4a | scalar | jet_pt | 10000 | 10000 | 3.1623 | 3.1623 | 0.010051 | 0.010051 | +2.2204e-16 |
+| M4a | scalar | jet_eta | 10000 | 10000 | 0.31623 | 0.31623 | 0.371836 | 0.371836 | -1.1102e-16 |
+| M4a | scalar | multiplicity | 10000 | 10000 | 0.31623 | 0.31623 | 0.939765 | 0.939765 | +1.6653e-15 |
+| M4a | scalar | tau1 | 2000 | 2000 | 0.31623 | 0.31623 | 0.865652 | 0.865652 | +0 |
+| M4a | scalar | tau2 | 2000 | 2000 | 0.31623 | 0.31623 | 0.808705 | 0.808705 | +0 |
+| M4a | scalar | tau3 | 2000 | 2000 | 0.31623 | 0.31623 | 0.881065 | 0.881065 | +0 |
+| M4a | scalar | tau21 | 2000 | 2000 | 0.31623 | 0.31623 | 0.695001 | 0.695001 | +0 |
+| M4a | scalar | tau32 | 2000 | 2000 | 31.623 | 31.623 | 0.222664 | 0.222664 | +0 |
 
 ## Card examples on CPU
 
@@ -153,6 +176,7 @@ The first local validation jet is compared with the archived batched GPU calcula
 | M2v2 | 0 | 0.000006 | 5.158e-08 |
 | C2 | 0 | 0.000000 | 3.775e-15 |
 | C1a | 0 | 0.501755 | 1.607e-08 |
+| M4a | 0 | 0.040097 | 2.668e-06 |
 
 ## Resource observations
 
@@ -167,3 +191,4 @@ The wall time includes data preparation, CPU inference for card examples, verifi
 | C2 | 54.0 | 512 | False | 0.326 | 4.381 | 57.6 | 21.27 |
 | C1a | 421.9 | 64 | True | 0.764 | 2.922 | 24.5 | 21.45 |
 | C1b | 422.0 | 64 | True | 0.765 | 2.941 | 20.2 | 21.2 |
+| M4a | 289.9 | 64 | True | 0.934 | 3.906 | 47.8 | 21.3 |

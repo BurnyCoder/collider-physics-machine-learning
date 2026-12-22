@@ -1,6 +1,7 @@
 """Write interpretable summaries and per-experiment evidence, retaining historical links."""
 
 import math
+from pathlib import Path
 
 import yaml
 
@@ -361,6 +362,9 @@ def config_tables(d):
             status = paused[run_id] + " paused"
         elif cfg["dataset"] == "synthetic_top":
             status = "Smoke only"
+        elif cfg.get("evaluation_source"):
+            status = f"Deferred, reuse [{Path(cfg['evaluation_source']).stem}](../configs/{cfg['evaluation_source']})"
+            opt = {}
         flags = [
             label
             for field, label in [
@@ -396,7 +400,7 @@ def config_tables(d):
                 f"{train.get('batch_size', '—')} × {train.get('grad_accum_steps', 1)}"
                 if opt
                 else "—",
-                train.get("max_steps", "—"),
+                train.get("max_steps", "—") if opt else "—",
                 "AMP" if train.get("use_amp") else "FP32",
             ]
         )
