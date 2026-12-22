@@ -1,0 +1,2949 @@
+{
+  "cell": 6,
+  "run_id": "validation_c1a_s0_p1337",
+  "config": {
+    "run_id": "validation_c1a_s0_p1337",
+    "display_name": "T1-C1a: Shuffled-Label Control (C2+Muon)",
+    "track": "track1",
+    "category": "control",
+    "dataset": "top",
+    "seed": 0,
+    "data": {
+      "max_constituents": 128,
+      "include_spurions": true,
+      "auxiliary_scalars": "none",
+      "shuffle_labels": true,
+      "control_seed": 1337,
+      "num_workers": 0
+    },
+    "model": {
+      "type": "extended_lgatr_slim",
+      "num_blocks": 12,
+      "hidden_v_channels": 32,
+      "hidden_s_channels": 96,
+      "num_heads": 8,
+      "mlp_ratio": 4,
+      "dropout_prob": null,
+      "use_per_grade_norm": false,
+      "use_coupled_glu": true,
+      "use_pair_bias": true,
+      "pair_bias_mode": "lund_rest",
+      "pair_smooth_floors": true,
+      "pair_hidden_dim": 32,
+      "use_class_attn": false,
+      "units": 20.0,
+      "checkpoint_blocks": false
+    },
+    "optimizer": {
+      "name": "muon",
+      "lr": 0.0005,
+      "weight_decay": 0.01,
+      "adamw_lr": 0.0003,
+      "adamw_wd": 0.01
+    },
+    "loss": {
+      "pauc_weight": 0.0
+    },
+    "training": {
+      "batch_size": 32,
+      "eval_batch_size": 64,
+      "grad_accum_steps": 4,
+      "grad_clip_norm": 1.0,
+      "max_steps": 2000,
+      "warmup_steps": 200,
+      "val_interval_steps": 1000,
+      "log_interval_steps": 100,
+      "max_val_batches": 500,
+      "use_amp": false,
+      "use_cuda_graphs": true,
+      "device": "cuda"
+    }
+  },
+  "code_revision": "f5238761eb07865dd4a1e72a9001f8b7fffd71b1",
+  "versions": {
+    "torch": "2.11.0+cu128",
+    "cuda": "12.8",
+    "numpy": "2.5.5",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "inputs_sha256": "26052015c9ff08dcbe5e2923fe9b4233af3385a56202bb7295c70dd20afffec0",
+  "recipe_sha256": "097f7684a348a6f8417fab5ee969f5905081d43292a3ec41f70d300aa13507b4",
+  "initial_state_sha256": "16fc7e3c4642ab55bedcc5cc0af7b539f92640626ab1d4d49cac3fa3f4572ac6",
+  "weights_sha256": {
+    "0": "55370762fca6a5c6fac02b6e3df55b0cb894e9eaae27a966fc7034ff8ec55388",
+    "1000": "808d1124e4361fc8f8787351c295ba916a9f54263ea184b3b111b22d73e1b3f5",
+    "2000": "dfefde92a85cac56ddfdd333076812adfc5d6cecd2c0b73e976984b2367caf25"
+  },
+  "arrays": {
+    "perm-1337.npz": "4f3d7e1c778c173ce299c178a75d5ca16a9f3214ba17b4ae4eb8256dc556b797",
+    "order-0.npz": "863fd9aaeb5e692f04a38cd0a1e9fa58ac0dcd2dbac987bb0daf4c9ee8e98d29",
+    "validation_c1a_s0_p1337-selection.npz": "0c040f52ef321106017e22c2b66b45c4be582ca25673574bed6b54c258e4463a"
+  },
+  "training": {
+    "elapsed_sec": 484.5,
+    "n_params": 2327284,
+    "n_trainable_params": 2310900,
+    "best_val_score": 0.602347112084594,
+    "hardware": {
+      "timestamp": "2026-12-22T21:44:38",
+      "cpu_percent": 39.4,
+      "ram_used_gb": 24.02,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    }
+  },
+  "start_step": 0,
+  "events": [
+    {
+      "step": 1,
+      "epoch": 1,
+      "lr": 2.5e-06,
+      "grad_norm": 0.9835,
+      "elapsed_sec": 2.5,
+      "loss_ce": 0.69242,
+      "loss_total": 0.69242,
+      "sigma_v_median": 0.0005716999876312912,
+      "sigma_s_median": 0.05489100515842438,
+      "irrep_spectral_ratio": 0.01041518525633247,
+      "timestamp": "2026-12-22T21:36:36",
+      "cpu_percent": 40.5,
+      "ram_used_gb": 24.28,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.635,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 100,
+      "epoch": 1,
+      "lr": 0.00025,
+      "grad_norm": 0.7269,
+      "elapsed_sec": 24.57,
+      "loss_ce": 0.69245,
+      "loss_total": 0.69245,
+      "sigma_v_median": 0.0010256117675453424,
+      "sigma_s_median": 0.05781715363264084,
+      "irrep_spectral_ratio": 0.017738883758648582,
+      "timestamp": "2026-12-22T21:36:58",
+      "cpu_percent": 32.9,
+      "ram_used_gb": 25.03,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 200,
+      "epoch": 1,
+      "lr": 0.0005,
+      "grad_norm": 0.2884,
+      "elapsed_sec": 46.94,
+      "loss_ce": 0.69359,
+      "loss_total": 0.69359,
+      "sigma_v_median": 0.0003770873008761555,
+      "sigma_s_median": 0.019064703956246376,
+      "irrep_spectral_ratio": 0.019779342062775974,
+      "timestamp": "2026-12-22T21:37:21",
+      "cpu_percent": 27.6,
+      "ram_used_gb": 25.13,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 300,
+      "epoch": 1,
+      "lr": 0.0004963145582233065,
+      "grad_norm": 0.1323,
+      "elapsed_sec": 68.9,
+      "loss_ce": 0.69102,
+      "loss_total": 0.69102,
+      "sigma_v_median": 0.00018414342775940895,
+      "sigma_s_median": 0.0038432199507951736,
+      "irrep_spectral_ratio": 0.04791384050795977,
+      "timestamp": "2026-12-22T21:37:43",
+      "cpu_percent": 25.6,
+      "ram_used_gb": 25.66,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 400,
+      "epoch": 1,
+      "lr": 0.0004852213114350787,
+      "grad_norm": 0.441,
+      "elapsed_sec": 91.29,
+      "loss_ce": 0.69737,
+      "loss_total": 0.69737,
+      "sigma_v_median": 0.0007318339194171131,
+      "sigma_s_median": 0.01336649525910616,
+      "irrep_spectral_ratio": 0.05475136939270138,
+      "timestamp": "2026-12-22T21:38:05",
+      "cpu_percent": 29.6,
+      "ram_used_gb": 23.38,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 500,
+      "epoch": 1,
+      "lr": 0.00046705694536156175,
+      "grad_norm": 0.1979,
+      "elapsed_sec": 113.7,
+      "loss_ce": 0.69365,
+      "loss_total": 0.69365,
+      "sigma_v_median": 0.0005050324834883213,
+      "sigma_s_median": 0.004965105559676886,
+      "irrep_spectral_ratio": 0.1017163638150701,
+      "timestamp": "2026-12-22T21:38:28",
+      "cpu_percent": 23.9,
+      "ram_used_gb": 23.32,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 600,
+      "epoch": 1,
+      "lr": 0.0004423733750742867,
+      "grad_norm": 0.4278,
+      "elapsed_sec": 135.9,
+      "loss_ce": 0.70244,
+      "loss_total": 0.70244,
+      "sigma_v_median": 0.0015443419106304646,
+      "sigma_s_median": 0.00823917705565691,
+      "irrep_spectral_ratio": 0.1874388546572306,
+      "timestamp": "2026-12-22T21:38:50",
+      "cpu_percent": 18.4,
+      "ram_used_gb": 23.31,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 700,
+      "epoch": 1,
+      "lr": 0.0004119205983659432,
+      "grad_norm": 0.2484,
+      "elapsed_sec": 158.32,
+      "loss_ce": 0.69431,
+      "loss_total": 0.69431,
+      "sigma_v_median": 0.0009435908868908882,
+      "sigma_s_median": 0.004872638266533613,
+      "irrep_spectral_ratio": 0.1936509207694905,
+      "timestamp": "2026-12-22T21:39:12",
+      "cpu_percent": 19.1,
+      "ram_used_gb": 23.36,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 800,
+      "epoch": 1,
+      "lr": 0.00037662390744696574,
+      "grad_norm": 0.1996,
+      "elapsed_sec": 180.87,
+      "loss_ce": 0.6971,
+      "loss_total": 0.6971,
+      "sigma_v_median": 0.0007681492133997381,
+      "sigma_s_median": 0.0032057343050837517,
+      "irrep_spectral_ratio": 0.23961724219676706,
+      "timestamp": "2026-12-22T21:39:35",
+      "cpu_percent": 20.2,
+      "ram_used_gb": 23.36,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 900,
+      "epoch": 1,
+      "lr": 0.00033755577440994005,
+      "grad_norm": 0.152,
+      "elapsed_sec": 203.27,
+      "loss_ce": 0.6931,
+      "loss_total": 0.6931,
+      "sigma_v_median": 0.00044872352737002075,
+      "sigma_s_median": 0.0020530009642243385,
+      "irrep_spectral_ratio": 0.21856956484165935,
+      "timestamp": "2026-12-22T21:39:57",
+      "cpu_percent": 16.6,
+      "ram_used_gb": 23.35,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1000,
+      "epoch": 1,
+      "lr": 0.0002959032647077668,
+      "grad_norm": 0.0377,
+      "elapsed_sec": 225.46,
+      "loss_ce": 0.6929,
+      "loss_total": 0.6929,
+      "sigma_v_median": 0.00016321182192768902,
+      "sigma_s_median": 0.0006301173125393689,
+      "irrep_spectral_ratio": 0.25901815214368,
+      "timestamp": "2026-12-22T21:40:19",
+      "cpu_percent": 24.7,
+      "ram_used_gb": 23.34,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.053,
+      "vram_reserved_gb": 2.639,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1000,
+      "epoch": 1,
+      "val_loss": 0.69335,
+      "val_accuracy": 0.4925,
+      "val_roc_auc": 0.602347,
+      "auc_definition": "binary",
+      "val_n": 32000,
+      "val_r50": 2.65,
+      "val_r30": 4.26,
+      "val_ece_raw": 0.01634,
+      "timestamp": "2026-12-22T21:40:38",
+      "cpu_percent": 22.3,
+      "ram_used_gb": 23.45,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.486,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1100,
+      "epoch": 1,
+      "lr": 0.00025293196877055983,
+      "grad_norm": 0.0568,
+      "elapsed_sec": 267.55,
+      "loss_ce": 0.69331,
+      "loss_total": 0.69331,
+      "sigma_v_median": 0.0002191934472648427,
+      "sigma_s_median": 0.0007296851254068315,
+      "irrep_spectral_ratio": 0.30039456696151334,
+      "timestamp": "2026-12-22T21:41:01",
+      "cpu_percent": 20.4,
+      "ram_used_gb": 23.45,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1200,
+      "epoch": 1,
+      "lr": 0.0002099475476808461,
+      "grad_norm": 0.0756,
+      "elapsed_sec": 289.9,
+      "loss_ce": 0.69422,
+      "loss_total": 0.69422,
+      "sigma_v_median": 0.00030251999851316214,
+      "sigma_s_median": 0.001140017993748188,
+      "irrep_spectral_ratio": 0.26536423124211145,
+      "timestamp": "2026-12-22T21:41:24",
+      "cpu_percent": 25.6,
+      "ram_used_gb": 23.48,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1300,
+      "epoch": 1,
+      "lr": 0.00016825606132227013,
+      "grad_norm": 0.0121,
+      "elapsed_sec": 312.16,
+      "loss_ce": 0.69306,
+      "loss_total": 0.69306,
+      "sigma_v_median": 6.777836824767292e-05,
+      "sigma_s_median": 0.00026006920961663127,
+      "irrep_spectral_ratio": 0.2606166579564924,
+      "timestamp": "2026-12-22T21:41:46",
+      "cpu_percent": 17.8,
+      "ram_used_gb": 23.45,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1400,
+      "epoch": 1,
+      "lr": 0.000129124284410927,
+      "grad_norm": 0.0624,
+      "elapsed_sec": 334.43,
+      "loss_ce": 0.69318,
+      "loss_total": 0.69318,
+      "sigma_v_median": 0.00018374522915109992,
+      "sigma_s_median": 0.0006112746195867658,
+      "irrep_spectral_ratio": 0.3005935847218971,
+      "timestamp": "2026-12-22T21:42:08",
+      "cpu_percent": 25.7,
+      "ram_used_gb": 23.96,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1500,
+      "epoch": 1,
+      "lr": 9.374121618663342e-05,
+      "grad_norm": 0.1602,
+      "elapsed_sec": 356.86,
+      "loss_ce": 0.69165,
+      "loss_total": 0.69165,
+      "sigma_v_median": 0.000557686435058713,
+      "sigma_s_median": 0.0024588974192738533,
+      "irrep_spectral_ratio": 0.22680345698333587,
+      "timestamp": "2026-12-22T21:42:31",
+      "cpu_percent": 23.5,
+      "ram_used_gb": 23.47,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1600,
+      "epoch": 1,
+      "lr": 6.318195327268815e-05,
+      "grad_norm": 0.1047,
+      "elapsed_sec": 378.98,
+      "loss_ce": 0.69199,
+      "loss_total": 0.69199,
+      "sigma_v_median": 0.0003821556456387043,
+      "sigma_s_median": 0.0012015633983537555,
+      "irrep_spectral_ratio": 0.31804867405439463,
+      "timestamp": "2026-12-22T21:42:53",
+      "cpu_percent": 21.6,
+      "ram_used_gb": 23.54,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1700,
+      "epoch": 1,
+      "lr": 3.837502340899819e-05,
+      "grad_norm": 0.0363,
+      "elapsed_sec": 400.98,
+      "loss_ce": 0.6934,
+      "loss_total": 0.6934,
+      "sigma_v_median": 0.0002921859559137374,
+      "sigma_s_median": 0.0006134797586128116,
+      "irrep_spectral_ratio": 0.4762764407654176,
+      "timestamp": "2026-12-22T21:43:15",
+      "cpu_percent": 26.0,
+      "ram_used_gb": 24.06,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1800,
+      "epoch": 1,
+      "lr": 2.00741726065595e-05,
+      "grad_norm": 0.0626,
+      "elapsed_sec": 422.84,
+      "loss_ce": 0.69332,
+      "loss_total": 0.69332,
+      "sigma_v_median": 0.00020571141794789582,
+      "sigma_s_median": 0.00043589581036940217,
+      "irrep_spectral_ratio": 0.47192795400709314,
+      "timestamp": "2026-12-22T21:43:37",
+      "cpu_percent": 24.3,
+      "ram_used_gb": 23.49,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 1900,
+      "epoch": 1,
+      "lr": 8.835462956326943e-06,
+      "grad_norm": 0.1544,
+      "elapsed_sec": 445.21,
+      "loss_ce": 0.69314,
+      "loss_total": 0.69314,
+      "sigma_v_median": 0.0005062181153334677,
+      "sigma_s_median": 0.0008329158299602568,
+      "irrep_spectral_ratio": 0.6077662317423146,
+      "timestamp": "2026-12-22T21:43:59",
+      "cpu_percent": 19.4,
+      "ram_used_gb": 23.48,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 2000,
+      "epoch": 1,
+      "lr": 5.000376963961296e-06,
+      "grad_norm": 0.0216,
+      "elapsed_sec": 467.18,
+      "loss_ce": 0.6932,
+      "loss_total": 0.6932,
+      "sigma_v_median": 8.896265353541821e-05,
+      "sigma_s_median": 0.0002991988731082529,
+      "irrep_spectral_ratio": 0.2973361918486595,
+      "timestamp": "2026-12-22T21:44:21",
+      "cpu_percent": 23.9,
+      "ram_used_gb": 23.52,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    },
+    {
+      "step": 2000,
+      "epoch": 1,
+      "val_loss": 0.69346,
+      "val_accuracy": 0.39516,
+      "val_roc_auc": 0.35683,
+      "auc_definition": "binary",
+      "val_n": 32000,
+      "val_r50": 1.47,
+      "val_r30": 1.9,
+      "val_ece_raw": 0.10526,
+      "timestamp": "2026-12-22T21:44:38",
+      "cpu_percent": 33.6,
+      "ram_used_gb": 23.99,
+      "ram_total_gb": 31.31,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "vram_allocated_gb": 0.119,
+      "vram_reserved_gb": 4.514,
+      "vram_peak_gb": 2.236,
+      "vram_total_gb": 7.933
+    }
+  ],
+  "trace": {
+    "full": {
+      "n": 1211000,
+      "true_positive_count": 605477,
+      "assigned_positive_count": 605477,
+      "agreement": 0.49973575557390587,
+      "correlation": -0.0005284902958214219,
+      "assigned_sha256": "731022cd0e516ba34530b3031e9615bc74bc6c0184a8f2a2ee36147e8d7e38e3"
+    },
+    "consumed": {
+      "n": 256000,
+      "true_positive_count": 128033,
+      "assigned_positive_count": 127765,
+      "agreement": 0.49975,
+      "correlation": -0.000499527530835436,
+      "assigned_sha256": "0d0156cc5b262ea0bd4720e47626a14d5c5efdc175965fe9ac63d4376bbae552"
+    }
+  },
+  "selection": {
+    "selected": 1000,
+    "filtered_selected": 1000,
+    "positive_count": 16240,
+    "prefix_auc": 0.28191407748369773,
+    "prefix_log_odds_sd": 0.009874201030921778,
+    "states": {
+      "0": {
+        "roc_auc": 0.30282998830986974,
+        "filtered_auc": 0.30273385447364987
+      },
+      "1000": {
+        "roc_auc": 0.602347112084594,
+        "filtered_auc": 0.6023681552122074
+      },
+      "2000": {
+        "roc_auc": 0.3568304040284064,
+        "filtered_auc": 0.35667617362880416
+      }
+    }
+  },
+  "selection_examples": {
+    "0": [
+      {
+        "index": 0,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 1,
+        "pred_name": "Top",
+        "pred_prob": 0.52776,
+        "probabilities": [
+          0.47224,
+          0.52776
+        ],
+        "jet_pt": 566.68,
+        "jet_eta": 0.428,
+        "jet_mass": 29.41,
+        "multiplicity": 20,
+        "constituents": [
+          {
+            "deta": 0.0081,
+            "dphi": -0.0028,
+            "pt": 243.141
+          },
+          {
+            "deta": 0.0077,
+            "dphi": -0.0004,
+            "pt": 132.817
+          },
+          {
+            "deta": 0.0134,
+            "dphi": 0.003,
+            "pt": 69.247
+          },
+          {
+            "deta": -0.0237,
+            "dphi": 0.0025,
+            "pt": 21.045
+          },
+          {
+            "deta": -0.0856,
+            "dphi": 0.007,
+            "pt": 17.66
+          },
+          {
+            "deta": -0.0246,
+            "dphi": -0.0015,
+            "pt": 14.208
+          },
+          {
+            "deta": -0.001,
+            "dphi": 0.0314,
+            "pt": 13.463
+          },
+          {
+            "deta": 0.0312,
+            "dphi": -0.0216,
+            "pt": 12.995
+          },
+          {
+            "deta": -0.0795,
+            "dphi": -0.0345,
+            "pt": 10.59
+          },
+          {
+            "deta": -0.0726,
+            "dphi": -0.0102,
+            "pt": 8.809
+          },
+          {
+            "deta": -0.1521,
+            "dphi": 0.0939,
+            "pt": 7.466
+          },
+          {
+            "deta": 0.0257,
+            "dphi": -0.0186,
+            "pt": 4.734
+          },
+          {
+            "deta": -0.029,
+            "dphi": 0.0243,
+            "pt": 4.583
+          },
+          {
+            "deta": -0.2075,
+            "dphi": -0.2747,
+            "pt": 1.511
+          },
+          {
+            "deta": 0.0245,
+            "dphi": 0.0237,
+            "pt": 1.349
+          },
+          {
+            "deta": 0.0785,
+            "dphi": -0.0026,
+            "pt": 1.066
+          },
+          {
+            "deta": -0.0435,
+            "dphi": 0.5639,
+            "pt": 0.79
+          },
+          {
+            "deta": 0.0467,
+            "dphi": -0.3076,
+            "pt": 0.696
+          },
+          {
+            "deta": 0.6266,
+            "dphi": 0.336,
+            "pt": 0.481
+          },
+          {
+            "deta": 0.7215,
+            "dphi": -0.0454,
+            "pt": 0.325
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 1,
+        "pred_name": "Top",
+        "pred_prob": 0.52289,
+        "probabilities": [
+          0.47711,
+          0.52289
+        ],
+        "jet_pt": 629.08,
+        "jet_eta": -0.624,
+        "jet_mass": 157.05,
+        "multiplicity": 41,
+        "constituents": [
+          {
+            "deta": -0.0397,
+            "dphi": 0.057,
+            "pt": 314.029
+          },
+          {
+            "deta": -0.0462,
+            "dphi": 0.1455,
+            "pt": 87.159
+          },
+          {
+            "deta": -0.0377,
+            "dphi": 0.0637,
+            "pt": 56.35
+          },
+          {
+            "deta": -0.0333,
+            "dphi": 0.0509,
+            "pt": 45.435
+          },
+          {
+            "deta": 0.3682,
+            "dphi": -0.5085,
+            "pt": 37.19
+          },
+          {
+            "deta": -0.0539,
+            "dphi": 0.0444,
+            "pt": 15.414
+          },
+          {
+            "deta": -0.0325,
+            "dphi": 0.0287,
+            "pt": 12.172
+          },
+          {
+            "deta": 0.3868,
+            "dphi": -0.4367,
+            "pt": 8.821
+          },
+          {
+            "deta": -0.0327,
+            "dphi": 0.0474,
+            "pt": 6.709
+          },
+          {
+            "deta": 0.3931,
+            "dphi": -0.3356,
+            "pt": 6.037
+          },
+          {
+            "deta": 0.4832,
+            "dphi": -0.4919,
+            "pt": 4.694
+          },
+          {
+            "deta": 0.4346,
+            "dphi": -0.6637,
+            "pt": 4.092
+          },
+          {
+            "deta": 0.583,
+            "dphi": -0.4969,
+            "pt": 3.694
+          },
+          {
+            "deta": 0.3136,
+            "dphi": -0.4743,
+            "pt": 2.796
+          },
+          {
+            "deta": 0.2424,
+            "dphi": -0.413,
+            "pt": 2.78
+          },
+          {
+            "deta": -0.2323,
+            "dphi": 0.1376,
+            "pt": 2.713
+          },
+          {
+            "deta": -0.0035,
+            "dphi": 0.3083,
+            "pt": 2.312
+          },
+          {
+            "deta": 0.3053,
+            "dphi": -0.2805,
+            "pt": 2.118
+          },
+          {
+            "deta": 0.4845,
+            "dphi": -0.5589,
+            "pt": 1.985
+          },
+          {
+            "deta": -0.0686,
+            "dphi": -0.1421,
+            "pt": 1.91
+          },
+          {
+            "deta": 0.4919,
+            "dphi": -0.503,
+            "pt": 1.825
+          },
+          {
+            "deta": 0.0247,
+            "dphi": 0.327,
+            "pt": 1.781
+          },
+          {
+            "deta": 0.4346,
+            "dphi": -0.6637,
+            "pt": 1.773
+          },
+          {
+            "deta": 0.3823,
+            "dphi": -0.3158,
+            "pt": 1.734
+          },
+          {
+            "deta": -0.0359,
+            "dphi": -0.0274,
+            "pt": 1.645
+          },
+          {
+            "deta": 0.2405,
+            "dphi": -0.2904,
+            "pt": 1.624
+          },
+          {
+            "deta": 0.6751,
+            "dphi": -0.3128,
+            "pt": 1.305
+          },
+          {
+            "deta": -0.1878,
+            "dphi": -0.205,
+            "pt": 1.302
+          },
+          {
+            "deta": 0.062,
+            "dphi": -0.0278,
+            "pt": 1.277
+          },
+          {
+            "deta": -0.5087,
+            "dphi": -0.1877,
+            "pt": 1.15
+          },
+          {
+            "deta": 0.1979,
+            "dphi": -0.3702,
+            "pt": 1.114
+          },
+          {
+            "deta": -0.1938,
+            "dphi": 0.0713,
+            "pt": 0.831
+          },
+          {
+            "deta": 0.0986,
+            "dphi": 0.2295,
+            "pt": 0.809
+          },
+          {
+            "deta": 0.4661,
+            "dphi": -0.5272,
+            "pt": 0.777
+          },
+          {
+            "deta": 0.0558,
+            "dphi": -0.0347,
+            "pt": 0.77
+          },
+          {
+            "deta": -0.0996,
+            "dphi": 0.2938,
+            "pt": 0.699
+          },
+          {
+            "deta": -0.2587,
+            "dphi": -0.0258,
+            "pt": 0.579
+          },
+          {
+            "deta": -0.0672,
+            "dphi": -0.3911,
+            "pt": 0.405
+          },
+          {
+            "deta": -0.0971,
+            "dphi": 0.0534,
+            "pt": 0.361
+          },
+          {
+            "deta": 0.3881,
+            "dphi": -0.3889,
+            "pt": 0.344
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 1,
+        "pred_name": "Top",
+        "pred_prob": 0.52293,
+        "probabilities": [
+          0.47707,
+          0.52293
+        ],
+        "jet_pt": 571.62,
+        "jet_eta": -0.619,
+        "jet_mass": 226.97,
+        "multiplicity": 43,
+        "constituents": [
+          {
+            "deta": 0.4612,
+            "dphi": 0.202,
+            "pt": 142.755
+          },
+          {
+            "deta": -0.235,
+            "dphi": -0.2195,
+            "pt": 51.152
+          },
+          {
+            "deta": -0.1946,
+            "dphi": -0.1641,
+            "pt": 41.709
+          },
+          {
+            "deta": 0.479,
+            "dphi": 0.2105,
+            "pt": 37.424
+          },
+          {
+            "deta": -0.2269,
+            "dphi": -0.2143,
+            "pt": 36.522
+          },
+          {
+            "deta": -0.2166,
+            "dphi": 0.0064,
+            "pt": 35.383
+          },
+          {
+            "deta": -0.2375,
+            "dphi": -0.1852,
+            "pt": 32.344
+          },
+          {
+            "deta": -0.225,
+            "dphi": -0.1469,
+            "pt": 22.672
+          },
+          {
+            "deta": -0.215,
+            "dphi": 0.0284,
+            "pt": 20.025
+          },
+          {
+            "deta": -0.195,
+            "dphi": -0.1719,
+            "pt": 18.428
+          },
+          {
+            "deta": -0.2262,
+            "dphi": -0.1457,
+            "pt": 14.524
+          },
+          {
+            "deta": -0.2102,
+            "dphi": -0.1246,
+            "pt": 13.401
+          },
+          {
+            "deta": 0.4955,
+            "dphi": 0.2377,
+            "pt": 12.822
+          },
+          {
+            "deta": -0.2634,
+            "dphi": 0.0651,
+            "pt": 12.303
+          },
+          {
+            "deta": -0.1277,
+            "dphi": -0.0634,
+            "pt": 10.853
+          },
+          {
+            "deta": -0.2354,
+            "dphi": -0.0423,
+            "pt": 9.454
+          },
+          {
+            "deta": -0.3133,
+            "dphi": 0.1988,
+            "pt": 8.819
+          },
+          {
+            "deta": -0.1718,
+            "dphi": 0.0014,
+            "pt": 6.818
+          },
+          {
+            "deta": -0.1624,
+            "dphi": -0.0832,
+            "pt": 6.499
+          },
+          {
+            "deta": -0.2178,
+            "dphi": 0.0096,
+            "pt": 5.046
+          },
+          {
+            "deta": 0.6309,
+            "dphi": 0.3943,
+            "pt": 4.393
+          },
+          {
+            "deta": 0.529,
+            "dphi": 0.4318,
+            "pt": 3.868
+          },
+          {
+            "deta": -0.2522,
+            "dphi": -0.1797,
+            "pt": 3.557
+          },
+          {
+            "deta": -0.2229,
+            "dphi": -0.4017,
+            "pt": 3.457
+          },
+          {
+            "deta": 0.5945,
+            "dphi": 0.2268,
+            "pt": 3.082
+          },
+          {
+            "deta": 0.4288,
+            "dphi": 0.3136,
+            "pt": 2.815
+          },
+          {
+            "deta": -0.2907,
+            "dphi": -0.0673,
+            "pt": 2.733
+          },
+          {
+            "deta": -0.1043,
+            "dphi": -0.0536,
+            "pt": 2.392
+          },
+          {
+            "deta": -0.1709,
+            "dphi": 0.109,
+            "pt": 2.18
+          },
+          {
+            "deta": -0.1253,
+            "dphi": -0.2298,
+            "pt": 1.956
+          },
+          {
+            "deta": -0.1308,
+            "dphi": -0.2303,
+            "pt": 1.868
+          },
+          {
+            "deta": -0.1955,
+            "dphi": -0.1651,
+            "pt": 1.649
+          },
+          {
+            "deta": 0.5308,
+            "dphi": 0.1155,
+            "pt": 1.33
+          },
+          {
+            "deta": 0.6879,
+            "dphi": 0.0165,
+            "pt": 1.079
+          },
+          {
+            "deta": 0.8762,
+            "dphi": 0.0507,
+            "pt": 1.07
+          },
+          {
+            "deta": -0.2352,
+            "dphi": -0.1797,
+            "pt": 1.022
+          },
+          {
+            "deta": -0.0607,
+            "dphi": 0.0928,
+            "pt": 0.873
+          },
+          {
+            "deta": 0.3152,
+            "dphi": -0.6113,
+            "pt": 0.847
+          },
+          {
+            "deta": 0.014,
+            "dphi": 0.0232,
+            "pt": 0.811
+          },
+          {
+            "deta": 0.3807,
+            "dphi": -0.581,
+            "pt": 0.652
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 1,
+        "pred_name": "Top",
+        "pred_prob": 0.52048,
+        "probabilities": [
+          0.47952,
+          0.52048
+        ],
+        "jet_pt": 567.75,
+        "jet_eta": -0.941,
+        "jet_mass": 96.67,
+        "multiplicity": 71,
+        "constituents": [
+          {
+            "deta": -0.1288,
+            "dphi": 0.0442,
+            "pt": 50.737
+          },
+          {
+            "deta": -0.0022,
+            "dphi": 0.0402,
+            "pt": 39.39
+          },
+          {
+            "deta": -0.0716,
+            "dphi": 0.0313,
+            "pt": 37.904
+          },
+          {
+            "deta": -0.083,
+            "dphi": 0.0244,
+            "pt": 32.92
+          },
+          {
+            "deta": -0.0756,
+            "dphi": -0.0128,
+            "pt": 28.077
+          },
+          {
+            "deta": -0.0916,
+            "dphi": 0.0526,
+            "pt": 27.196
+          },
+          {
+            "deta": 0.1572,
+            "dphi": -0.1289,
+            "pt": 22.684
+          },
+          {
+            "deta": 0.188,
+            "dphi": 0.0015,
+            "pt": 21.496
+          },
+          {
+            "deta": 0.188,
+            "dphi": 0.0015,
+            "pt": 20.53
+          },
+          {
+            "deta": 0.1821,
+            "dphi": -0.1123,
+            "pt": 19.228
+          },
+          {
+            "deta": -0.0929,
+            "dphi": 0.0195,
+            "pt": 16.642
+          },
+          {
+            "deta": 0.1407,
+            "dphi": 0.0433,
+            "pt": 14.538
+          },
+          {
+            "deta": -0.0418,
+            "dphi": 0.0333,
+            "pt": 13.89
+          },
+          {
+            "deta": -0.1047,
+            "dphi": 0.0531,
+            "pt": 13.558
+          },
+          {
+            "deta": 0.2005,
+            "dphi": -0.1194,
+            "pt": 12.787
+          },
+          {
+            "deta": 0.0094,
+            "dphi": 0.0541,
+            "pt": 12.783
+          },
+          {
+            "deta": 0.1514,
+            "dphi": -0.1542,
+            "pt": 9.948
+          },
+          {
+            "deta": -0.0859,
+            "dphi": 0.082,
+            "pt": 9.505
+          },
+          {
+            "deta": 0.2141,
+            "dphi": -0.0451,
+            "pt": 9.218
+          },
+          {
+            "deta": 0.0369,
+            "dphi": 0.0057,
+            "pt": 8.756
+          },
+          {
+            "deta": 0.1399,
+            "dphi": -0.1436,
+            "pt": 8.693
+          },
+          {
+            "deta": 0.1393,
+            "dphi": -0.1301,
+            "pt": 8.127
+          },
+          {
+            "deta": -0.0132,
+            "dphi": 0.0206,
+            "pt": 8.11
+          },
+          {
+            "deta": 0.1034,
+            "dphi": 0.0865,
+            "pt": 7.732
+          },
+          {
+            "deta": -0.055,
+            "dphi": 0.0524,
+            "pt": 7.672
+          },
+          {
+            "deta": 0.0987,
+            "dphi": -0.2156,
+            "pt": 7.53
+          },
+          {
+            "deta": -0.0973,
+            "dphi": 0.029,
+            "pt": 7.413
+          },
+          {
+            "deta": -0.0201,
+            "dphi": 0.13,
+            "pt": 6.864
+          },
+          {
+            "deta": -0.0501,
+            "dphi": 0.085,
+            "pt": 6.085
+          },
+          {
+            "deta": 0.1879,
+            "dphi": -0.1552,
+            "pt": 6.009
+          },
+          {
+            "deta": 0.0117,
+            "dphi": -0.1354,
+            "pt": 5.971
+          },
+          {
+            "deta": -0.0773,
+            "dphi": 0.0183,
+            "pt": 4.621
+          },
+          {
+            "deta": -0.0719,
+            "dphi": 0.0058,
+            "pt": 4.607
+          },
+          {
+            "deta": -0.0022,
+            "dphi": 0.0402,
+            "pt": 4.202
+          },
+          {
+            "deta": 0.0582,
+            "dphi": 0.2347,
+            "pt": 4.16
+          },
+          {
+            "deta": -0.0675,
+            "dphi": 0.0875,
+            "pt": 4.068
+          },
+          {
+            "deta": -0.098,
+            "dphi": 0.0761,
+            "pt": 3.483
+          },
+          {
+            "deta": -0.0079,
+            "dphi": -0.0302,
+            "pt": 3.312
+          },
+          {
+            "deta": 0.0987,
+            "dphi": -0.2156,
+            "pt": 2.942
+          },
+          {
+            "deta": 0.1036,
+            "dphi": -0.1075,
+            "pt": 2.864
+          }
+        ]
+      }
+    ],
+    "1000": [
+      {
+        "index": 0,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 0,
+        "pred_name": "QCD",
+        "pred_prob": 0.50936,
+        "probabilities": [
+          0.50936,
+          0.49064
+        ],
+        "jet_pt": 566.68,
+        "jet_eta": 0.428,
+        "jet_mass": 29.41,
+        "multiplicity": 20,
+        "constituents": [
+          {
+            "deta": 0.0081,
+            "dphi": -0.0028,
+            "pt": 243.141
+          },
+          {
+            "deta": 0.0077,
+            "dphi": -0.0004,
+            "pt": 132.817
+          },
+          {
+            "deta": 0.0134,
+            "dphi": 0.003,
+            "pt": 69.247
+          },
+          {
+            "deta": -0.0237,
+            "dphi": 0.0025,
+            "pt": 21.045
+          },
+          {
+            "deta": -0.0856,
+            "dphi": 0.007,
+            "pt": 17.66
+          },
+          {
+            "deta": -0.0246,
+            "dphi": -0.0015,
+            "pt": 14.208
+          },
+          {
+            "deta": -0.001,
+            "dphi": 0.0314,
+            "pt": 13.463
+          },
+          {
+            "deta": 0.0312,
+            "dphi": -0.0216,
+            "pt": 12.995
+          },
+          {
+            "deta": -0.0795,
+            "dphi": -0.0345,
+            "pt": 10.59
+          },
+          {
+            "deta": -0.0726,
+            "dphi": -0.0102,
+            "pt": 8.809
+          },
+          {
+            "deta": -0.1521,
+            "dphi": 0.0939,
+            "pt": 7.466
+          },
+          {
+            "deta": 0.0257,
+            "dphi": -0.0186,
+            "pt": 4.734
+          },
+          {
+            "deta": -0.029,
+            "dphi": 0.0243,
+            "pt": 4.583
+          },
+          {
+            "deta": -0.2075,
+            "dphi": -0.2747,
+            "pt": 1.511
+          },
+          {
+            "deta": 0.0245,
+            "dphi": 0.0237,
+            "pt": 1.349
+          },
+          {
+            "deta": 0.0785,
+            "dphi": -0.0026,
+            "pt": 1.066
+          },
+          {
+            "deta": -0.0435,
+            "dphi": 0.5639,
+            "pt": 0.79
+          },
+          {
+            "deta": 0.0467,
+            "dphi": -0.3076,
+            "pt": 0.696
+          },
+          {
+            "deta": 0.6266,
+            "dphi": 0.336,
+            "pt": 0.481
+          },
+          {
+            "deta": 0.7215,
+            "dphi": -0.0454,
+            "pt": 0.325
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 0,
+        "pred_name": "QCD",
+        "pred_prob": 0.50847,
+        "probabilities": [
+          0.50847,
+          0.49153
+        ],
+        "jet_pt": 629.08,
+        "jet_eta": -0.624,
+        "jet_mass": 157.05,
+        "multiplicity": 41,
+        "constituents": [
+          {
+            "deta": -0.0397,
+            "dphi": 0.057,
+            "pt": 314.029
+          },
+          {
+            "deta": -0.0462,
+            "dphi": 0.1455,
+            "pt": 87.159
+          },
+          {
+            "deta": -0.0377,
+            "dphi": 0.0637,
+            "pt": 56.35
+          },
+          {
+            "deta": -0.0333,
+            "dphi": 0.0509,
+            "pt": 45.435
+          },
+          {
+            "deta": 0.3682,
+            "dphi": -0.5085,
+            "pt": 37.19
+          },
+          {
+            "deta": -0.0539,
+            "dphi": 0.0444,
+            "pt": 15.414
+          },
+          {
+            "deta": -0.0325,
+            "dphi": 0.0287,
+            "pt": 12.172
+          },
+          {
+            "deta": 0.3868,
+            "dphi": -0.4367,
+            "pt": 8.821
+          },
+          {
+            "deta": -0.0327,
+            "dphi": 0.0474,
+            "pt": 6.709
+          },
+          {
+            "deta": 0.3931,
+            "dphi": -0.3356,
+            "pt": 6.037
+          },
+          {
+            "deta": 0.4832,
+            "dphi": -0.4919,
+            "pt": 4.694
+          },
+          {
+            "deta": 0.4346,
+            "dphi": -0.6637,
+            "pt": 4.092
+          },
+          {
+            "deta": 0.583,
+            "dphi": -0.4969,
+            "pt": 3.694
+          },
+          {
+            "deta": 0.3136,
+            "dphi": -0.4743,
+            "pt": 2.796
+          },
+          {
+            "deta": 0.2424,
+            "dphi": -0.413,
+            "pt": 2.78
+          },
+          {
+            "deta": -0.2323,
+            "dphi": 0.1376,
+            "pt": 2.713
+          },
+          {
+            "deta": -0.0035,
+            "dphi": 0.3083,
+            "pt": 2.312
+          },
+          {
+            "deta": 0.3053,
+            "dphi": -0.2805,
+            "pt": 2.118
+          },
+          {
+            "deta": 0.4845,
+            "dphi": -0.5589,
+            "pt": 1.985
+          },
+          {
+            "deta": -0.0686,
+            "dphi": -0.1421,
+            "pt": 1.91
+          },
+          {
+            "deta": 0.4919,
+            "dphi": -0.503,
+            "pt": 1.825
+          },
+          {
+            "deta": 0.0247,
+            "dphi": 0.327,
+            "pt": 1.781
+          },
+          {
+            "deta": 0.4346,
+            "dphi": -0.6637,
+            "pt": 1.773
+          },
+          {
+            "deta": 0.3823,
+            "dphi": -0.3158,
+            "pt": 1.734
+          },
+          {
+            "deta": -0.0359,
+            "dphi": -0.0274,
+            "pt": 1.645
+          },
+          {
+            "deta": 0.2405,
+            "dphi": -0.2904,
+            "pt": 1.624
+          },
+          {
+            "deta": 0.6751,
+            "dphi": -0.3128,
+            "pt": 1.305
+          },
+          {
+            "deta": -0.1878,
+            "dphi": -0.205,
+            "pt": 1.302
+          },
+          {
+            "deta": 0.062,
+            "dphi": -0.0278,
+            "pt": 1.277
+          },
+          {
+            "deta": -0.5087,
+            "dphi": -0.1877,
+            "pt": 1.15
+          },
+          {
+            "deta": 0.1979,
+            "dphi": -0.3702,
+            "pt": 1.114
+          },
+          {
+            "deta": -0.1938,
+            "dphi": 0.0713,
+            "pt": 0.831
+          },
+          {
+            "deta": 0.0986,
+            "dphi": 0.2295,
+            "pt": 0.809
+          },
+          {
+            "deta": 0.4661,
+            "dphi": -0.5272,
+            "pt": 0.777
+          },
+          {
+            "deta": 0.0558,
+            "dphi": -0.0347,
+            "pt": 0.77
+          },
+          {
+            "deta": -0.0996,
+            "dphi": 0.2938,
+            "pt": 0.699
+          },
+          {
+            "deta": -0.2587,
+            "dphi": -0.0258,
+            "pt": 0.579
+          },
+          {
+            "deta": -0.0672,
+            "dphi": -0.3911,
+            "pt": 0.405
+          },
+          {
+            "deta": -0.0971,
+            "dphi": 0.0534,
+            "pt": 0.361
+          },
+          {
+            "deta": 0.3881,
+            "dphi": -0.3889,
+            "pt": 0.344
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 0,
+        "pred_name": "QCD",
+        "pred_prob": 0.50863,
+        "probabilities": [
+          0.50863,
+          0.49137
+        ],
+        "jet_pt": 571.62,
+        "jet_eta": -0.619,
+        "jet_mass": 226.97,
+        "multiplicity": 43,
+        "constituents": [
+          {
+            "deta": 0.4612,
+            "dphi": 0.202,
+            "pt": 142.755
+          },
+          {
+            "deta": -0.235,
+            "dphi": -0.2195,
+            "pt": 51.152
+          },
+          {
+            "deta": -0.1946,
+            "dphi": -0.1641,
+            "pt": 41.709
+          },
+          {
+            "deta": 0.479,
+            "dphi": 0.2105,
+            "pt": 37.424
+          },
+          {
+            "deta": -0.2269,
+            "dphi": -0.2143,
+            "pt": 36.522
+          },
+          {
+            "deta": -0.2166,
+            "dphi": 0.0064,
+            "pt": 35.383
+          },
+          {
+            "deta": -0.2375,
+            "dphi": -0.1852,
+            "pt": 32.344
+          },
+          {
+            "deta": -0.225,
+            "dphi": -0.1469,
+            "pt": 22.672
+          },
+          {
+            "deta": -0.215,
+            "dphi": 0.0284,
+            "pt": 20.025
+          },
+          {
+            "deta": -0.195,
+            "dphi": -0.1719,
+            "pt": 18.428
+          },
+          {
+            "deta": -0.2262,
+            "dphi": -0.1457,
+            "pt": 14.524
+          },
+          {
+            "deta": -0.2102,
+            "dphi": -0.1246,
+            "pt": 13.401
+          },
+          {
+            "deta": 0.4955,
+            "dphi": 0.2377,
+            "pt": 12.822
+          },
+          {
+            "deta": -0.2634,
+            "dphi": 0.0651,
+            "pt": 12.303
+          },
+          {
+            "deta": -0.1277,
+            "dphi": -0.0634,
+            "pt": 10.853
+          },
+          {
+            "deta": -0.2354,
+            "dphi": -0.0423,
+            "pt": 9.454
+          },
+          {
+            "deta": -0.3133,
+            "dphi": 0.1988,
+            "pt": 8.819
+          },
+          {
+            "deta": -0.1718,
+            "dphi": 0.0014,
+            "pt": 6.818
+          },
+          {
+            "deta": -0.1624,
+            "dphi": -0.0832,
+            "pt": 6.499
+          },
+          {
+            "deta": -0.2178,
+            "dphi": 0.0096,
+            "pt": 5.046
+          },
+          {
+            "deta": 0.6309,
+            "dphi": 0.3943,
+            "pt": 4.393
+          },
+          {
+            "deta": 0.529,
+            "dphi": 0.4318,
+            "pt": 3.868
+          },
+          {
+            "deta": -0.2522,
+            "dphi": -0.1797,
+            "pt": 3.557
+          },
+          {
+            "deta": -0.2229,
+            "dphi": -0.4017,
+            "pt": 3.457
+          },
+          {
+            "deta": 0.5945,
+            "dphi": 0.2268,
+            "pt": 3.082
+          },
+          {
+            "deta": 0.4288,
+            "dphi": 0.3136,
+            "pt": 2.815
+          },
+          {
+            "deta": -0.2907,
+            "dphi": -0.0673,
+            "pt": 2.733
+          },
+          {
+            "deta": -0.1043,
+            "dphi": -0.0536,
+            "pt": 2.392
+          },
+          {
+            "deta": -0.1709,
+            "dphi": 0.109,
+            "pt": 2.18
+          },
+          {
+            "deta": -0.1253,
+            "dphi": -0.2298,
+            "pt": 1.956
+          },
+          {
+            "deta": -0.1308,
+            "dphi": -0.2303,
+            "pt": 1.868
+          },
+          {
+            "deta": -0.1955,
+            "dphi": -0.1651,
+            "pt": 1.649
+          },
+          {
+            "deta": 0.5308,
+            "dphi": 0.1155,
+            "pt": 1.33
+          },
+          {
+            "deta": 0.6879,
+            "dphi": 0.0165,
+            "pt": 1.079
+          },
+          {
+            "deta": 0.8762,
+            "dphi": 0.0507,
+            "pt": 1.07
+          },
+          {
+            "deta": -0.2352,
+            "dphi": -0.1797,
+            "pt": 1.022
+          },
+          {
+            "deta": -0.0607,
+            "dphi": 0.0928,
+            "pt": 0.873
+          },
+          {
+            "deta": 0.3152,
+            "dphi": -0.6113,
+            "pt": 0.847
+          },
+          {
+            "deta": 0.014,
+            "dphi": 0.0232,
+            "pt": 0.811
+          },
+          {
+            "deta": 0.3807,
+            "dphi": -0.581,
+            "pt": 0.652
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 0,
+        "pred_name": "QCD",
+        "pred_prob": 0.50844,
+        "probabilities": [
+          0.50844,
+          0.49156
+        ],
+        "jet_pt": 567.75,
+        "jet_eta": -0.941,
+        "jet_mass": 96.67,
+        "multiplicity": 71,
+        "constituents": [
+          {
+            "deta": -0.1288,
+            "dphi": 0.0442,
+            "pt": 50.737
+          },
+          {
+            "deta": -0.0022,
+            "dphi": 0.0402,
+            "pt": 39.39
+          },
+          {
+            "deta": -0.0716,
+            "dphi": 0.0313,
+            "pt": 37.904
+          },
+          {
+            "deta": -0.083,
+            "dphi": 0.0244,
+            "pt": 32.92
+          },
+          {
+            "deta": -0.0756,
+            "dphi": -0.0128,
+            "pt": 28.077
+          },
+          {
+            "deta": -0.0916,
+            "dphi": 0.0526,
+            "pt": 27.196
+          },
+          {
+            "deta": 0.1572,
+            "dphi": -0.1289,
+            "pt": 22.684
+          },
+          {
+            "deta": 0.188,
+            "dphi": 0.0015,
+            "pt": 21.496
+          },
+          {
+            "deta": 0.188,
+            "dphi": 0.0015,
+            "pt": 20.53
+          },
+          {
+            "deta": 0.1821,
+            "dphi": -0.1123,
+            "pt": 19.228
+          },
+          {
+            "deta": -0.0929,
+            "dphi": 0.0195,
+            "pt": 16.642
+          },
+          {
+            "deta": 0.1407,
+            "dphi": 0.0433,
+            "pt": 14.538
+          },
+          {
+            "deta": -0.0418,
+            "dphi": 0.0333,
+            "pt": 13.89
+          },
+          {
+            "deta": -0.1047,
+            "dphi": 0.0531,
+            "pt": 13.558
+          },
+          {
+            "deta": 0.2005,
+            "dphi": -0.1194,
+            "pt": 12.787
+          },
+          {
+            "deta": 0.0094,
+            "dphi": 0.0541,
+            "pt": 12.783
+          },
+          {
+            "deta": 0.1514,
+            "dphi": -0.1542,
+            "pt": 9.948
+          },
+          {
+            "deta": -0.0859,
+            "dphi": 0.082,
+            "pt": 9.505
+          },
+          {
+            "deta": 0.2141,
+            "dphi": -0.0451,
+            "pt": 9.218
+          },
+          {
+            "deta": 0.0369,
+            "dphi": 0.0057,
+            "pt": 8.756
+          },
+          {
+            "deta": 0.1399,
+            "dphi": -0.1436,
+            "pt": 8.693
+          },
+          {
+            "deta": 0.1393,
+            "dphi": -0.1301,
+            "pt": 8.127
+          },
+          {
+            "deta": -0.0132,
+            "dphi": 0.0206,
+            "pt": 8.11
+          },
+          {
+            "deta": 0.1034,
+            "dphi": 0.0865,
+            "pt": 7.732
+          },
+          {
+            "deta": -0.055,
+            "dphi": 0.0524,
+            "pt": 7.672
+          },
+          {
+            "deta": 0.0987,
+            "dphi": -0.2156,
+            "pt": 7.53
+          },
+          {
+            "deta": -0.0973,
+            "dphi": 0.029,
+            "pt": 7.413
+          },
+          {
+            "deta": -0.0201,
+            "dphi": 0.13,
+            "pt": 6.864
+          },
+          {
+            "deta": -0.0501,
+            "dphi": 0.085,
+            "pt": 6.085
+          },
+          {
+            "deta": 0.1879,
+            "dphi": -0.1552,
+            "pt": 6.009
+          },
+          {
+            "deta": 0.0117,
+            "dphi": -0.1354,
+            "pt": 5.971
+          },
+          {
+            "deta": -0.0773,
+            "dphi": 0.0183,
+            "pt": 4.621
+          },
+          {
+            "deta": -0.0719,
+            "dphi": 0.0058,
+            "pt": 4.607
+          },
+          {
+            "deta": -0.0022,
+            "dphi": 0.0402,
+            "pt": 4.202
+          },
+          {
+            "deta": 0.0582,
+            "dphi": 0.2347,
+            "pt": 4.16
+          },
+          {
+            "deta": -0.0675,
+            "dphi": 0.0875,
+            "pt": 4.068
+          },
+          {
+            "deta": -0.098,
+            "dphi": 0.0761,
+            "pt": 3.483
+          },
+          {
+            "deta": -0.0079,
+            "dphi": -0.0302,
+            "pt": 3.312
+          },
+          {
+            "deta": 0.0987,
+            "dphi": -0.2156,
+            "pt": 2.942
+          },
+          {
+            "deta": 0.1036,
+            "dphi": -0.1075,
+            "pt": 2.864
+          }
+        ]
+      }
+    ],
+    "2000": [
+      {
+        "index": 0,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 1,
+        "pred_name": "Top",
+        "pred_prob": 0.50059,
+        "probabilities": [
+          0.49941,
+          0.50059
+        ],
+        "jet_pt": 566.68,
+        "jet_eta": 0.428,
+        "jet_mass": 29.41,
+        "multiplicity": 20,
+        "constituents": [
+          {
+            "deta": 0.0081,
+            "dphi": -0.0028,
+            "pt": 243.141
+          },
+          {
+            "deta": 0.0077,
+            "dphi": -0.0004,
+            "pt": 132.817
+          },
+          {
+            "deta": 0.0134,
+            "dphi": 0.003,
+            "pt": 69.247
+          },
+          {
+            "deta": -0.0237,
+            "dphi": 0.0025,
+            "pt": 21.045
+          },
+          {
+            "deta": -0.0856,
+            "dphi": 0.007,
+            "pt": 17.66
+          },
+          {
+            "deta": -0.0246,
+            "dphi": -0.0015,
+            "pt": 14.208
+          },
+          {
+            "deta": -0.001,
+            "dphi": 0.0314,
+            "pt": 13.463
+          },
+          {
+            "deta": 0.0312,
+            "dphi": -0.0216,
+            "pt": 12.995
+          },
+          {
+            "deta": -0.0795,
+            "dphi": -0.0345,
+            "pt": 10.59
+          },
+          {
+            "deta": -0.0726,
+            "dphi": -0.0102,
+            "pt": 8.809
+          },
+          {
+            "deta": -0.1521,
+            "dphi": 0.0939,
+            "pt": 7.466
+          },
+          {
+            "deta": 0.0257,
+            "dphi": -0.0186,
+            "pt": 4.734
+          },
+          {
+            "deta": -0.029,
+            "dphi": 0.0243,
+            "pt": 4.583
+          },
+          {
+            "deta": -0.2075,
+            "dphi": -0.2747,
+            "pt": 1.511
+          },
+          {
+            "deta": 0.0245,
+            "dphi": 0.0237,
+            "pt": 1.349
+          },
+          {
+            "deta": 0.0785,
+            "dphi": -0.0026,
+            "pt": 1.066
+          },
+          {
+            "deta": -0.0435,
+            "dphi": 0.5639,
+            "pt": 0.79
+          },
+          {
+            "deta": 0.0467,
+            "dphi": -0.3076,
+            "pt": 0.696
+          },
+          {
+            "deta": 0.6266,
+            "dphi": 0.336,
+            "pt": 0.481
+          },
+          {
+            "deta": 0.7215,
+            "dphi": -0.0454,
+            "pt": 0.325
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 0,
+        "pred_name": "QCD",
+        "pred_prob": 0.50001,
+        "probabilities": [
+          0.50001,
+          0.49999
+        ],
+        "jet_pt": 629.08,
+        "jet_eta": -0.624,
+        "jet_mass": 157.05,
+        "multiplicity": 41,
+        "constituents": [
+          {
+            "deta": -0.0397,
+            "dphi": 0.057,
+            "pt": 314.029
+          },
+          {
+            "deta": -0.0462,
+            "dphi": 0.1455,
+            "pt": 87.159
+          },
+          {
+            "deta": -0.0377,
+            "dphi": 0.0637,
+            "pt": 56.35
+          },
+          {
+            "deta": -0.0333,
+            "dphi": 0.0509,
+            "pt": 45.435
+          },
+          {
+            "deta": 0.3682,
+            "dphi": -0.5085,
+            "pt": 37.19
+          },
+          {
+            "deta": -0.0539,
+            "dphi": 0.0444,
+            "pt": 15.414
+          },
+          {
+            "deta": -0.0325,
+            "dphi": 0.0287,
+            "pt": 12.172
+          },
+          {
+            "deta": 0.3868,
+            "dphi": -0.4367,
+            "pt": 8.821
+          },
+          {
+            "deta": -0.0327,
+            "dphi": 0.0474,
+            "pt": 6.709
+          },
+          {
+            "deta": 0.3931,
+            "dphi": -0.3356,
+            "pt": 6.037
+          },
+          {
+            "deta": 0.4832,
+            "dphi": -0.4919,
+            "pt": 4.694
+          },
+          {
+            "deta": 0.4346,
+            "dphi": -0.6637,
+            "pt": 4.092
+          },
+          {
+            "deta": 0.583,
+            "dphi": -0.4969,
+            "pt": 3.694
+          },
+          {
+            "deta": 0.3136,
+            "dphi": -0.4743,
+            "pt": 2.796
+          },
+          {
+            "deta": 0.2424,
+            "dphi": -0.413,
+            "pt": 2.78
+          },
+          {
+            "deta": -0.2323,
+            "dphi": 0.1376,
+            "pt": 2.713
+          },
+          {
+            "deta": -0.0035,
+            "dphi": 0.3083,
+            "pt": 2.312
+          },
+          {
+            "deta": 0.3053,
+            "dphi": -0.2805,
+            "pt": 2.118
+          },
+          {
+            "deta": 0.4845,
+            "dphi": -0.5589,
+            "pt": 1.985
+          },
+          {
+            "deta": -0.0686,
+            "dphi": -0.1421,
+            "pt": 1.91
+          },
+          {
+            "deta": 0.4919,
+            "dphi": -0.503,
+            "pt": 1.825
+          },
+          {
+            "deta": 0.0247,
+            "dphi": 0.327,
+            "pt": 1.781
+          },
+          {
+            "deta": 0.4346,
+            "dphi": -0.6637,
+            "pt": 1.773
+          },
+          {
+            "deta": 0.3823,
+            "dphi": -0.3158,
+            "pt": 1.734
+          },
+          {
+            "deta": -0.0359,
+            "dphi": -0.0274,
+            "pt": 1.645
+          },
+          {
+            "deta": 0.2405,
+            "dphi": -0.2904,
+            "pt": 1.624
+          },
+          {
+            "deta": 0.6751,
+            "dphi": -0.3128,
+            "pt": 1.305
+          },
+          {
+            "deta": -0.1878,
+            "dphi": -0.205,
+            "pt": 1.302
+          },
+          {
+            "deta": 0.062,
+            "dphi": -0.0278,
+            "pt": 1.277
+          },
+          {
+            "deta": -0.5087,
+            "dphi": -0.1877,
+            "pt": 1.15
+          },
+          {
+            "deta": 0.1979,
+            "dphi": -0.3702,
+            "pt": 1.114
+          },
+          {
+            "deta": -0.1938,
+            "dphi": 0.0713,
+            "pt": 0.831
+          },
+          {
+            "deta": 0.0986,
+            "dphi": 0.2295,
+            "pt": 0.809
+          },
+          {
+            "deta": 0.4661,
+            "dphi": -0.5272,
+            "pt": 0.777
+          },
+          {
+            "deta": 0.0558,
+            "dphi": -0.0347,
+            "pt": 0.77
+          },
+          {
+            "deta": -0.0996,
+            "dphi": 0.2938,
+            "pt": 0.699
+          },
+          {
+            "deta": -0.2587,
+            "dphi": -0.0258,
+            "pt": 0.579
+          },
+          {
+            "deta": -0.0672,
+            "dphi": -0.3911,
+            "pt": 0.405
+          },
+          {
+            "deta": -0.0971,
+            "dphi": 0.0534,
+            "pt": 0.361
+          },
+          {
+            "deta": 0.3881,
+            "dphi": -0.3889,
+            "pt": 0.344
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 1,
+        "pred_name": "Top",
+        "pred_prob": 0.50009,
+        "probabilities": [
+          0.49991,
+          0.50009
+        ],
+        "jet_pt": 571.62,
+        "jet_eta": -0.619,
+        "jet_mass": 226.97,
+        "multiplicity": 43,
+        "constituents": [
+          {
+            "deta": 0.4612,
+            "dphi": 0.202,
+            "pt": 142.755
+          },
+          {
+            "deta": -0.235,
+            "dphi": -0.2195,
+            "pt": 51.152
+          },
+          {
+            "deta": -0.1946,
+            "dphi": -0.1641,
+            "pt": 41.709
+          },
+          {
+            "deta": 0.479,
+            "dphi": 0.2105,
+            "pt": 37.424
+          },
+          {
+            "deta": -0.2269,
+            "dphi": -0.2143,
+            "pt": 36.522
+          },
+          {
+            "deta": -0.2166,
+            "dphi": 0.0064,
+            "pt": 35.383
+          },
+          {
+            "deta": -0.2375,
+            "dphi": -0.1852,
+            "pt": 32.344
+          },
+          {
+            "deta": -0.225,
+            "dphi": -0.1469,
+            "pt": 22.672
+          },
+          {
+            "deta": -0.215,
+            "dphi": 0.0284,
+            "pt": 20.025
+          },
+          {
+            "deta": -0.195,
+            "dphi": -0.1719,
+            "pt": 18.428
+          },
+          {
+            "deta": -0.2262,
+            "dphi": -0.1457,
+            "pt": 14.524
+          },
+          {
+            "deta": -0.2102,
+            "dphi": -0.1246,
+            "pt": 13.401
+          },
+          {
+            "deta": 0.4955,
+            "dphi": 0.2377,
+            "pt": 12.822
+          },
+          {
+            "deta": -0.2634,
+            "dphi": 0.0651,
+            "pt": 12.303
+          },
+          {
+            "deta": -0.1277,
+            "dphi": -0.0634,
+            "pt": 10.853
+          },
+          {
+            "deta": -0.2354,
+            "dphi": -0.0423,
+            "pt": 9.454
+          },
+          {
+            "deta": -0.3133,
+            "dphi": 0.1988,
+            "pt": 8.819
+          },
+          {
+            "deta": -0.1718,
+            "dphi": 0.0014,
+            "pt": 6.818
+          },
+          {
+            "deta": -0.1624,
+            "dphi": -0.0832,
+            "pt": 6.499
+          },
+          {
+            "deta": -0.2178,
+            "dphi": 0.0096,
+            "pt": 5.046
+          },
+          {
+            "deta": 0.6309,
+            "dphi": 0.3943,
+            "pt": 4.393
+          },
+          {
+            "deta": 0.529,
+            "dphi": 0.4318,
+            "pt": 3.868
+          },
+          {
+            "deta": -0.2522,
+            "dphi": -0.1797,
+            "pt": 3.557
+          },
+          {
+            "deta": -0.2229,
+            "dphi": -0.4017,
+            "pt": 3.457
+          },
+          {
+            "deta": 0.5945,
+            "dphi": 0.2268,
+            "pt": 3.082
+          },
+          {
+            "deta": 0.4288,
+            "dphi": 0.3136,
+            "pt": 2.815
+          },
+          {
+            "deta": -0.2907,
+            "dphi": -0.0673,
+            "pt": 2.733
+          },
+          {
+            "deta": -0.1043,
+            "dphi": -0.0536,
+            "pt": 2.392
+          },
+          {
+            "deta": -0.1709,
+            "dphi": 0.109,
+            "pt": 2.18
+          },
+          {
+            "deta": -0.1253,
+            "dphi": -0.2298,
+            "pt": 1.956
+          },
+          {
+            "deta": -0.1308,
+            "dphi": -0.2303,
+            "pt": 1.868
+          },
+          {
+            "deta": -0.1955,
+            "dphi": -0.1651,
+            "pt": 1.649
+          },
+          {
+            "deta": 0.5308,
+            "dphi": 0.1155,
+            "pt": 1.33
+          },
+          {
+            "deta": 0.6879,
+            "dphi": 0.0165,
+            "pt": 1.079
+          },
+          {
+            "deta": 0.8762,
+            "dphi": 0.0507,
+            "pt": 1.07
+          },
+          {
+            "deta": -0.2352,
+            "dphi": -0.1797,
+            "pt": 1.022
+          },
+          {
+            "deta": -0.0607,
+            "dphi": 0.0928,
+            "pt": 0.873
+          },
+          {
+            "deta": 0.3152,
+            "dphi": -0.6113,
+            "pt": 0.847
+          },
+          {
+            "deta": 0.014,
+            "dphi": 0.0232,
+            "pt": 0.811
+          },
+          {
+            "deta": 0.3807,
+            "dphi": -0.581,
+            "pt": 0.652
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "true_label": 0,
+        "true_name": "QCD",
+        "pred_label": 0,
+        "pred_name": "QCD",
+        "pred_prob": 0.50036,
+        "probabilities": [
+          0.50036,
+          0.49964
+        ],
+        "jet_pt": 567.75,
+        "jet_eta": -0.941,
+        "jet_mass": 96.67,
+        "multiplicity": 71,
+        "constituents": [
+          {
+            "deta": -0.1288,
+            "dphi": 0.0442,
+            "pt": 50.737
+          },
+          {
+            "deta": -0.0022,
+            "dphi": 0.0402,
+            "pt": 39.39
+          },
+          {
+            "deta": -0.0716,
+            "dphi": 0.0313,
+            "pt": 37.904
+          },
+          {
+            "deta": -0.083,
+            "dphi": 0.0244,
+            "pt": 32.92
+          },
+          {
+            "deta": -0.0756,
+            "dphi": -0.0128,
+            "pt": 28.077
+          },
+          {
+            "deta": -0.0916,
+            "dphi": 0.0526,
+            "pt": 27.196
+          },
+          {
+            "deta": 0.1572,
+            "dphi": -0.1289,
+            "pt": 22.684
+          },
+          {
+            "deta": 0.188,
+            "dphi": 0.0015,
+            "pt": 21.496
+          },
+          {
+            "deta": 0.188,
+            "dphi": 0.0015,
+            "pt": 20.53
+          },
+          {
+            "deta": 0.1821,
+            "dphi": -0.1123,
+            "pt": 19.228
+          },
+          {
+            "deta": -0.0929,
+            "dphi": 0.0195,
+            "pt": 16.642
+          },
+          {
+            "deta": 0.1407,
+            "dphi": 0.0433,
+            "pt": 14.538
+          },
+          {
+            "deta": -0.0418,
+            "dphi": 0.0333,
+            "pt": 13.89
+          },
+          {
+            "deta": -0.1047,
+            "dphi": 0.0531,
+            "pt": 13.558
+          },
+          {
+            "deta": 0.2005,
+            "dphi": -0.1194,
+            "pt": 12.787
+          },
+          {
+            "deta": 0.0094,
+            "dphi": 0.0541,
+            "pt": 12.783
+          },
+          {
+            "deta": 0.1514,
+            "dphi": -0.1542,
+            "pt": 9.948
+          },
+          {
+            "deta": -0.0859,
+            "dphi": 0.082,
+            "pt": 9.505
+          },
+          {
+            "deta": 0.2141,
+            "dphi": -0.0451,
+            "pt": 9.218
+          },
+          {
+            "deta": 0.0369,
+            "dphi": 0.0057,
+            "pt": 8.756
+          },
+          {
+            "deta": 0.1399,
+            "dphi": -0.1436,
+            "pt": 8.693
+          },
+          {
+            "deta": 0.1393,
+            "dphi": -0.1301,
+            "pt": 8.127
+          },
+          {
+            "deta": -0.0132,
+            "dphi": 0.0206,
+            "pt": 8.11
+          },
+          {
+            "deta": 0.1034,
+            "dphi": 0.0865,
+            "pt": 7.732
+          },
+          {
+            "deta": -0.055,
+            "dphi": 0.0524,
+            "pt": 7.672
+          },
+          {
+            "deta": 0.0987,
+            "dphi": -0.2156,
+            "pt": 7.53
+          },
+          {
+            "deta": -0.0973,
+            "dphi": 0.029,
+            "pt": 7.413
+          },
+          {
+            "deta": -0.0201,
+            "dphi": 0.13,
+            "pt": 6.864
+          },
+          {
+            "deta": -0.0501,
+            "dphi": 0.085,
+            "pt": 6.085
+          },
+          {
+            "deta": 0.1879,
+            "dphi": -0.1552,
+            "pt": 6.009
+          },
+          {
+            "deta": 0.0117,
+            "dphi": -0.1354,
+            "pt": 5.971
+          },
+          {
+            "deta": -0.0773,
+            "dphi": 0.0183,
+            "pt": 4.621
+          },
+          {
+            "deta": -0.0719,
+            "dphi": 0.0058,
+            "pt": 4.607
+          },
+          {
+            "deta": -0.0022,
+            "dphi": 0.0402,
+            "pt": 4.202
+          },
+          {
+            "deta": 0.0582,
+            "dphi": 0.2347,
+            "pt": 4.16
+          },
+          {
+            "deta": -0.0675,
+            "dphi": 0.0875,
+            "pt": 4.068
+          },
+          {
+            "deta": -0.098,
+            "dphi": 0.0761,
+            "pt": 3.483
+          },
+          {
+            "deta": -0.0079,
+            "dphi": -0.0302,
+            "pt": 3.312
+          },
+          {
+            "deta": 0.0987,
+            "dphi": -0.2156,
+            "pt": 2.942
+          },
+          {
+            "deta": 0.1036,
+            "dphi": -0.1075,
+            "pt": 2.864
+          }
+        ]
+      }
+    ]
+  },
+  "fit_wall_seconds": 519.4
+}
