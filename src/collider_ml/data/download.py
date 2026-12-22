@@ -245,44 +245,62 @@ def prepare_qg_exp_dataset(data_dir: str | Path) -> dict[str, Path]:
     for split, fnames in split_ranges.items():
         if paths[split].exists():
             continue
-        p4_chunks: list[np.ndarray] = []
-        extra_chunks: list[np.ndarray] = []
-        label_chunks: list[np.ndarray] = []
-        counts_chunks: list[np.ndarray] = []
-
-        for fname in fnames:
-            info = meta[fname]
-            npz_path = download_stream(info["url"], raw_dir / fname, expected_md5=info["md5"], desc=f"QG {fname}")
-            arr = np.load(npz_path)
-            x = arr["X"].astype(np.float64)  # (100000, M, 4): (pt, y, phi, pdgid)
-            y = arr["y"].astype(np.int64)
-            valid = x[:, :, 0] > 0.0
-            counts_chunks.append(valid.sum(axis=1))
-            label_chunks.append(y)
-
-            xv = x[valid]
-            pt, rap, phi, pdgid = xv[:, 0], xv[:, 1], xv[:, 2], xv[:, 3]
-            px = pt * np.cos(phi)
-            py = pt * np.sin(phi)
-            # Massless approximation using the provided rapidity. Do not recover
-            # species masses from the generator-only identities (Zenodo 3164691).
-            pz = pt * np.sinh(rap)
-            en = pt * np.cosh(rap)
-            p4_chunks.append(np.stack([en, px, py, pz], axis=-1).astype(np.float32))
-            extra_chunks.append(map_pdgid_to_qg_exp(pdgid))
-
-        counts = np.concatenate(counts_chunks, axis=0)
-        offsets = np.zeros(len(counts) + 1, dtype=np.int64)
-        offsets[1:] = np.cumsum(counts)
-        tmp = paths[split].with_suffix(".csr.h5.tmp")
-        with h5py.File(tmp, "w") as dst:
-            dst.create_dataset("offsets", data=offsets, dtype="int64")
-            dst.create_dataset("p4", data=np.concatenate(p4_chunks, axis=0), dtype="float32")
-            dst.create_dataset("extra_scalars", data=np.concatenate(extra_chunks, axis=0), dtype="float32")
-            dst.create_dataset("labels", data=np.concatenate(label_chunks, axis=0), dtype="int64")
-            dst.attrs["dataset"] = "qg_exp_zenodo_3164691"
-        tmp.replace(paths[split])
+        files = [
+            download_stream(meta[name]["url"], raw_dir/name, expected_md5=meta[name]["md5"], desc=f"QG {name}")
+            for name in fnames
+        ]
+        convert_qg_files(files, paths[split], "qg_exp_zenodo_3164691")
     return paths
+
+
+def convert_qg_files(files: list[Path], target: Path, source: str) -> None:
+    """Preserve file and jet order for both EnergyFlow generators.
+
+    https://energyflow.network/docs/datasets/ describes the padded (pt, rapidity,
+    azimuth, PDG ID) rows. Validate labels before any cast to integer.
+    """
+    if not files:
+        raise ValueError("No QG source files")
+    if target.exists():
+        raise FileExistsError("Use a new destination")
+    p4, extra, labels, counts = [], [], [], []
+    for path in files:
+        with np.load(path, allow_pickle=False) as raw:
+            x, y = raw["X"], raw["y"]
+        if (
+            x.ndim != 3 or x.shape[2] != 4 or y.shape != (len(x),) or not len(x)
+            or not np.isin(y, [0, 1]).all() or not np.isfinite(x).all()
+        ):
+            raise ValueError(f"Unexpected QG rows in {path.name}")
+        labels.append(y.astype(np.int64))
+        # Bound peak memory by chunking only after extracting the compressed array.
+        for start in range(0, len(x), 10_000):
+            block = x[start:start+10_000].astype(np.float64, copy=False)
+            keep = block[..., 0] > 0
+            n = keep.sum(axis=1)
+            pt, rap, phi, pid = block[keep].T
+            if (n == 0).any() or np.any(block[~keep] != 0) or (pid == 0).any():
+                raise ValueError("Invalid padding, empty jet or missing PDG identifier")
+            counts.append(n)
+            # Same massless approximation as the original fit on Zenodo 3164691.
+            # Do not infer the physical particle masses from generator identities.
+            vec = np.stack((pt*np.cosh(rap), pt*np.cos(phi), pt*np.sin(phi), pt*np.sinh(rap)), axis=1)
+            vec = vec.astype(np.float32)
+            if not np.isfinite(vec).all() or (vec[:, 0] <= 0).any():
+                raise ValueError("Invalid massless four-vector")
+            p4.append(vec)
+            extra.append(map_pdgid_to_qg_exp(pid))
+        del x
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".h5.tmp")
+    with h5py.File(tmp, "w") as dst:
+        dst.create_dataset("offsets", data=np.r_[0, np.cumsum(np.concatenate(counts))], dtype="int64")
+        dst.create_dataset("p4", data=np.concatenate(p4), dtype="float32")
+        dst.create_dataset("extra_scalars", data=np.concatenate(extra), dtype="float32")
+        dst.create_dataset("labels", data=np.concatenate(labels), dtype="int64")
+        dst.attrs["dataset"] = source
+    tmp.replace(target)
 
 
 def prepare_jetclass_split(data_dir: str | Path, split: str) -> Path:
