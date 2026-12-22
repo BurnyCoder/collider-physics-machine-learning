@@ -127,8 +127,13 @@ def val_loader(ds, cfg, collate):
 
 def state_hash(model):
     """Hash tensor content, independent of PyTorch archive metadata."""
+    return tensor_hash(model.state_dict())
+
+
+def tensor_hash(state):
+    """Use the same ordered names, dimensions, data types and bytes for exported weights."""
     h = hashlib.sha256()
-    for name, tensor in model.state_dict().items():
+    for name, tensor in state.items():
         h.update(str((name, tensor.shape, tensor.dtype)).encode())
         h.update(tensor.detach().cpu().contiguous().numpy().tobytes())
     return h.hexdigest()
