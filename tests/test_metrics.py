@@ -59,7 +59,7 @@ def test_paired_bootstrap_and_holm_bonferroni() -> None:
     boot = stratified_bootstrap_binary(y, sa, sb, n_bootstrap=200, seed=42)
     assert boot["paired_diff_a_minus_b"]["roc_auc"]["ci95_low"] > 0.0
 
-    t_res = multi_seed_comparison([2500, 2520, 2490, 2510, 2505], [2250, 2270, 2240, 2260, 2255], paired=True)
+    t_res = multi_seed_comparison([2500, 2520, 2490, 2510, 2505], [2250, 2270, 2240, 2260, 2254], paired=True)
     assert t_res["p_value"] < 1e-4
 
     hb = holm_bonferroni({"H1": 0.001, "H2": 0.02, "H3": 0.40}, alpha=0.05)

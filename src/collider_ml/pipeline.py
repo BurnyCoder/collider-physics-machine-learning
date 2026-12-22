@@ -3,19 +3,21 @@
 Global context:
     Provides one clean, readable entry module calling modular subpackage phases:
       1. `prepare_data_phase`: Loads canonical `.csr.h5` (or deterministic synthetic) splits,
-         verifies disjoint split hashes, and constructs dynamic batch-local DataLoaders.
+         screens a prefix for overlaps and constructs dynamic batch-local DataLoaders.
       2. `build_model_phase`: Instantiates Track-1 extensions, verbatim baselines, or Track-2
          OmniLearned hybrids from YAML config.
       3. `train_phase`: Runs atomic resumable training with live telemetry & val-only checkpointing.
-      4. `evaluate_and_diagnose_phase`: Fits val temperature scaling (zero test leakage!), scores
-         frozen `best.pt` once on `test`, computes paired bootstrap CIs, runs final-layer `h_s`
+      4. `evaluate_and_diagnose_phase`: Fits val temperature scaling, scores a frozen
+         checkpoint on `test`, computes marginal bootstrap CIs, runs final-layer `h_s`
          Ridge probes, Lorentz-boost sweeps, and the three-part QCD mass-sculpting audit.
       5. `run_experiment`: End-to-end orchestrator writing atomic `results/<run_id>.json`.
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +49,7 @@ from collider_ml.evaluation.diagnostics import (
     compute_mass_sculpting_audit,
     run_linear_probes,
 )
+from collider_ml.evaluation.evidence import check_indices, digest
 from collider_ml.evaluation.metrics import (
     JETCLASS_CLASSES,
     compute_binary_metrics,
@@ -72,6 +75,38 @@ from collider_ml.training.trainer import (
     train_model,
 )
 from collider_ml.utils import atomic_write_json, load_project_env, seed_everything, setup_logger
+
+
+def resolve_run_id(config: dict, overrides: dict) -> str:
+    """A seed override must not silently resume the original seed's state."""
+    run = str(config["run_id"])
+    if "run_id" in overrides:
+        run = str(overrides["run_id"])
+    elif "seed" in overrides and overrides["seed"] != config.get("seed", 42):
+        run = re.sub(r"_s\d+$", "", run) + f"_s{int(overrides['seed'])}"
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", run):
+        raise ValueError("Expected a single run name")
+    return run
+
+
+def resolve_checkpoint(default: Path, override: str | Path | None) -> Path:
+    """An explicit evaluation path wins even when the default best.pt exists."""
+    selected = Path(override) if override is not None else default
+    if not selected.is_file():
+        raise FileNotFoundError(f"Missing evaluation checkpoint: {selected}")
+    return selected
+
+
+def _panel_digest(ds: CSRJetDataset) -> str:
+    """Bind future paired comparisons to ordered inputs, labels, cap and permutations."""
+    h = hashlib.sha256(str(ds.max_constituents).encode())
+    if ds.p4_flat is None:
+        h.update(digest(ds._h5_path).encode())
+    for array in (ds.offsets, ds.p4_flat, ds.extra_flat, ds.labels, ds.feature_perm):
+        if array is not None:
+            h.update(str((array.shape, array.dtype)).encode())
+            h.update(np.ascontiguousarray(array))
+    return h.hexdigest()
 
 
 def load_yaml_config(path: str | Path) -> dict[str, Any]:
@@ -154,7 +189,7 @@ def prepare_data_phase(
             control_seed=control_seed,
         )
 
-    # Audit zero train/test fingerprint overlap on a fast 5k sample (supports lazy HDF5 datasets)
+    # Prefix screen only. The full audit is in scripts/audit_splits.py.
     if train_ds.p4_flat is not None and test_ds.p4_flat is not None:
         tr_fp = compute_jet_fingerprints(train_ds.offsets, train_ds.p4_flat, max_jets=5_000)
         te_fp = compute_jet_fingerprints(test_ds.offsets, test_ds.p4_flat, max_jets=5_000)
@@ -276,7 +311,7 @@ def prepare_data_phase(
         )
         raw_val_train_loader = raw_val_loader
 
-    # Unsorted canonical subset loader for counterfactual Lorentz-boost sweep (full multiplicity distribution)
+    # Deterministic canonical prefix. Its representativeness is not guaranteed.
     boost_n = min(len(test_ds), 1024)
     boost_loader = DataLoader(
         Subset(test_ds, list(range(boost_n))),
@@ -668,7 +703,7 @@ def evaluate_and_diagnose_phase(
                 val_out["scalar_features"], val_obs, test_out["scalar_features"], test_obs
             )
 
-    # 6. Counterfactual Lorentz boost sweep (over canonical unbiased test prefix, full multiplicity dist)
+    # 6. Finite, deterministic Lorentz boost sweep over a canonical prefix.
     boost_sweep: dict[str, Any] = {}
     if bool(ecfg.get("run_boost_sweep", True)):
         b_loader = data_bundle.get("boost_loader", data_bundle["test_loader"])
@@ -679,6 +714,12 @@ def evaluate_and_diagnose_phase(
 
     # Optionally save raw test logits to configured checkpoint_dir for exact paired bootstrap & Dual-Paradigm Fusion
     run_id = cfg["run_id"]
+    for split, output in (("val", val_out), ("test", test_out)):
+        check_indices(output["indices"], len(data_bundle[f"{split}_ds"]))
+    provenance = {
+        "test_panel_sha256": _panel_digest(data_bundle["test_ds"]),
+        "checkpoint_sha256": digest(checkpoint_path) if checkpoint_path else None,
+    }
     if bool(ecfg.get("save_predictions", True)):
         base_ckpt = Path(checkpoint_dir) if checkpoint_dir is not None else Path(cfg.get("checkpoint_dir", "checkpoints"))
         pred_dir = base_ckpt / run_id
@@ -689,7 +730,12 @@ def evaluate_and_diagnose_phase(
             val_targets=val_out["targets"],
             test_logits=test_out["logits"],
             test_targets=test_out["targets"],
+            test_indices=test_out["indices"],
+            val_indices=val_out["indices"],
+            test_panel_sha256=provenance["test_panel_sha256"],
+            run_id=run_id,
         )
+        provenance["predictions_sha256"] = digest(pred_dir / "predictions.npz")
 
     result_payload: dict[str, Any] = {
         "run_id": run_id,
@@ -711,6 +757,7 @@ def evaluate_and_diagnose_phase(
         "samples": test_out["samples"],
         "overlap_audit": data_bundle["overlap_audit"],
         "overlap_audit_full": full_overlap_count,
+        "provenance": provenance,
         "config": cfg,
     }
     if train_summary is not None:
@@ -740,10 +787,14 @@ def run_experiment(
     """Top-level end-to-end experiment wrapper calling all modular phases cleanly."""
     env = load_project_env()
     cfg = load_yaml_config(config_path)
+    cfg["run_id"] = resolve_run_id(cfg, overrides or {})
     if overrides:
         cfg.update(overrides)
 
     run_id = str(cfg["run_id"])
+    res_path = Path(env["RESULTS_DIR"]) / f"{run_id}.json"
+    if res_path.exists() and cfg.get("dataset") != "synthetic_top":
+        raise FileExistsError(f"Preserving {res_path}. Use a distinct --run-id for an independent replication.")
     seed = int(cfg.get("seed", env["SEED"]))
     seed_everything(seed)
 
@@ -823,17 +874,12 @@ def run_experiment(
         best_ckpt = Path(train_summary["best_checkpoint"])
 
     # Guard against silently evaluating random untrained weights when eval_only=True (M7)
-    if eval_only and (best_ckpt is None or not best_ckpt.exists()):
-        override_ckpt = cfg.get("eval_checkpoint")
-        if override_ckpt and Path(override_ckpt).exists():
-            best_ckpt = Path(override_ckpt)
-        else:
-            raise FileNotFoundError(f"eval_only=True requires an existing checkpoint, not found: {best_ckpt}")
+    best_ckpt = resolve_checkpoint(best_ckpt, cfg.get("eval_checkpoint") if eval_only else None)
 
     # Phase 4: Evaluate & run full physics diagnostics on frozen best checkpoint
     result_payload = evaluate_and_diagnose_phase(
         model=model,
-        checkpoint_path=best_ckpt if (best_ckpt and best_ckpt.exists()) else None,
+        checkpoint_path=best_ckpt,
         data_bundle=data_bundle,
         cfg=cfg,
         logger=logger,
@@ -842,7 +888,6 @@ def run_experiment(
     )
 
     # Phase 5: Export atomic single-source-of-truth result JSON
-    res_path = Path(env["RESULTS_DIR"]) / f"{run_id}.json"
     atomic_write_json(res_path, result_payload)
     tm = result_payload["test_metrics"]
     logger.info(

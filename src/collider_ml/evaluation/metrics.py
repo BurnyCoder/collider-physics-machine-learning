@@ -1,9 +1,8 @@
 """Standard collider physics jet-tagging metrics, calibration, and statistical inference.
 
 Global context:
-    Implements the exact metrics used across `tagging-guide` (arXiv:2608.02735), `ParT`
-    (arXiv:2202.03772), and `OmniLearned` (arXiv:2510.24066), plus the preregistered
-    statistical testing suite (`reports/preregistration.md` §5):
+    Local estimators inspired by ParT (https://arxiv.org/abs/2202.03772) and
+    OmniLearned (https://arxiv.org/abs/2510.24066). See reports/preregistration.md §3.
       - Binary (Top, QG_exp): Accuracy, ROC AUC, R_50, R_30, NLL, Brier, raw ECE, and
         val-calibrated temperature-scaled ECE (fitted strictly on `val`, never `test`).
       - Multi-class (JetClass 10-class): Accuracy, macro OvO ROC AUC, and all 9 per-class
@@ -74,14 +73,17 @@ def logits_to_probs_np(logits: np.ndarray) -> np.ndarray:
 
 
 def background_rejection_at_tpr(y_true: np.ndarray, y_score: np.ndarray, target_tpr: float) -> float:
-    """Compute background rejection `R_{eps} = 1 / FPR(TPR = target_tpr)` without plateau bias (M1).
+    """Interpolate rejection on the empirical ROC with a historical half-event FPR floor.
 
     Local explanation:
         Uses `searchsorted(tpr, target_tpr, side="left")` so exact `tpr == target_tpr` plateaus
-        return the first (threshold-tight) FPR matching `omnilearned/metrics.py:29` rather than
-        `np.interp`'s worst rightmost FPR, while interpolating linearly strictly between adjacent
-        points when `target_tpr` falls between grid values.
+        use the first matching point. Interpolation within ties and the half-event floor
+        differ from OmniLearned's attainable-cut convention. At zero observed background
+        the returned cap is a numerical convention, not a measured finite rejection.
+        https://scikit-learn.org/stable/modules/generated/sklearn.metrics.roc_curve.html
     """
+    if not 0 < target_tpr <= 1:
+        raise ValueError("Signal efficiency must lie in (0, 1]")
     y = np.asarray(y_true, dtype=np.int64).reshape(-1)
     s = np.asarray(y_score, dtype=np.float64).reshape(-1)
     n_neg = int(np.sum(y == 0))
@@ -162,9 +164,17 @@ def fit_temperature_scaling(val_logits: np.ndarray, val_targets: np.ndarray) -> 
 def logits_to_log_odds_np(logits: np.ndarray) -> np.ndarray:
     """Convert 1-logit or 2-logit binary array into exact FP64 log-odds `z = l_1 - l_0` (avoids sigmoid saturation)."""
     arr = np.asarray(logits, dtype=np.float64)
-    if arr.ndim == 1 or arr.shape[-1] == 1:
+    if arr.ndim == 1 or (arr.ndim == 2 and arr.shape[1] == 1):
         return arr.reshape(-1)
+    if arr.ndim != 2 or arr.shape[1] != 2:
+        raise ValueError("Expected one score or two logits per binary prediction")
     return arr[:, 1] - arr[:, 0]
+
+
+def _validate_binary(y: np.ndarray, scores: np.ndarray) -> None:
+    """Reject partial panels and invalid classes before ranking or resampling."""
+    if y.shape != scores.shape or not np.isfinite(scores).all() or not np.array_equal(np.unique(y), [0, 1]):
+        raise ValueError("Expected one finite score per label and both binary classes")
 
 
 def compute_binary_metrics(
@@ -177,19 +187,20 @@ def compute_binary_metrics(
     Returns accuracy, ROC AUC, R_50, R_30, NLL, Brier score, raw ECE, and (if `temperature`
     fitted on `val` is provided) temperature-scaled NLL and ECE.
     """
-    y = np.asarray(y_true, dtype=np.int64).reshape(-1)
+    y = np.asarray(y_true).reshape(-1)
     arr = np.asarray(logits, dtype=np.float64)
     probs = logits_to_probs_np(arr)
     p_sig = probs if probs.ndim == 1 else probs[:, 1]
-    p_clip = np.clip(p_sig, 1e-12, 1.0 - 1e-12)
     # Rank strictly on FP64 log-odds so extreme |z| > 36.7 never saturates sigmoid to exact 1.0 ties
     log_odds = logits_to_log_odds_np(arr)
+    _validate_binary(y, log_odds)
+    signed = np.where(y == 1, -log_odds, log_odds)
 
     acc = float(np.mean((log_odds >= 0.0).astype(np.int64) == y))
     auc = float(roc_auc_score(y, log_odds))
     r50 = background_rejection_at_tpr(y, log_odds, 0.50)
     r30 = background_rejection_at_tpr(y, log_odds, 0.30)
-    nll = float(-np.mean(y * np.log(p_clip) + (1 - y) * np.log(1.0 - p_clip)))
+    nll = float(np.logaddexp(0.0, signed).mean())
     brier = float(np.mean((p_sig - y) ** 2))
     ece_raw = compute_ece(y, p_sig, n_bins=15)
 
@@ -203,11 +214,12 @@ def compute_binary_metrics(
         "ece_raw": ece_raw,
     }
     if temperature is not None:
+        if not np.isfinite(temperature) or temperature <= 0:
+            raise ValueError("Temperature must be finite and positive")
         scaled_probs = logits_to_probs_np(arr / float(temperature))
         p_cal = scaled_probs if scaled_probs.ndim == 1 else scaled_probs[:, 1]
-        p_cal_clip = np.clip(p_cal, 1e-12, 1.0 - 1e-12)
         out["val_temperature"] = float(temperature)
-        out["nll_temp_scaled"] = float(-np.mean(y * np.log(p_cal_clip) + (1 - y) * np.log(1.0 - p_cal_clip)))
+        out["nll_temp_scaled"] = float(np.logaddexp(0.0, signed / temperature).mean())
         out["ece_temp_scaled"] = compute_ece(y, p_cal, n_bins=15)
     return out
 
@@ -235,8 +247,7 @@ def compute_multiclass_metrics(
     else:
         macro_ovo_auc = float("nan")
 
-    p_true = np.clip(probs[np.arange(len(y)), y], 1e-12, 1.0)
-    nll = float(-np.mean(np.log(p_true)))
+    nll = float(np.mean(np.logaddexp.reduce(arr, axis=1) - arr[np.arange(len(y)), y]))
     ece_raw = compute_ece(y, probs, n_bins=15)
 
     # Compute per-signal rejection vs QCD (class 0) using standard likelihood ratio p_c / (p_c + p_0)
@@ -251,8 +262,7 @@ def compute_multiclass_metrics(
             rejections[f"r_{cname}"] = float("nan")
             continue
         y_bin = (y[both] == idx).astype(np.int64)
-        denom = np.clip(probs[both, idx] + probs[both, 0], 1e-12, None)
-        score = probs[both, idx] / denom
+        score = arr[both, idx] - arr[both, 0]  # log-odds of the conditional probability
         eff = JETCLASS_EFF_TARGETS.get(cname, 0.50)
         rejections[f"r_{cname}"] = background_rejection_at_tpr(y_bin, score, eff)
 
@@ -267,9 +277,9 @@ def compute_multiclass_metrics(
     }
     if temperature is not None:
         cal_probs = logits_to_probs_np(arr / float(temperature))
-        p_cal_true = np.clip(cal_probs[np.arange(len(y)), y], 1e-12, 1.0)
+        scaled = arr / float(temperature)
         out["val_temperature"] = float(temperature)
-        out["nll_temp_scaled"] = float(-np.mean(np.log(p_cal_true)))
+        out["nll_temp_scaled"] = float(np.mean(np.logaddexp.reduce(scaled, axis=1) - scaled[np.arange(len(y)), y]))
         out["ece_temp_scaled"] = compute_ece(y, cal_probs, n_bins=15)
     return out
 
@@ -286,12 +296,18 @@ def stratified_bootstrap_binary(
     Global context (Review Pass 1 C5):
         Resamples signal and background jets separately to preserve exact class balance. When
         `logits_b` is supplied, both models share the exact same bootstrap jet indices so
-        paired CIs for `Delta R_30`, `Delta R_50`, and `Delta AUC` cancel test-set variance.
+        differences account for covariance on shared test jets. This conditions on the fitted
+        models. p_gt_zero is a fraction of positive draws, not a p-value.
     """
     rng = np.random.default_rng(seed)
-    y = np.asarray(y_true, dtype=np.int64).reshape(-1)
+    y = np.asarray(y_true).reshape(-1)
     sa = logits_to_log_odds_np(logits_a)
     sb: np.ndarray | None = logits_to_log_odds_np(logits_b) if logits_b is not None else None
+    _validate_binary(y, sa)
+    if sb is not None:
+        _validate_binary(y, sb)
+    if n_bootstrap < 2:
+        raise ValueError("At least two bootstrap replicates are required")
 
     pos_idx = np.flatnonzero(y == 1)
     neg_idx = np.flatnonzero(y == 0)
@@ -398,18 +414,24 @@ def multi_seed_comparison(
     bootstrap_std_a: float = 0.0,
     bootstrap_std_b: float = 0.0,
 ) -> dict[str, float]:
-    """Run two-sided paired or Welch t-test across `n` seeds and report combined uncertainty.
+    """Run a two-sided paired or Welch t-test on independent training replicates.
 
     Global context (Review Pass 1 C4):
-        Replaces impossible permutation tests at n=5 with exact two-sided t-tests plus
-        combined uncertainty `sqrt(sigma_seed^2 + sigma_boot^2)`.
+        Paired inputs must already be aligned by seed. The quadrature summaries
+        are descriptive and do not estimate the SE of a paired difference.
     """
     a = np.asarray(values_a, dtype=np.float64)
     b = np.asarray(values_b, dtype=np.float64)
     if len(a) < 2 or len(b) < 2:
         raise ValueError("Need at least 2 seeds per arm for multi-seed significance testing.")
 
-    if paired and len(a) == len(b):
+    if a.ndim != 1 or b.ndim != 1 or not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("Expected finite one-dimensional seed panels")
+    if paired and len(a) != len(b):
+        raise ValueError("Paired seeds require equal panel sizes")
+    if (paired and np.ptp(a - b) == 0) or (not paired and np.ptp(a) == np.ptp(b) == 0):
+        raise ValueError("No empirical variance for the requested t-test")
+    if paired:
         res = stats.ttest_rel(a, b, alternative="two-sided")
         test_name = "paired_t"
     else:
@@ -418,8 +440,11 @@ def multi_seed_comparison(
 
     std_a = float(np.std(a, ddof=1))
     std_b = float(np.std(b, ddof=1))
+    ci = res.confidence_interval(confidence_level=0.95)
     return {
         "test": test_name,
+        "ci95_low": float(ci.low),
+        "ci95_high": float(ci.high),
         "n_a": int(len(a)),
         "n_b": int(len(b)),
         "mean_a": float(np.mean(a)),
@@ -439,6 +464,8 @@ def holm_bonferroni(p_values: dict[str, float], alpha: float = 0.05) -> dict[str
 
     Ref: Holm (1979), Scandinavian Journal of Statistics 6(2), 65-70.
     """
+    if not 0 < alpha < 1 or any(not 0 <= p <= 1 for p in p_values.values()):
+        raise ValueError("Holm requires finite p-values in [0, 1] and alpha in (0, 1)")
     items = sorted(p_values.items(), key=lambda kv: kv[1])
     m = len(items)
     adjusted: dict[str, dict[str, Any]] = {}

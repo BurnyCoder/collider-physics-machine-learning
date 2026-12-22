@@ -1,10 +1,8 @@
-"""Verbatim upstream baseline wrappers (L-GATr-slim, LLoCa, ParT) and PFN Deep Sets control.
+"""Upstream backbone wrappers (L-GATr-slim, LLoCa, ParT) and a local PFN control.
 
 Global context:
-    Reuses `heidelberg-hepml/lgatr` and `heidelberg-hepml/lloca` implementations directly
-    with zero algorithmic modifications so comparisons against Track-1 extensions are
-    scientifically exact and reproducible:
-      - `UpstreamLGATrSlimWrapper`: `T1-B1` (2.0M exact baseline) & `T1-B2` (param-matched wider)
+    Local preprocessing and training differ from the original studies.
+      - `UpstreamLGATrSlimWrapper`: `T1-B1` and wider `T1-B2`
       - `UpstreamLLoCaWrapper`: `T1-B3` (`LLoCa-Transformer` + `LearnedPDFrames`)
       - `UpstreamParTWrapper`: `T1-B4` (`weaver-core` Particle Transformer via `lloca.backbone`)
       - `PFNBaseline`: `T1-C2` (Deep Sets / Particle Flow Network, Komiske et al. 2019)
@@ -239,11 +237,11 @@ class UpstreamLLoCaWrapper(nn.Module):
 
 
 class UpstreamParTWrapper(nn.Module):
-    """Verbatim wrapper around `weaver-core` Particle Transformer (`T1-B4`, Qu et al. 2022).
+    """Use the LLoCa package's Particle Transformer variant (`T1-B4`).
 
     Global context:
         Uses `lloca.backbone.particletransformer.ParticleTransformer` with `IdentityFrames()`
-        (exact unmodified non-equivariant ParT with LHC pairwise biases and CaiT class attention).
+        (LHC pairwise biases and class attention).
         NOTE: Converts our `(E, px, py, pz)` 4-momenta to ParT's `(px, py, pz, E)` channel order!
     """
 

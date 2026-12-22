@@ -3,8 +3,8 @@
 Global context:
     Downloads official benchmark archives directly into `D:\\AI\\shared\\...` (configured via
     `.env`, outside Git), verifies checksums via Zenodo's official REST API, and converts
-    Top Tagging, QG_exp, and JetClass into our canonical `.csr.h5` format with zero-overlap
-    split verification.
+    Top Tagging, QG_exp, and JetClass into our canonical `.csr.h5` format.
+    Existing caches bypass download verification. Use scripts/audit_splits.py on Top and QG.
 
 References:
     - Top Tagging: https://zenodo.org/records/2603256 (arXiv:1902.09914)
@@ -226,7 +226,7 @@ def prepare_top_dataset(data_dir: str | Path) -> dict[str, Path]:
 def prepare_qg_exp_dataset(data_dir: str | Path) -> dict[str, Path]:
     """Download Zenodo 3164691 QG files (20 x 100k = 2M jets) and convert to `QG_exp` `.csr.h5`.
 
-    Standard split (Komiske et al. 2019 / ParT / OmniLearned):
+    Project split by file index. Zenodo specifies the data, not this partition:
       - train: first 16 files (1,600,000 jets)
       - val: files 16..17 (200,000 jets)
       - test: files 18..19 (200,000 jets)
@@ -267,6 +267,8 @@ def prepare_qg_exp_dataset(data_dir: str | Path) -> dict[str, Path]:
             pt, rap, phi, pdgid = xv[:, 0], xv[:, 1], xv[:, 2], xv[:, 3]
             px = pt * np.cos(phi)
             py = pt * np.sin(phi)
+            # Massless approximation using the provided rapidity. Do not recover
+            # species masses from the generator-only identities (Zenodo 3164691).
             pz = pt * np.sinh(rap)
             en = pt * np.cosh(rap)
             p4_chunks.append(np.stack([en, px, py, pz], axis=-1).astype(np.float32))
@@ -323,7 +325,7 @@ def _jetclass_root_to_csr(root_files: list[Path], out_csr_h5: Path, max_per_file
         "part_dzerr",
     ]
 
-    # Group files by class and interleave round-robin across all 10 classes so every prefix is balanced (C5)
+    # Interleave whole files. Short row prefixes can still be single class.
     by_class: dict[int, list[Path]] = {c: [] for c in range(10)}
     for rf in sorted(root_files):
         cls_idx = next((idx for pref, idx in prefix_map.items() if rf.name.startswith(pref)), None)
@@ -423,7 +425,7 @@ def prepare_jetclass_10m_dataset(data_dir: str | Path) -> dict[str, Path]:
         if not ext_dir.exists() or not list(ext_dir.rglob("*.root")):
             ext_dir.mkdir(parents=True, exist_ok=True)
             with tarfile.open(tar_path, "r") as tf:
-                tf.extractall(ext_dir)
+                tf.extractall(ext_dir, filter="data")
         root_files = list(ext_dir.rglob("*.root"))
         _jetclass_root_to_csr(root_files, paths[split], max_per_file=max_per_file)
     return paths

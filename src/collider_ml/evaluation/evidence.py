@@ -16,6 +16,12 @@ from scipy.stats import rankdata
 SPLITS = ("train", "val", "test")
 
 
+def check_indices(rows: np.ndarray, size: int) -> None:
+    """Require one restored prediction per original row for a full evaluation."""
+    if not np.array_equal(rows, np.arange(size)):
+        raise ValueError("Missing, reordered or duplicated prediction rows")
+
+
 def digest(path: Path, algorithm: str = "sha256") -> str:
     """Stream a file without loading entire raw datasets."""
     with path.open("rb") as f:

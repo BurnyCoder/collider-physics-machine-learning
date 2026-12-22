@@ -1,12 +1,10 @@
 """Shared-pool bucketed CUDA Graph runners eliminating Windows WDDM kernel-launch overhead.
 
 Global context:
-    Profiling `ExtendedLGATrSlim` in strict IEEE FP32 on RTX 5070 Laptop (Windows WDDM)
-    revealed that ~95% of eager micro-batch time (`256 ms / 270 ms`) was CPU driver launch
-    overhead across ~4,500 PyTorch ops (`aten::mul`, `aten::mm`, `aten::sum`). Capturing
-    the exact forward+backward pass into bucketed CUDA Graphs backed by ONE shared
-    `torch.cuda.graph_pool_handle()` delivers 3x-8.6x real wall-clock speedup with
-    bit-for-bit identical IEEE FP32 gradients (`max_gdiff = 0.00e+00`) and <= 2.8 GiB VRAM.
+    Capture fixed sequence lengths to reduce launch overhead. Use only serial
+    replays and consume or clone outputs before changing buckets. Numerical
+    regression checks live in tests/test_cuda_graphs.py.
+    https://docs.pytorch.org/docs/stable/notes/cuda.html#sharing-memory-across-captures
 
     Constraints enforced automatically:
       - Requires `set_to_none=False` on `optimizer.zero_grad()` so `AccumulateGrad` always

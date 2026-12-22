@@ -9,12 +9,11 @@ Global context:
          applying Newton-Schulz orthogonalization or spectral/RMS block normalization.
       2. Newton-Schulz runs strictly in FP32 with aspect scaling `sqrt(max(1, m / n))`
          (Keller Jordan 2024 standard Muon rectangular scaling; cf. Moonlight arXiv:2502.16982
-         Eq. 2 which uses `0.2 * sqrt(max(m, n))` for AdamW LR matching) so tall/wide vector vs
-         scalar irrep blocks have matched RMS update scale and preserve exact O(1,3) equivariance.
+         Eq. 2 uses a different `0.2 * sqrt(max(m, n))` rule). This does not guarantee
+         equal RMS updates across channel widths.
       3. Input embedding (`linear_in`), output readout (`linear_out`/`head`), pairwise bias
          MLP (`pair_encoder`), class tokens, norms, biases, and 1D params route to AdamW.
-      4. Exposes `compute_irrep_spectral_ratio` to log the vector-vs-scalar update singular
-         value ratio `R` across training steps.
+      4. Logs the ratio of median gradient spectral norms before the optimizer step.
 
 References:
     - arXiv:2609.08381 (Equivariance Breaks the Learning Rate, 2026)
@@ -37,11 +36,8 @@ from torch.optim import AdamW, Optimizer
 def zeropower_via_newtonschulz5_batched_fp32(grads: torch.Tensor, steps: int = 5, eps: float = 1e-7) -> torch.Tensor:
     """Batched 5-step quintic Newton-Schulz orthogonalization in strict FP32 over `(K, m, n)`.
 
-    Global context:
-        Grouping identically shaped irrep sub-blocks across all transformer layers into one
-        `(K, m, n)` tensor reduces ~7,800 eager Windows WDDM kernel launches per step down to
-        ~40 batched `torch.bmm` calls (~35x faster optimizer step, restoring full 4.3+ steps/s
-        throughput with exact `~1e-6` numerical parity to single-matrix Newton-Schulz).
+    Groups identically shaped blocks to reduce kernel calls. The finite polynomial
+    approximates a polar factor. See https://github.com/KellerJordan/Muon.
     """
     if grads.ndim != 3:
         raise ValueError(f"Expected 3D batched matrix tensor `(K, m, n)`, got shape {tuple(grads.shape)}")

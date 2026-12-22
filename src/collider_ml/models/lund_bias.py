@@ -1,13 +1,11 @@
-"""Exact FP64 O(1,3)-invariant rest-frame Lund-inspired pairwise attention bias and ablations.
+"""Lund-inspired rest-frame pair bias with a double-precision boost and detector ablation.
 
 Global context:
-    Addresses two documented deficits of baseline `L-GATr-slim`:
+    Motivation:
       1. `SlimSelfAttention` relies solely on normalized bilinear inner products and lacks
          explicit log-scale pairwise resonance/substructure features (cf. ParT arXiv:2202.03772).
-      2. Pure global-attention Lorentz transformers lost to local-edge `PET` on fine constituent
-         discrimination (H1 DIS, arXiv:2603.08802).
-    Computes exact O(1,3)-invariant pairwise features in the jet rest frame in FP64 (avoiding
-    FP32 collinear cancellation and supporting both massless and massive particles), encodes
+      2. Local geometric processing is a candidate inductive bias (arXiv:2603.08802).
+    Computes the rest boost in FP64 and the pair stage at input precision (at least FP32), encodes
     them once through a compact, activation-checkpointed pointwise network (keeping 8 GB VRAM
     usage low), and exposes an LHC detector-frame ParT bias mode for causal ablation `T1-A4`.
 
@@ -32,7 +30,7 @@ def compute_rest_frame_lund_features(
     eps: float = 1e-5,
     smooth_floors: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Compute five exact O(1,3)-invariant rest-frame Lund-inspired pairwise log features in FP64.
+    """Compute five rest-frame pair features. Use GeV for dimensional inputs.
 
     Local explanation:
         1. Sums `valid_particle_mask` constituents (excluding spurions, class tokens, and padding)
@@ -48,8 +46,9 @@ def compute_rest_frame_lund_features(
         4. Masks diagonal `(i == j)` and invalid/spurion/padded pairs strictly to zero.
 
     Note (Review Pass 1 C3):
-        For massless pairs, 4 of these 5 quantities are algebraically independent by Weyl's theorem
-        (`ln m^2 = 2 ln k_T - ln z + ln(1 - z)`); `f_E,ij^*` provides direct dimensionless multi-scale access.
+        For physical massless pairs before floors, m² = k_T² (1-z)/z. Smooth
+        floors add 1 GeV² to mass squared and 1e-3 in the chosen units to each
+        other feature before taking logs. There is no declustering tree.
 
     Parameters
     ----------
@@ -70,7 +69,7 @@ def compute_rest_frame_lund_features(
     b, n, _ = fourmomenta.shape
     device = fourmomenta.device
 
-    # Perform all relativistic kinematics strictly in FP64 to prevent collinear cancellation
+    # Promote the boost stage. This cannot recover precision already lost in storage.
     p64 = fourmomenta.to(torch.float64)
     v_mask = valid_particle_mask.to(torch.bool)
     p64_masked = p64 * v_mask.unsqueeze(-1).to(torch.float64)
@@ -85,7 +84,7 @@ def compute_rest_frame_lund_features(
     boost = rest_frame_boost_matrix(jet_p4, eps_mass=eps)  # (B, 4, 4)
     p_rest64 = torch.einsum("bij,bnj->bni", boost, p64_masked)  # (B, N, 4)
 
-    # Single-particle rest-frame kinematics in FP64 (O(B*N), < 0.1 ms)
+    # Single-particle rest-frame kinematics in FP64.
     e64 = p_rest64[..., 0].clamp(min=eps)  # (B, N)
     p3_64 = p_rest64[..., 1:]  # (B, N, 3)
     p_abs64 = p3_64.norm(dim=-1)  # (B, N)
@@ -93,7 +92,7 @@ def compute_rest_frame_lund_features(
     u_hat64 = p3_64 / p_abs64.unsqueeze(-1).clamp(min=1e-12)
 
     # Pairwise O(B*N^2) invariants in input precision (>= FP32; FP64 stays FP64!) using
-    # strictly non-negative, subtraction-free algebraic identities (13x faster on consumer GPUs):
+    # non-negative identities for physical constituents with inactive clamps:
     #   Delta_ij^* = |u_i - u_j|_2 = 2 * sin(theta_ij^* / 2)
     #   m_ij^2     = m_i^2 + m_j^2 + 2 * (m_i^2 p_j^2 + m_j^2 p_i^2 + m_i^2 m_j^2) / (E_i E_j + p_i p_j)
     #                + p_i * p_j * (Delta_ij^*)^2
@@ -123,11 +122,7 @@ def compute_rest_frame_lund_features(
     e_min = torch.minimum(e_i, e_j)
     e_sum = (e_i + e_j).clamp(min=eps)
     if smooth_floors:
-        # Smooth physics-scale additive floors (Review Pass 3 C1):
-        # - `m2_raw + 1.0` (= log1p(m^2 / GeV^2), 1 GeV hadronization scale) eliminates the 19-unit
-        #   FP32 log-mass cliff (-23.03 -> -3.87) when boosted collinear Delphes towers round
-        #   m_i^2 = +-O(1e-2) GeV^2 across zero, while preserving full W/t resonance resolution.
-        # - `1e-3` angular/kT/z/fE floors sit cleanly below calorimeter resolution.
+        # Heuristic offsets damp amplification of rounding near collinear configurations.
         m2_ij = m2_raw + 1.0
         delta_ij = delta_raw + 1e-3
         kt_ij = (e_min * delta_raw) + 1e-3
@@ -164,7 +159,7 @@ def compute_lhc_detector_pair_features(
     eps: float = 1e-5,
     smooth_floors: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Compute ParT's 4 detector-frame pairwise features (ln Delta, ln k_T, ln z, ln m^2) + pair E/E_J.
+    """Compute a ParT-inspired detector representation in order (ln m², ln Delta, ln kT, ln z, ln fE).
 
     Global context:
         Used ONLY in causal ablation `T1-A4` (`LHC-Bias` vs. `O(1,3)-Lund`) to test whether

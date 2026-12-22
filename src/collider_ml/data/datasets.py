@@ -1,15 +1,12 @@
-"""Memory-efficient CSR jet datasets, zero-leakage split verification, and dual-track collators.
+"""CSR jet datasets, split overlap diagnostics and dual-track collators.
 
 Global context:
-    Provides one canonical data pipeline for both Track 1 (raw physical 4-momenta for exact
-    O(1,3)-equivariant transformers) and Track 2 (detector-frame features for OmniLearned),
-    guaranteeing identical jet ordering across every baseline, ablation, and Dual-Paradigm
-    Fusion run (`T2-M3`).
+    Provides consistent indices for Track 1 (four-vectors) and Track 2 (detector features).
+    Index agreement alone does not establish identity between two source files.
 
     Storing jets in Compressed Sparse Row (CSR) format (`offsets`, flat `p4`, optional flat
     `pid_feats`) reduces Top Tagging (1.21M train jets) from ~9.7 GB dense padded to ~0.95 GB
-    in RAM and enables dynamic batch-local padding (`N_max = max_{b in batch} N_b`) for a ~4-7x
-    speedup and VRAM reduction on the 8 GB RTX 5070.
+    in RAM and enables dynamic batch-local padding (`N_max = max_{b in batch} N_b`).
 
 References:
     - Kasieczka et al. (2019), Top Tagging Reference Dataset, arXiv:1902.09914 (Zenodo 2603256)
@@ -76,18 +73,17 @@ def map_pdgid_to_qg_exp(pdgid: np.ndarray) -> np.ndarray:
 
 
 def compute_jet_fingerprints(offsets: np.ndarray, p4_flat: np.ndarray, max_jets: int = 50_000) -> set[bytes]:
-    """Compute exact SHA-256 fingerprints of quantized constituent 4-momenta to audit zero split overlap.
+    """Return truncated SHA-256 fingerprints for a prefix of rounded constituent sets.
 
     Global context:
-        Used in `tests/test_data_integrity.py` and data preparation logs to verify that `train`,
-        `val`, and `test` splits share zero duplicate jets (zero data leakage).
+        A prefix match is a warning. A negative screen cannot establish disjoint splits.
     """
     n_jets = min(len(offsets) - 1, max_jets)
     fps: set[bytes] = set()
     for i in range(n_jets):
         s, e = int(offsets[i]), int(offsets[i + 1])
         # Round to 1e-4 GeV and sort lexicographically so fingerprints are permutation-invariant
-        arr = np.round(p4_flat[s:e].astype(np.float64), 4)
+        arr = np.rint(p4_flat[s:e].astype(np.float64) * 10_000).astype(np.int64)
         if len(arr) > 1:
             order = np.lexsort((arr[:, 3], arr[:, 2], arr[:, 1], arr[:, 0]))
             arr = arr[order]
@@ -533,7 +529,7 @@ class WithinMacroBatchLengthSampler(Sampler[list[int]]):
 
     def __iter__(self) -> Iterator[list[int]]:
         n = len(self.lengths)
-        # Use PyTorch CPU RNG so checkpoint `_capture_rng_states` / `_restore_rng_states` is exact
+        # A new iterator starts a new permutation. Legacy checkpoints lack a sampler cursor.
         perm = torch.randperm(n).numpy()
         n_full_macros = n // self.macro_batch_size
         limit = n_full_macros * self.macro_batch_size
@@ -649,15 +645,11 @@ class ThreadedPrefetchLoader:
 
 
 def find_train_test_duplicate_mask(train_ds: CSRJetDataset, test_ds: CSRJetDataset) -> np.ndarray:
-    """Detect exact multi-constituent duplicate jets shared between `train_ds` and `test_ds`.
+    """Detect rounded multi-constituent matches between eager datasets.
 
     Global context:
-        Our full-split SHA-256 audit of the official Zenodo 2603256 Top Tagging HDF5 files
-        uncovered 4,727/404,000 (1.1700%) exact multi-constituent duplicate jets shared between
-        official `train.h5` and `test.h5`. This fast two-stage filter (vectorized quantized
-        jet-4-momentum + multiplicity pre-filter followed by exact sorted-constituent SHA-256
-        verification) runs across all 1.21M x 404k jets in ~2 seconds so we can report BOTH
-        official 404k test metrics AND deduplicated sensitivity.
+        Use the same quantization for filtering and verification. See
+        results/_split_audit.json for an independent all-split check with no prefilter.
 
     Returns
     -------
@@ -668,20 +660,21 @@ def find_train_test_duplicate_mask(train_ds: CSRJetDataset, test_ds: CSRJetDatas
     n_test = len(test_ds)
     dup_mask = np.zeros(n_test, dtype=bool)
     if train_ds.p4_flat is None or test_ds.p4_flat is None:
-        return dup_mask
+        raise ValueError("Duplicate screening requires in-memory constituents")
 
     def _coarse_keys(ds: CSRJetDataset) -> np.ndarray:
-        """Compute vectorized 64-bit permutation-invariant coarse key `(N, round(sum_p4, 1e-2))`."""
+        """Sum integer bins so equal rounded multisets always reach the second stage."""
         n_j = len(ds)
         off = ds.offsets
         lengths = np.diff(off).astype(np.int64)
-        # Exact per-jet 4-momentum sum via zero-copy `np.add.reduceat` (no 2 GB prefix-sum copy!)
-        p4_sum = np.zeros((n_j, 4), dtype=np.float64)
-        non_empty = lengths > 0
-        if np.any(non_empty):
-            starts = off[:-1][non_empty]
-            p4_sum[non_empty] = np.add.reduceat(ds.p4_flat.astype(np.float64), starts, axis=0)
-        q = np.round(p4_sum * 100.0).astype(np.int64)
+        q = np.zeros((n_j, 4), dtype=np.int64)
+        for start in range(0, n_j, 20_000):
+            stop = min(start + 20_000, n_j)
+            rows = np.flatnonzero(lengths[start:stop]) + start
+            if len(rows):
+                block = ds.p4_flat[off[start]:off[stop]].astype(np.float64)
+                quantized = np.rint(block * 10_000).astype(np.int64)
+                q[rows] = np.add.reduceat(quantized, off[rows] - off[start], axis=0)
         # Mix 5 int64 quantities into one collision-resistant 64-bit hash key
         h = (
             lengths * np.int64(1000003)
@@ -694,7 +687,7 @@ def find_train_test_duplicate_mask(train_ds: CSRJetDataset, test_ds: CSRJetDatas
 
     def _exact_fp(ds: CSRJetDataset, idx: int) -> bytes:
         s, e = int(ds.offsets[idx]), int(ds.offsets[idx + 1])
-        arr = np.round(ds.p4_flat[s:e].astype(np.float64), 4)
+        arr = np.rint(ds.p4_flat[s:e].astype(np.float64) * 10_000).astype(np.int64)
         if len(arr) > 1:
             order = np.lexsort((arr[:, 3], arr[:, 2], arr[:, 1], arr[:, 0]))
             arr = arr[order]
@@ -713,4 +706,4 @@ def find_train_test_duplicate_mask(train_ds: CSRJetDataset, test_ds: CSRJetDatas
     for i in te_cand_idx:
         if _exact_fp(test_ds, int(i)) in tr_fps:
             dup_mask[int(i)] = True
-    return dup_mask
+    return dup_mask if test_ds.feature_perm is None else dup_mask[test_ds.feature_perm]
