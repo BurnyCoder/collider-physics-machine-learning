@@ -75,6 +75,11 @@ def test_qg_difference_and_class_signs_are_m4a_minus_baseline():
     assert report["loss"]["se"] == pytest.approx(
         -delta["nll"]["estimate"] / np.sqrt(2)
     )
+    saved, _ = pair_scores(y, main, baseline, 1., 1., repeats=33, stored=draws)
+    assert saved == report
+    for bad in (dict(draws, nll=draws["nll"][:-1]), dict(draws, r50=draws["r50"]*np.nan), {}):
+        with pytest.raises(ValueError):
+            pair_scores(y, main, baseline, 1., 1., repeats=33, stored=bad)
     identical, identical_draws = pair_scores(y, main, main, 1., 1., repeats=33)
     assert all(v["estimate"] == 0 for v in identical["paired"].values())
     assert all(np.all(v == 0) for v in identical_draws.values())
@@ -108,3 +113,21 @@ def test_validation_receipt_binds_the_exact_best_step_and_state():
             reconcile(logs, 12, [1, 2, 3], values, states, step, digest)
     with pytest.raises(ValueError):
         reconcile(logs[:-1], 12, [1, 2, 3], values, states, 3, "z")
+
+
+def test_an_example_needs_matching_identity_and_probabilities():
+    from collider_ml.evaluation.qg_records import check_examples
+
+    labels = np.tile([0, 1], 5)
+    logits = np.zeros((10, 2))
+    examples = [
+        {"index": i, "true_label": i % 2, "probabilities": [.5, .5], "pred_label": 1,
+         "pred_prob": .5, "jet_mass": 7, "multiplicity": 128}
+        for i in range(8)
+    ]
+    panel = {"test_mass": np.full(10, 7.), "test_length": np.full(10, 140)}
+    check_examples(examples, labels, logits, panel)
+    for bad in ({"index": 1}, {"index": 8}, {"true_label": 1}, {"pred_label": 0},
+                {"probabilities": [.4, .6]}, {"jet_mass": 10}, {"multiplicity": 140}):
+        with pytest.raises(ValueError):
+            check_examples([dict(examples[0], **bad), *examples[1:]], labels, logits, panel)
