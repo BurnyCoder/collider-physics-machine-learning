@@ -61,11 +61,11 @@ Latest checkpoint 40,000, last log step 42,600, best logged validation AUC 0.910
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
+Validation-only controls have 1 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
 
 | Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 42 | 1337 | Planned | — | — | — | — |
+| [1](../experiments/validation_c1a_s42_p1337/experiment.md) | 42 | 1337 | Fit frozen | 2000 | 534.0 | — | — |
 | 2 | 42 | 1338 | Planned | — | — | — | — |
 | 3 | 42 | 1339 | Planned | — | — | — | — |
 | 4 | 42 | 1340 | Planned | — | — | — | — |
