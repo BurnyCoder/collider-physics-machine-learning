@@ -27,6 +27,7 @@ import torch.nn.functional as F
 from scipy import stats
 from scipy.special import log_softmax
 from sklearn.metrics import roc_auc_score, roc_curve
+from sklearn.utils.validation import column_or_1d
 
 # https://github.com/jet-universe/particle_transformer/blob/2925bdb249e8ef78560cc2b9b651eda3615da8c7/dataloader.py
 JETCLASS_CLASSES: tuple[str, ...] = (
@@ -79,7 +80,9 @@ def _aligned_scores(y_true, scores):
     Integer targets follow https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html
     A single column expresses the positive class score in a binary problem.
     """
-    raw = np.asarray(y_true).reshape(-1)
+    # Accept a column of hard labels. Flattening multiple columns invents observations.
+    # https://scikit-learn.org/stable/modules/generated/sklearn.utils.validation.column_or_1d.html
+    raw = column_or_1d(y_true)
     arr = np.asarray(scores, dtype=np.float64)
     if arr.ndim not in (1, 2) or not len(raw) or len(arr) != len(raw) or not arr.size:
         raise ValueError("Expected a nonempty score vector or matrix aligned to the labels")
@@ -213,13 +216,13 @@ def compute_binary_metrics(
     Returns accuracy, ROC AUC, R_50, R_30, NLL, Brier score, raw ECE, and (if `temperature`
     fitted on `val` is provided) temperature-scaled NLL and ECE.
     """
-    y = np.asarray(y_true).reshape(-1)
+    y = column_or_1d(y_true)
     arr = np.asarray(logits, dtype=np.float64)
-    probs = logits_to_probs_np(arr)
-    p_sig = probs if probs.ndim == 1 else probs[:, 1]
     # Rank on FP64 log odds because large distinct logits can have identical floating-point probabilities.
     log_odds = logits_to_log_odds_np(arr)
     _validate_binary(y, log_odds)
+    probs = logits_to_probs_np(arr)
+    p_sig = probs if probs.ndim == 1 else probs[:, 1]
     signed = np.where(y == 1, -log_odds, log_odds)
 
     acc = float(np.mean((log_odds >= 0.0).astype(np.int64) == y))
@@ -332,7 +335,7 @@ def stratified_bootstrap_binary(
         models. p_gt_zero is a fraction of positive draws, not a p-value.
     """
     rng = np.random.default_rng(seed)
-    y = np.asarray(y_true).reshape(-1)
+    y = column_or_1d(y_true)
     sa = logits_to_log_odds_np(logits_a)
     sb: np.ndarray | None = logits_to_log_odds_np(logits_b) if logits_b is not None else None
     _validate_binary(y, sa)
@@ -445,7 +448,7 @@ def multi_seed_comparison(
     paired: bool = True,
     bootstrap_std_a: float = 0.0,
     bootstrap_std_b: float = 0.0,
-) -> dict[str, float]:
+) -> dict[str, float | str]:
     """Run a two-sided paired or Welch t-test on independent training replicates.
 
     Statistical scope:
@@ -454,15 +457,31 @@ def multi_seed_comparison(
     """
     a = np.asarray(values_a, dtype=np.float64)
     b = np.asarray(values_b, dtype=np.float64)
-    if len(a) < 2 or len(b) < 2:
-        raise ValueError("Need at least 2 seeds per arm for multi-seed significance testing.")
-
     if a.ndim != 1 or b.ndim != 1 or not np.isfinite(a).all() or not np.isfinite(b).all():
         raise ValueError("Expected finite one-dimensional seed panels")
+    if len(a) < 2 or len(b) < 2:
+        raise ValueError("Need at least 2 seeds per arm for multi-seed significance testing.")
     if paired and len(a) != len(b):
         raise ValueError("Paired seeds require equal panel sizes")
-    if (paired and np.ptp(a - b) == 0) or (not paired and np.ptp(a) == np.ptp(b) == 0):
-        raise ValueError("No empirical variance for the requested t-test")
+    if any(not np.isfinite(sd) or sd < 0 for sd in (bootstrap_std_a, bootstrap_std_b)):
+        raise ValueError("Each bootstrap standard deviation must be finite and nonnegative")
+
+    # Use the same near-constant safeguard as R's t.test. For paired designs
+    # both the effect and the threshold use the sample of within-pair differences.
+    # https://github.com/wch/r-source/blob/trunk/src/library/stats/R/t.test.R
+    std_a = float(np.std(a, ddof=1))
+    std_b = float(np.std(b, ddof=1))
+    if paired:
+        delta = a - b
+        contrast = np.mean(delta)
+        scale = abs(contrast)
+        se = np.std(delta, ddof=1) / np.sqrt(len(delta))
+    else:
+        contrast = np.mean(a) - np.mean(b)
+        scale = max(abs(np.mean(a)), abs(np.mean(b)))
+        se = np.hypot(std_a / np.sqrt(len(a)), std_b / np.sqrt(len(b)))
+    if not np.isfinite(se) or se == 0 or se < 10 * np.finfo(float).eps * scale:
+        raise ValueError("No reliable empirical variance for the requested t-test")
     if paired:
         res = stats.ttest_rel(a, b, alternative="two-sided")
         test_name = "paired_t"
@@ -470,9 +489,9 @@ def multi_seed_comparison(
         res = stats.ttest_ind(a, b, equal_var=False, alternative="two-sided")
         test_name = "welch_t"
 
-    std_a = float(np.std(a, ddof=1))
-    std_b = float(np.std(b, ddof=1))
     ci = res.confidence_interval(confidence_level=0.95)
+    if not np.isfinite([res.statistic, res.pvalue, ci.low, ci.high, contrast]).all():
+        raise ValueError("Nonfinite t-test result")
     return {
         "test": test_name,
         "ci95_low": float(ci.low),
@@ -485,7 +504,7 @@ def multi_seed_comparison(
         "mean_b": float(np.mean(b)),
         "std_seed_b": std_b,
         "std_combined_b": float(np.hypot(std_b, bootstrap_std_b)),
-        "diff_mean": float(np.mean(a) - np.mean(b)),
+        "diff_mean": float(contrast),
         "t_stat": float(res.statistic),
         "p_value": float(res.pvalue),
     }
@@ -508,6 +527,7 @@ def holm_bonferroni(p_values: dict[str, float], alpha: float = 0.05) -> dict[str
         adjusted[name] = {
             "p_raw": float(p_raw),
             "p_holm": float(p_adj),
+            # The registered H1a and H4 rules explicitly fail at equality.
             "reject_null": bool(p_adj < alpha),
         }
     return adjusted
