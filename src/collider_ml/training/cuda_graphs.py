@@ -48,11 +48,26 @@ def _copy_into_static_inputs(
     batch: dict[str, torch.Tensor],
     include_labels: bool = True,
 ) -> None:
-    """Copy a collated GPU batch asynchronously into fixed-shape static graph input buffers."""
-    seq_n = int(batch["fourmomenta"].shape[1])
-    bucket_n = int(static_bufs["fourmomenta"].shape[1])
+    """Copy exactly one full batch, checking metadata before changing any captured buffer."""
+    keys = ("fourmomenta", "scalars", "mask", "is_spurion")
+    # Tensor.copy_ broadcasts and casts by default. A single target must never silently
+    # become the label for the whole batch. Shape and dtype checks do not read device data.
+    # https://docs.pytorch.org/docs/main/generated/torch.Tensor.copy_.html
+    if batch.get("fourmomenta") is None or batch["fourmomenta"].ndim != 3:
+        raise ValueError("Missing or malformed graph batch")
+    seq_n = batch["fourmomenta"].shape[1]
+    bucket_n = static_bufs["fourmomenta"].shape[1]
+    if not 0 < seq_n <= bucket_n:
+        raise ValueError("Invalid graph sequence length")
+    for key in (*keys, "labels") if include_labels else keys:
+        src, dst = batch.get(key), static_bufs.get(key)
+        if src is None or dst is None or src.dtype != dst.dtype or src.device != dst.device:
+            raise ValueError(f"Missing graph input or incompatible type or device for {key}")
+        shape = dst.shape if key == "labels" else (dst.shape[0], seq_n, *dst.shape[2:])
+        if src.shape != shape:
+            raise ValueError(f"Wrong graph input shape for {key}")
 
-    for key in ("fourmomenta", "scalars", "mask", "is_spurion"):
+    for key in keys:
         dst = static_bufs[key]
         src = batch[key]
         dst[:, :seq_n].copy_(src, non_blocking=True)
@@ -60,7 +75,7 @@ def _copy_into_static_inputs(
             # Trailing padding slots must stay strictly masked False and zeroed
             dst[:, seq_n:].zero_()
 
-    if include_labels and "labels" in static_bufs:
+    if include_labels:
         static_bufs["labels"].copy_(batch["labels"], non_blocking=True)
 
 
@@ -74,7 +89,7 @@ def _make_dummy_static_inputs(
     """Allocate realistic non-degenerate static input buffers for safe graph warmup & capture."""
     # Realistic timelike 4-momenta `(E, px, py, pz)` so rest-frame boost has non-zero jet mass
     p3 = torch.randn(batch_size, bucket_n, 3, device=device, dtype=torch.float32) * 10.0
-    p3[..., 0] += 50.0  # Align jet along +x so sum_i p_i is strongly timelike
+    p3[..., 0] += 50.0  # Align the synthetic particles roughly along the positive x-axis.
     e = torch.sqrt((p3 * p3).sum(dim=-1, keepdim=True) + 1.0)
     p4 = torch.cat([e, p3], dim=-1).contiguous()
 

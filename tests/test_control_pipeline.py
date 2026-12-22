@@ -94,6 +94,12 @@ def test_control_pipeline_keeps_all_states_and_rejects_relabelled_selection(tmp_
     assert complete["assessment_examples"]["1"][1]["index"] == 18
     with pytest.raises(FileExistsError):
         run.assess(1, env, out, logger)
+    # A bad denominator can change the reference score without changing the saved logits.
+    changed = deepcopy(complete)
+    changed["assessment_positive"] += 1
+    (out / f"{controls.identity(1)}.json").write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="assessment"):
+        records.check_record(1, out)
     complete["selection"]["selected"] = 3 - complete["selection"]["selected"]
     (out / f"{controls.identity(1)}.json").write_text(json.dumps(complete))
     with pytest.raises(AssertionError):
