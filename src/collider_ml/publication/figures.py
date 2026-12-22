@@ -512,7 +512,7 @@ def summary(data):
     ax.text(
         0.052,
         0.048,
-        "Better ranking and log loss. Rejection remains uncertain. Split overlap and a failed shuffle control limit the claim.",
+        f"ΔR50 interval above zero at {data['precision']['length'] * data['precision']['blocks']:,} draws. Split overlap and a failed shuffle control limit the claim.",
         size=12.4,
         weight="bold",
         color="white",
@@ -634,7 +634,7 @@ def poster(data):
     ax.text(
         0.661,
         0.218,
-        f"One training seed. Ranking and loss improve.\nBoth full rejection intervals here include zero.\nShuffled-label AUC {c['full']['roc_auc']:.4f} fails the control.\nNo test of the pretrained track.",
+        f"One training seed. Ranking and loss improve.\nΔR50 CI above zero at {data['precision']['length'] * data['precision']['blocks']:,} draws.\nShuffled-label AUC {c['full']['roc_auc']:.4f} fails the control.\nNo test of the pretrained track.",
         color=INK,
         va="top",
         size=12.5,
@@ -847,6 +847,55 @@ def conditional_auc(data):
 
 
 
+def probe_controls(records):
+    """Keep negative scores, zero and the upper bound on the same axis in every panel."""
+    if not records:
+        return
+    fields = [("jet_mass", "Jet mass"), ("tau32", "Local τ₃ / τ₂"), ("kt_tau32", "FastJet τ₃ / τ₂")]
+    series = [
+        ("fixed", "Ridge, penalty one", "o", TEAL),
+        ("permuted", "Permuted validation targets", "^", ORANGE),
+        ("constant", "Validation mean", "s", BLUE),
+    ]
+    fig, axes = plt.subplots(1, len(fields), figsize=(12.8, 3.2 + 0.65 * len(records)), sharex=True)
+    title(fig, "Which jet properties are accessible to a linear model?",
+          "Test R² on retained rows. Fit and scale on validation only. The targets and sample sizes differ across panels.")
+    height = fig.get_figheight()
+    fig.subplots_adjust(left=.128, right=.965, top=1-1.42/height, bottom=1.08/height, wspace=.12)
+    # Distinct markers and vertical offsets keep the two negative controls separable at zero.
+    labels = [f"{k}  ·  {'Top' if d['task'] == 'top' else 'QG'}" for k, d in records.items()]
+    lo = 0.0
+    for ax, (field, label) in zip(axes, fields, strict=True):
+        ax.set_title(label, fontsize=12, weight="bold", pad=10)
+        ax.set_ylim(len(labels)-.5, -.5)
+        ax.set_yticks(range(len(labels)), labels if ax is axes[0] else [""] * len(labels))
+        ax.tick_params(axis="both", length=0, pad=6, labelsize=10)
+        ax.set_axisbelow(True)
+        ax.grid(axis="x", color=LINE, linewidth=.8)
+        ax.spines["left"].set_visible(False)
+        ax.axvline(0, color=SLATE, ls="--", linewidth=1)
+        for i, d in enumerate(records.values()):
+            if i:
+                ax.axhline(i-.5, color=LINE, linewidth=.8)
+            for j, (mode, _, marker, color) in enumerate(series):
+                row = d["scores"][field][mode]
+                lower, upper = row["ci95"]
+                lo = min(lo, lower, row["estimate"])
+                y = i + .265 * (j-1)
+                ax.hlines(y, lower, upper, color=color, linewidth=2)
+                ax.plot(row["estimate"], y, marker=marker, markersize=5, color=color)
+    axes[0].set_xlim(min(-.22, lo - .04), 1.03)
+    handles = [
+        Line2D([0], [0], color=color, marker=marker, label=name, markersize=6)
+        for _, name, marker, color in series
+    ]
+    fig.legend(handles=handles, loc="center", bbox_to_anchor=(.5, .52/height), ncol=3, frameon=False)
+    fig.text(.04, .11/height,
+             "Pointwise 95% test bootstrap intervals hold the readout and encoder fixed. Some intervals are narrower than their markers.",
+             color=SLATE, fontsize=10)
+    save(fig, "probe_controls")
+
+
 def render(data):
     """Generate all scientific graphics. The dashboard screenshot is a captured UI record."""
     with plt.rc_context(
@@ -872,3 +921,4 @@ def render(data):
         poster(data)
         validation_controls(data["controls"])
         conditional_auc(data)
+        probe_controls(data["probe_check"]["records"])

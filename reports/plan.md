@@ -16,6 +16,9 @@ On simulated jets, do explicit interactions between scalar and vector channels a
 6. [Control replay](reviews/control-replay-plan.md) fixes a comparison of the first training loss with the assigned and original labels, followed by verification of every published control state. [Interval precision](reviews/precision-plan.md) fixes a larger resampling calculation on the original predictions and a separate paired-design sensitivity illustration. Both were added after seeing results and preserve the original decisions.
 
 
+7. The [probe plan](reviews/probe-check-plan.md) fixes a comparison of the local definitions with FastJet contrib and of the learned validation penalty with fixed, permuted-target and intercept-only readouts. [Results and controls](reviews/probe-sensitivity.md) are reported for each available representation.
+8. The [ablation plan](reviews/ablation-plan.md) fixes validation-only interventions on the original released extended classifiers. It separates the two coupling directions and the additive pair bias. It cannot replace an ablation that retrains each architecture.
+
 ## Before new confirmatory training
 
 - Group equal jets, and related generator events where identifiable, before splitting. Hold back an independent, blinded sample. Preserve canonical results as a separate benchmark. Freeze preprocessing, seed list, tuning budgets, checkpoint rule, resource accounting and all stopping rules.

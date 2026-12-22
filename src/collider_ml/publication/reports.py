@@ -577,6 +577,8 @@ def render(d):
                 extra += f" [All endpoints and replication assumptions]({prefix}precision.md)"
             extra += "\n\n### Which jet properties can a linear model read out?\n\n"
             extra += probes.interpretation(pc) + f" [Targets and controls]({prefix}probe-sensitivity.md)"
+            if path.name == "README.md" and pc["records"]:
+                extra += "\n\n![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)"
             update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(

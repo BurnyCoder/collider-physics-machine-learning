@@ -205,6 +205,37 @@ function events() {
     <p>Probabilities are rounded, before temperature scaling. These label-balanced illustrations cannot estimate accuracy.</p>`;
 }
 
+// Keep negative test R² values. All intervals within a target share a scale.
+function readout(id,names) {
+  const record = data.probe_check?.records?.[id];
+  const picker = $("readoutTarget");
+  $("readoutStudy").hidden = !record;
+  if (!record) {
+    $("readoutResult").replaceChildren();
+    return;
+  }
+  const old = picker.value || "tau32";
+  picker.innerHTML = options(Object.entries(names));
+  picker.value = old;
+  const s = record.scores[old], kt = record.scores["kt_"+old];
+  const groups = [[kt ? "Local" : "Retained",s]];
+  if (kt) groups.push(["FastJet",kt]);
+  const bands = groups.flatMap(([label,score]) =>
+    [["fixed","Ridge","#007566"],["permuted","Permuted","#a34310"],["constant","Mean","#205096"]]
+      .map(([k,name,color])=>[label+" · "+name,score[k],color]));
+  const lo = Math.floor(100*Math.min(-0.02,...bands.flatMap(([,r])=>[r.estimate,r.ci95[0]])))/100;
+  const plot = bands.map(([label,r,color]) =>
+    interval(esc(label),fmt(r.estimate)+" ["+r.ci95.map(n=>fmt(n)).join(", ")+"]",
+      r.estimate,...r.ci95,lo,1,color)).join("");
+  const target = kt ? `FastJet uses exclusive kₜ axes and rapidity. The local routine uses iterative clustering and pseudorapidity. The target variance can change.` : "";
+  $("readoutResult").innerHTML =
+    `<p><b>${esc(id)} · ${esc(names[old])}</b> On the original prefixes, test R² was ${fmt(record.replay[old].r2)} with a cross-validated penalty and ${fmt(s.full)} with penalty one. Both use the same standardization.</p>
+     <p>Retained rows · ${count(s.n_val)} validation and ${count(s.n_test)} test jets. Each fit uses the retained validation rows for this property. ${target}</p>` +
+    plot + `<div class="axis">Test R² · ${fmt(lo,2)} to 1 · pointwise 95% interval</div>
+     <p>Ridge uses penalty one. Permuted shuffles the validation targets before the regression fit. Mean always predicts the validation mean. Negative R² indicates more squared error than predicting the test mean. Intervals use ${count(record.repeats)} test resamples with fixed weights and coefficients.</p>
+     <p>${link(root+"reports/reviews/probe-sensitivity.md","All definitions and readouts ↗")} · ${link(root+"results/probes/"+encodeURIComponent(id)+".json","Source record ↗")}</p>`;
+}
+
 function diagnostics() {
   const id = $("diagnostic").value, r = runs[id], p = r.probes;
   const m = r.mass, a = r.full;
@@ -220,6 +251,7 @@ function diagnostics() {
     Object.entries(p).map(([k,v])=>interval(esc(names[k]||k),fmt(v.r2)+" · n "+count(v.n_test),v.r2,null,null,lower,1,"#205096")).join("")+
       `<div class="axis">Test R² · ${fmt(lower,2)} to 1</div><p>Validation-fitted ridge regression. Higher values indicate better linear reconstruction. They cannot establish how the model uses that information. The τ observables use approximate axes.</p>` :
     noData("No archived linear probes for this run.");
+  readout(id,names);
   const mode = $("frame").value;
   const repeated = data.replay?.[id]?.boosts?.[mode];
   const boosts = repeated?.gammas || r.boost[mode] || {};
@@ -452,7 +484,7 @@ function render() {
   for (const id of ["inputTask","inputBins"]) $(id).onchange = inputComparison;
   $("baseline").onchange = paired;
   for (const id of ["dataset","source","panel","metric"]) $(id).onchange = benchmarks;
-  for (const id of ["frame","diagnostic"]) $(id).onchange = diagnostics;
+  for (const id of ["frame","diagnostic","readoutTarget"]) $(id).onchange = diagnostics;
   $("exampleSet").onchange = ()=>{example=0; events();};
   $("eventButtons").onclick = e=>{
     const button = e.target.closest("button");

@@ -97,7 +97,7 @@
         <div><div class="eyebrow">04 &nbsp; / &nbsp; Physics diagnostics</div><h2>What else does the score track?</h2></div>
         <label>Local run<select id="diagnostic"></select></label>
       </div>
-      <p>Full sample only. Calibration, mass dependence, linear readout of physical quantities and boost errors answer different questions.</p>
+      <p>Calibration and mass dependence use the full test sample. Linear probes and boost checks use smaller prefixes. The readout comparison below also excludes repeated inputs and jets matched to an earlier split.</p>
       <div id="mass"></div>
       <div class="two-col">
         <div><h3>Linear probes</h3><div id="probes"></div></div>
@@ -106,6 +106,13 @@
           <div id="boost"></div>
         </div>
       </div>
+      <details id="readoutStudy">
+        <summary>Compare observable definitions and linear readout controls</summary>
+        <div class="filters">
+          <label>Property<select id="readoutTarget"></select></label>
+        </div>
+        <div aria-live="polite" id="readoutResult"></div>
+      </details>
       <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/standardized-methods-review.md">Estimator definitions and caveats ↗</a>
     </section>
     <section class="card" id="history">
