@@ -2,7 +2,7 @@
 
 ## Top tagging
 
-The [Top Tagging Reference Dataset](https://zenodo.org/records/2603256) is a simulated benchmark with fixed train, validation and test files. The [benchmark study](https://arxiv.org/abs/1902.09914) describes the event generation, detector simulation, selection and limitations. The target distinguishes hadronic top jets (1) from QCD background jets (0).
+The [Top Quark Tagging Reference Dataset](https://zenodo.org/records/2603256) is a simulated benchmark with fixed train, validation and test files. The [benchmark study](https://arxiv.org/abs/1902.09914) describes the event generation, detector simulation, selection and limitations. The target distinguishes hadronic top jets (1) from QCD background jets (0).
 
 The [converter](../src/collider_ml/data/download.py) reads the constituent columns in the order $E,p_x,p_y,p_z$ in GeV. There are up to 200 slots. It removes zero-energy padding and uses `is_signal_new` as the label. The split tag `ttv` and the four generator-level top components are excluded. [Independent source reader](../scripts/audit_splits.py) checks this ordering against the HDF5 schema, then compares every converted count, row, label and momentum. A correct schema does not imply split independence.
 
@@ -16,7 +16,7 @@ $$
 p^\mu=(p_T\cosh y,\ p_T\cos\phi,\ p_T\sin\phi,\ p_T\sinh y).
 $$
 
-This does not reconstruct the exact momenta of massive hadrons. `QG_exp` here means five indicator channels (photon, charged hadron, neutral hadron, electron, muon) and charge. The [mapping](../src/collider_ml/data/datasets.py) follows this project’s interpretation of the coarse categories in [ParT, Table 2](https://arxiv.org/pdf/2202.03772) and [IAFormer, QG section](https://arxiv.org/pdf/2505.03258). We checked the observed [PDG identifiers](https://pdg.lbl.gov/mc_particle_id_contents.html) and charge signs against the conversion. These categories are derived from simulation. They are neither full species codes nor the output of a measured detector classifier. No evidence here establishes performance in real collisions.
+This does not reconstruct the exact momenta of massive hadrons. `QG_exp` here means five indicator channels (photon, charged hadron, neutral hadron, electron, muon) and charge. The [mapping](../src/collider_ml/data/datasets.py) follows this project’s interpretation of the coarse categories in [ParT, Table 2](https://arxiv.org/pdf/2202.03772) and [IAFormer, QG section](https://arxiv.org/pdf/2505.03258). We checked the observed [PDG identifiers](https://pdg.lbl.gov/2026/mcdata/mc_particle_id_contents.html) and charge signs against the conversion. These categories are derived from simulation. They are neither full species codes nor the output of a measured detector classifier. No evidence here establishes performance in real collisions.
 
 ## From file to model
 
