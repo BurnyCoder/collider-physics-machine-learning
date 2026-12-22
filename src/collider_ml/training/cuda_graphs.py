@@ -29,10 +29,11 @@ DEFAULT_EVAL_BUCKETS: tuple[int, ...] = (32, 48, 64, 80, 96, 112, 136)
 
 
 def model_supports_cuda_graphs(model: nn.Module, loss_fn: CompositeJetLoss | None = None) -> bool:
-    """Return True iff `model` (and optional `loss_fn`) has static tensor shapes safe for CUDA Graphs.
+    """Check declared graph support for tensor-input models.
 
-    Note (Review Pass 6 C3): `SmoothPartialAUCLoss` is now 100% static-shape (`torch.where` + `torch.topk`),
-    so `loss_fn.pauc_weight > 0` captures cleanly inside bucketed CUDA Graphs.
+    This filter cannot prove that arbitrary code is capture-safe. The current
+    tail surrogate uses a fixed-size topk. Check the actual model and loss on
+    the target device before enabling graph capture for a new recipe.
     """
     _ = loss_fn
     if getattr(model, "expects_batch_dict", False):
@@ -137,7 +138,7 @@ class BucketedCUDAGraphTrainRunner:
         self._static_ce: dict[int, torch.Tensor] = {}
         self._static_total: dict[int, torch.Tensor] = {}
 
-        # Disable pair MLP checkpointing when batch_size <= 32 for extra ~25% backward speed (<2.8 GiB)
+        # For small batches retain pair activations to avoid backward recomputation.
         pair_enc = getattr(model, "pair_encoder", None)
         if pair_enc is not None and getattr(pair_enc, "checkpoint_mlp", False) and self.batch_size <= 32:
             pair_enc.checkpoint_mlp = False
@@ -160,7 +161,7 @@ class BucketedCUDAGraphTrainRunner:
         side_stream = torch.cuda.Stream(device=self.device)
         side_stream.wait_stream(torch.cuda.current_stream(device=self.device))
 
-        # Isolate synthetic warmup/capture RNG so restored dropout/training RNG is never clobbered (Review Pass 3 M4)
+        # Save and restore generator state around synthetic warmup and capture.
         with torch.random.fork_rng(devices=[self.device]):
             # Capture largest bucket first so shared pool pre-allocates peak workspace cleanly
             for bucket_n in reversed(self.buckets):

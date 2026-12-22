@@ -77,7 +77,7 @@ def zeropower_via_newtonschulz5_fp32(grad: torch.Tensor, steps: int = 5, eps: fl
 def infer_split_chunks(param_name: str, shape: tuple[int, ...]) -> int:
     """Determine how many logical sub-blocks are fused along `dim=0` of a 2D parameter.
 
-    Global context (Review Pass 1 C7):
+    Local partition rule, with layout tests in tests/test_optimizers.py:
         - `attention.linear_in.weight_v` / `weight_s`: fused Q, K, V -> `3` chunks
         - `mlp.linear_up.weight_v`: fused `(v_pre, v_g1, v_g2)` -> `3` chunks
         - `mlp.linear_up.weight_s`: fused `(s_pre, s_gates)` -> `2` chunks
@@ -297,10 +297,10 @@ class BlockNormAdamW(Optimizer):
 
     @staticmethod
     def _spectral_norm(mat: torch.Tensor, iters: int = 3, eps: float = 1e-7) -> torch.Tensor:
-        """Compute exact top singular value `sigma_max(mat)` in FP32 (Review Pass 2 M2).
+        """Compute the FP32 matrix two-norm with an epsilon floor.
 
-        Uses `torch.linalg.matrix_norm(..., ord=2)` so zero-row-sum or degenerate matrices
-        never collapse power iteration to `eps` and explode the step size.
+        This uses the largest singular value up to rounding. The legacy iters
+        argument has no effect. https://docs.pytorch.org/docs/stable/generated/torch.linalg.matrix_norm.html
         """
         return torch.linalg.matrix_norm(mat.float(), ord=2).clamp(min=eps)
 

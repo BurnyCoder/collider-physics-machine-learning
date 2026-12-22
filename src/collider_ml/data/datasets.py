@@ -4,15 +4,15 @@ Global context:
     Provides consistent indices for Track 1 (four-vectors) and Track 2 (detector features).
     Index agreement alone does not establish identity between two source files.
 
-    Storing jets in Compressed Sparse Row (CSR) format (`offsets`, flat `p4`, optional flat
-    `pid_feats`) reduces Top Tagging (1.21M train jets) from ~9.7 GB dense padded to ~0.95 GB
-    in RAM and enables dynamic batch-local padding (`N_max = max_{b in batch} N_b`).
+    The compressed sparse row representation stores offsets and a flat array of
+    four-vectors, with optional per-particle inputs. Only the collated batch needs
+    padding. See docs/datasets.md for the source checks and local split choices.
 
-References:
-    - Kasieczka et al. (2019), Top Tagging Reference Dataset, arXiv:1902.09914 (Zenodo 2603256)
-    - Komiske, Metodiev, Thaler (2019), Quark-Gluon Tagging, arXiv:1810.05165 (Zenodo 3164691)
-    - Qu, Li, Qian (2022), JetClass Dataset, arXiv:2202.03772 (Zenodo 6619768)
-    - Mikuni & Nachman (2025), OmniLearned, arXiv:2510.24066
+Sources:
+    - https://zenodo.org/records/2603256 and https://arxiv.org/abs/1902.09914
+    - https://zenodo.org/records/3164691 and https://arxiv.org/abs/1810.05165
+    - https://zenodo.org/records/6619768 and https://arxiv.org/abs/2202.03772
+    - https://arxiv.org/abs/2510.24066
 """
 
 from __future__ import annotations
@@ -32,15 +32,15 @@ from torch.utils.data import Dataset, Sampler
 
 from collider_ml.data.lorentz import build_beam_time_spurions
 
-# Five experimentally reconstructible QG_exp particle classes + electric charge
-# Strictly excludes MC-truth-only neutral hadron sub-species (neutron, K0L, Lambda) per arXiv:2510.24066
+# Coarse simulation-derived classes plus charge. A true detector would also have PID errors.
+# https://pdg.lbl.gov/2026/mcdata/mc_particle_id_contents.html
 QG_EXP_PID_CLASSES = 5  # [photon, charged_hadron, neutral_hadron, electron, muon]
 
 
 def map_pdgid_to_qg_exp(pdgid: np.ndarray) -> np.ndarray:
     """Group simulated PDG codes into five indicators and charge for the local QG sample.
 
-    Global context (Review Pass 1 / Preregistration §2.2):
+    Scope:
         The indicator combines K0L and neutrons. See https://arxiv.org/pdf/2202.03772 Table 2.
         Output shape: `(..., 6)` = `[is_photon, is_charged_hadron, is_neutral_hadron,
         is_electron, is_muon, charge]`.
@@ -105,10 +105,10 @@ class CSRJetDataset(Dataset):
     """RAM-resident or lazy HDF5-backed CSR jet dataset with optional negative-control corruptions.
 
     Global context:
-        Automatically switches to lazy HDF5 slicing (`lazy=True`) for >2M-jet splits (such as
-        JetClass-10M train and 20M test) to stay well within 32 GB host RAM (Review Pass 2 C7),
-        while keeping Top (1.2M, ~0.95 GB) and QG_exp (1.6M, ~1.2 GB) resident in RAM for fast
-        random access. Exposes `shuffle_labels` (`T1-C1a`) and `shuffle_features` (`T1-C1b`).
+        The HDF5 constructor defaults to lazy slicing above two million rows.
+        Offsets and labels are still resident. Account for other splits, workers
+        and prefetch buffers before running a large job. See scripts/audit_splits.py
+        for the measured benchmark layouts.
     """
 
     def __init__(
@@ -220,12 +220,11 @@ class CSRJetDataset(Dataset):
         extra: np.ndarray | None,
         max_k: int,
     ) -> tuple[np.ndarray, np.ndarray | None]:
-        """Keep the `max_k` highest-pT constituents when a jet exceeds `max_constituents` (Review Pass 6 M5).
+        """Truncate by transverse momentum, taking particle metadata along with the same indices.
 
-        Global context:
-            `QG_exp` constituents are unsorted by pT; naive prefix slicing `[s : s + 128]` could
-            arbitrarily drop leading high-pT particles on the ~0.004% of jets with N > 128. Zero
-            overhead when `len(p4) <= max_k`.
+        Untruncated jets retain the stored order. At a tie on the cutoff,
+        numpy.argpartition does not specify which tied particle is kept.
+        https://numpy.org/doc/stable/reference/generated/numpy.argpartition.html
         """
         if len(p4) <= max_k:
             return p4, extra
@@ -340,12 +339,11 @@ def compute_detector_frame_features(
     valid_mask: torch.Tensor,
     eps: float = 1e-6,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Derive exact detector-frame `(deta, dphi, log_pt, log_E, log_pt_rel, log_E_rel, dR)` & jet kinematics.
+    """Return seven local detector inputs and the summed jet's kinematics.
 
-    Global context:
-        Matches `ParT` (`arXiv:2202.03772`), `OmniLearned` (`arXiv:2510.24066`), and `tagging-guide`
-        auxiliary scalars directly from physical 4-momenta `(E, px, py, pz)` so both tracks see
-        100% consistent kinematics from the same jets.
+    Use pseudorapidity, wrapped azimuth, log transverse momentum and energy,
+    their logged fractions and angular distance. Axis, floors and masking follow
+    this implementation. See docs/architecture.md for differences with upstream.
     """
     p64 = p4.to(torch.float64)
     m = valid_mask.to(torch.bool)
@@ -575,16 +573,13 @@ class LengthSortedBatchSampler(Sampler[list[int]]):
 
 
 class ThreadedPrefetchLoader:
-    """Zero-RAM-duplication background-thread prefetcher overlapping CPU collation with GPU compute.
+    """Overlap collation and training using a bounded queue and one producer thread.
 
-    Global context:
-        On Windows, PyTorch `DataLoader(num_workers>0)` spawns fresh Python processes and copies
-        RAM-resident datasets per worker. Running `JetCollator` in a single daemon thread backed
-        by a bounded `queue.Queue` avoids process duplication while hiding CPU collation latency
-        (raising RTX 5070 utilization from ~65% toward ~95%). Guarantees clean stop-event cleanup
-        on early loop `break` and re-raises worker exceptions immediately in the main thread.
+    The thread shares the dataset when num_workers is zero and retains pending
+    batches. Early termination requests cancellation with a bounded join. Any
+    producer exception is propagated after earlier queued batches are consumed.
+    https://docs.pytorch.org/docs/stable/data.html#single-and-multi-process-data-loading
     """
-
     _SENTINEL = object()
 
     def __init__(self, loader: Any, prefetch_count: int = 4) -> None:
@@ -672,7 +667,7 @@ def find_train_test_duplicate_mask(train_ds: CSRJetDataset, test_ds: CSRJetDatas
                 block = ds.p4_flat[off[start]:off[stop]].astype(np.float64)
                 quantized = np.rint(block * 10_000).astype(np.int64)
                 q[rows] = np.add.reduceat(quantized, off[rows] - off[start], axis=0)
-        # Mix 5 int64 quantities into one collision-resistant 64-bit hash key
+        # This coarse key may collide. Check the full quantized constituent lists below.
         h = (
             lengths * np.int64(1000003)
             ^ (q[:, 0] * np.int64(1000033))
@@ -696,7 +691,7 @@ def find_train_test_duplicate_mask(train_ds: CSRJetDataset, test_ds: CSRJetDatas
     if len(common) == 0:
         return dup_mask
 
-    # Verify exact permutation-invariant SHA-256 strictly on coarse-key collisions
+    # Compare SHA-256 digests of the sorted quantized four-vectors of all candidates.
     tr_cand_idx = np.flatnonzero(np.isin(tr_keys, common))
     te_cand_idx = np.flatnonzero(np.isin(te_keys, common))
     tr_fps = {_exact_fp(train_ds, int(i)) for i in tr_cand_idx}

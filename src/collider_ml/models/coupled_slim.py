@@ -1,24 +1,21 @@
 """Vector and scalar extensions to `lgatr.nets.slim.LGATrSlim`.
 
 Global context:
-    Reuses `heidelberg-hepml/lgatr` primitives (`SlimLinear`, `SlimRMSNorm`, `SlimDropout`,
-    `SlimCrossAttention`) verbatim wherever unchanged, and introduces four cleanly toggleable,
-    preregistered architectural mechanisms grounded in full-text 2025-2026 literature:
-      1. Per-grade `RMSNorm` on block pre-norms ONLY (`epsilon_v=1.0`, `epsilon_s=1e-2`),
-         keeping joint `SlimRMSNorm` inside QKV attention.
+    Uses the pinned upstream slim layers with the following local options:
+      1. Separate normalization for vector and scalar streams outside attention.
+         Keep the upstream joint normalization of query, key and value.
       2. Bidirectional coupled vector-scalar MLP (`CoupledSlimMLP`, zero-initialized
          `W_{s->v}` and `W_{v->s}`). The upstream attention already mixes streams
          via shared attention weights. See https://github.com/heidelberg-hepml/lgatr.
       3. Additive pairwise attention bias injection inside `SlimSelfAttention` with per-block
          learnable head gates initialized to `1.0` (`PairwiseAttentionBiasEncoder`).
-      4. Multi-token CaiT equivariant class-attention pooling (`K=4` distinct learnable class
+      4. Multi-token CaiT-inspired class attention (default `K=4` distinct learnable class
          tokens attending to `[class_tokens, particles]` via `lgatr`'s `SlimCrossAttention`).
 
 References:
-    - Petitjean, Plehn, Spinner, Kothe (2025/2026), L-GATr-slim, arXiv:2512.17011
-    - Bahl, Menen, Petitjean, Plehn (2026), Top Spin & CP, arXiv:2611.05463 Eq. (31)
-    - Agarwal, Khare, Kumar (2026), What Do Equivariant Taggers Learn?, arXiv:2606.21790
-    - Schutt et al. (2021), PaiNN, arXiv:2102.03150; Touvron et al. (2021), CaiT
+    - https://arxiv.org/abs/2512.17011 and https://github.com/heidelberg-hepml/lgatr
+    - https://arxiv.org/abs/2611.05463 Eq. (31) and https://arxiv.org/abs/2606.21790
+    - https://arxiv.org/abs/2102.03150 and https://arxiv.org/abs/2103.17239
 """
 
 from __future__ import annotations
@@ -44,15 +41,11 @@ class PerGradeRMSNorm(nn.Module):
     """Per-grade RMS normalization normalizing Lorentz scalars and 4-vectors independently.
 
     Global context:
-        Inspired by https://arxiv.org/abs/2611.05463 and EquiformerV2. The
-        stabilization constants and scalar/vector layout are local choices.
-        Used ONLY for block pre-norms (`norm1`, `norm2`); QKV attention norm stays joint
-        `SlimRMSNorm` to prevent compounding 10^4x amplification on massless lightlike inputs.
-
-    Local explanation:
-        Uses `epsilon_v = 1.0` by default so purely lightlike Block-0 constituents
-        (`<v, v>_M = 0`) pass through at unit scale (`rsqrt(0 + 1.0) = 1.0`) rather than
-        being amplified by 10x before attention mixes distinct momenta into timelike vectors.
+        Inspired by https://arxiv.org/abs/2611.05463 Eq. (31). This implementation uses
+        the channel mean of absolute Lorentz squares and a separate scalar mean square.
+        Only block pre-normalization changes. The attention projections stay joint.
+        If all vector channels are null, the initial vector multiplier with epsilon_v
+        equal to one is one. Mixing different lightlike directions can change it.
     """
 
     def __init__(
@@ -99,7 +92,7 @@ class PerGradeRMSNorm(nn.Module):
 
 
 class CoupledSlimMLP(nn.Module):
-    """Compact bidirectional vector-scalar coupled GLU MLP (+24.6k params/block at v=32, s=96, r=4).
+    """Compact bidirectional vector-scalar coupled GLU MLP with two local cross-projections.
 
     Global context:
         Adds two explicit paths within the GLU. Upstream normalization and attention
@@ -108,8 +101,9 @@ class CoupledSlimMLP(nn.Module):
             expanded vector gate (`H_v = mlp_ratio * C_v`).
           - Vector -> Scalar readout: `W_{v->s}` projects compressed Minkowski inner products
             `slog(u_v)` (`H_v`) directly into the post-down-projection scalar output (`C_s`).
-        Both cross-projections are zero-initialized so step 0 matches upstream `SlimMLP`
-        bit-for-bit while receiving strictly nonzero step-0 gradients.
+        Initialize both cross-projections at zero. Matching the original map requires
+        the same shared weights and dropout behavior. Gradient flow depends on the
+        readout and inputs. See tests/test_zero_init.py and tests/test_scientific_contract.py.
     """
 
     def __init__(
@@ -170,7 +164,7 @@ class CoupledSlimMLP(nn.Module):
         metric = self.metric.to(device=vectors.device, dtype=work_dtype)
         u_v = 0.5 * ((v_g1.to(work_dtype) * v_g2.to(work_dtype)) * metric[..., None]).sum(dim=-2)  # (..., H_v)
 
-        # Scalar -> Vector cross-gating: adding Lorentz scalar to Lorentz scalar preserves exact O(1,3)
+        # Add a scalar to the invariant vector gate, assuming the scalar inputs are invariant.
         if self.coupled and self.s_to_v_gate is not None:
             v_gate_in = u_v + self.s_to_v_gate(scalars).to(work_dtype)
         else:
@@ -197,7 +191,7 @@ class BiasedSlimSelfAttention(nn.Module):
 
     Global context:
         Directly mirrors `lgatr.layers.slim_layers.SlimSelfAttention` (retaining joint
-        `SlimRMSNorm` on Q, K, V per Review Pass 1 C1) while accepting an optional per-head
+        `SlimRMSNorm` on Q, K, V) while accepting an optional per-head
         additive attention bias `attn_bias` of shape `(B, H, N, N)` scaled by a per-block
         learnable gate `bias_gate` initialized to `1.0`.
     """
@@ -234,7 +228,7 @@ class BiasedSlimSelfAttention(nn.Module):
             out_s_channels=s_channels,
             initialization="small",
         )
-        # Keep joint SlimRMSNorm on QKV to prevent compounding lightlike amplification (Review Pass 1 C1)
+        # Keep the upstream joint SlimRMSNorm for the three projections.
         self.norm = SlimRMSNorm(self.hidden_v_channels, self.hidden_s_channels, elementwise_affine=False)
         self.dropout = SlimDropout(dropout_prob) if dropout_prob is not None else None
 
@@ -251,7 +245,7 @@ class BiasedSlimSelfAttention(nn.Module):
         key_padding_mask: torch.Tensor | None = None,
         attn_bias: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Compute biased O(1,3)-equivariant self-attention over `(B, N, 4, C_v)` & `(B, N, C_s)`."""
+        """Use Minkowski attention. Its symmetry also depends on the supplied bias and mask."""
         qkv_v, qkv_s = self.linear_in(vectors, scalars)
 
         # Reshape into `(3, B, H, N, 4, hidden_v)` and `(3, B, H, N, hidden_s)` matching lgatr
@@ -286,7 +280,7 @@ class BiasedSlimSelfAttention(nn.Module):
             safe_k_mask[:, 0] = safe_k_mask[:, 0] | (~has_any.squeeze(-1))
             sdpa_mask = safe_k_mask[:, None, None, :]
 
-        # Execute attention in FP32 for Lorentz-equivariant precision stability (arXiv:2608.02735 §2.2)
+        # SDPA uses the active precision. The benchmark defaults to FP32 (https://arxiv.org/abs/2608.02735 §2.2).
         out = F.scaled_dot_product_attention(q, k, v, attn_mask=sdpa_mask)
         h_v, h_s = _post_attention_reshape(out, self.hidden_v_channels)
         outputs_v, outputs_s = self.linear_out(h_v, h_s)
@@ -354,7 +348,7 @@ class EquivariantClassAttentionBlock(nn.Module):
 
     Global context:
         Allows `K` distinct learnable class tokens to cross-attend to `[class_tokens, particles]`
-        (following ParT arXiv:2202.03772 Eq. 5 & Review Pass 1 M5), aggregating both scalar
+        (inspired by https://arxiv.org/abs/2202.03772 Eq. 5), aggregating both scalar
         and 4-vector representations across the jet before final classification readout.
     """
 
@@ -421,11 +415,9 @@ class EquivariantClassAttentionBlock(nn.Module):
 def _freeze_dead_tail_coupled(block: ExtendedSlimBlock, use_coupled_glu: bool = True) -> None:
     """Freeze genuinely unused final-block vector-output params when `use_class_attn=False`.
 
-    Global context (Review Pass 1 C2 & Review Pass 2 P1):
-        - When `use_coupled_glu=True`, vector gates (`v_g1, v_g2`) feed `v_to_s_out -> out_s`;
-          only `linear_down.weight_v` and `s_to_v_gate` are dead.
-        - When `use_coupled_glu=False`, ALL final-block MLP `weight_v` and `norm2.weight_v` are
-          dead (matching upstream `lgatr._freeze_dead_tail`).
+    With the coupling, the two vector gate slices still feed the scalar projection.
+    The value slice of the last fused projection has no data gradient despite the
+    tensor's trainable flag. Without coupling the whole vector MLP can be frozen.
     """
     block.mlp.linear_down.weight_v.requires_grad_(False)
     if block.mlp.s_to_v_gate is not None:
@@ -437,12 +429,14 @@ def _freeze_dead_tail_coupled(block: ExtendedSlimBlock, use_coupled_glu: bool = 
 
 
 class ExtendedLGATrSlim(nn.Module):
-    """Full Track-1 Lorentz-equivariant jet tagger with cleanly toggleable architectural extensions.
+    """Track-1 slim tagger with optional layers and a choice of pair features.
 
     Global context:
         Setting `use_per_grade_norm=False, use_coupled_glu=False, use_pair_bias=False,
         use_class_attn=False` yields the slim topology tested in tests/test_scientific_contract.py.
-        All extensions can be toggled independently for causal ablations `T1-A1..A6`.
+        The symmetry argument assumes invariant scalars and pair bias with jointly
+        transformed reference vectors. The detector bias, fixed references and
+        finite-precision arithmetic change that argument. See docs/architecture.md.
     """
 
     def __init__(
@@ -570,13 +564,13 @@ class ExtendedLGATrSlim(nn.Module):
         fourmomenta : torch.Tensor
             Physical 4-momenta `(E, px, py, pz)` in GeV (spurions at unit scale), shape `(B, N, 4)`.
         scalars : torch.Tensor
-            Input Lorentz-invariant scalar features (e.g., token-type one-hots, PID), `(B, N, C_in)`.
+            Scalar inputs for the selected recipe (e.g., token-type one-hots, PID), `(B, N, C_in)`.
         mask : torch.Tensor
             Boolean valid-token mask `(B, N)` (True for real constituents AND spurions; False for pad).
         is_spurion : torch.Tensor
             Boolean mask `(B, N)` (True ONLY for beam/time spurion tokens).
         return_features : bool
-            If True, also return the pooled Lorentz-invariant scalar representation `h_s` for
+            If True, also return the pooled scalar representation `h_s` for
             linear probing (`arXiv:2606.21790`) or Track-2 Dual-Paradigm Fusion.
         """
         b, n, _ = fourmomenta.shape
@@ -611,14 +605,14 @@ class ExtendedLGATrSlim(nn.Module):
         # Input projection into `(B, L, 4, C_v)` and `(B, L, C_s)`
         h_v, h_s = self.linear_in(vectors, scalars_in)
 
-        # Optional O(1,3)-invariant local kNN geometric residual on real constituents
+        # Optional rest-frame pair aggregation on real constituents.
         if self.local_knn is not None:
             knn_res = self.local_knn(fourmomenta, valid_particles)
             if not self.use_class_attn:
                 knn_res = F.pad(knn_res, (0, 0, 1, 0), value=0.0)
             h_s = h_s + knn_res
 
-        # Mask padded positions strictly to zero so padding never leaks through norms/projections
+        # Reset finite padded activations after projection and after every block.
         m_v = full_mask[:, :, None, None].to(dtype)
         m_s = full_mask[:, :, None].to(dtype)
         h_v = h_v * m_v
@@ -637,7 +631,7 @@ class ExtendedLGATrSlim(nn.Module):
             # Initialize K learnable scalar class tokens + equivariant masked-mean 4-vector queries
             cls_s = self.cls_tokens_s.expand(b, -1, -1)
             denom = full_mask.sum(dim=1).clamp(min=1).to(dtype)[:, None, None, None]
-            mean_v = h_v.sum(dim=1, keepdim=True) / denom  # (B, 1, 4, C_v), strictly O(1,3)-equivariant
+            mean_v = h_v.sum(dim=1, keepdim=True) / denom  # (B, 1, 4, C_v), including the valid reference tokens
             cls_v = mean_v * self.cls_v_scales  # (B, K, 4, C_v)
             for cblk in self.cls_blocks:
                 cls_v, cls_s = cblk(cls_v, cls_s, h_v, h_s, full_mask)
@@ -647,7 +641,7 @@ class ExtendedLGATrSlim(nn.Module):
             metric = self.metric.to(device=device, dtype=work_dtype)
             cls_v_sq = ((cls_v.to(work_dtype).square()) * metric[..., None]).sum(dim=-2)  # (B, K, C_v)
             cls_v_inv = signed_log1p(cls_v_sq).to(dtype)
-            # Store pure scalar pooled representation for dimension-controlled linear probes (Review Pass 2 M9)
+            # Store pure scalar pooled representation for dimension-controlled linear probes
             self.last_scalar_features = cls_s.flatten(1).detach()
             pooled = torch.cat([cls_s.flatten(1), cls_v_inv.flatten(1)], dim=-1)
             logits = self.head(self.head_norm(pooled))
