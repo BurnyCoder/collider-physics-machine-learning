@@ -18,6 +18,7 @@ On simulated jets, do explicit interactions between scalar and vector channels a
 
 7. The [probe plan](reviews/probe-check-plan.md) fixes a comparison of the local definitions with FastJet contrib and of the learned validation penalty with fixed, permuted-target and intercept-only readouts. [Results and controls](reviews/probe-sensitivity.md) are reported for each available representation.
 8. The [ablation plan](reviews/ablation-plan.md) fixes validation-only interventions on the original released extended classifiers. It separates the two coupling directions and the additive pair bias. It cannot replace an ablation that retrains each architecture.
+9. After some positive scores in the first M2v3 shuffled-target readouts, the [permutation plan](reviews/readout-permutations-plan.md) fixes additional validation shuffles on every measured feature matrix. The [readout report](reviews/probe-sensitivity.md) retains the original draws. This checks how much the control depends on the shuffle while keeping the fitted classifier and test responses fixed.
 
 ## Before new confirmatory training
 

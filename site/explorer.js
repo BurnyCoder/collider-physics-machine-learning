@@ -205,6 +205,9 @@ function events() {
     <p>Probabilities are rounded, before temperature scaling. These label-balanced illustrations cannot estimate accuracy.</p>`;
 }
 
+// Preserve nonzero estimates smaller than the fixed precision of the main readout table.
+const probeNumber = n => n!==0 && Math.abs(n)<.00005 ? n.toExponential(2) : fmt(n);
+
 // Keep negative test R² values. All intervals within a target share a scale.
 function readout(id,names) {
   const record = data.probe_check?.records?.[id];
@@ -225,7 +228,7 @@ function readout(id,names) {
       .map(([k,name,color])=>[label+" · "+name,score[k],color]));
   const lo = Math.floor(100*Math.min(-0.02,...bands.flatMap(([,r])=>[r.estimate,r.ci95[0]])))/100;
   const plot = bands.map(([label,r,color]) =>
-    interval(esc(label),fmt(r.estimate)+" ["+r.ci95.map(n=>fmt(n)).join(", ")+"]",
+    interval(esc(label),probeNumber(r.estimate)+" ["+r.ci95.map(probeNumber).join(", ")+"]",
       r.estimate,...r.ci95,lo,1,color)).join("");
   const target = kt ? `FastJet uses exclusive kₜ axes and rapidity. The local routine uses iterative clustering and pseudorapidity. The target variance can change.` : "";
   $("readoutResult").innerHTML =
@@ -234,6 +237,20 @@ function readout(id,names) {
     plot + `<div class="axis">Test R² · ${fmt(lo,2)} to 1 · pointwise 95% interval</div>
      <p>Ridge uses penalty one. Permuted shuffles the validation targets before the regression fit. Mean always predicts the validation mean. Negative R² indicates more squared error than predicting the test mean. Intervals use ${count(record.repeats)} test resamples with fixed weights and coefficients.</p>
      <p>${link(root+"reports/reviews/probe-sensitivity.md","All definitions and readouts ↗")} · ${link(root+"results/probes/"+encodeURIComponent(id)+".json","Source record ↗")}</p>`;
+  const shuffled = data.probe_check.randomization;
+  if (shuffled) {
+    const ref = shuffled.runs[id].scores;
+    const columns = ["Definition","First shuffle","Median","Central 95%","Maximum","Above zero","≥ first"];
+    const values = groups.map(([name,point],i)=>{
+      const v = ref[(i?"kt_":"")+old];
+      return [esc(name),probeNumber(point.permuted.estimate),probeNumber(v.q50),
+        "["+probeNumber(v.q025)+", "+probeNumber(v.q975)+"]",probeNumber(v.max),count(v.positive),count(v.at_least_first)];
+    });
+    $("readoutResult").insertAdjacentHTML("beforeend",
+      `<h3>How often does a shuffled fit score above zero?</h3>
+       <p>${count(shuffled.repeats)} new validation-target shuffles. The last two columns count draws. The range describes variation across shuffles at fixed test targets. It is separate from the test-jet intervals above.</p>`+
+       table(columns,values,"Shuffled validation target distributions"));
+  }
 }
 
 function diagnostics() {
@@ -267,6 +284,38 @@ function diagnostics() {
 
 function small(value) {
   return !isNum(value) ? "—" : value === 0 ? "0" : Math.abs(value) < 0.0001 ? value.toExponential(2) : fmt(value,6);
+}
+
+// A model's axes always include zero. Identical structural controls stay in the table.
+function ablation() {
+  const {records,labels} = data.ablations;
+  const key = $("ablationKey").value, record = records[key], s = record.scores;
+  const edits = Object.keys(record.source.factors).filter(k=>k!=="intact");
+  const values = edits.map(k=>s.states[k].difference);
+  const left = Math.min(0,...values.map(v=>v.ci95[0]));
+  const right = Math.max(0,...values.map(v=>v.ci95[1]));
+  const margin = (right-left||1)*0.045;
+  const num = n=>n===0?"0":Math.abs(n)<.0001?n.toExponential(3):fmt(n,6);
+  const plot = edits.map((k,i)=>{
+    const r=values[i], [a,b]=r.ci95;
+    return interval(esc(labels[k]),num(r.estimate)+" ["+num(a)+", "+num(b)+"]",
+      r.estimate,a,b,left-margin,right+margin,k.startsWith("half_")?"#7747ad":k.includes("+")?"#205096":"#007566");
+  }).join("");
+  $("ablationPlot").innerHTML =
+    `<p><b>${esc(tasks[record.source.task])} · ${count(s.n)} retained of ${count(record.source.n_raw)} validation jets</b><br>
+      Change in raw log loss from ${num(s.states.intact.nll)} nats per jet. Positive means worse. The two last-block control edits matched both logits on every original row.</p>`+
+    plot+`<div class="axis">${num(left-margin)} to ${num(right+margin)} · axis depends on the selected classifier</div>
+      <p>Pointwise 95% normal intervals use the differences on the same jets within each class. They hold class counts fixed and omit training variability. The dashed line marks zero.</p>`;
+  const examples = Object.entries(s.examples);
+  const rows = Object.entries(s.states).map(([k,x])=>[
+    esc(labels[k]),num(x.nll),fmt(x.roc_auc,6),pct(x.accuracy),count(x.improved),count(x.harmed),
+    num(x.mean_probability_error),...examples.map(([,e])=>num(e.probabilities[k]))
+  ]);
+  $("ablationTable").innerHTML =
+    `<p>Corrected and introduced count mistakes. The mean absolute change in class-one probability uses all retained validation jets. The two examples show class-one probabilities on the first retained validation row of each class.</p>`+
+    table(["Edit","Loss","AUC","Accuracy","Corrected","Introduced","Mean |Δp|",
+      ...examples.map(([c,e])=>"Truth "+c+" · #"+e.row)],rows,"Changes under fixed validation interventions")+
+    link(root+"results/ablations/"+encodeURIComponent(key)+".json","Source record ↗");
 }
 
 function audit() {
@@ -481,6 +530,13 @@ function render() {
   $("content").hidden = false;
   $("status").hidden = true;
   paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves(); inputComparison();
+  const edits = Object.keys(data.ablations?.records||{});
+  if (edits.length) {
+    $("ablation").hidden = $("ablationLink").hidden = false;
+    $("ablationKey").innerHTML = options(edits.map(k=>[k,k+" · "+runs[k].label]));
+    $("ablationKey").onchange = ablation;
+    ablation();
+  }
   for (const id of ["inputTask","inputBins"]) $(id).onchange = inputComparison;
   $("baseline").onchange = paired;
   for (const id of ["dataset","source","panel","metric"]) $(id).onchange = benchmarks;

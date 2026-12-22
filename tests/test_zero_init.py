@@ -1,4 +1,4 @@
-"""Tests for exact step-0 baseline identity and nonzero gradients (no double-zero saddle points)."""
+"""Check baseline agreement within tolerance and selected gradients at initialization."""
 
 from __future__ import annotations
 
@@ -60,8 +60,8 @@ def test_zero_init_coupled_glu_and_lund_bias_match_baseline_step0() -> None:
     assert max_diff < 1e-6, f"Zero-init baseline identity violated: max_diff={max_diff}"
 
 
-def test_extended_lgatr_slim_all_trainable_params_receive_nonzero_grads() -> None:
-    """Verify coupled cross-projections & bias fc_out get step-0 grads, and ALL trainable params move by step 2."""
+def test_class_attention_variant_gradient_flow() -> None:
+    """Check selected initial gradients and per-tensor gradients after one update."""
     torch.manual_seed(7)
     batch = _sample_batch()
     model = ExtendedLGATrSlim(
@@ -96,7 +96,8 @@ def test_extended_lgatr_slim_all_trainable_params_receive_nonzero_grads() -> Non
     assert model.blocks[0].mlp.v_to_s_out.weight.grad.abs().sum().item() > 0.0
     opt.step()
 
-    # Step 1 check (after fc_out moved off 0): EVERY single trainable parameter has nonzero gradient!
+    # Class queries can still use the final particle outputs in this variant.
+    # The global-token case has a zero last pair-gate gradient (test_fixed_ablation.py).
     opt.zero_grad()
     logits = model(batch["fourmomenta"], batch["scalars"], batch["mask"], batch["is_spurion"])
     loss = torch.nn.functional.cross_entropy(logits, batch["labels"])

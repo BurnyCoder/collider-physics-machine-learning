@@ -265,7 +265,12 @@ class BucketedCUDAGraphTrainRunner:
 
 
 class BucketedCUDAGraphEvalRunner:
-    """Shared-pool forward-only CUDA Graph runner accelerating validation & test inference by ~8x."""
+    """Replay forward graphs serially, copying each result out of the shared pool.
+
+    The speed depends on shapes, capture overhead and GPU. The reported training
+    timings do not measure a controlled speedup over eager evaluation.
+    https://docs.pytorch.org/docs/stable/notes/cuda.html#sharing-memory-across-captures
+    """
 
     def __init__(
         self,

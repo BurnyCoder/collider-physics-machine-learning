@@ -296,7 +296,7 @@ def build_synthetic_top_dataset(
         jet_phi = float(rng.uniform(-np.pi, np.pi))
 
         if is_top:
-            # 3 separated subjets around the jet axis producing a ~173 GeV invariant mass peak
+            # Draw three possible centers. No minimum separation or mass constraint is imposed.
             sub_deta = rng.uniform(-0.35, 0.35, size=3)
             sub_dphi = rng.uniform(-0.35, 0.35, size=3)
             sub_deta -= sub_deta.mean()
@@ -305,11 +305,12 @@ def build_synthetic_top_dataset(
             deta = sub_deta[assign] + rng.normal(0.0, 0.08, size=n_part)
             dphi = sub_dphi[assign] + rng.normal(0.0, 0.08, size=n_part)
         else:
-            # 1 core prong + wider soft QCD shower
+            # One Gaussian cluster. This is a toy cloud with no physical shower model.
             deta = rng.normal(0.0, 0.16, size=n_part)
             dphi = rng.normal(0.0, 0.16, size=n_part)
 
-        # Exponentially falling constituent energy fractions sorted descending by pT
+        # Normalize independent Gamma draws to share the scalar pT budget.
+        # https://numpy.org/doc/stable/reference/random/generated/numpy.random.Generator.gamma.html
         raw_w = rng.gamma(shape=1.4 if is_top else 0.9, scale=1.0, size=n_part)
         pts = jet_pt * (raw_w / raw_w.sum())
         order = np.argsort(-pts)
