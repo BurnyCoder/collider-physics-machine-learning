@@ -13,6 +13,9 @@ Track 2 proposes [OmniLearned](https://github.com/ViniciusMikuni/OmniLearned) fi
 - [Results](results/README.md) include immutable historical measurements and separate corrections. [Logs](reports/progress.md) are local. Compact telemetry and pinned release identifiers are in [provenance](results/_provenance.json).
 - [Reports](reports/) hold the [original protocol](reports/preregistration.md), [plan](reports/plan.md), [experiments](reports/experiments/), [reviews](reports/reviews/), [summary](reports/summary.md) and [paper](reports/paper.pdf). [LaTeX source](paper/main.tex), [publication code](src/collider_ml/publication/), [explorer](site/) and [documentation](docs/) are tracked. [Pages](https://burnycoder.github.io/collider-physics-machine-learning/) serves the static analysis, separate from the local monitor.
 
+The [post hoc controls](reports/reviews/validation-control-protocol.md) use a separate [validation-only command](scripts/validation_control.py). Keep assessment outside selection and use the registered endpoint on every trajectory. Preserve the [original and follow-up evidence](results/README.md) separately.
+
+
 ## Non-negotiable engineering and scientific rules
 
 1. Keep measured numbers in results files. Regenerate tables, figures, README sections, paper and explorer data with `uv run --frozen python scripts/regenerate_all.py`. Do not edit generated measurements by hand. Validate the [reproduction procedure](docs/reproducibility.md).

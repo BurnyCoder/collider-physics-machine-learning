@@ -37,6 +37,12 @@ Efficiency can mean a small number of parameters, few operations, low memory or 
 * Cross-entropy is a probabilistic loss. It does **not** weight the ROC curve uniformly. [Partial AUC optimization](https://arxiv.org/abs/2203.00176) and [the survey](https://arxiv.org/abs/2203.15046) motivate emphasizing a false-positive region. Selecting the highest-scoring microbatch negatives with a smooth pairwise penalty is a local approximation, different from globally optimizing background rejection at a fixed signal efficiency. Monitor [calibration](https://proceedings.mlr.press/v70/guo17a.html) and [mass dependence](https://arxiv.org/abs/2001.05310).
 * [The Flavours of Physics challenge](https://www.kaggle.com/c/flavours-of-physics/details/evaluation) illustrates why a discrimination score alone may miss unwanted mass dependence and data/simulation differences. Its evaluation is specific to that task. Here we separately report mass diagnostics and leave data/simulation agreement open.
 
+## Interpreting negative controls
+
+[Zhang et al.](https://arxiv.org/abs/1611.03530) showed that large neural networks can fit random labels. Their training results do not imply that this short control learned its permuted targets or that a score measured on genuinely labelled jets must have chance ranking. [Francazi et al.](https://arxiv.org/abs/2306.00809) study preferences for particular classes at initialization. A predicted class frequency by itself tells us little about the ordering within and across classes.
+
+Optimizing a validation score can select noise in that score, as discussed by [Cawley and Talbot](https://jmlr.org/papers/v11/cawley10a.html). It can also favor a repeatable correlation between inputs and true class. The [follow-up design](reviews/validation-control-protocol.md) keeps step zero, both trained states and an assessment panel outside selection so that these phenomena can be distinguished more clearly. A repeatable ranking under training-label permutation would still require a test of where that ranking came from.
+
 ## What this study contributes
 
 The contribution is the particular coupled slim architecture with a shared rest-frame interaction bias, a reproducible comparison to two local widths, and a record of controls and sensitivity to overlap. The present evidence compares **packages**. It cannot separate the effects of individual changes, implement a new discovery test or establish a universal ranking. See [the complete run matrix](runs.md), [independent review](reviews/independent-review.md) and [open questions](plan.md).

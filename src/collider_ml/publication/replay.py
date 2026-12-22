@@ -239,7 +239,7 @@ def details(d):
                 rows,
             ),
             f"Flagged {stats['investigate']:,} outputs. Review the corresponding `inspect_rows` and saved replacements. "
-            "Even bitwise identity with the recovered arrays would not establish pretraining independence, rule out undocumented runs or undo adaptive test use.",
+            "Exact matching can verify a release against a recovered output. It cannot rule out undocumented runs, shared events or adaptive test use.",
             "## Boosted inputs",
             "Each γ column counts decisions that differ from the unboosted prediction on the same jet. Any flip counts distinct jets across those columns. Errors are maxima over the entire sweep. Relative logit errors can be large near a zero denominator. Invalid frames count jets with nonpositive or effectively null total four-momentum at the worst setting. Fixed references change the relation to the laboratory. Only the joint rows probe intended numerical invariance. These are deterministic prefixes, with no augmentation of the number of independent jets.",
             boosts(records),
@@ -302,11 +302,27 @@ def findings(d, prefix):
                 f"On {key}, {joint['any_flips']:,}/{joint['n']:,} jets changed decisions under at least one "
                 f"joint FP32 boost, versus {lab['any_flips']:,}/{lab['n']:,} with fixed lab references."
             )
+    sweeps = {k: v["boosts"] for k, v in d["replay"].items() if v["boosts"]}
+    if sweeps:
+        parts.append(numerics(sweeps))
     parts += [
         "Numerical agreement on a fixed prefix cannot establish exact symmetry.",
         f"[Release check]({prefix}released-weights.md) · [Follow-up protocol]({prefix}validation-control-protocol.md)",
     ]
     return " ".join(parts)
+
+
+def numerics(sweeps):
+    """Report decision stability and continuous drift on different scales."""
+    def peak(key, name):
+        return max(v["abs_prob_err_max"] for v in sweeps[key][name]["gammas"].values())
+
+    who = max(sweeps, key=lambda k: peak(k, "joint_spurions"))
+    return (
+        f"The largest absolute probability change under a joint FP32 boost was "
+        f"{peak(who, 'joint_spurions'):.4g} ({who}). For the same model the FP64 maximum "
+        f"was {peak(who, 'joint_double'):.4g}. Stable class labels can hide probability drift."
+    )
 
 
 def appendix(d):
@@ -348,5 +364,6 @@ def appendix(d):
             "binary choice at any sampled boost relative to the identity. Fixed references "
             "change the physical input. The FP64 replay promotes the stored tensors and "
             "uses joint transformations. No finite sweep can prove exact equivariance.",
+            numerics(transforms),
         ]
     return "\n".join(lines)
