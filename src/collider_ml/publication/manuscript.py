@@ -383,7 +383,7 @@ def input_diagnostics(d):
         r"\textbf{Validity of the mass formula.} " + physical_text(d)
         + r" The \repo{reports/reviews/input-sensitivity.md}{full measurements} include both precisions and the extra check on pairs with nonnegative constituent squares.",
         r"\textbf{Ranking with simple observables.} On the filtered data, decreasing absolute distance from "
-        r"\href{https://pdg.lbl.gov/2025/reviews/rpp2024-rev-top-quark.pdf}{172.5 GeV} gives Top AUC "
+        r"\href{https://pdg.lbl.gov/2024/reviews/rpp2024-rev-top-quark.pdf}{172.5 GeV} gives Top AUC "
         f"{top['full']['proximity']['auc']:.4f}. Lower particle count gives QG AUC "
         f"{qg['full']['negative_count']['auc']:.4f}. These are unfitted references.",
         r"\textbf{Comparison within bins.} Retain at least 50 jets per class per bin. Average the bin AUCs "
@@ -463,6 +463,49 @@ def simulation_precision(d):
     ])
 
 
+def probe_definitions(info):
+    """Make changes to measurement, sample and regularization explicit in the paper."""
+    records = info["records"]
+    if not records:
+        return ""
+    rows = []
+    for model, record in records.items():
+        s = record["scores"]
+        rows.append([
+            model, "Top" if record["task"] == "top" else "QG",
+            f"{s['jet_mass']['n_test']:,}", f"{s['tau32']['n_test']:,}",
+            f"{record['replay']['tau32']['r2']:.4f}", f"{s['tau32']['full']:.4f}",
+            *(f"{s[k]['fixed']['estimate']:.4f}" for k in ("tau32", "kt_tau32", "jet_mass")),
+        ])
+    tabular("readouts", "llrrrrrrr",
+            ["Model", "Task", r"$n_M$", r"$n_\tau$", "CV", "Unit", "Kept", r"$k_t$", "Mass"], rows)
+    top, qg = (info["panels"][k+"-test"]["targets"]["tau32"] for k in ("top", "qg_exp"))
+    first = next(iter(records.values()))
+    return "\n\n".join([
+        r"\newpage" "\n" r"\section{Sensitivity to the definition of a linear probe}",
+        r"We repeated the \repo{reports/reviews/probe-check-plan.md}{specified comparisons} on "
+        r"the same prefixes after reproducing the stored logits and original probe scores. "
+        r"The local centroid update minimizes squared distances at fixed assignments. "
+        r"The observable uses distances to the first power. For a reference we used "
+        r"\href{https://fastjet.fr/contrib/}{FastJet contrib} with exclusive $k_t$ axes, "
+        r"four-vector recombination, rapidity and periodic azimuth \citep{thaler2011nsubjettiness}. "
+        r"For $\tau_3/\tau_2$ the two measurements have Spearman correlations of "
+        rf"{top['spearman']:.4f} on Top and {qg['spearman']:.4f} on QG. Both the axes and coordinates can differ.",
+        r"\results{readouts}{Test $R^2$. The first two scores use the local ratio on the original rows "
+        r"with cross-validated (CV) or unit ridge penalty. Kept refits the latter on retained rows. "
+        r"$k_t$ uses the reference ratio. Mass uses jet mass. Counts give retained test sizes.}{\small}",
+        r"\plot{probe_controls}{Validation fits with pointwise percentile intervals from "
+        rf"{first['repeats']:,} common test resamples per row set. The permutation shuffles only the "
+        r"regression targets in validation. Negative $R^2$ means larger squared error than "
+        r"predicting the test mean.}{readouts}",
+        r"After filtering we fit the feature scaler on the retained validation rows for each target. "
+        r"Consequently both scaling and sample composition can change. Variances of distinct targets "
+        r"also differ. The intervals condition on the trained representation and fitted coefficients. "
+        r"The \repo{reports/reviews/probe-sensitivity.md}{full tables} cover every target. "
+        r"These measurements concern linear access to information and do not identify its causal use.",
+    ])
+
+
 def build_pdf():
     """Build from clean sources without stale auxiliary files or shell escape."""
     cache = ROOT / "tmp/pdfs"
@@ -510,6 +553,7 @@ def render(d, *, skip_pdf=False):
     write(GENERATED / "supplement.tex", "\n".join([
         replay.appendix(d), followup(d), control_verification(d["controls"]),
     ]))
-    write(GENERATED / "input_diagnostics.tex", input_diagnostics(d) + "\n" + simulation_precision(d))
+    sections = [input_diagnostics(d), simulation_precision(d), probe_definitions(d["probe_check"])]
+    write(GENERATED / "input_diagnostics.tex", "\n".join(filter(None, sections)))
     if not skip_pdf:
         build_pdf()

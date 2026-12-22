@@ -112,12 +112,29 @@ def interpretation(info):
     """Report the same ratio on both tasks, independent of the number of fits completed."""
     panels = info["panels"]
     top, qg = (panels[k+"-test"]["targets"]["tau32"] for k in ("top", "qg_exp"))
-    return (
+    text = (
         f"On {top['n']:,} Top and {qg['n']:,} QG test jets, the rank correlations between local and "
         f"FastJet τ₃/τ₂ were {top['spearman']:.4f} and {qg['spearman']:.4f}. "
         "These observables are sensitive to the definition. "
         f"Fixed-penalty and control readouts are available for {len(info['records'])} of {len(MODELS)} taggers."
     )
+    if "M2v3" in info["records"]:
+        # Compare the same two target definitions used above. Report both controls
+        # on the very same reference target and never choose a target by score.
+        s = info["records"]["M2v3"]["scores"]
+        mass, local, kt = (s[k] for k in ("jet_mass", "tau32", "kt_tau32"))
+        text += (
+            f"\n\nAfter excluding repeated jets and matches to earlier splits, a ridge regression "
+            f"on M2v3 features gave test R² {mass['fixed']['estimate']:.4f} for mass "
+            f"({mass['n_test']:,} jets). For τ₃/τ₂ ({kt['n_test']:,} jets), R² was "
+            f"{local['fixed']['estimate']:.4f} using local axes and {kt['fixed']['estimate']:.4f} "
+            f"using exclusive kₜ axes in FastJet. For this last target, permuting validation "
+            f"targets gave {kt['permuted']['estimate']:.4f} and predicting their mean gave "
+            f"{kt['constant']['estimate']:.4f}. Negative R² means greater squared error than "
+            "predicting the test mean. The two definitions have different target variances. "
+            "Recovering a property from features cannot establish that it drives classification."
+        )
+    return text
 
 
 def readouts(info):

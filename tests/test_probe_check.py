@@ -90,3 +90,22 @@ def test_full_pipeline_retains_targets_and_ignores_test_truth_during_fit(monkeyp
     assert len(new) == len(predictions)
     for k in predictions:
         np.testing.assert_array_equal(new[k], predictions[k])
+
+
+def test_summary_includes_both_definitions_and_negative_controls():
+    """Source every displayed score, including poor readouts, from the matching row."""
+    from collider_ml.publication.probes import interpretation
+
+    rank = {"targets": {"tau32": {"spearman": 0.7, "n": 200}}}
+    info = {"panels": {"top-test": rank, "qg_exp-test": rank}, "records": {}}
+    assert "M2v3" not in interpretation(info)
+    sample = {}
+    for field, score in (("jet_mass", .86), ("tau32", .14), ("kt_tau32", -.02)):
+        sample[field] = {
+            "fixed": {"estimate": score}, "permuted": {"estimate": -.21},
+            "constant": {"estimate": -.01}, "n_test": 199,
+        }
+    info["records"]["M2v3"] = {"scores": sample}
+    summary = interpretation(info)
+    for score in (".8600", ".1400", "-0.0200", "-0.2100", "-0.0100"):
+        assert score in summary
