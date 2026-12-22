@@ -61,13 +61,13 @@ Latest checkpoint 40,000, last log step 42,600, best logged validation AUC 0.910
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 2 of 9 fits frozen and 2 assessments complete. At training seed 42, 2/2 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6486). A selected the earlier state in 0/2 fits. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 3 of 9 fits frozen and 2 assessments complete. At training seed 42, 2/2 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6486). A selected the earlier state in 0/2 fits. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
 | Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [1](../experiments/validation_c1a_s42_p1337/experiment.md) | 42 | 1337 | Assessed | 2000 | 534.0 | 76.8 | 0.432102 [0.425744, 0.438387] |
 | [2](../experiments/validation_c1a_s42_p1338/experiment.md) | 42 | 1338 | Assessed | 2000 | 531.8 | 76.7 | 0.648589 [0.643193, 0.654495] |
-| 3 | 42 | 1339 | Planned | — | — | — | — |
+| [3](../experiments/validation_c1a_s42_p1339/experiment.md) | 42 | 1339 | Fit frozen | 2000 | 526.7 | — | — |
 | 4 | 42 | 1340 | Planned | — | — | — | — |
 | 5 | 42 | 1341 | Planned | — | — | — | — |
 | 6 | 0 | 1337 | Planned | — | — | — | — |
