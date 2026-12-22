@@ -377,15 +377,11 @@ def build_optimizer(
     betas: tuple[float, float] | None = None,
     body_lr_factor: float = 1.0,
 ) -> Optimizer:
-    """Construct preregistered optimizer (`lion`, `adamw`, `muon`, or `blocknorm_adamw`).
+    """Build the local Lion, AdamW, split Muon or block-normalized AdamW variant.
 
-    Global context:
-        - `lion`: Exact `L-GATr-slim` baseline (`lr=3e-5, wd=2.0, betas=(0.9, 0.99)`) OR
-          official `OmniLearned` differential fine-tuning (`body_lr_factor=0.2` or `lr_body=lr/5`,
-          `betas=(0.95, 0.98), wd=0.0`, Review Pass 2 M5).
-        - `muon`: Split-block FP32 Muon on hidden 2D irrep blocks + AdamW on embedding/head/1D.
-        - `blocknorm_adamw`: Per-block spectrally normalized AdamW (`arXiv:2609.08381`).
-        Excludes tokens, gates, norms, and biases from weight decay (Review Pass 2 M3).
+    PET2 uses upstream group membership for differential learning rates. Other
+    architectures use the named local exclusions for weight decay. Optimizer
+    hyperparameters, clipping, schedules and the training loss are separate choices.
     """
     opt_name = name.lower()
     trainable = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
@@ -396,27 +392,22 @@ def build_optimizer(
     if opt_name == "lion":
         lion_betas = tuple(betas) if betas is not None else (0.9, 0.99)
         if body_lr_factor != 1.0:
-            body_decay, body_nd, head_decay, head_nd = [], [], [], []
-            for pname, p in trainable:
-                is_body = pname.startswith("pet.body.")
-                is_nd = _is_no_decay_param(pname, p, extra_nd)
-                if is_body and not is_nd:
-                    body_decay.append(p)
-                elif is_body and is_nd:
-                    body_nd.append(p)
-                elif not is_nd:
-                    head_decay.append(p)
-                else:
-                    head_nd.append(p)
-            groups = []
-            if body_decay:
-                groups.append({"params": body_decay, "lr": lr * body_lr_factor, "weight_decay": weight_decay})
-            if body_nd:
-                groups.append({"params": body_nd, "lr": lr * body_lr_factor, "weight_decay": 0.0})
-            if head_decay:
-                groups.append({"params": head_decay, "lr": lr, "weight_decay": weight_decay})
-            if head_nd:
-                groups.append({"params": head_nd, "lr": lr, "weight_decay": 0.0})
+            from omnilearned.utils import get_param_groups
+
+            if body_lr_factor <= 0 or not hasattr(model, "pet"):
+                raise ValueError("Differential PET2 rates require a PET2 wrapper and a positive factor")
+            # https://github.com/ViniciusMikuni/OmniLearned/blob/25a02b94583206f1ee12add7c3f75027d45310e9/src/omnilearned/utils.py
+            # The local configuration gives the fast learning rate. The reference utility
+            # takes the slow rate and a multiplier for new layers, including input maps.
+            groups = get_param_groups(
+                model.pet, weight_decay, lr * body_lr_factor, lr_factor=1 / body_lr_factor, fine_tune=True
+            )
+            # PET2 knows nothing about the additional side branch. Optimize it as new layers.
+            side = [(n, p) for n, p in trainable if not n.startswith("pet.")]
+            for skip_decay in (True, False):
+                params = [p for n, p in side if _is_no_decay_param(n, p, extra_nd) == skip_decay]
+                if params:
+                    groups.append({"params": params, "lr": lr, "weight_decay": 0.0 if skip_decay else weight_decay})
             return Lion(groups, lr=lr, weight_decay=weight_decay, betas=lion_betas)
         decay = [p for n, p in trainable if not _is_no_decay_param(n, p, extra_nd)]
         no_decay = [p for n, p in trainable if _is_no_decay_param(n, p, extra_nd)]
