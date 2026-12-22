@@ -6,6 +6,9 @@ This repository studies supervised classification of simulated particle jets. [T
 
 Track 2 proposes [OmniLearned](https://github.com/ViniciusMikuni/OmniLearned) fine-tuning, sign averaging, residual adaptation and fusion. No test score here establishes an effect for those proposals. Check the [run matrix](reports/runs.md) and [independent review](reports/reviews/independent-review.md) before making a claim.
 
+The [shuffled-label follow-up](reports/reviews/validation-control-protocol.md) is a diagnostic on existing development data. Its seeds vary label assignments, initialization and sampling order. They do not replicate the benchmark contrast. Keep the two validation panels distinct and record the fixed endpoint even when the selection rule chooses the earlier checkpoint. The [input checks](reports/reviews/input-sensitivity.md) and [validation-only JetClass check](docs/datasets.md#jetclass-validation-data) have separate scopes.
+
+
 ## Files
 
 - [Pipeline](src/collider_ml/pipeline.py), [data](src/collider_ml/data/), [models](src/collider_ml/models/), [training](src/collider_ml/training/), [evaluation](src/collider_ml/evaluation/) and [local monitor](src/collider_ml/dashboard/) implement the research workflow. [YAML recipes](configs/) include deferred variants.

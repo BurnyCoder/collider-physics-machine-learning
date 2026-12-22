@@ -8,6 +8,10 @@ Start with the [observed scores and paired differences](../reports/summary.md) a
 | [Split audit](_split_audit.json) | Zenodo file checksums, reconstructed source checks, within- and cross-split matches, label counts, input lengths, panel checksums and training shuffle check. |
 | [Score audit](_score_audit.json) | Full and filtered estimates and confidence intervals. Use `estimate` for an observed value, `mean` for the bootstrap mean, and `ci95_low/high` for the percentile interval. The paired sign is always M2v3 minus comparator. |
 | [Provenance](_provenance.json) | Compact original training traces, validation checkpoints, restarts, hardware summaries and immutable Hub revisions with verified weight digests. Training entries are step, logged loss, and learning rate. A restart can repeat a step. |
+| [Input domain](_input_domain.json) and [conditional AUC](_conditional_auc.json) | Reconstructed particle and jet kinematics, cutoff membership, limited precision and ranking under common support restrictions. [R check](_auc_crosscheck.tsv) · [Interpretation](../reports/reviews/input-sensitivity.md) |
+| [Mass verification](_mass_crosscheck.json) | Separate U-statistic, histogram and fixed-efficiency calculations. These compare with corrected feature assignments. |
+| [JetClass source verification](_jetclass_audit.json) | Retained validation jets and attributes compared to the official ROOT source. This is separate from the model comparisons. |
+| [Validation-only controls](controls/README.md) | Known permutation and consumed order, selection and assessment scores, fixed and selected states and uncertainty. Keep [the original decision](../reports/reviews/independent-review.md) and [the new analysis](../reports/reviews/validation-controls.md) separate. |
 | [Historical pairs](_paired_comparisons.json) | Original full-sample summaries. `p_gt_zero` is a fraction of bootstrap draws above zero. It is neither a null p-value nor a posterior probability. |
 | [Historical curves](_training_curves.json) | Earlier export. Current charts read the more complete [telemetry](_provenance.json). |
 | [Early screens](_screening.json) | Historical validation and untrained-model tables transcribed from the [screening report](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/experiments/t1_stage1_screening/experiment.md) and [C1a report](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/experiments/t1_c1a_top_shuffled_s42/experiment.md). Missing primary predictions preclude independent replay of those particular screens. |
@@ -15,7 +19,7 @@ Start with the [observed scores and paired differences](../reports/summary.md) a
 
 The [review inventory](_review_scope.json) records original paths and Git blob IDs. Recreate the list with `git ls-tree -r cdb1a05`. Scope and limits are in the [independent review](../reports/reviews/independent-review.md).
 
-[Reproduction from pinned weights](replay/README.md) records output differences, continuous precision checks and changed decisions. The [shuffled training controls](controls/README.md) use separate validation panels and have no benchmark test phase. Keep their evidence distinct from the original C1a test.
+[Reproduction from pinned weights](replay/README.md) records output differences, continuous precision checks and changed decisions.
 
 
 ## Corrections that matter when consuming the original run files
