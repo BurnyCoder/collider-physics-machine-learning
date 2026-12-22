@@ -141,12 +141,14 @@ class CSRJetDataset(Dataset):
 
         rng = np.random.default_rng(control_seed)
         if shuffle_labels:
-            # T1-C1a: randomly permute labels across jets; expected test AUC = 0.500
+            # C1a permutes training targets. Clean evaluation AUC need not be
+            # centered at 0.5. See reports/reviews/validation-control-protocol.md.
             rng.shuffle(self.labels)
 
         self.feature_perm: np.ndarray | None = None
         if shuffle_features:
-            # T1-C1b: pair jet i's label with a random other jet's constituents; expected AUC = 0.500
+            # C1b permutes evaluation features. Fixed points are allowed. The
+            # rank expectation is 0.5 over permutations of fixed scores.
             self.feature_perm = rng.permutation(self.n_jets)
 
     def _ensure_h5(self) -> h5py.File:
