@@ -51,3 +51,18 @@ def test_no_labels_or_row_numbers_to_the_network():
     batch["indices"][:] = 1
     with pytest.raises(ValueError):
         ordered_outputs(Reader().eval(), [batch], 2, torch.device("cpu"))
+
+
+def test_sparse_replay_is_bound_to_the_actual_changed_rows():
+    from collider_ml.evaluation.reproduction import restore
+
+    a = np.array([[0, -1.0], [1.0, 0.3], [0.1, 0.0]], dtype=np.float32)
+    b = a.copy()
+    b[1] = [1.0, 2.0]
+    stats = compare(a, b)
+    assert np.array_equal(restore(a, np.array([1]), b[[1]], stats), b)
+    for indices in ([2], [1, 1], [-1], [3], []):
+        with pytest.raises(ValueError):
+            restore(a, np.array(indices), b[[1]], stats)
+    with pytest.raises(ValueError):
+        restore(a, np.array([1]), b[[1]], {**stats, "changed_decisions": 0})
