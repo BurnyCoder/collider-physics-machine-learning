@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from . import replay
 from .data import REPO, ROOT, write
 
 PAPER = ROOT / "paper"
@@ -288,6 +289,6 @@ def render(d, *, skip_pdf=False):
     metrics(d)
     performance(d)
     appendix(d)
-    write(GENERATED / "supplement.tex", "% Additional audit experiments are separate from the original study.")
+    write(GENERATED / "supplement.tex", replay.appendix(d))
     if not skip_pdf:
         build_pdf()

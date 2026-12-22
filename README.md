@@ -57,8 +57,7 @@ C2 is the local [Particle Flow Network](https://arxiv.org/abs/1810.05165) (PFN) 
 - **Selection and uncertainty.** Later recipes followed earlier test reports. The [registered stage-two tests](reports/preregistration.md) require independent fits that were never completed. The [review](reports/reviews/independent-review.md) evaluates each prediction separately, including the control failure and the limits on causal attribution.
 
 <!-- BEGIN supplement -->
-**Follow-up audit.** The [frozen protocol](reports/reviews/validation-control-protocol.md) specifies how to check the original outputs against the released weights and investigate the failed shuffled-label control. New training is confined to a validation-only diagnostic. It cannot confirm the main hypotheses.
-
+Replayed **1 of 8** archived evaluations from pinned parameters. Of 807,000 validation and test predictions, 807,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reports/reviews/released-weights.md) · [Follow-up protocol](reports/reviews/validation-control-protocol.md)
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics

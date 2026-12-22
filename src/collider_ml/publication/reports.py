@@ -4,6 +4,7 @@ import math
 
 import yaml
 
+from . import replay
 from . import tables as t
 from .data import DATASETS, HUB, OLD, PAUSED, ROOT, read, update, write
 
@@ -524,6 +525,13 @@ def review_evidence(d):
 def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
     files, matrix = config_tables(d)
+    if d["replay"]:
+        for path, prefix in (
+            (ROOT / "README.md", "reports/reviews/"),
+            (REPORTS / "progress.md", "reviews/"),
+            (REPORTS / "reviews/independent-review.md", ""),
+        ):
+            update(path, {"supplement": replay.findings(d, prefix)})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
         ROOT / "README.md",
@@ -556,7 +564,10 @@ def render(d):
         REPORTS / "state-of-the-art-review.md",
         {"references": t.literature(d), "other": "\n\n".join(additional)},
     )
-    write(REPORTS / "summary.md", summary(d))
+    summary_text = summary(d)
+    if d["replay"]:
+        summary_text += "\n## Verification from the released models\n\n" + replay.findings(d, "reviews/")
+    write(REPORTS / "summary.md", summary_text)
     for key, r in d["runs"].items():
         experiment(d, key, r, files[r["id"]])
     screening(d)

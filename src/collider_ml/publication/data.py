@@ -76,6 +76,8 @@ def update(path: Path, sections: dict[str, str]):
 
 def load_study() -> dict:
     """Cross-check identities, panel bindings and contrasts, keeping raw files immutable."""
+    from .replay import verified_replays
+
     meta, scores = read("frozen/manifest"), read("_score_audit")
     splits, logs = read("_split_audit"), read("_provenance")
     refs = read("_literature")
@@ -180,6 +182,7 @@ def load_study() -> dict:
                     raise ValueError(f"Check contrast direction and endpoints for {key} {metric}")
     return {
         "runs": runs,
+        "replay": verified_replays(runs),
         "pairs": pairs,
         "splits": splits,
         "seed": scores["seed"],

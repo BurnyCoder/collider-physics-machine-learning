@@ -49,6 +49,30 @@ def compare(reference, observed):
     }
 
 
+def restore(reference, rows, logits, stats):
+    """Reconstruct the archived replay from its changed rows and check all summaries."""
+    if (
+        rows.ndim != 1
+        or rows.dtype.kind not in "iu"
+        or len(rows) != len(reference) - stats["same_rows"]
+        or not np.array_equal(rows, np.unique(rows))
+        or np.any((rows < 0) | (rows >= len(reference)))
+        or logits.shape != (len(rows), 2)
+    ):
+        raise ValueError("Invalid replacement rows")
+    reconstructed = reference.astype(logits.dtype, copy=True)
+    reconstructed[rows] = logits
+    expected = compare(reference, reconstructed)
+    for k, v in expected.items():
+        if isinstance(v, dict):
+            for name, value in v.items():
+                if not np.isclose(value, stats[k][name], atol=1e-14, rtol=1e-10):
+                    raise ValueError(f"Inconsistent replay summary {k}/{name}")
+        elif v != stats[k]:
+            raise ValueError(f"Inconsistent replay result for {k}")
+    return reconstructed
+
+
 def drift(stack):
     """Aggregate a fixed series of boosts without treating repeated jets as independent."""
     if stack.shape[0] != len(GAMMAS) or not np.isfinite(stack).all():

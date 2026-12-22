@@ -1,1 +1,9 @@
-% Additional audit experiments are separate from the original study.
+\paragraph{Replay from pinned weights.}
+Replaying 1 archived evaluations produced 807,000 validation and test predictions, counting repeated uses of an input. Both logits matched exactly on 807,000 rows. There were 0 class changes. The largest absolute difference in raw probability was 0. Across 18 readouts the largest absolute difference in test $R^2$ was 2.442e-15. The \repo{reports/reviews/released-weights.md}{complete replay report} includes the per-model diagnostics and \repo{results/replay/}{raw transformation arrays}.
+\begin{center}\small
+\begin{tabular}{lrrrrr}\toprule
+ & \multicolumn{3}{c}{Distinct jets with a flip} & \multicolumn{2}{c}{Max joint relative error}\\
+Model & Joint FP32 & Fixed FP32 & Joint FP64 & FP32 & FP64\\\midrule
+M2v3 & 0 & 166 & 0 & 0.176 & 7.78e-10 \\
+\bottomrule\end{tabular}\end{center}
+Each sweep uses the same 1,024 jets within its task. A flip changes the binary choice at any sampled boost relative to the identity. Fixed references change the physical input. The FP64 replay promotes the stored tensors and uses joint transformations. No finite sweep can prove exact equivariance.
