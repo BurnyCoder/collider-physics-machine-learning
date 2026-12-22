@@ -94,7 +94,7 @@ def code_version():
 
 
 class VerifiedBatches:
-    """Check shuffled labels on the consumer side of the queue, excluding unused prefetch."""
+    """Check assigned labels on the consumer side of the queue, excluding unused prefetch."""
 
     def __init__(self, loader, expected):
         self.loader = loader

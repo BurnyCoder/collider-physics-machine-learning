@@ -36,14 +36,14 @@ def assessment_indices(keep, size=SIZE):
 
 
 def validate_batches(batch, expected):
-    """At the trainer boundary compare every supplied target against the fixed permutation."""
+    """Compare every supplied target to the expected assignment at the training boundary."""
     indices = batch["indices"].numpy()
     if (
         np.any(indices < 0)
         or np.any(indices >= len(expected))
         or not np.array_equal(expected[indices], batch["labels"].numpy())
     ):
-        raise ValueError("Training batch does not use the permuted target order")
+        raise ValueError("Training batch does not use the expected target order")
     return indices
 
 
