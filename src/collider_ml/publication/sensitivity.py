@@ -89,6 +89,32 @@ def validate(physical, conditional, splits, audited):
             raise ValueError("Count must tie at fixed multiplicity")
 
 
+def _mass_check(audited):
+    """Refuse to mix a new score panel with an old independent mass check."""
+    source = read("_mass_crosscheck")
+    if set(source["runs"]) != set(audited):
+        raise ValueError("Incomplete independent mass check")
+    for run, row in source["runs"].items():
+        fields = audited[run]["mass"]
+        if set(row["reconstructed"]) != set(fields) or set(row["absolute_errors"]) != set(fields):
+            raise ValueError(f"Incomplete mass diagnostics for {run}")
+        for key, observed in row["reconstructed"].items():
+            expected = fields[key]
+            if isinstance(expected, list):
+                error = max(abs(a - b) for a, b in zip(expected, observed, strict=True))
+            else:
+                error = abs(expected - observed)
+            if error != row["absolute_errors"][key] or not 0 <= error < 1e-9:
+                raise ValueError(f"Unresolved disagreement for {run}.{key}")
+        if not (
+            0 <= row["passing_outside_bins"] <= row["inclusive_outside_bins"]
+            and 0 <= row["realized_signal_efficiency"] <= 1
+            and 0 <= row["jsd_no_pseudocount"] <= 1
+        ):
+            raise ValueError("Impossible histogram diagnostics")
+    return source
+
+
 def verified_inputs(splits, audited):
     """Use only the verified cohort and report the scope of the independent R check."""
     physical, conditional = read("_input_domain"), read("_conditional_auc")
@@ -103,7 +129,10 @@ def verified_inputs(splits, audited):
             not 0 <= float(row[k]) < 1e-10 for k in ("max_auc", "max_variance")
         ):
             raise ValueError("Unresolved pROC discrepancy")
-    return {"physical": physical, "conditional": conditional, "reference": check}
+    return {
+        "physical": physical, "conditional": conditional,
+        "reference": check, "mass": _mass_check(audited),
+    }
 
 
 def _score(row):
@@ -229,6 +258,39 @@ def observed(d):
     )
 
 
+def mass_check_table(d):
+    """Expose the jets that contribute to pass counts but fall outside the plotted range."""
+    source = d["inputs"]["mass"]
+    checks, rows = source["runs"], []
+    for model, (key, _, _) in COHORT.items():
+        item = checks[key]
+        raw = item["reconstructed"]
+        rows.append([
+            model, f"{100 * item['realized_signal_efficiency']:.4f}%",
+            item["inclusive_outside_bins"], raw["qcd_pass_count_eps50"], item["passing_outside_bins"],
+            f"{item['jsd_no_pseudocount']:.6f}",
+        ])
+    largest = max(max(row["absolute_errors"].values()) for row in checks.values())
+    offset = max(
+        abs(r["jsd_no_pseudocount"] - r["reconstructed"]["qcd_jsd_eps50"])
+        for r in checks.values()
+    )
+    return (
+        f"Across {len(rows)} panels, [dcor](https://dcor.readthedocs.io/en/latest/functions/"
+        f"dcor.u_distance_stats_sqr.html) {source['dcor']}, "
+        "[SciPy entropy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.entropy.html) "
+        "and a signal order-statistic calculation reproduced the reported mass checks. "
+        f"The largest absolute difference across fields was {largest:.3g}. Removing the histogram "
+        f"pseudocount changed Jensen–Shannon divergence by at most {offset:.3g} bits. "
+        "[Independent calculation](../../scripts/audit_mass.py) · "
+        "[All values and errors](../../results/_mass_crosscheck.json)\n\n"
+        + table([
+            "Model", "Signal kept", "Label zero outside", "Label zero passing",
+            "Passing outside", "JSD without offset (bits)",
+        ], rows)
+    )
+
+
 def generated_sections(d):
     """Return small replaceable blocks for the methods and robustness report."""
     source = d["inputs"]["reference"]
@@ -248,4 +310,5 @@ def generated_sections(d):
         "errors": errors,
         "ranking": observed(d) + "\n\n" + ranking_tables(d),
         "crosscheck": check,
+        "mass_check": mass_check_table(d),
     }

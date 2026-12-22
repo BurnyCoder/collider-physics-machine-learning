@@ -53,6 +53,30 @@ The last column was added **after** observing the large extremes. It restricts t
 
 [Source scan](../../scripts/audit_input_domain.py) · [Calculation](../../src/collider_ml/evaluation/input_domain.py) · [Results](../../results/_input_domain.json) · [Counterexamples](../../tests/test_input_domain.py)
 
+## Can unrelated code reproduce the mass diagnostics?
+
+A separate implementation reads the frozen score and mass arrays. It pools unbiased squared covariance estimates before taking a normalized square root and leaves out one block at a time for the standard error. It checks the histogram divergence using the entropy of the mixture minus the mean of the two entropies. For rejection it counts backgrounds at the signal order statistic and interpolates ties. This tests the arithmetic of the [local definitions](../standardized-methods-review.md#4-physics-diagnostics).
+
+<!-- BEGIN mass_check -->
+Across 8 panels, [dcor](https://dcor.readthedocs.io/en/latest/functions/dcor.u_distance_stats_sqr.html) 0.7, [SciPy entropy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.entropy.html) and a signal order-statistic calculation reproduced the reported mass checks. The largest absolute difference across fields was 1.42e-14. Removing the histogram pseudocount changed Jensen–Shannon divergence by at most 5.88e-13 bits. [Independent calculation](../../scripts/audit_mass.py) · [All values and errors](../../results/_mass_crosscheck.json)
+
+| Model | Signal kept | Label zero outside | Label zero passing | Passing outside | JSD without offset (bits) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| M2v3 | 50.0000% | 107 | 352 | 0 | 0.639733 |
+| B2 | 50.0000% | 107 | 380 | 0 | 0.649775 |
+| B1 | 50.0000% | 107 | 376 | 0 | 0.642373 |
+| M2v2 | 50.0000% | 107 | 414 | 0 | 0.638293 |
+| C2 | 50.0000% | 107 | 2130 | 3 | 0.652946 |
+| C1a | 50.0000% | 107 | 81275 | 40 | 0.001606 |
+| C1b | 50.0000% | 180 | 101379 | 135 | 0.224487 |
+| M4a | 50.0000% | 3 | 2388 | 0 | 0.308759 |
+<!-- END mass_check -->
+
+“Outside” counts label-zero jets whose mass is outside the histogram range, including any removed from the passing histogram. Passing counts before binning include those jets. The passing and inclusive histograms are normalized separately. C1b uses the mass of the permuted feature row. Label zero then includes physical signal jets. Its value has no clean background interpretation.
+
+[Counterexamples](../../tests/test_mass_sensitivity.py) also exercise scores that are almost constant or saturate a floating-point sigmoid. The [implementation](../../src/collider_ml/evaluation/diagnostics.py) keeps the probability scale for dependence up to a common translation and positive rescaling, computes the median probability cut in log space and ranks window jets by log odds. A single block supplies no estimate of dispersion. Near zero, clipping and the square root can make a jackknife error unreliable.
+
+
 ## How well can a simple observable rank these jets?
 
 Mass and multiplicity can carry real information about jet type. They are also possible shortcuts if the goal is to learn other aspects of jet structure. We use every retained particle, including neutrals. [Gallicchio and Schwartz](https://arxiv.org/abs/1106.3076) study multiplicity including a charged-track measure. [Shimmin et al.](https://arxiv.org/abs/1703.03507) discuss mass dependence and distortion of background spectra. Within-bin discrimination does not measure mass sculpting, which is reported [separately](../standardized-methods-review.md).

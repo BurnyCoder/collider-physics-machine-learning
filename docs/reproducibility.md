@@ -89,6 +89,19 @@ Copy-Item -LiteralPath tmp/auc/verified.tsv -Destination results/_auc_crosscheck
 uv run --frozen python scripts/regenerate_all.py
 ```
 
+To recheck the [mass diagnostics](../reports/reviews/input-sensitivity.md#can-unrelated-code-reproduce-the-mass-diagnostics) on CPU, use the optional [dcor](https://dcor.readthedocs.io/en/latest/) reference package. Disabling Numba compilation avoids cache path problems on Windows. The separate script reads the frozen arrays and compares all fields to [the corrected measurements](../results/_score_audit.json) before it writes [the verification record](../results/_mass_crosscheck.json). The routine report build only needs the record.
+
+```powershell
+$previous = $env:NUMBA_DISABLE_JIT
+try {
+    $env:NUMBA_DISABLE_JIT = "1"
+    uv run --frozen --with dcor==0.7 python scripts/audit_mass.py
+} finally {
+    $env:NUMBA_DISABLE_JIT = $previous
+}
+```
+
+
 ## Reuse the released models
 
 The [card manifest](../reports/model-cards/manifest.json) maps the [collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) to immutable weight revisions. After the cache preparation above, try a validation jet or check the live cards without uploading anything.
