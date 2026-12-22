@@ -1,4 +1,4 @@
-# Experiment Run Matrix & Resource Telemetry (Rev 1.1 — Post Review Pass 1)
+# Experiment Run Matrix & Resource Telemetry (Rev 2.0 — Wrap-Up Snapshot, Post Review Pass 7)
 
 *All training runs execute locally on the NVIDIA GeForce RTX 5070 Laptop GPU (8 GB VRAM, \$0 cloud cost). Total runs are explicitly counted individually (no hidden multi-run bundling) and organized into **Tier-1 Core** (mandatory for all hypotheses $H_1\text{–}H_6$) and **Tier-2 Extended** (additional generalization & sensitivity depth within the 1-week budget).*
 

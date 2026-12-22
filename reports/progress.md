@@ -1,6 +1,6 @@
 # Live Project Progress Report
 
-- **Last Updated**: 2026-12-22 14:15 CET (Session Wrapped Up Cleanly; Remaining Training Deferred)
+- **Last Updated**: 2026-12-22 14:25 CET (Session Wrapped Up Cleanly; Paper, README, Site & Figures Fully Synced)
 - **Progress Decomposition**: **Infrastructure / TDD (`50/50`) / Independent Reviews (`1–7`) / Scripted Paper / GitHub Pages Explorer: `100%`** · **Completed Experiment Runs**: **`8 / 34` Tier-1 Core (`23.5%`) | `8 / 46` full matrix (`17.4%`)** (`7` Top 404k + `1` `QG_exp` 200k) + **`15` Stage-1 val probes** + **`T1-B5a` atomically checkpointed at `step 40,000` (`42,600` reached, `~2.4 h` left on resume)**.
 - **Completed**:
   - PRs #1–#23 merged to `main` (`50/50` pytest passing, `0` ruff errors, live GitHub Pages explorer at `https://burnycoder.github.io/collider-physics-machine-learning/`, **7 models live in Hugging Face collection**).
@@ -14,7 +14,7 @@
     - Isolated **two genuine negative results**: $H_{1b}$ (`PerGradeRMSNorm` trailed joint `SlimRMSNorm` at both `eps_v=1.0` and exact Bahl et al. `eps_v=0.01`) and $H_3$ (end-only `ClassAttn` replacing the 12-block global token hurt `+0.0086` NLL under raw `aux=none`).
     - Isolated **three additive positive breakthroughs**: $H_{1a}$ (`CoupledSlimMLP`), $H_2$ (`RestFrameLundBias`), and $H_4$ (`SplitBlockMuon`).
     - **Flagship Winner (`Y_c2_muon5e4`, `[POST-HOC REFINED FROM STAGE-1 SCREENING]`)**: `SlimRMSNorm + CoupledSlimMLP + RestFrameLundBias + GlobalToken` (`2,327,284` params) + `SplitBlockMuon(lr=5e-4, adamw_lr=3e-4, wd=0.01)` hit **`val_loss=0.15974, acc=93.52%, AUC=0.98345, ECE=0.0036`** at step 5,000 (`0.53` epochs, pure `aux=none`), beating 50k-step `T1-M1 (Lion)`, 5k-step verbatim `LGATrSlim (Lion)` (`0.18139`), 5k-step verbatim `LGATrSlim (SplitBlockMuon)` (`0.16791`), and 5k-step exact upstream `aux=all` `L-GATr-slim` (`0.17359`)!
-- **Currently Doing**:
+- **Completed Experimental Results & Wrap-Up Summary**:
   - Completed **`T1-M2v2`** (`t1_m2_c2_top_muon_s42`, val-early-stopped cleanly at step 100k after Epoch-8 peak `step 75k` `best.pt`):
     - **404k Official Test**: `Acc=94.20%`, `AUC=0.98674`, `R50=487.7`, `R30=1999.1`, `NLL(raw/T)=0.14699/0.14512`, `ECE(raw/T)=0.00775/0.00255`.
     - **399,273 Deduplicated Test**: `AUC=0.98673`, `R50=485.5`, `R30=1975.6` (`-4,727` Zenodo duplicates excluded; zero memorization).

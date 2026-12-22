@@ -48,6 +48,7 @@ Full-text inspection of the 2024--2026 literature uncovers four concrete bottlen
   \item \textbf{Irrep learning-rate mismatch}: Standard optimizers apply mismatched effective spectral step sizes to vector versus scalar irreducible representations \citep{manolache2026lr}.
   \item \textbf{Unbridged symmetry vs.\ scale divide}: Pretrained \texttt{OmniLearned} checkpoints carry rich 1B-jet priors \citep{bhimji2025omnilearned} yet lack exact Lorentz and detector-plane symmetry inductive biases.
 \end{enumerate}
+\noindent\textbf{Open Artifacts:} Code \& configs (\href{https://github.com/BurnyCoder/collider-physics-machine-learning}{GitHub}), live interactive explorer (\href{https://burnycoder.github.io/collider-physics-machine-learning/}{GitHub Pages}), and 7 frozen model checkpoints (\href{https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb}{Hugging Face Collection}).
 
 \section{Background \& Related Work}
 We build directly upon the official codebases and mathematical formulations of \texttt{L-GATr} \citep{brehmer2024lgatr,spinner2024lgatr_tagging}, \texttt{L-GATr-slim} \citep{petitjean2025lgatrslim}, \texttt{LLoCa} \citep{favaro2025lloca}, \texttt{ParT} \citep{qu2022part}, \texttt{MIParT} \citep{wu2024mipart}, \texttt{IAFormer} \citep{esmail2025iaformer}, \texttt{OmniLearned} \citep{bhimji2025omnilearned}, and the unified benchmarking framework of \citet{favaro2026taggingguide}, incorporating insights from \citet{agarwal2026whatdo}, \citet{manolache2026lr}, and \citet{bahl2026topspin}.
@@ -113,6 +114,20 @@ To audit pipeline integrity and anchor a non-attention lower bound before scalin
   \includegraphics[width=\linewidth]{figures/leaderboard_comparison.png}
   \caption{Top Tagging background rejection $R_{30}$ and $R_{50}$ (zero baseline). Local single-seed error bars show stratified test bootstrap std ($B=2000$); published references show multi-seed training std.}
   \label{fig:leaderboard}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/training_curves.png}
+  \caption{Validation learning trajectories from logged 5k-step probes ($B_{\mathrm{eff}}=128$, IEEE FP32). Left: Top Tagging validation cross-entropy loss contrasting unregularized \texttt{T1-M2v2} ($\text{wd}=0.01$, overfitting after Epoch 8) against regularized \texttt{T1-M2v3}, verbatim \texttt{T1-B1}, and param-matched wider \texttt{T1-B2}. Right: Out-of-task \texttt{QG\_exp} validation ROC AUC for completed \texttt{T1-M4a} (100k steps) and atomically checkpointed \texttt{T1-B5a} (paused at 40k).}
+  \label{fig:training_curves}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/qg_exp_comparison.png}
+  \caption{Out-of-task Quark--Gluon (\texttt{QG\_exp}, 200k test, 5-class detector PID) background rejection $R_{30}$ and $R_{50}$ (zero baseline). Local \texttt{T1-M4a} shows single-seed test bootstrap std ($B=2000$); published references show multi-seed training std.}
+  \label{fig:qg_leaderboard}
 \end{figure}
 
 \IfFileExists{generated/table_ablations.tex}{\input{generated/table_ablations.tex}}{}

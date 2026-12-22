@@ -1,4 +1,4 @@
-# Architecture Documentation (Rev 2.0 — Post Review Pass 6)
+# Architecture Documentation (Rev 2.1 — Post Review Pass 7 / Wrap-Up)
 
 *Minkowski metric convention throughout: $g = \operatorname{diag}(+1, -1, -1, -1)$, inner product $\langle u, v \rangle_M = u^0 v^0 - u^1 v^1 - u^2 v^2 - u^3 v^3$.*
 

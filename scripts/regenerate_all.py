@@ -581,11 +581,15 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
         encoding="utf-8",
     )
     (PAPER_GEN_DIR / "table_ablations.tex").write_text(
-        _build_table(t1_abl, "Track 1 causal ablations isolating each architectural extension on Top Tagging.", "tab:ablations"),
+        _build_table(t1_abl, "Track 1 causal ablations isolating each architectural extension on Top Tagging.", "tab:ablations")
+        if t1_abl
+        else "% Track 1 causal ablations deferred to next compute session.\n",
         encoding="utf-8",
     )
     (PAPER_GEN_DIR / "table_track2.tex").write_text(
-        _build_table(t2_runs, "Track 2 pretrained OmniLearned hybridization results.", "tab:track2"),
+        _build_table(t2_runs, "Track 2 pretrained OmniLearned hybridization results.", "tab:track2")
+        if t2_runs
+        else "% Track 2 OmniLearned hybridization runs deferred to next compute session.\n",
         encoding="utf-8",
     )
 
@@ -670,10 +674,18 @@ def generate_architecture_diagram() -> None:
     plt.close(fig)
 
 
-def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
+def generate_summary_posters(
+    runs: list[dict[str, Any]],
+    paired_comparisons: dict[str, Any] | None = None,
+) -> None:
     """Generate 16:9 X/Twitter whole-paper diagram and distinct 3-column NeurIPS conference poster."""
     best_t1 = max(
         [r for r in runs if r["track"] == "track1" and r["category"] == "main" and r["dataset"] == "top" and r.get("r30")],
+        key=lambda r: float(r["r30"]),
+        default=None,
+    )
+    best_qg = max(
+        [r for r in runs if r["dataset"] == "qg_exp" and r.get("r30")],
         key=lambda r: float(r["r30"]),
         default=None,
     )
@@ -682,6 +694,12 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
         key=lambda r: float(r["r30"]),
         default=None,
     )
+    b2_pair = (paired_comparisons or {}).get("pairs", {}).get("t1_m2v3_vs_t1_b2_muon_reg", {}).get("paired_diff_a_minus_b", {})
+    b2_auc = b2_pair.get("roc_auc", {})
+    b2_note = ""
+    if "mean" in b2_auc and b2_auc.get("std", 0.0) > 0:
+        z_b2 = b2_auc["mean"] / b2_auc["std"]
+        b2_note = f"\nvs. Param-Matched 2.34M B2: dAUC={b2_auc['mean']:+.5f} (z={z_b2:.1f}, 1-seed)"
 
     # 1. X / Twitter 16:9 single-image whole-paper diagram (concise wrapped labels; zero border overflow)
     fig, ax = plt.subplots(figsize=(16, 9), dpi=160)
@@ -698,24 +716,33 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
     _draw_box(ax, 0.36, 0.47, 0.28, 0.34, "2. Verified vs. Falsified (Stage-1)", "+ CoupledSlimGLU (+14.5% zero-init)\n+ Smooth FP64 Rest-Frame Lund Bias\n+ Split-Block FP32 Muon (3.6x faster)\n- Falsified (early): PerGradeNorm,\n  end-only CaiT ClassAttn (aux=none)", "#1e1b4b", "#a78bfa", 12.5, 9.5)
 
     t1_txt = (
-        f"Best Track 1 ({best_t1['short_name']}):\n"
+        f"Top Flagship ({best_t1['short_name']}):\n"
         f"Acc={_fmt_num(best_t1['accuracy'], 4)} | AUC={_fmt_num(best_t1['roc_auc'], 5)}\n"
-        f"R50={_fmt_num(best_t1['r50'], 1)} | R30={_fmt_num(best_t1['r30'], 1)}"
+        f"R50={_fmt_num(best_t1['r50'], 1)} | R30={_fmt_num(best_t1['r30'], 1)} | 0/1024 flips{b2_note}"
         if best_t1
         else "Track 1: Running preregistered suite\n(Baseline L-GATr-slim R30 = 2264 +- 93)"
     )
+    qg_txt = (
+        f"QG_exp Zero-Shot ({best_qg['short_name']}):\n"
+        f"Acc={_fmt_num(best_qg['accuracy'], 4)} | AUC={_fmt_num(best_qg['roc_auc'], 5)} | R50={_fmt_num(best_qg['r50'], 1)} | R30={_fmt_num(best_qg['r30'], 1)}"
+        if best_qg
+        else ""
+    )
     t2_txt = (
         f"Best Track 2 ({best_t2['short_name']}):\n"
-        f"Acc={_fmt_num(best_t2['accuracy'], 4)} | AUC={_fmt_num(best_t2['roc_auc'], 5)}\n"
-        f"R50={_fmt_num(best_t2['r50'], 1)} | R30={_fmt_num(best_t2['r30'], 1)}"
+        f"Acc={_fmt_num(best_t2['accuracy'], 4)} | AUC={_fmt_num(best_t2['roc_auc'], 5)} | R50={_fmt_num(best_t2['r50'], 1)} | R30={_fmt_num(best_t2['r30'], 1)}"
         if best_t2
-        else "Track 2: OmniLearned s/m/l Hybrids\n(Pub OmniLearned-m R30 = 3208 +- 176)"
+        else "Track 2 (OmniLearned s/m/l): Deferred to next session"
     )
     n_top = sum(1 for r in runs if r.get("dataset") == "top")
     n_qg = sum(1 for r in runs if r.get("dataset") == "qg_exp")
-    _draw_box(ax, 0.68, 0.47, 0.28, 0.34, "3. Empirical Results", f"{t1_txt}\n\n{t2_txt}\nCompleted: {len(runs)} ({n_top} Top + {n_qg} QG_exp)", "#0c352f", "#34d399", 13, 9.2)
+    results_lines = [t1_txt]
+    if qg_txt:
+        results_lines.append(qg_txt)
+    results_lines.append(f"{t2_txt}\nCompleted: {len(runs)} ({n_top} Top + {n_qg} QG_exp) | 7 HF Models")
+    _draw_box(ax, 0.68, 0.47, 0.28, 0.34, "3. Empirical Results (Seed 42)", "\n\n".join(results_lines), "#0c352f", "#34d399", 12.5, 8.3)
 
-    _draw_box(ax, 0.04, 0.10, 0.92, 0.30, "4. Scientific Rigor & Open Reproducibility", "Preregistered Hypotheses & Falsification Criteria  |  Zero Test Leakage (Val-Only Selection & Temperature Scaling)  |  Paired Stratified Bootstrap 95% CIs (B=2000)\nDeduplicated Test Audit (-4,727 Zenodo dups)  |  Final-Layer Linear Substructure Probes  |  QCD Mass-Sculpting Audit (DCorr, JSD, Windowed R50)\nLibor 'Burny' Burian (Hypercurious Lab)  |  github.com/BurnyCoder/collider-physics-machine-learning  |  RTX 5070 8 GB ($0 Cloud Cost)", "#111827", "#fbbf24", 13, 9.8)
+    _draw_box(ax, 0.04, 0.10, 0.92, 0.30, "4. Scientific Rigor & Open Reproducibility", "Preregistered Hypotheses & Falsification Criteria  |  Zero Test Leakage (Val-Only Selection & Temperature Scaling)  |  Paired Stratified Bootstrap 95% CIs (B=2000)\nDeduplicated Test Audit (-4,727 Zenodo dups)  |  Final-Layer Linear Substructure Probes  |  QCD Mass-Sculpting Audit (DCorr, JSD, Windowed R50)\nLibor 'Burny' Burian (Hypercurious Lab)  |  burnycoder.github.io/collider-physics-machine-learning  |  RTX 5070 8 GB ($0 Cloud Cost)", "#111827", "#fbbf24", 13, 9.6)
 
     fig.tight_layout(pad=0.3)
     for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):
@@ -739,11 +766,18 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
     _draw_box(ax, 0.025, 0.48, 0.30, 0.36, "1. Motivation & Bottlenecks", "SURF (arXiv:2511.15779): 1.77x-2.72x R50 headroom.\n\n• L-GATr-slim severs v<->s MLP coupling\n• Missing log-scale pairwise Lund bias\n• Irrep LR mismatch (arXiv:2609.08381)\n• OmniLearned lacks jet-plane & O(1,3) symmetry", "#1e293b", "#0284c7", 12, 9.5)
     _draw_box(ax, 0.025, 0.06, 0.30, 0.38, "2. Track 1: Extended L-GATr-slim", "Promoted Flagship C2 (2.33M FP32, <=2.3 GiB):\n+ Joint SlimRMSNorm + 12-block GlobalToken\n+ Compact CoupledSlimGLU (+14.5% zero-init)\n+ Smooth FP64 Rest-Frame Lund Bias\n+ Batched Split-Block FP32 Muon\n- Early-screened OUT: PerGradeNorm, end-only CaiT", "#0f172a", "#38bdf8", 12, 9.3)
 
-    _draw_box(ax, 0.35, 0.48, 0.30, 0.36, "3. Track 2: OmniLearned Hybrids", "Official 1B-Jet NERSC Checkpoints (s/m/l):\n• Exact 4-Fold (+-deta, +-dphi) Symmetry TTA\n  (Top & QG_exp; strictly blocked on JetClass)\n• Zero-Gated (alpha=0, Xavier out) Equiv Adapter\n• BF16 Rank-16 LoRA (QKV + MLP) on 423M model\n• Dual-Paradigm Fusion vs. Logistic Stacking", "#1e1b4b", "#7c3aed", 12, 9.5)
-    _draw_box(ax, 0.35, 0.06, 0.30, 0.38, "4. Verification & Diagnostics", "• Machine-precision FP64 O(1,3) (< 1e-7)\n• Val-only checkpointing & temperature scaling\n• Paired stratified bootstrap 95% CIs (B=2000)\n• Dedup 399k test audit (-4,727 Zenodo dups)\n• Linear substructure probes (m_J, N, tau_1..3)\n• QCD Mass-Sculpting: DCorr, JSD, Win R50", "#111827", "#10b981", 12, 9.5)
+    _draw_box(ax, 0.35, 0.48, 0.30, 0.36, "3. Track 2: OmniLearned Hybrids (Deferred)", "Official 1B-Jet NERSC Checkpoints (s/m/l ready):\n• Exact 4-Fold (+-deta, +-dphi) Symmetry TTA\n  (Top & QG_exp; strictly blocked on JetClass)\n• Zero-Gated (alpha=0, Xavier out) Equiv Adapter\n• BF16 Rank-16 LoRA (QKV + MLP) on 423M model\n• Dual-Paradigm Fusion vs. Logistic Stacking", "#1e1b4b", "#7c3aed", 12, 9.5)
+    _draw_box(ax, 0.35, 0.06, 0.30, 0.38, "4. Verification & Diagnostics", "• Machine-precision FP64 O(1,3) (< 1e-7)\n• 0/1,024 FP32 boost flips (gamma=1..5)\n• Paired stratified bootstrap 95% CIs (B=2000)\n• Dedup 399k test audit (-4,727 Zenodo dups)\n• Linear substructure probes (m_J, N, tau_1..3)\n• QCD Mass-Sculpting: DCorr, JSD, Win R50", "#111827", "#10b981", 12, 9.5)
 
-    _draw_box(ax, 0.675, 0.48, 0.30, 0.36, "5. Top Tagging Results Snapshot", f"{t1_txt}\n\n{t2_txt}\n\nPub Scratch SoTA: L-GATr-slim R30=2264\nPub Pretrain SoTA: OmniLearned-l R30=3486", "#064e3b", "#34d399", 12, 9.0)
-    _draw_box(ax, 0.675, 0.06, 0.30, 0.38, "6. Open Reproducibility", f"Completed Local Runs: {len(runs)} ({n_top} Top + {n_qg} QG_exp)\nSingle-Source Numbers: scripts/regenerate_all.py\nLive Dashboard: localhost:8765 (FastAPI)\nInteractive Explorer: GitHub Pages (site/)\nCheckpoints: Hugging Face (BurnyCoder)\nCode: github.com/BurnyCoder/\n      collider-physics-machine-learning", "#1e293b", "#f59e0b", 12, 9.5)
+    poster_res = "\n\n".join(
+        [
+            t1_txt,
+            qg_txt if qg_txt else t2_txt,
+            "Pub Top Scratch: L-GATr-slim R30=2264 | Pretrain: Omni-l R30=3486",
+        ]
+    )
+    _draw_box(ax, 0.675, 0.48, 0.30, 0.36, "5. Top & QG_exp Results Snapshot", poster_res, "#064e3b", "#34d399", 12, 8.4)
+    _draw_box(ax, 0.675, 0.06, 0.30, 0.38, "6. Open Reproducibility", f"Completed Local Runs: {len(runs)} ({n_top} Top + {n_qg} QG_exp)\nSingle-Source Numbers: scripts/regenerate_all.py\nLive Explorer: burnycoder.github.io/\n  collider-physics-machine-learning/\nCheckpoints: Hugging Face (7 Models Live)\nCode: github.com/BurnyCoder/\n  collider-physics-machine-learning", "#1e293b", "#f59e0b", 12, 9.2)
 
     fig.tight_layout(pad=0.25)
     for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):
@@ -859,6 +893,160 @@ def generate_leaderboard_and_samples(runs: list[dict[str, Any]]) -> None:
             fig.savefig(out_dir / "sample_jets_comparison.png", dpi=160)
         plt.close(fig)
 
+    # Out-of-task QG_exp leaderboard comparison (zero baseline + uncertainty distinction legend)
+    pub_qg = [
+        {**p, "short_name": p.get("short_name") or _make_short_name(p["run_id"], p["name"])}
+        for p in PUBLISHED_REFS
+        if p.get("dataset") == "qg_exp" and p.get("r30")
+    ]
+    local_qg = [
+        r for r in runs if r.get("dataset") == "qg_exp" and r.get("r30") and float(r["r30"]) >= 5.0
+    ]
+    if local_qg:
+        comb_qg = local_qg + pub_qg
+        comb_qg.sort(key=lambda r: float(r["r30"]), reverse=False)
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, max(3.8, 0.68 * len(comb_qg))), dpi=180)
+        fig.patch.set_facecolor("#ffffff")
+        names = [r.get("short_name", r["name"]) for r in comb_qg]
+        y_pos = np.arange(len(names))
+        colors = [
+            ("#0284c7" if r.get("category") == "main" else "#38bdf8")
+            if r["track"] == "track1"
+            else ("#7c3aed" if r["track"] == "track2" else "#64748b")
+            for r in comb_qg
+        ]
+        r30s = [float(r["r30"]) for r in comb_qg]
+        r30e = [float(r.get("r30_err") or 0.0) for r in comb_qg]
+        r50s = [float(r.get("r50") or 0.0) for r in comb_qg]
+        r50e = [float(r.get("r50_err") or 0.0) for r in comb_qg]
+
+        ax1.barh(y_pos, r30s, xerr=r30e, color=colors, capsize=3, alpha=0.9)
+        ax1.set_yticks(y_pos)
+        ax1.set_yticklabels(names, fontsize=9)
+        ax1.set_xlabel("Background Rejection $R_{30} = 1/\\mathrm{FPR}(\\varepsilon_S=0.30)$ (higher is better)")
+        ax1.set_title("Quark-Gluon (QG_exp) — $R_{30}$ (Zero Baseline)")
+        ax1.set_xlim(left=0)
+        ax1.grid(axis="x", linestyle="--", alpha=0.4)
+
+        ax2.barh(y_pos, r50s, xerr=r50e, color=colors, capsize=3, alpha=0.9)
+        ax2.set_yticks(y_pos)
+        ax2.set_yticklabels([])
+        ax2.set_xlabel("Background Rejection $R_{50} = 1/\\mathrm{FPR}(\\varepsilon_S=0.50)$ (higher is better)")
+        ax2.set_title("Quark-Gluon (QG_exp) — $R_{50}$ (Zero Baseline)")
+        ax2.set_xlim(left=0)
+        ax2.grid(axis="x", linestyle="--", alpha=0.4)
+
+        legend_handles = [
+            patches.Patch(color="#0284c7", label="Track 1 Main (1-seed test bootstrap std, B=2000)"),
+            patches.Patch(color="#38bdf8", label="Track 1 Baseline (1-seed test bootstrap std)"),
+            patches.Patch(color="#64748b", label="Published Reference (multi-seed std)"),
+        ]
+        fig.legend(handles=legend_handles, loc="lower center", ncol=3, frameon=False, fontsize=8.3)
+        fig.tight_layout(rect=(0.0, 0.09, 1.0, 1.0))
+        for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):
+            fig.savefig(out_dir / "qg_exp_comparison.png", dpi=180)
+        plt.close(fig)
+
+
+def load_or_extract_training_curves() -> dict[str, list[dict[str, float]]]:
+    """Extract compact val curves from `logs/*_metrics.jsonl` and persist to `results/_training_curves.json`."""
+    cache_path = RESULTS_DIR / "_training_curves.json"
+    tracked = {
+        "t1_m2_c3_top_muon_reg_s42": "top",
+        "t1_b1_top_muon_reg_s42": "top",
+        "t1_b2_c2_matched_muon_reg_s42": "top",
+        "t1_m2_c2_top_muon_s42": "top",
+        "t1_m4a_qg_exp_muon_reg_s42": "qg_exp",
+        "t1_b5a_qg_exp_muon_reg_s42": "qg_exp",
+    }
+    curves: dict[str, list[dict[str, float]]] = {}
+    if cache_path.exists():
+        try:
+            curves = json.loads(cache_path.read_text(encoding="utf-8")).get("curves", {})
+        except json.JSONDecodeError:
+            curves = {}
+
+    logs_dir = ROOT / "logs"
+    updated = False
+    if logs_dir.exists():
+        for run_id in tracked:
+            mpath = logs_dir / f"{run_id}_metrics.jsonl"
+            if not mpath.exists():
+                continue
+            pts_by_step: dict[int, dict[str, float]] = {}
+            for line in mpath.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if "val_loss" in row and "val_roc_auc" in row:
+                    step = int(row["step"])
+                    pts_by_step[step] = {
+                        "step": step,
+                        "val_loss": float(row["val_loss"]),
+                        "val_roc_auc": float(row["val_roc_auc"]),
+                        "val_r50": float(row.get("val_r50", 0.0)),
+                    }
+            if pts_by_step:
+                curves[run_id] = [pts_by_step[s] for s in sorted(pts_by_step)]
+                updated = True
+
+    if updated or (curves and not cache_path.exists()):
+        atomic_write_json(cache_path, {"curves": curves})
+    return curves
+
+
+def generate_training_curves_figure(curves: dict[str, list[dict[str, float]]]) -> None:
+    """Plot validation NLL & ROC AUC trajectories across completed Top runs and QG_exp runs."""
+    top_specs = [
+        ("t1_m2_c3_top_muon_reg_s42", "T1-M2v3: C2+RegMuon (2.33M)", "#0284c7", "-"),
+        ("t1_b1_top_muon_reg_s42", "T1-B1: LGATrSlim+RegMuon (2.03M)", "#10b981", "--"),
+        ("t1_b2_c2_matched_muon_reg_s42", "T1-B2: Matched Slim+RegMuon (2.34M)", "#f59e0b", "-."),
+        ("t1_m2_c2_top_muon_s42", "T1-M2v2: C2+Muon wd=0.01 (Ep-8 overfit)", "#e11d48", ":"),
+    ]
+    qg_specs = [
+        ("t1_m4a_qg_exp_muon_reg_s42", "T1-M4a: C2+RegMuon QG_exp (2.33M)", "#0284c7", "-"),
+        ("t1_b5a_qg_exp_muon_reg_s42", "T1-B5a: LGATrSlim QG_exp (paused 40k)", "#f59e0b", "--"),
+    ]
+    if not any(k in curves for k, *_ in top_specs):
+        return
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 4.8), dpi=180)
+    fig.patch.set_facecolor("#ffffff")
+
+    for run_id, label, color, ls in top_specs:
+        pts = curves.get(run_id, [])
+        if not pts:
+            continue
+        steps = [p["step"] / 1000.0 for p in pts]
+        vals = [p["val_loss"] for p in pts]
+        ax1.plot(steps, vals, label=label, color=color, linestyle=ls, linewidth=2.1, marker="o", markersize=3.5)
+    ax1.set_title("Top Tagging — Validation NLL vs. Training Step (32k Val Probe)")
+    ax1.set_xlabel("Training Step (thousands, $B_{\\mathrm{eff}}=128$)")
+    ax1.set_ylabel("Validation Cross-Entropy Loss (lower is better)")
+    ax1.grid(True, linestyle="--", alpha=0.35)
+    ax1.legend(fontsize=8.2, loc="upper right")
+
+    for run_id, label, color, ls in qg_specs:
+        pts = curves.get(run_id, [])
+        if not pts:
+            continue
+        steps = [p["step"] / 1000.0 for p in pts]
+        aucs = [p["val_roc_auc"] for p in pts]
+        ax2.plot(steps, aucs, label=label, color=color, linestyle=ls, linewidth=2.1, marker="o", markersize=3.5)
+    ax2.set_title("Out-of-Task QG_exp — Validation ROC AUC vs. Training Step")
+    ax2.set_xlabel("Training Step (thousands, $B_{\\mathrm{eff}}=128$)")
+    ax2.set_ylabel("Validation ROC AUC (higher is better)")
+    ax2.grid(True, linestyle="--", alpha=0.35)
+    ax2.legend(fontsize=8.2, loc="lower right")
+
+    fig.tight_layout()
+    for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):
+        fig.savefig(out_dir / "training_curves.png", dpi=180)
+    plt.close(fig)
+
 
 def update_markdown_summaries(runs: list[dict[str, Any]]) -> None:
     """Update `reports/summary.md` and the auto-generated table block in `README.md`."""
@@ -906,6 +1094,15 @@ def main() -> None:
         default=next((r for r in runs if r.get("samples")), None),
     )
     samples = sample_run["samples"] if sample_run is not None else []
+    paired_path = RESULTS_DIR / "_paired_comparisons.json"
+    paired_comparisons: dict[str, Any] = {}
+    if paired_path.exists():
+        try:
+            paired_comparisons = json.loads(paired_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            paired_comparisons = {}
+    training_curves = load_or_extract_training_curves()
+
     site_payload = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "runs": [{k: v for k, v in r.items() if k != "raw"} for r in runs],
@@ -913,6 +1110,8 @@ def main() -> None:
             {**p, "short_name": p.get("short_name") or _make_short_name(p["run_id"], p["name"])}
             for p in PUBLISHED_REFS
         ],
+        "paired_comparisons": paired_comparisons,
+        "training_curves": training_curves,
         "samples_run_id": sample_run["run_id"] if sample_run is not None else None,
         "samples_run_name": sample_run["name"] if sample_run is not None else None,
         "samples": samples,
@@ -920,8 +1119,9 @@ def main() -> None:
     atomic_write_json(SITE_DIR / "data.json", site_payload)
     write_latex_tables(runs)
     generate_architecture_diagram()
-    generate_summary_posters(runs)
+    generate_summary_posters(runs, paired_comparisons)
     generate_leaderboard_and_samples(runs)
+    generate_training_curves_figure(training_curves)
     update_markdown_summaries(runs)
     print(f"Regenerated all tables, figures, site/data.json, and summaries from {len(runs)} result files.")
 
