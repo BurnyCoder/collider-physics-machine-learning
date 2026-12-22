@@ -23,6 +23,10 @@ def verify_identity(fit, result, arrays):
         or result["config"] != fit["config"] or meta["source_run_id"] != RUN
         or meta["checkpoint_sha256"] != fit["checkpoint_sha256"]
         or meta["source_recipe_sha256"] != fit["recipe_sha256"]
+        or meta["val_panel_sha256"] != fit["inputs"]["val"]
+        or arrays["val_panel_sha256"].item() != meta["val_panel_sha256"]
+        or arrays["checkpoint_sha256"].item() != meta["checkpoint_sha256"]
+        or arrays["val_temperature"].item() != result["test_metrics"]["val_temperature"]
         or meta["test_panel_sha256"] != fit["inputs"]["test"]
         or arrays["test_panel_sha256"].item() != meta["test_panel_sha256"]
         or arrays["run_id"].item() != RUN or result["overlap_audit_full"] != 0

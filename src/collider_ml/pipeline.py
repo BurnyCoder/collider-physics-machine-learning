@@ -621,6 +621,13 @@ def evaluate_and_diagnose_phase(
     num_classes = int(data_bundle["num_classes"])
     class_names = data_bundle["class_names"]
 
+    run_id = cfg["run_id"]
+    archive = None
+    if bool(ecfg.get("save_predictions", True)):
+        root = Path(checkpoint_dir) if checkpoint_dir is not None else Path(cfg.get("checkpoint_dir", "checkpoints"))
+        archive = root / run_id / "predictions.npz"
+        if archive.exists():
+            raise FileExistsError(f"Keep the frozen predictions at {archive}. Use a separate directory for a replay.")
     if checkpoint_path is None or not Path(checkpoint_path).is_file():
         raise FileNotFoundError("A frozen evaluation requires a selected checkpoint")
     logger.info("Loading frozen checkpoint for evaluation: %s", checkpoint_path)
@@ -696,6 +703,40 @@ def evaluate_and_diagnose_phase(
     )
     if eval_graph_runner is not None:
         eval_graph_runner.clear()
+    # A failed bootstrap or diagnostic must not require another test pass.
+    # Check row identity and save the complete ordered outputs first.
+    for split, output in (("val", val_out), ("test", test_out)):
+        check_indices(output["indices"], len(data_bundle[f"{split}_ds"]))
+        np.testing.assert_array_equal(output["targets"], data_bundle[f"{split}_ds"].labels)
+    if digest(checkpoint_path) != checkpoint_hash:
+        raise ValueError("Selected checkpoint changed during evaluation")
+    provenance = {
+        "val_panel_sha256": _panel_digest(data_bundle["val_ds"]),
+        "test_panel_sha256": _panel_digest(data_bundle["test_ds"]),
+        "checkpoint_sha256": checkpoint_hash,
+        "source_run_id": source["run_id"],
+        "source_recipe_sha256": source_recipe,
+    }
+    if archive is not None:
+        from collider_ml.evaluation.control_records import save_arrays
+
+        save_arrays(
+            archive,
+            val_logits=val_out["logits"],
+            val_targets=val_out["targets"],
+            test_logits=test_out["logits"],
+            test_targets=test_out["targets"],
+            test_indices=test_out["indices"],
+            val_indices=val_out["indices"],
+            val_temperature=np.asarray(val_temp),
+            val_panel_sha256=np.asarray(provenance["val_panel_sha256"]),
+            test_panel_sha256=np.asarray(provenance["test_panel_sha256"]),
+            checkpoint_sha256=np.asarray(checkpoint_hash),
+            run_id=np.asarray(run_id),
+        )
+        provenance["predictions_sha256"] = digest(archive)
+        logger.info("Saved ordered validation and test predictions before diagnostics at %s", archive)
+
     if num_classes == 2:
         test_metrics = compute_binary_metrics(test_out["targets"], test_out["logits"], temperature=val_temp)
     else:
@@ -785,35 +826,6 @@ def evaluate_and_diagnose_phase(
             "joint_spurions": run_lorentz_boost_sweep(model, b_loader, device, joint_spurions=True),
             "fixed_lab_spurions": run_lorentz_boost_sweep(model, b_loader, device, joint_spurions=False),
         }
-
-    # Optionally save raw test logits to configured checkpoint_dir for exact paired bootstrap & Dual-Paradigm Fusion
-    run_id = cfg["run_id"]
-    for split, output in (("val", val_out), ("test", test_out)):
-        check_indices(output["indices"], len(data_bundle[f"{split}_ds"]))
-    if digest(checkpoint_path) != checkpoint_hash:
-        raise ValueError("Selected checkpoint changed during evaluation")
-    provenance = {
-        "test_panel_sha256": _panel_digest(data_bundle["test_ds"]),
-        "checkpoint_sha256": checkpoint_hash,
-        "source_run_id": source["run_id"],
-        "source_recipe_sha256": source_recipe,
-    }
-    if bool(ecfg.get("save_predictions", True)):
-        base_ckpt = Path(checkpoint_dir) if checkpoint_dir is not None else Path(cfg.get("checkpoint_dir", "checkpoints"))
-        pred_dir = base_ckpt / run_id
-        pred_dir.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(
-            pred_dir / "predictions.npz",
-            val_logits=val_out["logits"],
-            val_targets=val_out["targets"],
-            test_logits=test_out["logits"],
-            test_targets=test_out["targets"],
-            test_indices=test_out["indices"],
-            val_indices=val_out["indices"],
-            test_panel_sha256=provenance["test_panel_sha256"],
-            run_id=run_id,
-        )
-        provenance["predictions_sha256"] = digest(pred_dir / "predictions.npz")
 
     result_payload: dict[str, Any] = {
         "run_id": run_id,
