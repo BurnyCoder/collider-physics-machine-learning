@@ -2,7 +2,7 @@
 
 **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
-Every linked local row has a selected checkpoint or an explicitly reused one. Inputs, objective, optimizer, budgets and status are in the [run matrix](../runs.md). All fitted models here use supervised cross-entropy, without a curriculum. The [metric guide](../standardized-methods-review.md) explains what each score measures.
+Each test row has a selected checkpoint or an explicitly reused one. Inputs, objective, optimizer, budgets and status are in the [run matrix](../runs.md). The measured classifiers used supervised cross-entropy without a curriculum. The auxiliary regressions use penalized squared error. The [metric guide](../standardized-methods-review.md) explains what each score measures.
 
 | Run | Task | Method | Params | Accuracy ↑ | AUC ↑ | NLL ↓ | NLL(T) ↓ | R50 ↑ | R30 ↑ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -78,5 +78,15 @@ On the first optimizer batch, only the shuffled labels matched both logged loss 
 | [9](../experiments/validation_c1a_s3_p1337/experiment.md) | 3 | 1337 | Assessed | 1000 | 513.3 | 77.1 | 0.407009 [0.400872, 0.412908] |
 
 [Design, evidence and interpretation](../reviews/validation-controls.md)
+
+## Auxiliary readouts
+
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
+
+After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification. [All measurements and limitations](../reviews/probe-sensitivity.md)
+
+## Fixed-weight interventions
+
+Validation-only interventions cover 0 of 4 eligible classifiers. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [Method and results](../reviews/ablations.md)
 
 [Pre-audit experiments archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/experiments.md)

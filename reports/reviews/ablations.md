@@ -23,7 +23,7 @@ Likewise the final scalar-to-vector projection affects only the discarded last v
 ## Results and limitations
 
 <!-- BEGIN measurements -->
-No intervention records are available.
+Validation-only interventions cover 0 of 4 eligible classifiers. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results.
 <!-- END measurements -->
 
 The loss is **uncalibrated** binary negative log likelihood. A positive change means that applying the edit made the average prediction worse by that many nats per retained jet. A changed class can correct or introduce a mistake. AUC measures rank order and can change even when probabilities hardly move. The [plan](ablation-plan.md) defines accuracy, the probability threshold, finite differences and conditional intervals. Each two-way contrast subtracts the two individual effects from the change after removing both paths. The three-way contrast subtracts all three individual effects and all three two-way contrasts from the change after removing all paths. These measure nonadditivity on the loss scale. They cannot uniquely identify a physical mechanism or a training interaction.

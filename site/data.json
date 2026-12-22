@@ -29056,6 +29056,24 @@
       }
     }
   },
+  "ablations": {
+    "records": {},
+    "labels": {
+      "intact": "Intact",
+      "last_pair": "Final pair gate only",
+      "last_sv": "Final S→V identity",
+      "pair": "Pair",
+      "sv": "S→V",
+      "vs": "V→S",
+      "pair+sv": "Pair + S→V",
+      "pair+vs": "Pair + V→S",
+      "sv+vs": "S→V + V→S",
+      "pair+sv+vs": "Pair + S→V + V→S",
+      "half_pair": "Half Pair",
+      "half_sv": "Half S→V",
+      "half_vs": "Half V→S"
+    }
+  },
   "controls": {
     "inputs": {
       "panel": {

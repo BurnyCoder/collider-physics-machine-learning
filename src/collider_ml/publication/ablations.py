@@ -44,6 +44,30 @@ def totals(item):
     return sum(s["seconds"] for s in item["steps"].values())
 
 
+def schedule(d):
+    """Separate measured pass times from a rough projection for unmeasured models."""
+    records = d["ablations"]["records"]
+    count = len(CONDITIONS)
+    remaining = [k for k in MODELS if k not in records]
+    elapsed = sum(map(totals, records.values()))
+    text = (
+        f"The [interventions](reviews/ablation-plan.md) use {count} validation passes per classifier, "
+        "including the intact result, two last-block checks, all combinations of removals and "
+        f"three half-strength changes. [Checked](reviews/ablations.md) {count * len(records)} "
+        f"of {count * len(MODELS)} passes. Recorded pass time {elapsed/60:.1f} min on local hardware. "
+        "No retraining or cloud billing."
+    )
+    if remaining:
+        seconds = sum(d["replay"][k]["elapsed_sec"] for k in remaining) * count / 2
+        text += (
+            f" Remaining classifiers include {', '.join(remaining)}. Budget roughly {seconds/3600:.1f} h "
+            "for those complete sets, using half the earlier [validation plus test replay time]"
+            "(../results/replay/) per pass. That proxy includes loading and diagnostics. Actual time "
+            "can differ. The counter advances only after checking a complete classifier."
+        )
+    return text
+
+
 def finding(key, item):
     """Always give all three single removals, even when an effect is weak or reversed."""
     group = item["scores"]

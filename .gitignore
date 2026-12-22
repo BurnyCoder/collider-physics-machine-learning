@@ -30,6 +30,7 @@ build/
 !results/replay/*.npz
 !results/controls/*.npz
 !results/probes/*.npz
+!results/ablations/*.npz
 !results/_precision_draws.npz
 /tmp/
 /data/

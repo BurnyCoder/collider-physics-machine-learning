@@ -597,6 +597,8 @@ def render(d):
                 extra += "\n\n![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)"
             extra += "\n\n### What happens if an added component is switched off?\n\n"
             extra += ablations.summary(ab) + f" [All edits and checks]({prefix}ablations.md)"
+            if path.name == "progress.md":
+                extra += "\n\n" + ablations.schedule(d)
             if path.name == "README.md" and ab["records"]:
                 extra += "\n\n![Changes in raw validation loss after removing or halving a contribution. Each panel has its own marked scale.](assets/figures/ablation.png)"
             update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
@@ -618,6 +620,7 @@ def render(d):
     update(
         REPORTS / "runs.md",
         {"matrix": matrix, "current": progress(d), "resources": t.resources(d, "../"),
+         "interventions": ablations.schedule(d),
          "follow-up": status + "\n\n" + controls.matrix(c) + "\n\n" + controls.progress(c)},
     )
     update(REPORTS / "progress.md", {"current": progress(d), "resources": t.resources(d, "../")})
