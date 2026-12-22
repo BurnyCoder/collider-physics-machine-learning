@@ -165,3 +165,63 @@ def test_capture_observes_each_parameter_edit_and_restoration():
             assert torch.equal(reference, predicted) == (name == UNMODIFIED or name in NEGATIVE)
         torch.testing.assert_close(graph.forward(feature), reference, rtol=0, atol=0)
     graph.clear()
+
+def test_cache_requires_matching_source_parameters_and_state(tmp_path):
+    """Reuse a completed validation pass only when its input, edit and bytes agree."""
+    from collider_ml.evaluation.ablation_records import cached_state, store_state
+
+    x = np.arange(12, dtype=np.float32).reshape(6, 2)
+    row = {"step": "pair", "start": "a", "edit": "b"}
+    assert cached_state(tmp_path, row) is None
+    store_state(tmp_path, row, x, {"seconds": 1})
+    actual, stats = cached_state(tmp_path, row)
+    np.testing.assert_array_equal(actual, x)
+    assert stats["seconds"] == 1
+    for field in ("start", "edit"):
+        with pytest.raises(ValueError):
+            cached_state(tmp_path, {**row, field: "another"})
+    with pytest.raises(ValueError):
+        store_state(tmp_path, row, x+1, {"seconds": 1})
+    (tmp_path / "pair.npz").write_bytes(b"partial")
+    with pytest.raises(ValueError):
+        cached_state(tmp_path, row)
+
+
+def test_tampering_with_control_logits_or_contrast_is_detected(tmp_path, monkeypatch):
+    """A valid archive digest alone cannot establish that the estimates match the array."""
+    import json
+
+    from collider_ml.evaluation import ablation_records as ar
+    from collider_ml.evaluation.ablation import CONDITIONS
+    from collider_ml.evaluation.control_records import save_arrays
+    from collider_ml.evaluation.evidence import digest
+
+    y = np.array([0, 0, 1, 1])
+    raw = np.arange(8, dtype=np.float32).reshape(4, 2)
+    mask = np.ones(4, dtype=bool)
+    arrays = {k: raw.copy() for k in CONDITIONS}
+    source = {"n_raw": len(y)}
+    monkeypatch.setattr(ar, "reference", lambda _: (source, raw, y, mask))
+
+    def publish(bad=False):
+        target = tmp_path / "mock.npz"
+        steps = {k: {"logits_sha256": ar.logit_hash(v), "seconds": 1} for k, v in arrays.items()}
+        scores = compare_states(arrays, y, mask)
+        if bad:
+            scores["states"]["sv"]["difference"]["estimate"] = -1.
+        save_arrays(target, **arrays)
+        record = {"source": source, "steps": steps, "scores": scores, "predictions_sha256": digest(target)}
+        (tmp_path / "mock.json").write_text(json.dumps(record))
+
+    publish()
+    ar.verify("mock", tmp_path)
+    publish(bad=True)
+    with pytest.raises((ValueError, AssertionError)):
+        ar.verify("mock", tmp_path)
+    # Even changing all identity checks consistently must disagree with the original release.
+    for a in arrays.values():
+        a[0, 0] += 1
+    (tmp_path / "mock.npz").unlink()
+    publish()
+    with pytest.raises(ValueError):
+        ar.verify("mock", tmp_path)
