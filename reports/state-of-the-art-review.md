@@ -1,108 +1,114 @@
-# State-of-the-Art (SoTA) Review: Collider Physics Jet Tagging (Dec 2026)
+# Published collider tagging results and comparability
 
-*All numerical values below are quoted verbatim from primary published tables (`arXiv:2202.03772`, `2407.08682`, `2411.00446`, `2505.03258`, `2508.14898`, `2510.24066`, `2511.15779`, `2512.17011`, `2606.21790`, `2608.02735`).*
+This is a set of attributable reference points. It does not establish a current world record. A benchmark score is meaningful only with the sample, training source, preprocessing, selection and resource budget attached. See the [literature review](literature-review.md) for architectures, the [dataset note](../docs/datasets.md) for our split and the [local comparison](summary.md) for the only paired differences here.
 
----
+## References shown with the local plots
 
-## 1. Benchmark Leaderboard 1: Community Top Tagging Reference Dataset
+<!-- BEGIN references -->
+| Task | Published method | Training | Size | Acc. | AUC | R50 | R30 | Tables |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Top | `PFN-r.r.` | scratch | 86.1K | 0.932 | 0.9819 | 247 ± 3 | 888 ± 17 | [1810.05165 T5](https://arxiv.org/pdf/1810.05165) · [2411.00446 T2](https://arxiv.org/pdf/2411.00446) · [2505.03258 T1](https://arxiv.org/pdf/2505.03258) |
+| Top | `ParticleNet` | scratch | 366K | 0.94 | 0.9858 | 397 ± 7 | 1615 ± 93 | [1902.08570 TII](https://arxiv.org/pdf/1902.08570) · [1902.08570 TIV](https://arxiv.org/pdf/1902.08570) |
+| Top | `ParT (longer)` | scratch | 2.1M | 0.9416 | 0.9865 | 485 ± 15 | 1808 ± 33 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| Top | `MIParT` | scratch | 720.9K | 0.942 | 0.9868 | 505 ± 8 | 2010 ± 97 | [2407.08682 TII](https://arxiv.org/pdf/2407.08682) · [2407.08682 TIV](https://arxiv.org/pdf/2407.08682) |
+| Top | `IAFormer*` | scratch | 211K | 0.942 | 0.987 | 510 ± 6 | 2012 ± 30 | [2505.03258 T1](https://arxiv.org/pdf/2505.03258) |
+| Top | `LLoCa-Transformer*` | scratch | 2.0M | 0.9416 | 0.9866 | 492 ± 15 | 2150 ± 130 | [2508.14898 T8](https://arxiv.org/pdf/2508.14898) · [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| Top | `L-GATr*` | scratch | 1.1M | 0.9423 | 0.987 | 540 ± 20 | 2240 ± 70 | [2411.00446 T2](https://arxiv.org/pdf/2411.00446) · [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| Top | `L-GATr-slim*` | scratch | 2.0M | 0.942 | 0.9869 | 546 ± 7 | 2264 ± 93 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| Top | `PET v2-s` | scratch | 3M | 0.9427 | 0.987 | 505 ± 14 | 2167 ± 153 | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| Top | `OmniLearned-s` | pretrained | 3M | 0.944 | 0.9875 | 565 ± 12 | 2637 ± 128 | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| Top | `L-GATr-slim*-f.t.` | pretrained | 48M | 0.9446 | 0.988 | 693 ± 17 | 3062 ± 84 | [2608.02735 T4](https://arxiv.org/pdf/2608.02735) |
+| Top | `OmniLearned-m` | pretrained | 58M | 0.944 | 0.988 | 656 ± 12 | 3208 ± 176 | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| Top | `OmniLearned-l` | pretrained | 423M | 0.944 | 0.988 | 688 ± 9 | 3486 ± 157 | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| QG | `ParT exp` | scratch | 2.14M | 0.84 | 0.9121 | 41.3 ± 0.3 | 101.2 ± 1.1 | [2202.03772 T6](https://arxiv.org/pdf/2202.03772) · [2505.03258 T2](https://arxiv.org/pdf/2505.03258) |
+| QG | `PET v2-s` | scratch | 3M | 0.842 | 0.9137 | 41.7 ± 0.4 | 104.4 ± 1.3 | [2510.24066 TIII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| QG | `IAFormer*` | scratch | 171K | 0.844 | 0.9172 | 42 ± 0.3 | 101 ± 1.1 | [2505.03258 T2](https://arxiv.org/pdf/2505.03258) |
+| QG | `OmniLearned-m` | pretrained | 58M | 0.845 | 0.9162 | 43.2 ± 0.1 | 111.2 ± 1.5 | [2510.24066 TIII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+<!-- END references -->
 
-Dataset: [Kasieczka et al., SciPost Phys. 7, 014 (2019), arXiv:1902.09914](https://arxiv.org/abs/1902.09914) (Zenodo `2603256`; 1.2M train / 400k val / 400k test; Pythia8 + Delphes ATLAS, $R=0.8$, $p_T \in [550, 650]\text{ GeV}$, $|\eta|<2$, 4-momenta only). Asterisk (`*`) indicates explicit Lorentz equivariance.
+The last column links the performance table and any additional size or accuracy source. Values after ± follow each paper's reporting convention. They cannot be treated as the same confidence interval across rows or as an uncertainty estimate for our own seed. Stars follow the individual paper’s notation. The figure set contains both scratch and pretrained results with distinct labels.
 
-### 1.1 Trained From Scratch (1.2M Jets Only)
+- **PFN.** [The PFN paper, Table 5](https://arxiv.org/pdf/1810.05165) supplies AUC and rejection for the relative-feature version. Accuracy is quoted from [L-GATr, Table 2](https://arxiv.org/pdf/2411.00446) and size from [IAFormer, Table 1](https://arxiv.org/pdf/2505.03258). These are context for that family. The local detector-feature PFN is distinct.
+- **Model sizes.** We use the [ParticleNet resource table](https://arxiv.org/pdf/1902.08570), [MIParT, Table IV](https://arxiv.org/pdf/2407.08682), and task-specific [IAFormer, Tables 1–2](https://arxiv.org/pdf/2505.03258). The [LLoCa performance table](https://arxiv.org/pdf/2508.14898) lacks a size column. The size above comes from the later [slim comparison](https://arxiv.org/pdf/2512.17011), rather than a count from a local adapter. [OmniLearned, Appendix A Table V](https://arxiv.org/pdf/2510.24066) and its rough prose estimate for the largest PET v2 disagree. We use the table.
+- **Inputs.** The QG papers distinguish coarse particle categories from detailed species information. The PET results below are transcribed from their QG comparison. We have no proof of identical files or raw input information. The project’s QG experiment is a new fit. Published comparisons do not control for pretraining, tuning, file order or architecture.
+- **No common optimization target.** A model leading at 30% signal efficiency need not lead at 50%, or on log loss or calibration. The [Top benchmark](https://arxiv.org/abs/1902.09914) and [scaling study](https://arxiv.org/abs/2608.02735) motivate reporting several operating points. Neither gives a universal performance ceiling for the local data.
 
-| Model | Year | Acc | AUC | $R_{50}$ ($1/\varepsilon_B$ at $\varepsilon_S=0.5$) | $R_{30}$ ($1/\varepsilon_B$ at $\varepsilon_S=0.3$) | Params | Source |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| BDT / TopoDNN / LoLa | 2017 | 0.916–0.929 | 0.972–0.980 | — | $90\text{–}722$ | — | [1902.09914](https://arxiv.org/abs/1902.09914) |
-| PFN | 2018 | 0.932 | 0.9819 | $247 \pm 3$ | $888 \pm 17$ | 86k | [1810.05165](https://arxiv.org/abs/1810.05165) |
-| ParticleNet | 2019 | 0.940 | 0.9858 | $397 \pm 7$ | $1615 \pm 93$ | 370k | [1902.08570](https://arxiv.org/abs/1902.08570) |
-| ParT (orig.) | 2022 | 0.940 | 0.9858 | $413 \pm 16$ | $1602 \pm 81$ | 2.14M | [2202.03772](https://arxiv.org/abs/2202.03772) |
-| ParT (Lion, longer) | 2025 | 0.9416 | 0.9865 | $485 \pm 15$ | $1808 \pm 33$ | 2.14M | [2512.17011](https://arxiv.org/abs/2512.17011) |
-| Transformer (baseline) | 2025 | 0.9393 | 0.9855 | $389 \pm 6$ | $1613 \pm 118$ | 2.0M | [2508.14898](https://arxiv.org/abs/2508.14898) |
-| MIParT | 2024 | 0.942 | 0.9868 | $505 \pm 8$ | $2010 \pm 97$ | 721k | [2407.08682](https://arxiv.org/abs/2407.08682) |
-| IAFormer | 2025 | 0.942 | 0.9870 | $510 \pm 6$ | $2012 \pm 30$ | 211k | [2505.03258](https://arxiv.org/abs/2505.03258) |
-| PET v2-s (scratch) | 2025 | 0.9427 | 0.987 | $505 \pm 14$ | $2167 \pm 153$ | 3.0M | [2510.24066](https://arxiv.org/abs/2510.24066) |
-| LorentzNet\* | 2022 | 0.942 | 0.9868 | $498 \pm 18$ | $2195 \pm 173$ | 224k | [2201.08187](https://arxiv.org/abs/2201.08187) |
-| CGENN\* | 2023 | 0.942 | 0.9869 | $500$ | $2172$ | 300k | [2305.11141](https://arxiv.org/abs/2305.11141) |
-| LLoCa-Transformer\* | 2025 | 0.9416 | 0.9866 | $492 \pm 15$ | $2150 \pm 130$ | 1.6M *(2.0M rounded in `2512.17011`)* | [2508.14898](https://arxiv.org/abs/2508.14898) |
-| PELICAN\* | 2022 | **0.9426** | **0.9870** | — | $2250 \pm 75$ | 208k | [2307.16506](https://arxiv.org/abs/2307.16506) |
-| L-GATr\* | 2024 | 0.9423 | **0.9870** | $540 \pm 20$ | $2240 \pm 70$ | 1.1M | [2411.00446](https://arxiv.org/abs/2411.00446) |
-| **L-GATr-slim\*** *(From-Scratch SoTA)* | 2025 | 0.9420 | 0.9869 | **$546 \pm 7$** | **$2264 \pm 93$** | **2.0M** | [2512.17011](https://arxiv.org/abs/2512.17011) |
+<!-- BEGIN other -->
+## Additional Top references
 
-### 1.2 Pretrained & Fine-Tuned on Top Tagging
+The original comparison did not support its BDT range from the cited table. TopoDNN and LoLa use the single-model rejection column there. Dashes indicate no transcribed value. References using different recipes should not be pooled.
 
-| Model | Pretrain Data | Acc | AUC | $R_{50}$ | $R_{30}$ | Params | Source |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| ParticleNet-f.t. | JetClass (100M) | 0.942 | 0.9866 | $487 \pm 9$ | $1771 \pm 80$ | 370k | [2202.03772](https://arxiv.org/abs/2202.03772) |
-| OmniLearn | JetClass (100M) | 0.942 | 0.9872 | $568 \pm 9$ | $2647 \pm 192$ | 2.0M | [2404.16091](https://arxiv.org/abs/2404.16091) |
-| OmniLearned-s | 1.058B jets | 0.944 | 0.9875 | $565 \pm 12$ | $2637 \pm 128$ | 3M | [2510.24066](https://arxiv.org/abs/2510.24066) |
-| ParT-f.t. | JetClass (100M) | 0.944 | 0.9877 | $691 \pm 15$ | $2766 \pm 130$ | 2.14M | [2202.03772](https://arxiv.org/abs/2202.03772) |
-| MIParT-L-f.t. | JetClass (100M) | 0.944 | 0.9878 | $640 \pm 10$ | $2789 \pm 133$ | 2.38M | [2407.08682](https://arxiv.org/abs/2407.08682) |
-| L-GATr-f.t.\* | JetClass (100M) | **0.9446** | 0.98793 | $651 \pm 11$ | $2894 \pm 84$ | 1.1M | [2411.00446](https://arxiv.org/abs/2411.00446) |
-| L-GATr-slim-f.t.\* (2M) | JetClass (100M) | 0.9442 | 0.9879 | $655 \pm 5$ | $2927 \pm 70$ | 2.0M | [2512.17011](https://arxiv.org/abs/2512.17011) |
-| **L-GATr-slim-f.t.\* (48M)** *($R_{50}$ SoTA)* | JetClass (100M) | **0.9446** | **0.9880** | **$693 \pm 17$** | $3062 \pm 84$ | 48M | [2608.02735](https://arxiv.org/abs/2608.02735) |
-| OmniLearned-m | 1.058B jets | 0.944 | **0.9880** | $656 \pm 12$ | $3208 \pm 176$ | 58M | [2510.24066](https://arxiv.org/abs/2510.24066) |
-| **OmniLearned-l** *($R_{30}$ SoTA)* | 1.058B jets | 0.944 | **0.9880** | $688 \pm 9$ | **$3486 \pm 157$** | 423M | [2510.24066](https://arxiv.org/abs/2510.24066) |
+| Method | Recipe | Acc. | AUC | R50 | R30 | Table |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TopoDNN | scratch | 0.916 | 0.972 | — | 295 ± 5 | [1902.09914 T1](https://arxiv.org/pdf/1902.09914) |
+| LoLa | scratch | 0.929 | 0.98 | — | 722 ± 17 | [1902.09914 T1](https://arxiv.org/pdf/1902.09914) |
+| ParT | scratch | 0.94 | 0.9858 | 413 ± 16 | 1602 ± 81 | [2202.03772 T5](https://arxiv.org/pdf/2202.03772) |
+| Transformer | scratch | 0.9393 | 0.9855 | 389 ± 6 | 1613 ± 118 | [2508.14898 T8](https://arxiv.org/pdf/2508.14898) |
+| LorentzNet | scratch | 0.942 | 0.9868 | 498 ± 18 | 2195 ± 173 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| CGENN | scratch | 0.942 | 0.9869 | 500 | 2172 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| PELICAN | scratch | 0.9426 | 0.987 | — | 2250 ± 75 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| ParticleNet | fine-tuned | 0.942 | 0.9866 | 487 ± 9 | 1771 ± 80 | [2202.03772 T5](https://arxiv.org/pdf/2202.03772) |
+| OmniLearn | fine-tuned | 0.942 | 0.9872 | 568 ± 9 | 2647 ± 192 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| ParT | fine-tuned | 0.944 | 0.9877 | 691 ± 15 | 2766 ± 130 | [2202.03772 T5](https://arxiv.org/pdf/2202.03772) |
+| MIParT-L | fine-tuned | 0.944 | 0.9878 | 640 ± 10 | 2789 ± 133 | [2407.08682 TII](https://arxiv.org/pdf/2407.08682) |
+| L-GATr | fine-tuned | 0.9446 | 0.98793 | 651 ± 11 | 2894 ± 84 | [2411.00446 T2](https://arxiv.org/pdf/2411.00446) |
+| L-GATr-slim (2M) | fine-tuned | 0.9442 | 0.9879 | 655 ± 5 | 2927 ± 70 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
 
----
+## Additional quark–gluon references
 
-## 2. Benchmark Leaderboard 2: Quark–Gluon Tagging (`QG_exp` vs. `QG_full`)
+Full PID can convey particle species information suppressed by coarse detector categories. Groupings follow source descriptions. No paired jets or common training budget are assumed.
 
-Dataset: [Komiske et al., JHEP 01, 121 (2019), arXiv:1810.05165](https://arxiv.org/abs/1810.05165) (1.6M train / 200k val / 200k test; Pythia8 $Z(\nu\bar{\nu})+q/g$, $R=0.4$, $p_T \in [500, 550]\text{ GeV}$).
+| Method | Recipe | Acc. | AUC | R50 | R30 | Table |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ParticleNet exp | scratch | 0.84 | 0.9116 | 39.8 ± 0.2 | 98.6 ± 1.3 | [2202.03772 T6](https://arxiv.org/pdf/2202.03772) |
+| ParT exp | fine-tuned | 0.843 | 0.9151 | 42.4 ± 0.2 | 107.9 ± 0.5 | [2202.03772 T6](https://arxiv.org/pdf/2202.03772) |
+| OmniLearn | fine-tuned | 0.844 | 0.9159 | 43.7 ± 0.3 | 107.7 ± 1.5 | [2510.24066 TIII](https://arxiv.org/pdf/2510.24066) |
+| OmniLearned-s | fine-tuned | 0.844 | 0.9153 | 42.9 ± 0.2 | 108 ± 0.5 | [2510.24066 TIII](https://arxiv.org/pdf/2510.24066) |
+| ParT full | scratch | 0.849 | 0.9203 | 47.9 ± 0.5 | 129.5 ± 0.9 | [2407.08682 TIII](https://arxiv.org/pdf/2407.08682) |
+| MIParT full | scratch | 0.851 | 0.9215 | 49.3 ± 0.4 | 133.9 ± 1.4 | [2407.08682 TIII](https://arxiv.org/pdf/2407.08682) |
+| PELICAN | scratch | 0.8551 | 0.9252 | 52.3 ± 0.3 | 149.8 ± 2.4 | [2505.03258 T2](https://arxiv.org/pdf/2505.03258) |
+| MIParT-L full | fine-tuned | 0.853 | 0.9237 | 51.9 ± 0.5 | 141.4 ± 1.5 | [2407.08682 TIII](https://arxiv.org/pdf/2407.08682) |
 
-> [!WARNING]
-> **Critical PID Convention Split**: `QG_exp` uses experimentally reconstructible 5-class PID + charge (`OmniLearned`, `ParT_exp`, `IAFormer`), whereas `QG_full` distinguishes truth-level $\pi^\pm/K^\pm/p$ and $K_L/n$ (`PELICAN`, `ParT_full`, `MIParT_full`). The two settings differ by $\sim 0.008$ AUC and $\sim 30$ in $R_{30}$ and must NEVER be mixed in one table.
+## JetClass with 10M training jets
 
-| Regime | Model | Acc | AUC | $R_{50}$ | $R_{30}$ | Source |
-| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `QG_exp` (scratch) | ParticleNet | 0.840 | 0.9116 | $39.8 \pm 0.2$ | $98.6 \pm 1.3$ | [2202.03772](https://arxiv.org/abs/2202.03772) |
-| `QG_exp` (scratch) | ParT | 0.840 | 0.9121 | $41.3 \pm 0.3$ | $101.2 \pm 1.1$ | [2202.03772](https://arxiv.org/abs/2202.03772) |
-| `QG_exp` (scratch) | IAFormer | 0.844 | **0.9172** | $42.0 \pm 0.3$ | $101.0 \pm 1.1$ | [2505.03258](https://arxiv.org/abs/2505.03258) |
-| `QG_exp` (scratch) | PET v2-s | 0.842 | 0.9137 | $41.7 \pm 0.4$ | $104.4 \pm 1.3$ | [2510.24066](https://arxiv.org/abs/2510.24066) |
-| `QG_exp` (f.t.) | ParT-f.t. | 0.843 | 0.9151 | $42.4 \pm 0.2$ | $107.9 \pm 0.5$ | [2202.03772](https://arxiv.org/abs/2202.03772) |
-| `QG_exp` (f.t.) | OmniLearn | 0.844 | 0.9159 | **$43.7 \pm 0.3$** | $107.7 \pm 1.5$ | [2510.24066](https://arxiv.org/abs/2510.24066) |
-| `QG_exp` (f.t.) | OmniLearned-s | 0.844 | 0.9153 | $42.9 \pm 0.2$ | $108.0 \pm 0.5$ | [2510.24066](https://arxiv.org/abs/2510.24066) |
-| `QG_exp` (f.t.) | **OmniLearned-m** | **0.845** | 0.9162 | $43.2 \pm 0.1$ | **$111.2 \pm 1.5$** | [2510.24066](https://arxiv.org/abs/2510.24066) |
-| `QG_full` (scratch) | ParT / MIParT | 0.849 / 0.851 | 0.9203 / 0.9215 | 47.9 / 49.3 | 129.5 / 133.9 | [2407.08682](https://arxiv.org/abs/2407.08682) |
-| `QG_full` (scratch) | **PELICAN\*** | **0.8551** | **0.9252** | **$52.3 \pm 0.3$** | **$149.8 \pm 2.4$** | [2307.16506](https://arxiv.org/abs/2307.16506) |
-| `QG_full` (f.t.) | MIParT-L-f.t. | 0.853 | 0.9237 | $51.9 \pm 0.5$ | $141.4 \pm 1.5$ | [2407.08682](https://arxiv.org/abs/2407.08682) |
+Background rejection against QCD at 50% signal efficiency for the listed hadronic channels. AUC follows each paper. IAFormer-L supplies the rejection columns without the two aggregate values in that table.
 
----
+| Model | Acc. | AUC | H→bb | H→cc | H→4q | t→bqq′ | W→qq′ | Z→qq | Table |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ParticleNet | 0.837 | 0.9837 | 5848 | 2070 | 770 | 5495 | 307 | 253 | [2202.03772 T3](https://arxiv.org/pdf/2202.03772) |
+| ParT | 0.85 | 0.986 | 8734 | 3040 | 1274 | 12579 | 431 | 324 | [2202.03772 T3](https://arxiv.org/pdf/2202.03772) |
+| MIParT-L | 0.85 | 0.9861 | 8000 | 3003 | 1281 | 16529 | 440 | 336 | [2407.08682 TV](https://arxiv.org/pdf/2407.08682) |
+| IAFormer-L | — | — | 8264 | 2968 | 1280 | 14314 | 423 | 345 | [2505.03258 T3](https://arxiv.org/pdf/2505.03258) |
+| L-GATr | 0.859 | 0.9875 | 9804 | 3883 | 1791 | 24691 | 506 | 373 | [2411.00446 T5](https://arxiv.org/pdf/2411.00446) |
 
-## 3. Benchmark Leaderboard 3: JetClass (10-Class, 10M Subset & 100M Full)
+## JetClass with 100M training jets
 
-### 3.1 JetClass 10M Training Subset (Direct Reference for Our Local RTX 5070 Runs!)
+The two rejection columns use 50% signal efficiency. H100 training hours, forward FLOPs, memory and learnable parameters are the first source’s reported costs. They do not predict laptop requirements.
 
-| Model (10M Train) | Acc | Macro OvO AUC | $H\to b\bar{b}$ ($R_{50}$) | $H\to c\bar{c}$ ($R_{50}$) | $H\to 4q$ ($R_{50}$) | $t\to bqq'$ ($R_{50}$) | $W\to qq'$ ($R_{50}$) | $Z\to q\bar{q}$ ($R_{50}$) | Source |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| ParticleNet (10M) | 0.837 | 0.9837 | 5,848 | 2,070 | 770 | 5,495 | 307 | 253 | [2202.03772](https://arxiv.org/abs/2202.03772) |
-| ParT (10M) | 0.850 | 0.9860 | 8,734 | 3,040 | 1,274 | 12,579 | 431 | 324 | [2202.03772](https://arxiv.org/abs/2202.03772) |
-| MIParT-L (10M) | 0.850 | 0.9861 | 8,000 | 3,003 | 1,281 | 16,529 | 440 | 336 | [2407.08682](https://arxiv.org/abs/2407.08682) |
-| IAFormer-L (10M) | — | — | 8,264 | 2,968 | 1,280 | 14,314 | 423 | 345 | [2505.03258](https://arxiv.org/abs/2505.03258) |
-| **L-GATr\* (10M)** | **0.859** | **0.9875** | **9,804** | **3,883** | **1,791** | **24,691** | **506** | **373** | [2411.00446](https://arxiv.org/abs/2411.00446) |
+| Model | Acc. | AUC | H→bb | t→bqq′ | Hours | FLOPs (M) | Memory (G) | Params (K) | Tables |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Transformer | 0.855 | 0.9867 | 10753 | 24390 | 15 | 210 | 2.3 | 1979 | [2512.17011 T2–3](https://arxiv.org/pdf/2512.17011) |
+| ParT | 0.861 | 0.9877 | 10638 | 32787 | 33 | 211 | 13.3 | 2141 | [2512.17011 T2–3](https://arxiv.org/pdf/2512.17011) |
+| MIParT-L | 0.861 | 0.9878 | 10753 | 31250 | 43 | 225 | 53.6 | 2380 | [2512.17011 T2–3](https://arxiv.org/pdf/2512.17011) |
+| LLoCa-Transformer | 0.864 | 0.9882 | 11628 | 39216 | 28 | 219 | 4.1 | 1980 | [2512.17011 T2–3](https://arxiv.org/pdf/2512.17011) |
+| LLoCa-ParT | 0.864 | 0.9882 | 11561 | 41667 | 66 | 315 | 19.9 | 2160 | [2512.17011 T2–3](https://arxiv.org/pdf/2512.17011) |
+| L-GATr | 0.866 | 0.9885 | 12987 | 47619 | 166 | 2060 | 19.0 | 1079 | [2512.17011 T2–3](https://arxiv.org/pdf/2512.17011) |
+| L-GATr-slim | 0.866 | 0.9885 | 12121 | 40113 | 27 | 329 | 8.1 | 2031 | [2512.17011 T2–3](https://arxiv.org/pdf/2512.17011) |
 
-### 3.2 JetClass 100M Full + Cost Profile ([arXiv:2512.17011](https://arxiv.org/abs/2512.17011) Tables 2–3 & [arXiv:2608.02735](https://arxiv.org/abs/2608.02735) Table 2)
+## Separate JetClass implementation study
 
-| Model (100M) | Acc | AUC | $H\to b\bar{b}$ | $t\to bqq'$ | H100 Time (compiled) | FLOPs | FP32 Peak Mem ($B=512$) | Params |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Transformer | 0.855 | 0.9867 | 10,753 | 24,390 | 15h $\to$ 9h | 210M | 2.3 GB | 1.98M |
-| ParT (orig. [2202.03772](https://arxiv.org/abs/2202.03772) / opt. [2608.02735](https://arxiv.org/abs/2608.02735)) | 0.861 | 0.9877 *(0.9878 retrain)* | 10,638 *(11,104)* | 32,787 *(30,762)* | 33h $\to$ 19h | 211M | 13.3 $\to$ 7.2 GB | 2.14M |
-| MIParT-L | 0.861 | 0.9878 | 10,753 | 31,250 | 43h | 225M | 53.6 GB | 2.38M |
-| LLoCa-Transformer\* | 0.864 | 0.9882 | 11,628 | 39,216 | 28h $\to$ 12h | 219M | 4.1 GB | 1.98M |
-| LLoCa-ParT\* | 0.864 | 0.9882 | 11,561 | 41,667 | 66h | 315M | 19.9 GB | 2.16M |
-| L-GATr\* (`sparse`, [2608.02735](https://arxiv.org/abs/2608.02735)) | 0.865 *(0.866 [2411.00446])* | **0.9885** | **12,987** | **47,619** | 166h $\to$ 63h | 2060M $\to$ 352M | 19.0 $\to$ 16.8 GB | 1.08M |
-| L-GATr\* (`dense`, [2608.02735](https://arxiv.org/abs/2608.02735)) | 0.865 | **0.9885** | **12,987** | **47,619** | 166h $\to$ 57h | 2060M $\to$ 1999M | 19.0 $\to$ 14.3 GB | 1.08M |
-| **L-GATr-slim\*** | **0.866** | **0.9885** | **12,121** | **40,113** | **27h $\to$ 16h** | **329M** | **8.1 GB** | **2.03M** |
+The arrows indicate changes reported after compiler, kernel and geometric-product optimizations. Keep these profiles distinct from the original rejection measurements. The table reports runs without automatic mixed precision.
 
----
+| Model | Acc. | AUC | Time (h) | FLOPs (M) | Memory (G) | Table |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Transformer | 0.855 | 0.9867 | 15 → 9 | 210 | 2.3 | [2608.02735 T2](https://arxiv.org/pdf/2608.02735) |
+| ParT | 0.861 | 0.9878 | 33 → 19 | 211 | 13.3 → 7.2 | [2608.02735 T2](https://arxiv.org/pdf/2608.02735) |
+| L-GATr sparse | 0.865 | 0.9885 | 166 → 63 | 2060 → 352 | 19.0 → 16.8 | [2608.02735 T2](https://arxiv.org/pdf/2608.02735) |
+| L-GATr dense | 0.865 | 0.9885 | 166 → 57 | 2060 → 1999 | 19.0 → 14.3 | [2608.02735 T2](https://arxiv.org/pdf/2608.02735) |
+| L-GATr-slim | 0.866 | 0.9885 | 27 → 16 | 329 | 8.1 | [2608.02735 T2](https://arxiv.org/pdf/2608.02735) |
+| LLoCa-Transformer | 0.864 | 0.9882 | 28 → 12 | 219 | 4.1 | [2608.02735 T2](https://arxiv.org/pdf/2608.02735) |
+<!-- END other -->
 
-## 4. Quantitative Synthesis of Open SoTA Bottlenecks & Headroom
+[Primary transcription](../results/_literature.json) · [Additional tables](../results/_comparison_tables.json) · [Pre-audit landscape with historical forecasts and interpretations](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/state-of-the-art-review.md)
 
-1. **Proven Statistical Headroom**: [Pang et al., arXiv:2511.15779](https://arxiv.org/abs/2511.15779) (*SURF*) prove that while tokenized GPT ceilings are inflated artifacts, kinematics-only SOTA taggers still sit **$1.77\times$ ($N=40$) to $2.72\times$ ($N=128$) below the exact Neyman-Pearson $R_{50}$ ceiling** of the EPiC-FM surrogate (and real JetClass is even richer than EPiC-FM).
-2. **Exact Code-Level Bottlenecks in `L-GATr-slim`**:
-   - **Zero vector$\leftrightarrow$scalar exchange inside `SlimGLU`/`SlimLinear`** (explicitly diagnosed in [arXiv:2512.17011](https://arxiv.org/abs/2512.17011) Sec. 2.5, empirically confirmed by linear probe drops in [arXiv:2606.21790](https://arxiv.org/abs/2606.21790) Table 3, and visible in the **-15.8%** JetClass $t\to bqq'$ drop vs. full `L-GATr`).
-   - **No explicit pairwise log-scale Minkowski attention bias or local kNN edge embedding** (explaining why pure global-attention `L-GATr` loses to local-edge `PET` on H1 DIS in [arXiv:2603.08802](https://arxiv.org/abs/2603.08802)).
-   - **Joint vs. per-grade `RMSNorm`** (upgraded to per-grade norm by the authors themselves in [arXiv:2611.05463](https://arxiv.org/abs/2611.05463) Eq. 31, not yet backported to `LGATrSlim` tagging benchmarks).
-   - **Irrep-block step-size mismatch & seed variance**: `SlimLinear` pairs `W_v` (shared across 4 Lorentz components) with `W_s` (1 component) under entrywise optimizers (`Lion`/`AdamW`), exhibiting high cross-seed variance ([arXiv:2603.08802](https://arxiv.org/abs/2603.08802)); irrep-block-normalized optimization / `Muon` ([arXiv:2609.08381](https://arxiv.org/abs/2609.08381)) has never been tested on Lorentz-equivariant transformers.
-3. **Exact Code-Level Bottlenecks in `OmniLearned`**:
-   - Non-equivariant $(\Delta\eta, \Delta\phi, \log p_T, \log E)$ inputs break exact detector-plane reflections $(\pm\Delta\eta, \pm\Delta\phi)$, azimuthal rotation, and Lorentz symmetry; pairwise bias omits $\ln z_{ij}$ and exact massive $m_{ij}^2$.
-   - Combining **implicit 1B-jet pretraining (`OmniLearned`)** with **explicit Lorentz-equivariant geometry (`L-GATr-slim` extensions)** remains untested ([arXiv:2603.08802](https://arxiv.org/abs/2603.08802)).
+The local publication intentionally separates published examples, local test scores and future plans. Implied budgets, architecture speedups and rejection forecasts from other hardware have no status as local measurements.

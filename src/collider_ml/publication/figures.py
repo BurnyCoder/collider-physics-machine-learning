@@ -1,0 +1,675 @@
+"""Plot measured estimates, uncertainty and event-level predictions from the publication data."""
+
+import shutil
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from matplotlib.patches import FancyBboxPatch, Rectangle
+from matplotlib.ticker import MaxNLocator
+
+from .data import ROOT
+from .tables import interval
+
+INK, SLATE, LINE = "#102741", "#435875", "#dce6ee"
+BLUE, TEAL, ORANGE, VIOLET = "#1557a8", "#00776b", "#bb4b12", "#7442a4"
+PALETTE = {"M2v3": TEAL, "M2v2": VIOLET, "B1": ORANGE, "B2": BLUE, "M4a": TEAL, "B5a": BLUE}
+
+
+def save(fig, name):
+    """The paper and README must show exactly the same plot."""
+    path = ROOT / "assets" / "figures" / f"{name}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=170, metadata={"Software": "Matplotlib"})
+    plt.close(fig)
+    dest = ROOT / "paper" / "figures" / path.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, dest)
+
+
+def title(fig, heading, note):
+    """Reserve a stable top margin instead of overlaying the data or error bars."""
+    fig.text(0.04, 0.94, heading, fontsize=18, weight="bold", va="top")
+    fig.text(0.04, 0.94 - 0.36 / fig.get_figheight(), note, color=SLATE, fontsize=11, va="top")
+
+
+def rejection(data, dataset):
+    """Local percentiles and quoted literature spreads have deliberately different symbols."""
+    top = dataset == "top"
+    rows = [
+        (k + "  ·  " + r["label"], r, True)
+        for k, r in data["runs"].items()
+        if r["dataset"] == dataset
+    ]
+    count = len(rows)
+    rows += [
+        (r["name"] + ("  (pretrained)" if r["training"] == "pretrained" else ""), r, False)
+        for r in data["references"]
+        if r["dataset"] == dataset
+    ]
+    fig, axes = plt.subplots(1, 2, figsize=(13.2, 0.32 * len(rows) + 2.66), sharey=True)
+    title(
+        fig,
+        "Top tagging" if top else "Quark–gluon tagging  /  separate training",
+        "Background rejection at fixed signal efficiency  ·  higher is better  ·  paper values give context across different recipes",
+    )
+    fig.subplots_adjust(
+        left=0.308,
+        right=0.977,
+        wspace=0.12,
+        top=1 - 1.45 / fig.get_figheight(),
+        bottom=0.91 / fig.get_figheight(),
+    )
+    for ax, metric in zip(axes, ["r50", "r30"], strict=True):
+        ax.set_title(
+            f"{metric.upper()}   /   {metric[1:]}% signal efficiency", fontsize=11, loc="left"
+        )
+        ax.set_ylim(len(rows) - 0.45, -0.55)
+        ax.axhspan(-0.55, count - 0.5, color="#eaf7f4", zorder=-2)
+        ax.set_yticks(range(len(rows)), [r[0] for r in rows], fontsize=9.6)
+        ax.tick_params(axis="both", length=0, pad=6)
+        ax.grid(axis="x", color=LINE)
+        ax.set_axisbelow(True)
+        largest = 0
+        for i, (_, r, local) in enumerate(rows):
+            if local:
+                ci = r["full_intervals"][metric]
+                x, lo, hi = ci["estimate"], ci["ci95_low"], ci["ci95_high"]
+            else:
+                x, error = r[metric], r[metric + "_err"]
+                lo, hi = x - error, x + error
+            c = TEAL if local else SLATE
+            ax.errorbar(
+                x,
+                i,
+                xerr=[[x - lo], [hi - x]],
+                fmt="o" if local else "s",
+                color=c,
+                mfc=c if local else "white",
+                markersize=6.2 if local else 5,
+                capsize=3,
+                linewidth=1.6,
+                clip_on=False,
+            )
+            ax.annotate(
+                f"{x:g}" if not local else f"{x:.1f}",
+                (hi, i),
+                xytext=(7, 0),
+                textcoords="offset points",
+                va="center",
+                color=c,
+                fontsize=9,
+                weight="bold" if local else "normal",
+            )
+            largest = max(largest, hi)
+        ax.set_xlim(0, largest * 1.19)
+        ax.xaxis.set_major_locator(MaxNLocator(5))
+    fig.legend(
+        handles=[
+            Line2D(
+                [], [], marker="o", color=TEAL, label="Local  ·  one seed, 95% jet bootstrap CI"
+            ),
+            Line2D(
+                [],
+                [],
+                marker="s",
+                mfc="white",
+                color=SLATE,
+                label="Published  ·  ± as reported by each source",
+            ),
+        ],
+        loc="lower center",
+        ncols=2,
+        bbox_to_anchor=(0.5, 0.035),
+        frameon=False,
+        fontsize=10,
+    )
+    save(fig, "leaderboard_comparison" if top else "qg_exp_comparison")
+
+
+def contrasts(data):
+    """Show zero and both signs. Separate axes avoid mixing unlike units."""
+    fig, axs = plt.subplots(2, 2, figsize=(12.8, 6.8))
+    title(
+        fig,
+        "What changes over the wider baseline?",
+        "M2v3 minus B2  ·  observed differences with paired 95% jet bootstrap intervals  ·  dashed line marks no change",
+    )
+    fig.subplots_adjust(left=0.10, right=0.96, top=0.775, bottom=0.105, wspace=0.30, hspace=0.64)
+    for ax, (metric, caption) in zip(
+        axs.ravel(),
+        [
+            ("nll", "Raw log loss   /   lower is better"),
+            ("roc_auc", "ROC AUC   /   higher is better"),
+            ("r50", "R50   /   higher is better"),
+            ("r30", "R30   /   higher is better"),
+        ],
+        strict=True,
+    ):
+        ax.set_title(caption, loc="left", fontsize=12, weight="bold")
+        ax.axvline(0, ls="--", color=SLATE, lw=1.2)
+        for i, (panel, color) in enumerate([("full", BLUE), ("filtered", TEAL)]):
+            ci = data["pairs"]["B2"][panel][metric]
+            x = ci["estimate"]
+            ax.errorbar(
+                x,
+                i,
+                xerr=[[x - ci["ci95_low"]], [ci["ci95_high"] - x]],
+                fmt="o",
+                color=color,
+                capsize=5,
+                lw=2.2,
+            )
+            ax.text(
+                0.02,
+                0.835 - i * 0.49,
+                interval(ci, metric, signed=True),
+                color=color,
+                transform=ax.transAxes,
+                fontsize=10,
+            )
+        ax.set_ylim(1.47, -0.59)
+        ax.set_yticks([0, 1], ["Full", "Filtered"])
+        ax.margins(x=0.085)
+        ax.grid(axis="x", color=LINE, zorder=-2)
+        ax.xaxis.set_major_locator(MaxNLocator(5))
+        ax.ticklabel_format(axis="x", style="plain")
+    save(fig, "paired_intervals")
+
+
+def curves(data):
+    """Recover log order, including restart points. Do not extrapolate B5a to the endpoint."""
+    fig, axs = plt.subplots(1, 2, figsize=(13.6, 5.2))
+    n = data["runs"]["M2v3"]["prefix"]
+    title(
+        fig,
+        "Validation during training",
+        f"First {n:,} validation jets per task  ·  unsmoothed log values  ·  the paused run ends at its last validation",
+    )
+    fig.subplots_adjust(left=0.07, right=0.974, top=0.745, bottom=0.14, wspace=0.24)
+    for ax, keys, metric, name in [
+        (axs[0], ["M2v3", "B2", "B1", "M2v2"], "val_loss", "Top  /  cross-entropy ↓"),
+        (axs[1], ["M4a", "B5a"], "val_roc_auc", "QG  /  ROC AUC ↑"),
+    ]:
+        ax.set_title(name, loc="left", weight="bold", fontsize=12)
+        for k, line in zip(keys, ("-", "--", "-.", ":"), strict=False):
+            events = data["logs"][k]["validation"]
+            ax.plot(
+                [e["step"] / 1000 for e in events],
+                [e[metric] for e in events],
+                line,
+                lw=1.9,
+                marker="o",
+                ms=3.5,
+                color=PALETTE[k],
+                label=k + (" (paused)" if k == "B5a" else ""),
+            )
+        ax.set_xlabel("Optimizer steps (thousands)")
+        ax.grid(color=LINE, lw=0.7)
+        ax.legend(
+            ncols=2,
+            fontsize=10,
+            frameon=False,
+            loc="upper right" if metric == "val_loss" else "lower right",
+        )
+    save(fig, "training_curves")
+
+
+def jet(ax, sample, limit, area=1.6):
+    """Constituent marker area is proportional to pT. Use common limits within a figure."""
+    p = sample["constituents"]
+    ax.scatter(
+        [v["deta"] for v in p],
+        [v["dphi"] for v in p],
+        s=[area * v["pt"] for v in p],
+        c=BLUE if sample["true_label"] else ORANGE,
+        alpha=0.78,
+        linewidths=0.35,
+        edgecolors=INK,
+    )
+    ax.set(xlim=(-limit, limit), ylim=(-limit, limit), aspect="equal")
+    ax.axhline(0, lw=0.6, color=LINE, zorder=-1)
+    ax.axvline(0, lw=0.6, color=LINE, zorder=-1)
+    ax.set_facecolor("#f4f8fb")
+    ax.tick_params(labelsize=8, length=0)
+
+
+def examples(data):
+    """Keep the original illustration cohort, including all eight available examples."""
+    samples = data["runs"]["M2v3"]["samples"]
+    limit = max(
+        0.9,
+        0.10
+        + max(
+            abs(v[axis]) for s in samples for v in s["constituents"] for axis in ("deta", "dphi")
+        ),
+    )
+    fig, axs = plt.subplots(2, 4, figsize=(13.5, 8.5))
+    title(
+        fig,
+        "From a jet to a prediction",
+        f"Top test  ·  first {max(len(s['constituents']) for s in samples)} constituents at most  ·  blue for top, orange for QCD  ·  marker area proportional to transverse momentum",
+    )
+    fig.subplots_adjust(left=0.049, right=0.978, bottom=0.126, top=0.805, hspace=0.65, wspace=0.18)
+    for i, (ax, sample) in enumerate(zip(axs.ravel(), samples, strict=True)):
+        jet(ax, sample, limit)
+        ax.set_title(
+            f"#{sample['index']}   {sample['true_name']}  ·  {sample['jet_mass']:.1f} GeV\n"
+            + f"pT {sample['jet_pt']:.0f} GeV   /   {sample['multiplicity']} particles",
+            color=INK,
+            fontsize=10,
+            loc="left",
+            pad=6,
+        )
+        ax.set_xticks([-0.5, 0, 0.5])
+        ax.set_yticks([-0.5, 0, 0.5])
+        if i % 4 == 0:
+            ax.set_ylabel("Δφ (rad)")
+        for j, keys in enumerate([("M2v3", "B2"), ("C2", "C1a")]):
+            labels = [
+                f"{key}  {data['runs'][key]['samples'][i]['probabilities'][1]:.4f}" for key in keys
+            ]
+            ax.text(
+                0,
+                -0.16 - j * 0.088,
+                "    ".join(labels),
+                transform=ax.transAxes,
+                size=9,
+                color=TEAL if j == 0 else SLATE,
+            )
+    fig.text(
+        0.045,
+        0.022,
+        "Horizontal axis Δ η    /    Values below each jet are rounded raw top probabilities. The truth-balanced examples do not estimate accuracy.",
+        color=SLATE,
+        fontsize=10,
+    )
+    save(fig, "sample_jets_comparison")
+
+
+def canvas(size, dark=False):
+    """Use figure-relative coordinates for annotated method diagrams."""
+    fig = plt.figure(figsize=size, facecolor=INK if dark else "white")
+    ax = fig.add_axes((0, 0, 1, 1), xlim=(0, 1), ylim=(0, 1))
+    ax.axis("off")
+    return fig, ax
+
+
+def box(ax, x, y, w, h, heading, body, color, size=11):
+    """Keep mathematical text selectable in the accompanying manuscript."""
+    ax.add_patch(
+        FancyBboxPatch(
+            (x, y),
+            w,
+            h,
+            boxstyle="round,pad=0.005,rounding_size=0.012",
+            linewidth=1.2,
+            facecolor="white",
+            edgecolor=color,
+        )
+    )
+    ax.text(x + 0.013, y + h - 0.022, heading, weight="bold", color=color, size=size + 1, va="top")
+    ax.text(x + 0.013, y + h - 0.062, body, color=INK, size=size, va="top", linespacing=1.45)
+
+
+def arrow(ax, x, y, dest_x, dest_y):
+    ax.annotate(
+        "",
+        (dest_x, dest_y),
+        (x, y),
+        arrowprops={"arrowstyle": "-|>", "color": SLATE, "lw": 1.6, "mutation_scale": 15},
+    )
+
+
+def architecture(data):
+    """Separate the tested detector inputs and joint boosts from the proposed hybrid."""
+    fig, ax = canvas((14.6, 8.3))
+    r = data["runs"]["M2v3"]
+    cfg = r["config"]
+    model = cfg["model"]
+    ax.text(0.035, 0.94, "Jet tagging  /  the tested M2v3 path", size=22, weight="bold")
+    ax.text(
+        0.035,
+        0.89,
+        "Arrows show data flow. Reference vectors must transform with the particles for the symmetry argument.",
+        color=SLATE,
+        size=12,
+    )
+    box(
+        ax,
+        0.035,
+        0.65,
+        0.23,
+        0.18,
+        "01   Reconstructed jet",
+        f"Up to {cfg['data']['max_constituents']} particles\n(E, pₓ, pᵧ, pz) in GeV\nMask excludes padding",
+        BLUE,
+    )
+    box(
+        ax,
+        0.318,
+        0.65,
+        0.30,
+        0.18,
+        "02   Token embedding",
+        f"Momenta / {model['units']:g} GeV + type flags\nTwo beams, time and a global token\n{model['hidden_v_channels']} vectors + {model['hidden_s_channels']} scalars per token",
+        BLUE,
+    )
+    box(
+        ax,
+        0.669,
+        0.65,
+        0.293,
+        0.18,
+        f"03   Self-attention   × {model['num_blocks']}",
+        f"Joint SlimRMSNorm  ·  {model['num_heads']} heads\nMinkowski and scalar products\nAdd the shared pair bias per head",
+        TEAL,
+    )
+    box(
+        ax,
+        0.035,
+        0.38,
+        0.583,
+        0.18,
+        "Parallel path   /   real particle pairs in the jet rest frame",
+        "Use unscaled momenta and a double-precision boost\nLog features with offsets  ·  pair mass², chord, kT, energy sharing, energy fraction\nShared MLP with zero output weights at initialization  →  layer and head gates",
+        VIOLET,
+        size=10.4,
+    )
+    box(
+        ax,
+        0.669,
+        0.38,
+        0.293,
+        0.18,
+        "04   Coupled feed-forward layer",
+        "Scalars enter the vector gate\nVector products feed scalar channels\nResidual updates within each block",
+        TEAL,
+    )
+    box(
+        ax,
+        0.669,
+        0.115,
+        0.293,
+        0.18,
+        "05   Global readout",
+        "Final scalar features → two logits\nTrain with cross-entropy\nSplitBlockMuon and auxiliary AdamW",
+        BLUE,
+    )
+    box(
+        ax,
+        0.318,
+        0.115,
+        0.30,
+        0.18,
+        "06   Evaluation",
+        "Select checkpoint by validation AUC\nFit temperature on validation logits\nTest on full and filtered jets",
+        BLUE,
+    )
+    box(
+        ax,
+        0.035,
+        0.115,
+        0.23,
+        0.18,
+        "Track 2   /   deferred",
+        "OmniLearned adaptation\nSign flips and fusion proposed\nNo measured result",
+        SLATE,
+    )
+    for path in [
+        (0.271, 0.74, 0.311, 0.74),
+        (0.624, 0.74, 0.662, 0.74),
+        (0.145, 0.644, 0.145, 0.568),
+        (0.623, 0.51, 0.663, 0.661),
+        (0.81, 0.644, 0.81, 0.566),
+        (0.81, 0.374, 0.81, 0.301),
+        (0.663, 0.2, 0.624, 0.2),
+    ]:
+        arrow(ax, *path)
+    ax.text(
+        0.035,
+        0.045,
+        "QG uses a separate fit with particle identities. The Top model comparison changes the pair bias and both coupling paths together.",
+        size=11,
+        color=SLATE,
+    )
+    save(fig, "architecture_diagram")
+
+
+def summary(data):
+    """Compact social card with an event, a controlled contrast and the failure case."""
+    fig, ax = canvas((13.5, 7.6), dark=True)
+    accent = "#79ead3"
+    runs, diff = data["runs"], data["pairs"]["B2"]["full"]
+    r = runs["M2v3"]
+    sample = r["samples"][1]
+    ax.text(
+        0.052,
+        0.90,
+        "COLLIDER PHYSICS    /    SIMULATED TOP TAGGING",
+        color=accent,
+        size=13,
+        weight="bold",
+    )
+    ax.text(
+        0.052,
+        0.792,
+        "Can particle pairs help identify a top jet?",
+        size=27,
+        weight="bold",
+        color="white",
+    )
+    ax.text(
+        0.052,
+        0.722,
+        "Add rest-frame pair features and vector–scalar gates to L-GATr-slim. Compare with a wider model.",
+        size=13,
+        color="#e1ecff",
+    )
+    event = fig.add_axes((0.045, 0.269, 0.25, 0.405))
+    jet(event, sample, 1.0, 2.6)
+    event.set_xticks([])
+    event.set_yticks([])
+    ax.text(
+        0.058,
+        0.222,
+        f"Top jet #{sample['index']}   /   {sample['jet_mass']:.1f} GeV",
+        color="white",
+        size=13,
+        weight="bold",
+    )
+    ax.text(0.058, 0.175, "Marker area scales with pT", color="#bfd3eb", size=11)
+    ax.text(0.348, 0.615, "M2v3 minus B2", color="white", size=16, weight="bold")
+    ax.text(0.60, 0.615, "Difference  [95% paired interval]", color="#bfd3eb", size=12)
+    for i, (metric, label) in enumerate(
+        [
+            ("nll", "Log loss  ↓"),
+            ("roc_auc", "AUC  ↑"),
+            ("r50", "Rejection at 50%"),
+            ("r30", "Rejection at 30%"),
+        ]
+    ):
+        y = 0.525 - i * 0.081
+        ax.text(0.348, y, label, size=14, color="white")
+        ax.text(
+            0.60,
+            y,
+            interval(diff[metric], metric, signed=True),
+            color=accent if i < 2 else "#ffc591",
+            size=14,
+            weight="bold",
+        )
+    ax.text(
+        0.348,
+        0.175,
+        f"One seed  ·  {r['full_n']:,} test jets  ·  uncertainty conditional on fitted models",
+        size=11,
+        color="#bfd3eb",
+    )
+    ax.add_patch(Rectangle((0, 0), 1, 0.12, facecolor="#183956"))
+    ax.text(
+        0.052,
+        0.048,
+        "Better ranking and log loss. Rejection remains uncertain. Split overlap and a failed shuffle control limit the claim.",
+        size=12.4,
+        weight="bold",
+        color="white",
+    )
+    save(fig, "x_twitter_summary")
+
+
+def poster(data):
+    """Conference layout connects the design to an example and uncertainty for both samples."""
+    fig, ax = canvas((17, 11))
+    r, b, q, c = [data["runs"][k] for k in ("M2v3", "B2", "M4a", "C1a")]
+    pair = data["pairs"]["B2"]
+    ax.add_patch(Rectangle((0, 0.833), 1, 0.167, facecolor=INK))
+    ax.text(
+        0.036,
+        0.927,
+        "Rest-frame pair features and vector–scalar coupling for jet tagging",
+        size=24,
+        color="white",
+        weight="bold",
+    )
+    ax.text(
+        0.036,
+        0.868,
+        "Libor “Burny” Burian     /     Hypercurious Lab     /     burian.lib@gmail.com      •      Exploratory study on simulated jets",
+        color="#bcdfef",
+        size=15,
+    )
+    ax.text(
+        0.036,
+        0.78,
+        "01    Can a jet’s internal geometry improve classification?",
+        color=TEAL,
+        weight="bold",
+        size=17,
+    )
+    ax.text(
+        0.036,
+        0.731,
+        f"Top and QCD jets   →   {r['config']['model']['num_blocks']} attention blocks   →   two logits   →   validation selection   →   frozen test scores",
+        color=SLATE,
+        size=14,
+    )
+    s = r["samples"][1]
+    event = fig.add_axes((0.035, 0.415, 0.175, 0.251))
+    jet(event, s, 0.98, 3.2)
+    event.set(xlabel="Δη", ylabel="Δφ (rad)")
+    ax.text(
+        0.042,
+        0.35,
+        f"True top  ·  {s['jet_mass']:.1f} GeV  ·  row {s['index']}",
+        color=SLATE,
+        size=12,
+    )
+    ax.text(0.242, 0.66, "02    Same Top test jets", color=TEAL, size=16, weight="bold")
+    for x, label in [
+        (0.242, "Fit"),
+        (0.345, "Params"),
+        (0.44, "AUC"),
+        (0.53, "NLL"),
+        (0.62, "R50"),
+        (0.70, "R30"),
+    ]:
+        ax.text(x, 0.604, label, size=13, color=SLATE)
+    for y, row, key in [(0.556, r, "M2v3"), (0.508, b, "B2")]:
+        m = row["full"]
+        for x, label in zip(
+            (0.242, 0.345, 0.44, 0.53, 0.62, 0.70),
+            (
+                key,
+                f"{row['params'] / 1e6:.3f}M",
+                f"{m['roc_auc']:.5f}",
+                f"{m['nll']:.5f}",
+                f"{m['r50']:.1f}",
+                f"{m['r30']:.1f}",
+            ),
+            strict=True,
+        ):
+            ax.text(x, y, label, size=14, weight="bold")
+    ax.text(
+        0.242,
+        0.442,
+        "M2v3 adds coupled gates and a rest-frame bias to L-GATr-slim.\nB2 instead widens its scalar channels. Both use the same optimizer\nrecipe and training horizon. Compute and tuning budgets differ.",
+        size=13.2,
+        color=SLATE,
+        linespacing=1.55,
+        va="top",
+    )
+    ax.axvline(0.772, ymin=0.342, ymax=0.679, color=LINE, linewidth=1.6)
+    ax.text(0.794, 0.66, "03    Separate QG fit", color=VIOLET, size=15, weight="bold")
+    ax.text(
+        0.794,
+        0.604,
+        f"M4a uses particle ID\nAUC   {q['full']['roc_auc']:.5f}\nR50   {q['full']['r50']:.2f}\nR30   {q['full']['r30']:.2f}\n\nB5a paused\nNo transfer contrast",
+        color=SLATE,
+        size=13,
+        va="top",
+        linespacing=1.46,
+    )
+    ax.add_patch(Rectangle((0.03, 0.07), 0.94, 0.237, facecolor="#ecf4f8"))
+    ax.text(
+        0.044,
+        0.263,
+        "04    M2v3 minus B2   /   paired jet bootstrap, 95% intervals",
+        size=14.5,
+        color=BLUE,
+        weight="bold",
+    )
+    for i, (metric, label) in enumerate(
+        [("nll", "Log loss"), ("roc_auc", "AUC"), ("r50", "R50"), ("r30", "R30")]
+    ):
+        y = 0.217 - i * 0.039
+        ax.text(0.044, y, label, size=12.7)
+        ax.text(0.133, y, interval(pair["full"][metric], metric, signed=True), size=12.5, color=INK)
+        ax.text(
+            0.390, y, interval(pair["filtered"][metric], metric, signed=True), size=12.5, color=TEAL
+        )
+    ax.text(0.661, 0.263, "05    Limits", size=14.5, weight="bold", color=ORANGE)
+    ax.text(
+        0.661,
+        0.218,
+        f"One training seed. Ranking and loss improve.\nBoth full rejection intervals include zero.\nShuffled-label AUC {c['full']['roc_auc']:.4f} fails the control.\nNo test of the pretrained track.",
+        color=INK,
+        va="top",
+        size=12.5,
+        linespacing=1.62,
+    )
+    ax.text(
+        0.035,
+        0.031,
+        f"Full sample (navy) {r['full_n']:,}   /   after overlap exclusions (green) {r['filtered_n']:,}   •   github.com/BurnyCoder/collider-physics-machine-learning",
+        color=SLATE,
+        size=12,
+    )
+    save(fig, "neurips_poster")
+
+
+def render(data):
+    """Generate all scientific graphics. The dashboard screenshot is a captured UI record."""
+    with plt.rc_context(
+        {
+            "font.family": "DejaVu Sans",
+            "text.color": INK,
+            "axes.labelcolor": SLATE,
+            "axes.edgecolor": LINE,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "xtick.color": SLATE,
+            "ytick.color": SLATE,
+            "axes.titlecolor": INK,
+        }
+    ):
+        for dataset in ("top", "qg_exp"):
+            rejection(data, dataset)
+        contrasts(data)
+        curves(data)
+        examples(data)
+        architecture(data)
+        summary(data)
+        poster(data)

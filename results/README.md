@@ -1,0 +1,25 @@
+# Reading the evidence
+
+Start with the [observed scores and paired differences](../reports/summary.md) and [review](../reports/reviews/independent-review.md). The raw files are preserved to allow a comparison with the historical analysis.
+
+| Source | Scope and limitations |
+| --- | --- |
+| [Frozen predictions and masks](frozen/README.md) · [manifest](frozen/manifest.json) | Recovered validation/test logits and targets for every released test evaluation. Hashes are audit-time bindings. The original prediction files lack per-event and checkpoint identifiers. |
+| [Split audit](_split_audit.json) | Zenodo file checksums, reconstructed source checks, within- and cross-split matches, label counts, input lengths, panel checksums and training shuffle check. |
+| [Score audit](_score_audit.json) | Full and filtered estimates and confidence intervals. Use `estimate` for an observed value, `mean` for the bootstrap mean, and `ci95_low/high` for the percentile interval. The paired sign is always M2v3 minus comparator. |
+| [Provenance](_provenance.json) | Compact original training traces, validation checkpoints, restarts, hardware summaries and immutable Hub revisions with verified weight digests. Training entries are step, logged loss, and learning rate. A restart can repeat a step. |
+| [Historical pairs](_paired_comparisons.json) | Original full-sample summaries. `p_gt_zero` is a fraction of bootstrap draws above zero. It is neither a null p-value nor a posterior probability. |
+| [Historical curves](_training_curves.json) | Earlier export. Current charts read the more complete [telemetry](_provenance.json). |
+| [Early screens](_screening.json) | Historical validation and untrained-model tables transcribed from the [screening report](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/experiments/t1_stage1_screening/experiment.md) and [C1a report](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/experiments/t1_c1a_top_shuffled_s42/experiment.md). Missing primary predictions preclude independent replay of those particular screens. |
+| [Reference figures](_literature.json) · [additional published tables](_comparison_tables.json) | Published comparisons with table identifiers, approximate parameter counts and source-specific uncertainty. [Links and comparability](../reports/state-of-the-art-review.md) |
+
+The [review inventory](_review_scope.json) records original paths and Git blob IDs. Recreate the list with `git ls-tree -r cdb1a05`. Scope and limits are in the [independent review](../reports/reviews/independent-review.md).
+
+## Corrections that matter when consuming the original run files
+
+- `t1_*.json` are historical experiment outputs. Their embedded display names and absolute checkpoint paths reflect those runs. Use [the index](../reports/experiments/experiments.md) for updated interpretations. A `test_metrics_dedup` field generally excludes train matches only. It does not remove validation overlap or later test copies. A short-prefix `overlap_audit` is insufficient evidence of independence.
+- For [C1b](t1_c1b_top_featshuffle_s42.json), the original `mass_sculpting` and `test_metrics_dedup` are **invalid for the permuted feature sources**. The labels stay at the target rows. The jets, masses and exclusion mask must follow the permutation. Use `runs.t1_c1b_top_featshuffle_s42.mass` and `corrected_train_exclusion` in the [score replay](_score_audit.json). The original full classification scores remain reproducible. Even corrected, that target-zero group is not pure QCD.
+- `filtered` excludes train and validation matches and retains the first remaining copy per test input. It recalibrates on unique validation inputs outside training. It does not remove data from the historical training or checkpoint-selection procedure. `false_positives` rounds the effective tail count implied by interpolated rejection.
+- The [code](../scripts/audit_scores.py) recomputes loss, classification, confidence and ranking metrics from logits, then calls the project’s mass estimator on independently reconstructed jet masses. It does not fit the original networks or regenerate historical probes. The original boost summaries omit flip counts, and some omit probability errors. Do not infer missing values from unchanged accuracy.
+
+[Data details](../docs/datasets.md) · [Rebuild guide](../docs/reproducibility.md) · [Frozen cohort loader](../src/collider_ml/publication/data.py)

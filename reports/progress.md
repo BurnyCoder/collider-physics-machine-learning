@@ -1,41 +1,43 @@
-# Live Project Progress Report
+# Study status
 
-- **Last Updated**: 2026-12-22 14:25 CET (Session Wrapped Up Cleanly; Paper, README, Site & Figures Fully Synced)
-- **Progress Decomposition**: **Infrastructure / TDD (`50/50`) / Independent Reviews (`1–7`) / Scripted Paper / GitHub Pages Explorer: `100%`** · **Completed Experiment Runs**: **`8 / 34` Tier-1 Core (`23.5%`) | `8 / 46` full matrix (`17.4%`)** (`7` Top 404k + `1` `QG_exp` 200k) + **`15` Stage-1 val probes** + **`T1-B5a` atomically checkpointed at `step 40,000` (`42,600` reached, `~2.4 h` left on resume)**.
-- **Completed**:
-  - PRs #1–#23 merged to `main` (`50/50` pytest passing, `0` ruff errors, live GitHub Pages explorer at `https://burnycoder.github.io/collider-physics-machine-learning/`, **7 models live in Hugging Face collection**).
-  - Datasets & Pretrained Weights ready on `D:\AI`:
-    - **Top Tagging CSR** (`1.211M / 403k / 404k`, MD5-verified, plus full-split `4,727` (`1.1700%`) exact train–test duplicate audit).
-    - **`QG_exp` CSR** (`1.6M / 200k / 200k`, MD5-verified Zenodo `3164691`, strictly 5-class detector PID + charge).
-    - **All 3 official 1B-jet `OmniLearned` checkpoints**: `s` (`34.6 MB`), `m` (`633.5 MB`), `l` (`4,670.9 MB`).
-  - **PR #10 (`perf/batched-split-block-muon`)**: Shape-grouped batched `torch.bmm` FP32 Newton-Schulz + foreach AdamW accelerated `SplitBlockMuon` by **`3.57×`** (`1.32 → 4.71 st/s`, `< 1e-6` exact parity), plus permanent multi-bucket CUDA Graph accumulation test (`max_gdiff = 5.59e-7`).
-  - **Stage-1 Diagnostic & Causal Screening (`15` controlled runs, strictly val-only, zero test touch)**:
-    - Paused `T1-M1` atomically at `step 50,000` (`val_loss=0.1647, acc=93.29%, AUC=0.98245, R50=260.4`; linear probes: `jet_mass R^2=0.9968`, `multiplicity R^2=0.9975`, `tau3 R^2=0.8747`, `tau21 R^2=0.6681`, `jet_eta R^2=-0.0048`).
-    - Isolated **two genuine negative results**: $H_{1b}$ (`PerGradeRMSNorm` trailed joint `SlimRMSNorm` at both `eps_v=1.0` and exact Bahl et al. `eps_v=0.01`) and $H_3$ (end-only `ClassAttn` replacing the 12-block global token hurt `+0.0086` NLL under raw `aux=none`).
-    - Isolated **three additive positive breakthroughs**: $H_{1a}$ (`CoupledSlimMLP`), $H_2$ (`RestFrameLundBias`), and $H_4$ (`SplitBlockMuon`).
-    - **Flagship Winner (`Y_c2_muon5e4`, `[POST-HOC REFINED FROM STAGE-1 SCREENING]`)**: `SlimRMSNorm + CoupledSlimMLP + RestFrameLundBias + GlobalToken` (`2,327,284` params) + `SplitBlockMuon(lr=5e-4, adamw_lr=3e-4, wd=0.01)` hit **`val_loss=0.15974, acc=93.52%, AUC=0.98345, ECE=0.0036`** at step 5,000 (`0.53` epochs, pure `aux=none`), beating 50k-step `T1-M1 (Lion)`, 5k-step verbatim `LGATrSlim (Lion)` (`0.18139`), 5k-step verbatim `LGATrSlim (SplitBlockMuon)` (`0.16791`), and 5k-step exact upstream `aux=all` `L-GATr-slim` (`0.17359`)!
-- **Completed Experimental Results & Wrap-Up Summary**:
-  - Completed **`T1-M2v2`** (`t1_m2_c2_top_muon_s42`, val-early-stopped cleanly at step 100k after Epoch-8 peak `step 75k` `best.pt`):
-    - **404k Official Test**: `Acc=94.20%`, `AUC=0.98674`, `R50=487.7`, `R30=1999.1`, `NLL(raw/T)=0.14699/0.14512`, `ECE(raw/T)=0.00775/0.00255`.
-    - **399,273 Deduplicated Test**: `AUC=0.98673`, `R50=485.5`, `R30=1975.6` (`-4,727` Zenodo duplicates excluded; zero memorization).
-    - **Hugging Face Live**: https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c2-top-muon-s42 (in collection `Collider Physics ML Hillclimbing`).
-  - Completed all 3 fast controls & classical baseline (<45 min total, `$0` cloud cost):
-    - **`T1-C1b`** (eval feature-shuffle on frozen `T1-M2v2`): `Acc=0.49889, AUC=0.49857 [0.49673, 0.50015], R50=1.992, R30=3.324, DCorr=0.0` (exact chance; zero evaluation leakage).
-    - **`T1-C1a`** (shuffled-label training on `C2+Muon`, 2k steps): `raw NLL=0.69279 ≈ ln 2`, `Brier=0.24982 ≈ 0.25`, `logit_std=0.00596` ($p \in [0.493, 0.509]$); causally documented untrained step-0 random-projection effect (`step-0 AUC ∈ [0.282, 0.724]` across 5 seeds).
-    - **`T1-C2`** (`PFN` Deep Sets, `57k`, 6.3 ep): `Acc=91.70%, AUC=0.97173, R50=94.8, R30=302.7, QCD DCorr=0.7975, Win R50=17.8` (showing `T1-M2v2` achieves `5.37×` higher windowed `R50=95.6` with *lower* QCD mass sculpting `DCorr=0.6692`!).
-  - **NEW FLAGSHIP RECORD `T1-M2v3` (`t1_m2_c3_top_muon_reg_s42`)**: `C2` (`2.33M`, `aux=none`, `dropout=0.05`, `pair_smooth_floors=true`, `SplitBlockMuon lr=5e-4, wd=0.15, 100k` cosine, `6.57 h`, `2.31 GiB` VRAM, `best.pt` at `step 100k`):
-    - Official 404k Test: **`Acc=94.30%`, `AUC=0.98730 [0.98704, 0.98756]`, `R50=573.6 [516.4, 639.0]`, `R30=2347.8 [1941.5, 2969.3]`, val-$T$-scaled `NLL=0.14189 / ECE=0.00143`**.
-    - Exact paired bootstrap vs. `T1-M2v2` (`B=2000`): **`ΔAUC=+0.00056 [+0.00048, +0.00064]` ($P=1.000$)**, **`ΔR50=+84.4 [+40.3, +129.3]` ($P=1.000$)**, `ΔAcc=+0.098%` ($P=1.000$), `ΔR30=+370.2` ($P=0.967$).
-    - Deduplicated 399,273 test (`-4,727` Zenodo dups): `AUC=0.98730, R50=575.0, R30=2375.4` (zero memorization).
-    - Smooth-floor boost sweep ($\gamma=1..5$): **0/1,024 flips**, `abs_prob_err_mean <= 1.5e-4` (max `0.012` in FP32 vs. `≤ 7.7e-10` in FP64), `17–129×` lower raw relative logit drift.
-    - Mass-windowed `[140, 210]` GeV: `R50=108.5 / R30=474.5` (`6.10× / 8.75×` above PFN).
-    - Linear probes (`96d h_s`): `m_J=0.9785`, `N=0.9442`, `tau1=0.9597`, `tau2=0.9051`, `tau3=0.8537`, `tau21=0.5629`, `tau32=0.5933`, `eta=0.2054`.
-  - **Completed `T1-B1-Muon-Reg`** (`2.03M` verbatim `L-GATr-slim`, identical `Reg-Muon`, `4.43 h`, `1.68 GiB` VRAM, live on HF: `BurnyCoder/collider-ml-t1-b1-top-muon-reg-s42`): `Acc=94.18%, AUC=0.98682, R50=537.0, R30=2148.0, dedup AUC=0.98682/R50=537.8`, showing `T1-M2v3 − T1-B1-Muon-Reg` paired `ΔAUC=+0.00048` (`single-seed test-bootstrap z=13.4, P=1.000`; 5-seed `T1-S1` deferred).
-  - **Completed `T1-B2-Muon-Reg`** (`2.34M` param-matched wider verbatim `L-GATr-slim`, `v=32, s=104`, `+0.51%` params vs. `T1-M2v3`, identical `Reg-Muon`, `4.59 h`, `1.73 GiB` VRAM, live on HF: `BurnyCoder/collider-ml-t1-b2-c2-matched-muon-reg-s42`): `Acc=94.17%, AUC=0.98672, R50=531.4, R30=2294.5, dedup AUC=0.98673/R50=533.5`, confirming **`T1-M2v3 − T1-B2-Muon-Reg`: `ΔAUC=+0.00058` (single-seed test-bootstrap `z=15.7, P=1.000`), `ΔAcc=+0.127%` (`z=6.4`), `ΔR50=+42.7` (`z=2.01, P=0.9745`), `-0.00308` cal NLL, `+18.6%` windowed $R_{30}$** — strongly ruling out scalar-width parameter-count confounding on seed 42 (5-seed `T1-S1` deferred; disclosing `+43.2%` wall-clock asymmetry).
-  - **Completed `T1-M4a` (`QG_exp` Out-of-Task Flagship)** (`2.33M`, zero retuning, 5-class detector PID, `5.89 h`, `2.30 GiB` VRAM, live on HF: `BurnyCoder/collider-ml-t1-m4a-qg-exp-muon-reg-s42`): **`Acc=84.30% [84.15%, 84.46%], AUC=0.91453 [0.91331, 0.91574], R50=41.9 [40.2, 43.8], R30=105.2 [98.2, 112.2]`**, cal `ECE=0.00310`, `[25, 55]` GeV windowed `R50=30.2 / R30=89.5`, `0/1,024` boost flips — higher point estimates than published from-scratch `ParT_exp` (`84.0% / 0.9121 / 41.3 / 101.2`; exceeding outside 95% test bootstrap CI on Acc/AUC, overlapping on $R_{50}/R_{30}$).
-  - **Paused Atomically (`T1-B5a`, Resumable Anytime)**: Reached `step 42,600 / 100,000` (`42.6%`, `latest.pt` saved at `step 40,000`, `best.pt` at `step 35,000` `val AUC=0.91018`, `step 40k val AUC=0.90995, R50=40.0, R30=97.2`, `1.68 GiB` VRAM). Resume command: `uv run python scripts/train.py --config configs/t1_b5a_qg_exp.yaml` (`~2.4 h` remaining).
-  - **Wrapped Up Cleanly (PR #23)**: Completed Independent Review Pass 7 (`reports/reviews/review-07-wrapup.md`), deployed interactive `site/` to GitHub Pages, and stopped all training per user request.
-- **Deferred to Future Compute Session**: Resume `T1-B5a` (`~2.4 h`) → single-factor causal ablations (`T1-A1/A3/A4-Reg`) → `T1-M3-Reg` (`PartialAUC`) → cross-family baselines (`T1-B1` Lion, `T1-B3` LLoCa, `T1-B4` ParT) → 5-seed `T1-S1` → Track 2 (`OmniLearned-s/m/l` No-TTA & 4-Fold TTA, `C2` Equivariant Adapter, Dual-Paradigm Fusion vs. Val-Calibrated Stacking, LoRA).
-- **Runs Completed / Left**: `8` full test-evaluated runs (`7` Top 404k + `1` `QG_exp` 200k) + `15` Stage-1 probes done (`8/34` Tier-1 Core = `23.5%`; `8/46` full matrix = `17.4%`); `T1-B5a` paused at `40k` checkpoint.
-- **Next Resume Milestone (`T1-B5a` `QG_exp`, remaining `60k` steps)**: `~2.4 hours` (`1.68 GiB` VRAM, `$0` cloud cost).
-- **Cost & Hardware Telemetry**: `\$0.00` cloud cost; RTX 5070 Laptop GPU (`vram_peak = 1.68–2.31 GiB`, `<= 74°C`, `~59 W`), AMD Ryzen 7 260, 32 GB RAM, `167.7 GiB` free on `D:\`.
+<!-- BEGIN current -->
+**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+<!-- END current -->
+
+The original training queue remains on hold. M2v3 has better observed ranking and lower log loss than B1 and B2. Neither rejection comparison on the full sample resolves a benefit at both operating points. M4a has no finished local QG comparator. C1a fails the registered control criterion, and Top has split overlap. [All scores and intervals](summary.md) · [Independent review](reviews/independent-review.md)
+
+## What is available
+
+- [Archived validation and test outputs](../results/frozen/README.md), source reconstruction, recalculated metrics, corrected feature-shuffle diagnostics and measured training logs.
+- [Run matrix](runs.md), including paused M1 and B5a, model recipes and unresolved requirements for the pretrained branch.
+- [Experiment records](experiments/experiments.md), [paper](paper.pdf), [interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) and [weights](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb).
+
+## Resource record
+
+<!-- BEGIN resources -->
+| Fit | Best | Saved | Last log | Resumes | Hours | GPU alloc. | GPU reserved | CPU % | RAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [B1](https://huggingface.co/BurnyCoder/collider-ml-t1-b1-top-muon-reg-s42) | 95,000 | 100,000 | 100,000 | — | 4.426 | 1.681 | 3.039 | 17.9 | 26.01 |
+| [B2](https://huggingface.co/BurnyCoder/collider-ml-t1-b2-c2-matched-muon-reg-s42) | 100,000 | 100,000 | 100,000 | — | 4.589 | 1.733 | 3.166 | 16.6 | 27.63 |
+| [C1a](https://huggingface.co/BurnyCoder/collider-ml-t1-c1a-top-shuffled-s42) | 2,000 | 2,000 | 2,000 | — | 0.132 | 2.229 | 4.531 | 14.7 | 19.68 |
+| [C2](https://huggingface.co/BurnyCoder/collider-ml-t1-c2-top-pfn-s42) | 30,000 | 30,000 | 30,000 | — | 0.193 | 0.099 | 0.229 | 61.9 | 19.05 |
+| [M2v2](https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c2-top-muon-s42) | 75,000 | 100,000 | 100,400 | 40,000 | 6.115 | 2.246 | 4.559 | 14.6 | 20.90 |
+| [M2v3](https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42) | 100,000 | 100,000 | 100,000 | 80,000 | 6.573 | 2.314 | 4.621 | 23.1 | 30.85 |
+| [M4a](https://huggingface.co/BurnyCoder/collider-ml-t1-m4a-qg-exp-muon-reg-s42) | 90,000 | 100,000 | 100,000 | — | 5.890 | 2.296 | 4.615 | 42.5 | 27.93 |
+| M1 | 50,000 | 50,000 | 50,200 | 2,500, 10,000 | — | 3.484 | 6.982 | 44.7 | 31.14 |
+| B5a | 35,000 | 40,000 | 42,600 | — | — | 1.681 | 3.041 | 50.1 | 27.83 |
+
+[Telemetry](../results/_provenance.json) from local runs. Hours are reported elapsed training time, including validation where timed. Dashes indicate no recorded value or no restart. Memory in GiB shows peak PyTorch allocation, maximum sampled GPU reservation and maximum sampled system RAM. CPU is the mean of system samples. These are neither total GPU usage nor dedicated process CPU/RAM. C1b reused M2v2. M1 and B5a are paused. No cloud training charge was reported. Electricity, energy, GPU utilization and total search cost were not measured.
+<!-- END resources -->
+
+The interrupted M1 and B5a states are local training checkpoints. Published weights are for evaluation and exclude optimizer state. [How to reproduce](../docs/reproducibility.md)
+
+## Audit and next decision
+
+The source checks, score replay and publication corrections are separate from the historical experiments. The audit’s [analysis plan](reviews/independent-protocol.md) specifies how it treats the existing results. Further study requires disjoint development and evaluation groups, replicated training, fixed comparisons and a prespecified stopping rule. No reliable completion time follows from the historical schedule. There is no scheduled wait.
+
+<!-- BEGIN supplement -->
+
+<!-- END supplement -->
+
+[Historical progress and estimates](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/progress.md) · [Outstanding scientific questions](plan.md)

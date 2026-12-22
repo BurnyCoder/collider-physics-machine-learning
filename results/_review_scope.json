@@ -1,0 +1,613 @@
+{
+  "base": "cdb1a05009f576a76329119a3a9cc2b0f3570338",
+  "paths": {
+    ".env.example": {
+      "blob": "7d501e019a9ffb7708e5b81b1dd969ffce470a22",
+      "area": "project metadata"
+    },
+    ".github/workflows/pages.yml": {
+      "blob": "d5779fe079b441f3eacc11dcfd276d26fc7a485e",
+      "area": "project metadata"
+    },
+    ".gitignore": {
+      "blob": "7ac21643bf3fd5b4fd5b2a7fe8ceba67e6653466",
+      "area": "project metadata"
+    },
+    ".licenses/literature_search_arxiv_LICENSE.txt": {
+      "blob": "823ba912c13f3cfd1ed09cb64e96b3c7435e2403",
+      "area": "project metadata"
+    },
+    ".python-version": {
+      "blob": "e4fba2183587225f216eeada4c78dfab6b2e65f5",
+      "area": "project metadata"
+    },
+    "AGENTS.md": {
+      "blob": "e942e94eda1688b51e093979f2b1589bd04e19c6",
+      "area": "research and engineering conventions"
+    },
+    "README.md": {
+      "blob": "c4592d340c32b01d7431906765c7120913e536fe",
+      "area": "overview and reader paths"
+    },
+    "assets/figures/architecture_diagram.png": {
+      "blob": "21ece0a881c75aae568c905770b3ea1a3b935cce",
+      "area": "visual review"
+    },
+    "assets/figures/dashboard_screenshot.png": {
+      "blob": "b48a63ec8be326f618f6a737c1b078fdc8e5b5c0",
+      "area": "visual review"
+    },
+    "assets/figures/leaderboard_comparison.png": {
+      "blob": "77a40aedc9e4efb6b3f65a71e0179aa753216e33",
+      "area": "visual review"
+    },
+    "assets/figures/neurips_poster.png": {
+      "blob": "85c409047cfc1f6d58f961b2b8740152a3624962",
+      "area": "visual review"
+    },
+    "assets/figures/qg_exp_comparison.png": {
+      "blob": "6f8aae496530eae67dfc35f25711ef5988124356",
+      "area": "visual review"
+    },
+    "assets/figures/sample_jets_comparison.png": {
+      "blob": "cc27b2ea1070c3783b7ff49556648cae4818488d",
+      "area": "visual review"
+    },
+    "assets/figures/training_curves.png": {
+      "blob": "aeeaaadda8c2719aa4e6fb7a7254bb58e90ffede",
+      "area": "visual review"
+    },
+    "assets/figures/x_twitter_summary.png": {
+      "blob": "069e9a0ae613afb18877b195390cfadd198fed75",
+      "area": "visual review"
+    },
+    "configs/smoke_track1.yaml": {
+      "blob": "961ce9ce784f4d43210a1ae5d28ca8d01460845f",
+      "area": "configuration ledger"
+    },
+    "configs/t1_a1_no_coupled_glu.yaml": {
+      "blob": "1ee5372ff749ee5fa0c25e92de3958085830f5d4",
+      "area": "configuration ledger"
+    },
+    "configs/t1_a1_reg_no_coupled_glu.yaml": {
+      "blob": "e23f5ccf44568f53ef8f05654d3a3f48e51cfa5f",
+      "area": "configuration ledger"
+    },
+    "configs/t1_a2_no_per_grade_norm.yaml": {
+      "blob": "80de874f4607fc71048ec24a90447cae9cc26309",
+      "area": "configuration ledger"
+    },
+    "configs/t1_a3_no_lund_bias.yaml": {
+      "blob": "d8c73b6194c5ca8ce96026c9a89c57b6cce8e763",
+      "area": "configuration ledger"
+    },
+    "configs/t1_a3_reg_no_lund_bias.yaml": {
+      "blob": "5fbd80ee6c2eda4925b0c61688ec9e5f0b68f98b",
+      "area": "configuration ledger"
+    },
+    "configs/t1_a4_lhc_bias.yaml": {
+      "blob": "84c58a62999f53d834603c162743b6cc65a0d9e7",
+      "area": "configuration ledger"
+    },
+    "configs/t1_a4_reg_lhc_bias.yaml": {
+      "blob": "9221134932ae7fbc0a77930e036473d9e89066f6",
+      "area": "configuration ledger"
+    },
+    "configs/t1_a5a_no_class_attn.yaml": {
+      "blob": "337558b7bc64d59454c330ef22e26e065c128bd8",
+      "area": "configuration ledger"
+    },
+    "configs/t1_b1_top.yaml": {
+      "blob": "8114b04b65e9353dd35aef2eca76c6ae2976b369",
+      "area": "configuration ledger"
+    },
+    "configs/t1_b1_top_muon.yaml": {
+      "blob": "9dc874295d4b65155abdc0d3bcc51beccee629e5",
+      "area": "configuration ledger"
+    },
+    "configs/t1_b1_top_muon_reg.yaml": {
+      "blob": "a454a88405686f9c81850fb9795b95c47dd38570",
+      "area": "configuration ledger"
+    },
+    "configs/t1_b2_c2_matched_muon.yaml": {
+      "blob": "7664e02173441df0fa2ce6d3b185f62324a1fa35",
+      "area": "configuration ledger"
+    },
+    "configs/t1_b2_c2_matched_muon_reg.yaml": {
+      "blob": "00f4a564cca05f5c2fbfab7c1cb6d95ee87f0815",
+      "area": "configuration ledger"
+    },
+    "configs/t1_b2_top.yaml": {
+      "blob": "8dd64fac6497af56cc52d64a2d02da3ce94f5a1b",
+      "area": "configuration ledger"
+    },
+    "configs/t1_b3_top_lloca.yaml": {
+      "blob": "c4171814ae9280f8f83bd48b837a585b15bd9c92",
+      "area": "configuration ledger"
+    },
+    "configs/t1_b4_top_part.yaml": {
+      "blob": "5ba9e040f85979b82d3d78471e6d59c8c9bd6990",
+      "area": "configuration ledger"
+    },
+    "configs/t1_b5a_qg_exp.yaml": {
+      "blob": "5ada15e24377530516a707f9af52f428cdee106b",
+      "area": "configuration ledger"
+    },
+    "configs/t1_c1a_top.yaml": {
+      "blob": "df1fb90fa0786b7c310770336b2670bed5f92470",
+      "area": "configuration ledger"
+    },
+    "configs/t1_c1b_top.yaml": {
+      "blob": "c0c7448a5ffca98ff8f676bb23d9b1380ff833e7",
+      "area": "configuration ledger"
+    },
+    "configs/t1_c2_top.yaml": {
+      "blob": "2fc99407691418ed2cb29a658a4fb2229ff8a5a6",
+      "area": "configuration ledger"
+    },
+    "configs/t1_m1_top.yaml": {
+      "blob": "c290f41231e6752967c36c9c3650cf303ff5b394",
+      "area": "configuration ledger"
+    },
+    "configs/t1_m2_c2_top_muon.yaml": {
+      "blob": "f2befd20646114544d2e40ca486659a1e0f73491",
+      "area": "configuration ledger"
+    },
+    "configs/t1_m2_c3_top_muon_reg.yaml": {
+      "blob": "29574157161493b7f994f2743647a594d25ccaaa",
+      "area": "configuration ledger"
+    },
+    "configs/t1_m2_top_muon.yaml": {
+      "blob": "757314d184708f26fb4e8edec6968b539c3e645c",
+      "area": "configuration ledger"
+    },
+    "configs/t1_m3_reg_top_pauc.yaml": {
+      "blob": "215628cae1b99caab6cdb944627e6d4fb9351db5",
+      "area": "configuration ledger"
+    },
+    "configs/t1_m3_top_pauc.yaml": {
+      "blob": "49ce0fd9c1d7208323423db07b653a66a339ad90",
+      "area": "configuration ledger"
+    },
+    "configs/t1_m4a_qg_exp.yaml": {
+      "blob": "cbcc0525ba044c39f43fd69dfac162936a8e8269",
+      "area": "configuration ledger"
+    },
+    "configs/t2_b1_top_omni_s.yaml": {
+      "blob": "c374cbaaba08e94bae253837f4d2355fa9ea7cfd",
+      "area": "configuration ledger"
+    },
+    "configs/t2_b1_top_omni_s_tta.yaml": {
+      "blob": "50859d8b2285496bf43586465df3362cf30d20bb",
+      "area": "configuration ledger"
+    },
+    "configs/t2_m1_top_omni_s_equiv.yaml": {
+      "blob": "b30b555d45de613750e5614335896e213e26804e",
+      "area": "configuration ledger"
+    },
+    "docs/architecture.md": {
+      "blob": "fd93923fbab0ac4f30d43f0e003338eed8131527",
+      "area": "method and procedure"
+    },
+    "docs/datasets.md": {
+      "blob": "4fdc23fb0b973db1fae3478573cee9fbc4043d99",
+      "area": "method and procedure"
+    },
+    "docs/reproducibility.md": {
+      "blob": "3e50484f81840a1c8e8d534fe63e7e6dc75390aa",
+      "area": "method and procedure"
+    },
+    "paper/figures/architecture_diagram.png": {
+      "blob": "21ece0a881c75aae568c905770b3ea1a3b935cce",
+      "area": "visual review"
+    },
+    "paper/figures/leaderboard_comparison.png": {
+      "blob": "77a40aedc9e4efb6b3f65a71e0179aa753216e33",
+      "area": "visual review"
+    },
+    "paper/figures/neurips_poster.png": {
+      "blob": "85c409047cfc1f6d58f961b2b8740152a3624962",
+      "area": "visual review"
+    },
+    "paper/figures/qg_exp_comparison.png": {
+      "blob": "6f8aae496530eae67dfc35f25711ef5988124356",
+      "area": "visual review"
+    },
+    "paper/figures/sample_jets_comparison.png": {
+      "blob": "cc27b2ea1070c3783b7ff49556648cae4818488d",
+      "area": "visual review"
+    },
+    "paper/figures/training_curves.png": {
+      "blob": "aeeaaadda8c2719aa4e6fb7a7254bb58e90ffede",
+      "area": "visual review"
+    },
+    "paper/figures/x_twitter_summary.png": {
+      "blob": "069e9a0ae613afb18877b195390cfadd198fed75",
+      "area": "visual review"
+    },
+    "paper/generated/metrics_macros.tex": {
+      "blob": "4b1fcd04d893b7dbcb13ca54c872e4d333fad2fd",
+      "area": "manuscript and derived evidence"
+    },
+    "paper/generated/table_ablations.tex": {
+      "blob": "44029424613fceb59214e21284e2a72d12f1f6f3",
+      "area": "manuscript and derived evidence"
+    },
+    "paper/generated/table_diagnostics.tex": {
+      "blob": "5570ebf41018e230d0dfe5af5049e884e8773f75",
+      "area": "manuscript and derived evidence"
+    },
+    "paper/generated/table_main.tex": {
+      "blob": "9523d7556f0a3817de74e755e569b1c092492fb3",
+      "area": "manuscript and derived evidence"
+    },
+    "paper/generated/table_qg.tex": {
+      "blob": "386401f99d80a284872ec205191d8a44d6ef8604",
+      "area": "manuscript and derived evidence"
+    },
+    "paper/generated/table_track2.tex": {
+      "blob": "0a9b23c81a35c780f83a2f4feefe3fe44fe6dde1",
+      "area": "manuscript and derived evidence"
+    },
+    "paper/main.tex": {
+      "blob": "216a1b34e59fb0c85cd8db7c08971be75c7fc5f6",
+      "area": "manuscript and derived evidence"
+    },
+    "paper/references.bib": {
+      "blob": "9acdc72433e6cc00512cd81c2dfea8321cd2d2b8",
+      "area": "manuscript and derived evidence"
+    },
+    "pyproject.toml": {
+      "blob": "192204ed0a0fc43b592491853a1abd9ea5f41e4a",
+      "area": "project metadata"
+    },
+    "reports/experiments/experiments.md": {
+      "blob": "c852cbe14d343b907000880b139b5613d39f222f",
+      "area": "experiment history"
+    },
+    "reports/experiments/learnings.md": {
+      "blob": "0e52cf2c01f76c8d1fb34a11b1730fcba681e598",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_b1_top_muon_reg_s42/experiment.md": {
+      "blob": "2b8fbd02ea0b4096f0f452edcf4ac1cd1aa52699",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_b1_top_muon_reg_s42/learnings.md": {
+      "blob": "81995b9eaa7ead91bc7ba1e21139d365f20ee564",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_b2_c2_matched_muon_reg_s42/experiment.md": {
+      "blob": "280b860f04bbccd373e8540c0c2154bd25aa84a9",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_b2_c2_matched_muon_reg_s42/learnings.md": {
+      "blob": "c3d4dc9bafbe93a304d668fa60947430f9fb4407",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_c1a_top_shuffled_s42/experiment.md": {
+      "blob": "b6801619dc8aa0b986316b3f9338fc08d21aecd4",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_c1a_top_shuffled_s42/learnings.md": {
+      "blob": "405ee17cd1178427995ebb4aaddbcbeaf0c7009a",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_c1b_top_featshuffle_s42/experiment.md": {
+      "blob": "91871167dac53c653be48a255452b37006287387",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_c1b_top_featshuffle_s42/learnings.md": {
+      "blob": "06bbea951bdcb3627c4ef02dd42398025ca01262",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_c2_top_pfn_s42/experiment.md": {
+      "blob": "23670b0d9058588dccf93cd5b376c589dabd4ac9",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_c2_top_pfn_s42/learnings.md": {
+      "blob": "0920f898aecff089317cdc645bf0d8aca7177a18",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_m2_c2_top_muon_s42/experiment.md": {
+      "blob": "511da6e18570891e25c8daf53689b79832dbf918",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_m2_c2_top_muon_s42/learnings.md": {
+      "blob": "523c72c4a7feea4848b1290c1b314bdc09daff8a",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md": {
+      "blob": "34072084d943152608f4833419a61b7b78a600a2",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_m2_c3_top_muon_reg_s42/learnings.md": {
+      "blob": "246789f818bc1ab8ceb5b6f18b1c56349e92e8d0",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_m4a_qg_exp_muon_reg_s42/experiment.md": {
+      "blob": "8e067d10b29171a68888ad5e47c192fc0c0fa0fd",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_m4a_qg_exp_muon_reg_s42/learnings.md": {
+      "blob": "557972bd158da2d65929cbf195b7f0f7c2b8abff",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_stage1_screening/experiment.md": {
+      "blob": "4455396193fadbedf373b45bb977e1c9c277a256",
+      "area": "experiment history"
+    },
+    "reports/experiments/t1_stage1_screening/learnings.md": {
+      "blob": "7b0ec1ccc9503d95e84ec49952cfc502dfe77a5b",
+      "area": "experiment history"
+    },
+    "reports/literature-review.md": {
+      "blob": "b67d9f7c1d488c306a5d11870454c37bbf420e63",
+      "area": "scientific reports"
+    },
+    "reports/paper.pdf": {
+      "blob": "c2766fb7e4fc081720070b078ed887b0c979d626",
+      "area": "scientific reports"
+    },
+    "reports/plan.md": {
+      "blob": "498b6469b89c451a5c401c0a6d6b6b8dbefd8a12",
+      "area": "scientific reports"
+    },
+    "reports/preregistration.md": {
+      "blob": "9e5e5c02436226c3f28a92eb14e3f69a5aadc5c4",
+      "area": "scientific reports"
+    },
+    "reports/progress.md": {
+      "blob": "f6ae452de0ed38918883fc5a9cd8bf55ee7b0fa0",
+      "area": "scientific reports"
+    },
+    "reports/reviews/review-01-design.md": {
+      "blob": "6a3634c38f071944f8274c36a092d4567fbf467d",
+      "area": "prior review excluded"
+    },
+    "reports/reviews/review-02-code.md": {
+      "blob": "cddca5e06fcafccba5579d1267a1abdccc19d29f",
+      "area": "prior review excluded"
+    },
+    "reports/reviews/review-03-t1-m2v2.md": {
+      "blob": "f1e3d33a99c2635b7bfac115c1f18ee60fad4187",
+      "area": "prior review excluded"
+    },
+    "reports/reviews/review-04-controls.md": {
+      "blob": "633479efc1bcda236f6190c3d9fa2b6f41b0f732",
+      "area": "prior review excluded"
+    },
+    "reports/reviews/review-05-t1-m2v3.md": {
+      "blob": "871a17903dedf30e26cc4b80245cd1d6ce049d95",
+      "area": "prior review excluded"
+    },
+    "reports/reviews/review-06-baselines.md": {
+      "blob": "b604faf097cc5c46347e1cfd0b1d409fea03a459",
+      "area": "prior review excluded"
+    },
+    "reports/reviews/review-07-wrapup.md": {
+      "blob": "7daf71ed3c4cd8e027982b7244d885ea04508a5f",
+      "area": "prior review excluded"
+    },
+    "reports/runs.md": {
+      "blob": "eb7192484a16bd567c40248bf96590b3aa5f9743",
+      "area": "scientific reports"
+    },
+    "reports/standardized-methods-review.md": {
+      "blob": "12278abfd12e5da49c1ab4e01106ffe6d4fa9bd1",
+      "area": "scientific reports"
+    },
+    "reports/state-of-the-art-review.md": {
+      "blob": "c51a828b5c3a3fa2bce5d9749752fbc6f24ddfa6",
+      "area": "scientific reports"
+    },
+    "reports/summary.md": {
+      "blob": "f26b530ed2a381b1031fcb795b0eb7089568203e",
+      "area": "scientific reports"
+    },
+    "results/_paired_comparisons.json": {
+      "blob": "3482c32cb459a49598ebfdefb765101b7e4816c5",
+      "area": "archived outputs"
+    },
+    "results/_training_curves.json": {
+      "blob": "e860b532b26bf2cf71d851a53826812a730475a7",
+      "area": "archived outputs"
+    },
+    "results/t1_b1_top_muon_reg_s42.json": {
+      "blob": "fa4a28bbd3bcd26551f208e630218802d8f0a331",
+      "area": "archived outputs"
+    },
+    "results/t1_b2_c2_matched_muon_reg_s42.json": {
+      "blob": "a81fb071a7d16a1a1f8d7c59a498f6284857230b",
+      "area": "archived outputs"
+    },
+    "results/t1_c1a_top_shuffled_s42.json": {
+      "blob": "00b8b14a25c3f4a3aabbfe41f7dd7eb14255a419",
+      "area": "archived outputs"
+    },
+    "results/t1_c1b_top_featshuffle_s42.json": {
+      "blob": "d86b73736c1a984dca9aa01ef076cf7ae3d43bdb",
+      "area": "archived outputs"
+    },
+    "results/t1_c2_top_pfn_s42.json": {
+      "blob": "5a96d8b4c2ece75aa723b362b45cb2683587e016",
+      "area": "archived outputs"
+    },
+    "results/t1_m2_c2_top_muon_s42.json": {
+      "blob": "6fd3f960385e7e0c98225dcad3461abd6197a635",
+      "area": "archived outputs"
+    },
+    "results/t1_m2_c3_top_muon_reg_s42.json": {
+      "blob": "3622efb9da22ecdfb5cc998b80d062d444811b60",
+      "area": "archived outputs"
+    },
+    "results/t1_m4a_qg_exp_muon_reg_s42.json": {
+      "blob": "b9547673cc0bf945e899794ca13c73857aa64b22",
+      "area": "archived outputs"
+    },
+    "scripts/compute_paired_bootstraps.py": {
+      "blob": "86ceccab3ebd57c8af787dad261a0fa873dd313e",
+      "area": "analysis and entry points"
+    },
+    "scripts/evaluate.py": {
+      "blob": "62ced496c047dbf1b35015e48f5f151a4d209eb0",
+      "area": "analysis and entry points"
+    },
+    "scripts/regenerate_all.py": {
+      "blob": "a9fc87c83e1aecee1d56278335156177e8556050",
+      "area": "analysis and entry points"
+    },
+    "scripts/train.py": {
+      "blob": "a809ea059c5d2443932d71363f69477451c36681",
+      "area": "analysis and entry points"
+    },
+    "scripts/upload_hf.py": {
+      "blob": "8cf201432e735d7fcc81d0315f4bc7967b9a6494",
+      "area": "analysis and entry points"
+    },
+    "site/data.json": {
+      "blob": "06bb2a18ddc0091899d3b36ce5c8b4a7cf217dc8",
+      "area": "interactive publication"
+    },
+    "site/index.html": {
+      "blob": "fd1b36db96d73adc145f776f1fe2a3e2b84d21ce",
+      "area": "interactive publication"
+    },
+    "src/collider_ml/__init__.py": {
+      "blob": "682676daa523a9bfabe49812c231c76ec3736a8e",
+      "area": "implementation review"
+    },
+    "src/collider_ml/dashboard/__init__.py": {
+      "blob": "6316303c5adae7cee3477b8b3bb82e10bfc6371a",
+      "area": "implementation review"
+    },
+    "src/collider_ml/dashboard/server.py": {
+      "blob": "8f2928007de23ad22d0e6aa5880cad616185ec6b",
+      "area": "implementation review"
+    },
+    "src/collider_ml/dashboard/static/index.html": {
+      "blob": "0a862db11f18ba0a117f853cc35e56ac0c9ba7e4",
+      "area": "implementation review"
+    },
+    "src/collider_ml/data/__init__.py": {
+      "blob": "0ce99480b26297681799c27c6ff76f5e1bcd3ba9",
+      "area": "implementation review"
+    },
+    "src/collider_ml/data/datasets.py": {
+      "blob": "8cbca8089fea53daf165c3af24243b65ad5ddf48",
+      "area": "implementation review"
+    },
+    "src/collider_ml/data/download.py": {
+      "blob": "ac56cf0d4f81e57f4e83c2cc0d9afe9b6bd0bf05",
+      "area": "implementation review"
+    },
+    "src/collider_ml/data/lorentz.py": {
+      "blob": "6117960e2ad8cc01add4e938eb02c71fd0e72c7c",
+      "area": "implementation review"
+    },
+    "src/collider_ml/evaluation/__init__.py": {
+      "blob": "53a9847a5a814bd643526db2f274091d8b449b77",
+      "area": "implementation review"
+    },
+    "src/collider_ml/evaluation/diagnostics.py": {
+      "blob": "9cb3b4ec1a7594e4f9f33aaadf0bea8ff5371979",
+      "area": "implementation review"
+    },
+    "src/collider_ml/evaluation/metrics.py": {
+      "blob": "d7852326056931f7f8607ef05dcea24f0b4dc7b7",
+      "area": "implementation review"
+    },
+    "src/collider_ml/models/__init__.py": {
+      "blob": "53209a0381cf86164744c7b5d4c9d2a0d41dfb1d",
+      "area": "implementation review"
+    },
+    "src/collider_ml/models/baselines.py": {
+      "blob": "cb3f3fb5c4ab1f1c2d859d59a08e5716992190c7",
+      "area": "implementation review"
+    },
+    "src/collider_ml/models/coupled_slim.py": {
+      "blob": "957489f8e081100315146d0b46526955886a539f",
+      "area": "implementation review"
+    },
+    "src/collider_ml/models/lund_bias.py": {
+      "blob": "04c8d426512394f99a6c531eb6e622d7115e063a",
+      "area": "implementation review"
+    },
+    "src/collider_ml/models/omnilearned_wrapper.py": {
+      "blob": "445cb0b899cf922639a7e4ac764b7e570bb82a73",
+      "area": "implementation review"
+    },
+    "src/collider_ml/pipeline.py": {
+      "blob": "83d1623c8a4285d9ea152a0d15b512f4acf658d9",
+      "area": "implementation review"
+    },
+    "src/collider_ml/training/__init__.py": {
+      "blob": "985f86178d06a2b785f88a78cb07188467fdf6e3",
+      "area": "implementation review"
+    },
+    "src/collider_ml/training/cuda_graphs.py": {
+      "blob": "25acc3fc0edd8b449f6ffe320baf2a3c3614651b",
+      "area": "implementation review"
+    },
+    "src/collider_ml/training/losses.py": {
+      "blob": "82d8b8171344268f88f0f5bf9bbff5c2b13d7db1",
+      "area": "implementation review"
+    },
+    "src/collider_ml/training/optimizers.py": {
+      "blob": "9502b0900eb35d6536fd07346ee01fb92c6bc4f2",
+      "area": "implementation review"
+    },
+    "src/collider_ml/training/trainer.py": {
+      "blob": "e165e3add04616297ca127110ade538dc5e1e443",
+      "area": "implementation review"
+    },
+    "src/collider_ml/utils.py": {
+      "blob": "52d05ad2eacb58b9cd79e0c03a59d6e897284101",
+      "area": "implementation review"
+    },
+    "tests/test_audit_regressions.py": {
+      "blob": "e847d843e90d8729e180ce57903dba7775de8780",
+      "area": "test review"
+    },
+    "tests/test_baselines.py": {
+      "blob": "b6b3a53882cf5371758171e806b1b8707ff0c93b",
+      "area": "test review"
+    },
+    "tests/test_cuda_graphs.py": {
+      "blob": "da30c98405bf766a48694098cd70a17b92013cc1",
+      "area": "test review"
+    },
+    "tests/test_data_integrity.py": {
+      "blob": "faab00989aab71ccac20a33b806ab48fb1cc524a",
+      "area": "test review"
+    },
+    "tests/test_equivariance.py": {
+      "blob": "888b01aac1d9703536c6efe92d28e04d66833180",
+      "area": "test review"
+    },
+    "tests/test_metrics.py": {
+      "blob": "3e8b5b015d08680a98680cf5669b0bd02fc953b1",
+      "area": "test review"
+    },
+    "tests/test_optimizers.py": {
+      "blob": "e047a54df44fc7c5ed5af4dad96c498d3caeee0d",
+      "area": "test review"
+    },
+    "tests/test_pipeline_smoke.py": {
+      "blob": "85b7aaf602cc0c9fc32adf580c291267e51b8d84",
+      "area": "test review"
+    },
+    "tests/test_throughput_and_canonical_eval.py": {
+      "blob": "8bf88c9c45be7f7f6be9b2f762c1451b56d243a6",
+      "area": "test review"
+    },
+    "tests/test_zero_init.py": {
+      "blob": "7b9fbd441e8359146f9c2fd05d3047a09b073abd",
+      "area": "test review"
+    },
+    "uv.lock": {
+      "blob": "7c10b7d4fe2fa26ff501b98c5f664cb8a6a516fb",
+      "area": "project metadata"
+    }
+  }
+}

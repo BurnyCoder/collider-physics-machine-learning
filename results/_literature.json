@@ -1,0 +1,23 @@
+{
+  "note": "Table transcriptions for context. Rejection spreads retain each source's convention. Parameter counts are approximate. These are separate experiments. PFN accuracy is from the L-GATr comparison and size from IAFormer, not a joined remeasurement. For LLoCa use the count quoted by L-GATr-slim. For OmniLearned-l use Appendix A Table V, which differs from the text's rough count. See reports/state-of-the-art-review.md.",
+  "columns": ["dataset", "name", "training", "size", "accuracy", "roc_auc", "r50", "r50_err", "r30", "r30_err", "arxiv", "table", "size_or_other_source"],
+  "rows": [
+    ["top", "PFN-r.r.", "scratch", "86.1K", 0.932, 0.9819, 247, 3, 888, 17, "1810.05165", "5", "2411.00446#2 2505.03258#1"],
+    ["top", "ParticleNet", "scratch", "366K", 0.940, 0.9858, 397, 7, 1615, 93, "1902.08570", "II", "1902.08570#IV"],
+    ["top", "ParT (longer)", "scratch", "2.1M", 0.9416, 0.9865, 485, 15, 1808, 33, "2512.17011", "1", ""],
+    ["top", "MIParT", "scratch", "720.9K", 0.942, 0.9868, 505, 8, 2010, 97, "2407.08682", "II", "2407.08682#IV"],
+    ["top", "IAFormer*", "scratch", "211K", 0.942, 0.9870, 510, 6, 2012, 30, "2505.03258", "1", ""],
+    ["top", "LLoCa-Transformer*", "scratch", "2.0M", 0.9416, 0.9866, 492, 15, 2150, 130, "2508.14898", "8", "2512.17011#1"],
+    ["top", "L-GATr*", "scratch", "1.1M", 0.9423, 0.9870, 540, 20, 2240, 70, "2411.00446", "2", "2512.17011#1"],
+    ["top", "L-GATr-slim*", "scratch", "2.0M", 0.9420, 0.9869, 546, 7, 2264, 93, "2512.17011", "1", ""],
+    ["top", "PET v2-s", "scratch", "3M", 0.9427, 0.987, 505, 14, 2167, 153, "2510.24066", "II", "2510.24066#V"],
+    ["top", "OmniLearned-s", "pretrained", "3M", 0.944, 0.9875, 565, 12, 2637, 128, "2510.24066", "II", "2510.24066#V"],
+    ["top", "L-GATr-slim*-f.t.", "pretrained", "48M", 0.9446, 0.9880, 693, 17, 3062, 84, "2608.02735", "4", ""],
+    ["top", "OmniLearned-m", "pretrained", "58M", 0.944, 0.9880, 656, 12, 3208, 176, "2510.24066", "II", "2510.24066#V"],
+    ["top", "OmniLearned-l", "pretrained", "423M", 0.944, 0.9880, 688, 9, 3486, 157, "2510.24066", "II", "2510.24066#V"],
+    ["qg_exp", "ParT exp", "scratch", "2.14M", 0.840, 0.9121, 41.3, 0.3, 101.2, 1.1, "2202.03772", "6", "2505.03258#2"],
+    ["qg_exp", "PET v2-s", "scratch", "3M", 0.842, 0.9137, 41.7, 0.4, 104.4, 1.3, "2510.24066", "III", "2510.24066#V"],
+    ["qg_exp", "IAFormer*", "scratch", "171K", 0.844, 0.9172, 42, 0.3, 101, 1.1, "2505.03258", "2", ""],
+    ["qg_exp", "OmniLearned-m", "pretrained", "58M", 0.845, 0.9162, 43.2, 0.1, 111.2, 1.5, "2510.24066", "III", "2510.24066#V"]
+  ]
+}

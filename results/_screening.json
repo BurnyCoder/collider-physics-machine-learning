@@ -1,0 +1,227 @@
+{
+  "source_revision": "cdb1a05009f576a76329119a3a9cc2b0f3570338",
+  "note": "Historical transcriptions from the Stage 1 and C1a experiment reports. The individual screening outputs and step-zero logits were unavailable for replay. Treat reported settings as unverified. M1 has separately recovered training telemetry.",
+  "step_2500": [
+    [
+      "`T1-M1` (All 4 ON)",
+      "`0.23973`",
+      "`90.30%`",
+      "`0.95987`",
+      "`47.2`",
+      "`119.8`"
+    ],
+    [
+      "`D_no_coupled_glu` (`-CoupledGLU`)",
+      "`0.26993`",
+      "`89.11%`",
+      "`0.95450`",
+      "`36.9`",
+      "`90.4`"
+    ],
+    [
+      "`C_no_lund_bias` (`-LundBias`)",
+      "`0.23760`",
+      "`90.46%`",
+      "`0.95835`",
+      "`45.6`",
+      "`113.1`"
+    ],
+    [
+      "`B_no_class_attn` (`-ClassAttn`, keeps global token)",
+      "`0.19740`",
+      "`91.79%`",
+      "`0.97443`",
+      "`136.0`",
+      "`425.8`"
+    ],
+    [
+      "`A_no_per_grade_norm` (`-PerGradeNorm(eps_v=1.0)`)",
+      "`0.20291`",
+      "`91.97%`",
+      "`0.97850`",
+      "`175.9`",
+      "`622.3`"
+    ],
+    [
+      "Verbatim `T1-B1` (`LGATrSlim`, all 4 OFF)",
+      "`0.20784`",
+      "`91.37%`",
+      "`0.97632`",
+      "`145.8`",
+      "`599.3`"
+    ]
+  ],
+  "step_5000": [
+    [
+      "`T1-M1` (`PerGrade(1.0)` + `ClassAttn`)",
+      "`2.72M`",
+      "`aux=none`",
+      "`Lion(3e-5, wd=2.0)`",
+      "`0.18821`",
+      "`92.41%`",
+      "`0.97737`",
+      "`179.0`",
+      "`594.5`",
+      "`0.0029`"
+    ],
+    [
+      "`F_m1_adamw` (`PerGrade(1.0)` + `ClassAttn`)",
+      "`2.72M`",
+      "`aux=none`",
+      "`AdamW(3e-4, wd=0.01)`",
+      "`0.20589`",
+      "`91.59%`",
+      "`0.97264`",
+      "`109.3`",
+      "`337.1`",
+      "—"
+    ],
+    [
+      "`1_b1_none_lion` (Verbatim `LGATrSlim`)",
+      "`2.03M`",
+      "`aux=none`",
+      "`Lion(3e-5, wd=2.0)`",
+      "`0.18139`",
+      "`92.61%`",
+      "`0.97933`",
+      "`204.8`",
+      "`898.9`",
+      "`0.0050`"
+    ],
+    [
+      "`2_b1_all_lion_upstream` (Upstream recipe)",
+      "`2.03M`",
+      "`aux=all` (Weaver)",
+      "`Lion(3e-5, wd=2.0, β=.999)`",
+      "`0.17359`",
+      "`92.99%`",
+      "`0.98109`",
+      "`269.7`",
+      "`951.8`",
+      "`0.0092`"
+    ],
+    [
+      "`E_m1_batched_muon` (`PerGrade(1.0)` + `ClassAttn`)",
+      "`2.72M`",
+      "`aux=none`",
+      "`SplitBlockMuon(1e-3)`",
+      "`0.17669`",
+      "`92.72%`",
+      "`0.98065`",
+      "`234.5`",
+      "`1078.7`",
+      "—"
+    ],
+    [
+      "`C3_pergrade001_cls_muon1e3` (`PerGrade(0.01)` + `ClassAttn`)",
+      "`2.72M`",
+      "`aux=none`",
+      "`SplitBlockMuon(1e-3)`",
+      "`0.17410`",
+      "`92.94%`",
+      "`0.98167`",
+      "`288.9`",
+      "`1244.6`",
+      "`0.0124`"
+    ],
+    [
+      "`C4_slimnorm_cls_muon3e3` (`SlimNorm` + `ClassAttn`)",
+      "`2.72M`",
+      "`aux=none`",
+      "`SplitBlockMuon(3e-3)`",
+      "`0.17052`",
+      "`93.10%`",
+      "`0.98164`",
+      "`279.0`",
+      "`1155.7`",
+      "`0.0048`"
+    ],
+    [
+      "`C1_slimnorm_cls_muon1e3` (`SlimNorm` + `ClassAttn`)",
+      "`2.72M`",
+      "`aux=none`",
+      "`SplitBlockMuon(1e-3)`",
+      "`0.16910`",
+      "`93.15%`",
+      "`0.98210`",
+      "`248.9`",
+      "`1470.9`",
+      "`0.0093`"
+    ],
+    [
+      "`X_b1_muon1e3` (Verbatim `LGATrSlim` + Muon)",
+      "`2.03M`",
+      "`aux=none`",
+      "`SplitBlockMuon(1e-3)`",
+      "`0.16791`",
+      "`93.23%`",
+      "`0.98233`",
+      "`265.2`",
+      "`1078.7`",
+      "`0.0124`"
+    ],
+    [
+      "`Z_c2_muon2e3` (`C2`: `SlimNorm + CoupledGLU + LundBias + GlobalToken`)",
+      "`2.33M`",
+      "`aux=none`",
+      "`SplitBlockMuon(2e-3)`",
+      "`0.16179`",
+      "`93.47%`",
+      "`0.98311`",
+      "`274.2`",
+      "`1078.7`",
+      "`0.0024`"
+    ],
+    [
+      "`C2_slimnorm_glob_muon1e3` (`C2`)",
+      "`2.33M`",
+      "`aux=none`",
+      "`SplitBlockMuon(1e-3)`",
+      "`0.16048`",
+      "`93.51%`",
+      "`0.98332`",
+      "`248.9`",
+      "`851.6`",
+      "`0.0037`"
+    ],
+    [
+      "`Y_c2_muon5e4` (`C2` — Selected Flagship `T1-M2v2`)",
+      "`2.33M`",
+      "`aux=none`",
+      "`SplitBlockMuon(5e-4)`",
+      "`0.15974`",
+      "`93.52%`",
+      "`0.98345`",
+      "`252.8`",
+      "`851.6`",
+      "`0.0036`"
+    ]
+  ],
+  "untrained": [
+    [
+      "`seed = 0`",
+      "`0.28191`",
+      "`0.00987`"
+    ],
+    [
+      "`seed = 1`",
+      "`0.69442`",
+      "`0.01500`"
+    ],
+    [
+      "`seed = 2`",
+      "`0.72352`",
+      "`0.00491`"
+    ],
+    [
+      "`seed = 3`",
+      "`0.32627`",
+      "`0.01335`"
+    ],
+    [
+      "`seed = 42`",
+      "`0.34853`",
+      "`0.01798`"
+    ]
+  ]
+}

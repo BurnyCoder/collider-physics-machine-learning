@@ -1,5 +1,7 @@
-# Learnings: `T1-C2` (`t1_c2_top_pfn_s42`)
+# C2 · Interpretation
 
-1. **Non-Strawman Baseline Honesty**: Training a `57k`-param `PFNBaseline` for `6.34` epochs (`30,000` steps at `B=256`) reaches `Acc=91.70%, AUC=0.97173, R50=94.8, R30=302.7` in `11.6 min` train / `16.2 min` total (`0.10 GiB` VRAM). A 3-epoch diagnostic on `200k` jets comparing Komiske et al.'s exact 3-feature `(z_i, Δeta, Δphi)` vs. 7-feature normalized `det_part` confirmed both converge at the same initial rate (`AUC ≈ 0.9588` after 0.5 full epochs)—the gap to Komiske et al.'s published `0.9819 / 247 / 888` comes from Komiske's wider `256`-dim latent (`86k` params) and ~50–100 epoch training horizon. Always cite published 100-epoch PFN alongside our 6.3-epoch local PFN!
-2. **Mass Sculpting vs. Multi-Prong Substructure**: Without pairwise attention, PFN achieves strong linear encoding of 1-body additive observables (`m_J R^2=0.9685, tau1 R^2=0.9706`) and heavily sculpts the QCD mass distribution (`DCorr = 0.7975`), collapsing to `R50 = 17.8` inside `[140, 210]` GeV—whereas `T1-M2v2` cuts `DCorr` to `0.6692` and boosts windowed `R50` `5.37×` to `95.6`.
-3. **Zero Duplicate Memorization**: Excluding `4,727` (`1.1700%`) Zenodo duplicates yielded `dedup AUC = 0.97173` (identical to `0.97173` on all 404k jets).
+Its lower scores are informative about this local implementation. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN.
+
+Compare tuned PFN recipes with identical input information and sample budgets. A mass window changes the task and cannot establish the use of substructure by itself.
+
+[Scores, configuration and limitations](experiment.md) · [Methods](../../standardized-methods-review.md) · [Historical notes](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/t1_c2_top_pfn_s42/learnings.md)

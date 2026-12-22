@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Reader's note added after the results, 22 December 2026.** The text below preserves the [original registration](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/771a068/reports/preregistration.md) including its assumptions, intended work and decision rules. Its wording is not evidence that a control passed, a split was independent, a method was optimal or a comparison was completed. See [the hypothesis-by-hypothesis review](reviews/independent-review.md), [corrections to geometry and implementation](../docs/architecture.md), [published benchmarks](state-of-the-art-review.md) and [actual runs](runs.md). The registration predates the first checked-in scores. Git order alone cannot establish when all private experiments took place.
+
 # Preregistration: Two-Track Hillclimbing of Collider Physics Jet Taggers
 
 - **Date of Preregistration**: 2026-12-18 (Revision v1.1 after Review Pass 1 design audit; committed and pushed to GitHub **before any training or evaluation results exist**)

@@ -1,25 +1,13 @@
-\begin{table}[t]
-\centering
-\small
-\caption{Track 1 main methods, matched baselines, controls, and published Top Tagging references. Uncertainties on local single-seed runs are stratified test bootstrap standard deviations ($B=2000$ for main/baseline runs; $B=500$ for negative controls); published references report multi-seed training standard deviations from their original papers.}
-\label{tab:main}
-\resizebox{\linewidth}{!}{%
-\begin{tabular}{llrrrrrr}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Model / Run & Dataset & Params (M) & Acc & AUC & $R_{50}$ & $R_{30}$ & ECE$_{\text{cal}}$ \\
+Run & M & Acc.\,\% & AUC & NLL & NLL($T$) & $R_{50}$ & $R_{30}$ \\
 \midrule
-T1-B1: LGATrSlim+RegMuon (2.03M) & top & 2.03 & 0.9418 & 0.98682 & 537.0 $\pm$ 27.9 & 2148.0 $\pm$ 222.6 & 0.0012 \\
-T1-B2: Matched Slim+RegMuon (2.34M) & top & 2.34 & 0.9417 & 0.98672 & 531.4 $\pm$ 27.5 & 2294.5 $\pm$ 247.1 & 0.0014 \\
-T1-C1a: Shuffled-Label Ctrl & top & 2.33 & 0.5435 & 0.57431 & 2.48 $\pm$ 0.01 & 4.54 $\pm$ 0.03 & 0.0048 \\
-T1-C1b: Feat-Shuffle Ctrl & top & 2.33 & 0.4989 & 0.49857 & 1.99 $\pm$ 0.01 & 3.32 $\pm$ 0.02 & 0.4409 \\
-T1-C2: PFN Deep Sets (57k) & top & 0.06 & 0.9170 & 0.97173 & 94.8 $\pm$ 2.1 & 302.7 $\pm$ 11.9 & 0.0013 \\
-T1-M2v2: C2+Muon (2.33M) & top & 2.33 & 0.9420 & 0.98674 & 487.7 $\pm$ 24.7 & 1999.1 $\pm$ 205.5 & 0.0025 \\
-T1-M2v3: C2+RegMuon (2.33M) & top & 2.33 & 0.9430 & 0.98730 & 573.6 $\pm$ 30.8 & 2347.8 $\pm$ 262.3 & 0.0014 \\
-L-GATr-slim (arXiv:2512.17011) & top & 2.00 & 0.9420 & 0.98690 & 546.0 $\pm$ 7.0 & 2264.0 $\pm$ 93.0 & --- \\
-OmniLearned-s (arXiv:2510.24066) & top & 3.00 & 0.9440 & 0.98750 & 565.0 $\pm$ 12.0 & 2637.0 $\pm$ 128.0 & --- \\
-OmniLearned-m (arXiv:2510.24066) & top & 58.00 & 0.9440 & 0.98800 & 656.0 $\pm$ 12.0 & 3208.0 $\pm$ 176.0 & --- \\
-OmniLearned-l (arXiv:2510.24066) & top & 423.00 & 0.9440 & 0.98800 & 688.0 $\pm$ 9.0 & 3486.0 $\pm$ 157.0 & --- \\
+\href{https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_m2_c3_top_muon_reg_s42.json}{M2v3} & 2.327 & 94.295 & 0.987298 & 0.142859 & 0.141886 & 573.62 & 2347.84 \\
+\href{https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_b2_c2_matched_muon_reg_s42.json}{B2} & 2.339 & 94.168 & 0.986720 & 0.145948 & 0.144969 & 531.35 & 2294.48 \\
+\href{https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_b1_top_muon_reg_s42.json}{B1} & 2.031 & 94.177 & 0.986817 & 0.145382 & 0.144473 & 537.01 & 2148.02 \\
+\href{https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_m2_c2_top_muon_s42.json}{M2v2} & 2.327 & 94.197 & 0.986742 & 0.146988 & 0.145119 & 487.71 & 1999.15 \\
+\href{https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_c2_top_pfn_s42.json}{C2} & 0.057 & 91.698 & 0.971725 & 0.204104 & 0.204073 & 94.80 & 302.72 \\
+\href{https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_c1a_top_shuffled_s42.json}{C1a} & 2.327 & 54.350 & 0.574311 & 0.692786 & 0.687486 & 2.48 & 4.54 \\
+\href{https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_c1b_top_featshuffle_s42.json}{C1b} & 2.327 & 49.889 & 0.498575 & 3.192615 & 2.727663 & 1.99 & 3.32 \\
 \bottomrule
-\end{tabular}%
-}
-\end{table}
+\end{tabular*}

@@ -1,0 +1,82 @@
+"""Prevent the most consequential reporting errors from recurring."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from collider_ml.publication.data import ROOT, block, load_study, update
+
+
+def test_sources_and_permutation():
+    data = load_study()
+    main = data["runs"]["M2v3"]
+    perm = data["runs"]["C1b"]
+    assert main["dataset"] == "top" and main["seed"] == 42
+    assert perm["mass"]["qcd_dcorr"] > 0.8
+    assert perm["train_excluded"]["roc_auc"] == pytest.approx(0.49866022)
+    assert perm["weights"] is None
+    assert data["runs"]["M4a"]["train_excluded"] == data["runs"]["M4a"]["full"]
+    assert main["full"]["roc_auc"] - data["runs"]["B2"]["full"]["roc_auc"] == pytest.approx(
+        data["pairs"]["B2"]["full"]["roc_auc"]["estimate"]
+    )
+    assert data["pairs"]["B2"]["full"]["r50"]["ci95_low"] <= 0
+    assert len(data["references"]) >= 16
+
+
+def test_missing_or_repeated_delimiters_fail_closed(tmp_path: Path):
+    path = tmp_path / "paper.md"
+    path.write_text("before\n" + block("scores", "old") + "\nafter", encoding="utf-8")
+    update(path, {"scores": "new"})
+    assert path.read_text(encoding="utf-8") == "before\n" + block("scores", "new") + "\nafter\n"
+    with pytest.raises(ValueError):
+        update(path, {"invisible": "oops"})
+    path.write_text(path.read_text(encoding="utf-8") * 2, encoding="utf-8")
+    with pytest.raises(ValueError):
+        update(path, {"scores": "duplicated"})
+
+
+def test_same_numbers_reach_readers():
+    data = load_study()
+    rendered = json.loads((ROOT / "site/data.json").read_bytes())
+    assert rendered == data
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for path in (ROOT / "assets/figures").glob("*.png"):
+        assert f"(assets/figures/{path.name})" in text
+    assert "0.574311" in text and "0.498575" in text
+    assert "falsified in Stage-1" not in text
+    for name in data["runs"]:
+        row = data["runs"][name]
+        assert f"{row['full']['roc_auc']:.6f}" in text
+        report = ROOT / "reports/experiments" / row["id"] / "experiment.md"
+        assert f"{row['full']['roc_auc']:.6f}" in report.read_text(encoding="utf-8")
+
+
+def test_source_scope_figures_and_manuscript():
+    """Keep the original reader-facing figure set and verify the paper's score rows."""
+    data = load_study()
+    files = json.loads((ROOT / "results/_review_scope.json").read_bytes())["paths"]
+    for path in files:
+        if path.startswith("assets/figures/"):
+            assert (ROOT / path).is_file()
+    for figure in (ROOT / "paper/figures").glob("*.png"):
+        assert figure.read_bytes() == (ROOT / "assets/figures" / figure.name).read_bytes()
+    for k, r in data["runs"].items():
+        name = "qg" if k == "M4a" else "main"
+        body = (ROOT / f"paper/generated/table_{name}.tex").read_text(encoding="utf-8")
+        line = next(row for row in body.splitlines() if r["id"] in row)
+        assert f"{r['full']['roc_auc']:.6f}" in line and f"{r['full']['nll']:.6f}" in line
+    pair = data["pairs"]["B2"]["full"]["nll"]
+    assert f"{pair['estimate']:+.6f}" in (ROOT / "paper/generated/table_paired.tex").read_text()
+
+
+def test_explorer_reads_measures_instead_of_embedded_results():
+    """Prevent copied numbers from drifting when the evidence is updated."""
+    folder = ROOT / "site"
+    html = (folder / "index.html").read_text(encoding="utf-8")
+    js = (folder / "explorer.js").read_text(encoding="utf-8")
+    assert "data.json" in js and 'src="explorer.js"' in html
+    for r in load_study()["runs"].values():
+        assert f"{r['full']['roc_auc']:.5f}" not in html + js
+    for field in ("filtered", "ci95_low", "ci95_high", "estimate", "val_roc_auc", "rel_logit_err_max"):
+        assert field in js
