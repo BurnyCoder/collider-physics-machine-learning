@@ -482,8 +482,9 @@ def compute_irrep_spectral_ratio(model: nn.Module) -> dict[str, float]:
     """Measure median vector vs. scalar gradient spectral norm ratio `R = sigma_v / sigma_s`.
 
     Global context (`arXiv:2609.08381`):
-        Tracks whether vector (`weight_v`) and scalar (`weight_s`) irrep blocks experience
-        mismatched gradient scales across depth during training.
+        Compare vector and scalar hidden projections after clipping. For even counts
+        torch.median chooses the lower central value. No ratio exists for a plain PFN.
+        https://docs.pytorch.org/docs/main/generated/torch.median.html
     """
     v_norms: list[float] = []
     s_norms: list[float] = []
@@ -500,11 +501,10 @@ def compute_irrep_spectral_ratio(model: nn.Module) -> dict[str, float]:
             elif pname.endswith("linear_s.weight"):
                 s_norms.append(smax)
     if not v_norms or not s_norms:
-        return {"sigma_v_median": 0.0, "sigma_s_median": 0.0, "irrep_spectral_ratio": 1.0}
+        return {}
     med_v = float(torch.tensor(v_norms).median().item())
     med_s = float(torch.tensor(s_norms).median().item())
-    return {
-        "sigma_v_median": med_v,
-        "sigma_s_median": med_s,
-        "irrep_spectral_ratio": med_v / max(med_s, 1e-12),
-    }
+    stats = {"sigma_v_median": med_v, "sigma_s_median": med_s}
+    if med_s > 0:
+        stats["irrep_spectral_ratio"] = med_v / med_s
+    return stats

@@ -332,7 +332,9 @@ def evaluate_loader(
         primary_score = metrics["macro_ovo_auc"]
 
     metrics["loss"] = float(mean_loss)
-    metrics["primary_val_score"] = float(primary_score) if math.isfinite(primary_score) else float(-mean_loss)
+    # Missing classes can make macro AUC undefined. Refuse checkpoint selection
+    # on this panel instead of silently changing the endpoint to negative loss.
+    metrics["primary_val_score"] = float(primary_score)
     out: dict[str, Any] = {
         "metrics": metrics,
         "logits": logits_np,
@@ -643,7 +645,7 @@ def train_model(
                 }
                 append_jsonl(metrics_jsonl, rec)
                 logger.info(
-                    "step %d/%d (ep %d) | loss=%.4f | lr=%.2e | gnorm=%.2f | vram_peak=%.2f GiB | R=%.2f",
+                    "step %d/%d (ep %d) | loss=%.4f | lr=%.2e | gnorm=%.2f | vram_peak=%.2f GiB | R=%s",
                     global_step,
                     cfg.max_steps,
                     epoch,
@@ -651,7 +653,7 @@ def train_model(
                     cur_lr,
                     grad_norm,
                     hw["vram_peak_gb"],
-                    irrep_stats.get("irrep_spectral_ratio", 1.0),
+                    f"{irrep_stats['irrep_spectral_ratio']:.3g}" if "irrep_spectral_ratio" in irrep_stats else "N/A",
                 )
 
             accum_counter = 0
@@ -684,24 +686,25 @@ def train_model(
                     "epoch": epoch,
                     "val_loss": round(float(vm["loss"]), 5),
                     "val_accuracy": round(float(vm["accuracy"]), 5),
-                    "val_roc_auc": round(float(vm.get("roc_auc", vm.get("macro_ovo_auc", 0.0))), 6),
-                    "val_r50": round(float(vm.get("r50", 0.0)), 2),
-                    "val_r30": round(float(vm.get("r30", 0.0)), 2),
-                    "val_ece_raw": round(float(vm.get("ece_raw", 0.0)), 5),
+                    "val_roc_auc": round(val_score, 6),
+                    "auc_definition": "binary" if cfg.num_classes == 2 else "macro OvO",
+                    "val_n": len(val_out["targets"]),
+                    **{f"val_{k}": round(float(vm[k]), 2) for k in ("r50", "r30") if k in vm},
+                    "val_ece_raw": round(float(vm["ece_raw"]), 5),
                     **hw,
                 }
                 append_jsonl(metrics_jsonl, val_rec)
                 atomic_write_json(samples_json, val_out["samples"])
 
                 logger.info(
-                    "[VAL] step %d | loss=%.4f | acc=%.4f | auc=%.5f | R50=%.1f | R30=%.1f | ece=%.4f",
+                    "[VAL] step %d | loss=%.4f | acc=%.4f | auc=%.5f | R50=%s | R30=%s | ece=%.4f",
                     global_step,
                     vm["loss"],
                     vm["accuracy"],
-                    vm.get("roc_auc", vm.get("macro_ovo_auc", 0.0)),
-                    vm.get("r50", 0.0),
-                    vm.get("r30", 0.0),
-                    vm.get("ece_raw", 0.0),
+                    val_score,
+                    val_rec.get("val_r50", "N/A"),
+                    val_rec.get("val_r30", "N/A"),
+                    vm["ece_raw"],
                 )
 
                 if val_score > best_val_score:
