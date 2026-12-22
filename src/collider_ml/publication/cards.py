@@ -10,9 +10,8 @@ from .tables import single, table
 CARDS = ROOT / "reports/model-cards"
 SOURCE = REPO + "/blob/main"
 DESCRIPTION = (
-    "Simulated jet classification with L-GATr-slim variants, a particle flow network "
-    "and a shuffled-label control. Single-seed results with a split audit. "
-    "OmniLearned hybrids remain untested."
+    "Simulated jets · L-GATr-slim variants, a particle flow network and a shuffled-label control. "
+    "One seed. OmniLearned hybrids remain untested."
 )
 
 
