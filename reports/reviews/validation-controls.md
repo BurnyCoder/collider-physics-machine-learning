@@ -6,11 +6,11 @@
 
 ## Findings
 
-Validation-only controls have 9 of 9 fits frozen and 8 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 5/8 fits. Among these, selection raised B AUC in 5, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
-At the fixed endpoint, 4 AUCs were below the band and 4 were above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/8 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
+At the fixed endpoint, 5 AUCs were below the band and 4 were above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
-At the median completed time per stage, about 1 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
+The follow-up matrix is complete. There are no scheduled fits or waits.
 
 ## Fixed design
 
@@ -30,7 +30,7 @@ Evaluate the initialization but disallow its selection. The higher AUC on A at 1
 | [6](../experiments/validation_c1a_s0_p1337/experiment.md) | 0 | 1337 | Assessed | 1000 | 519.4 | 76.5 | 0.353346 [0.347300, 0.359528] |
 | [7](../experiments/validation_c1a_s1_p1337/experiment.md) | 1 | 1337 | Assessed | 1000 | 515.0 | 76.8 | 0.581017 [0.574480, 0.587124] |
 | [8](../experiments/validation_c1a_s2_p1337/experiment.md) | 2 | 1337 | Assessed | 1000 | 515.1 | 76.9 | 0.316607 [0.310785, 0.322543] |
-| [9](../experiments/validation_c1a_s3_p1337/experiment.md) | 3 | 1337 | Fit frozen | 1000 | 513.3 | — | — |
+| [9](../experiments/validation_c1a_s3_p1337/experiment.md) | 3 | 1337 | Assessed | 1000 | 513.3 | 77.1 | 0.407009 [0.400872, 0.412908] |
 
 ## Did the labels change as intended?
 
@@ -69,7 +69,7 @@ Each training batch is checked against an independently indexed permutation befo
 | 6 | 0.302830 | 0.602347 | 0.356830 | 1000 | 1000 | 0.600950 | +0.247603 [0.236719, 0.258210] |
 | 7 | 0.678035 | 0.584614 | 0.573185 | 1000 | 1000 | 0.590770 | +0.009753 [0.008219, 0.011272] |
 | 8 | 0.704411 | 0.612332 | 0.318532 | 1000 | 1000 | 0.607960 | +0.291353 [0.282676, 0.300751] |
-| 9 | 0.339312 | 0.672145 | 0.414921 | 1000 | 1000 | — | — |
+| 9 | 0.339312 | 0.672145 | 0.414921 | 1000 | 1000 | 0.671877 | +0.264868 [0.254259, 0.275445] |
 
 Filtered choice reapplies the same decision to retained A rows. The selected-minus-final interval holds the original A decision fixed and resamples B jointly. Reusing the final state gives exactly zero difference by construction.
 
@@ -123,6 +123,9 @@ Intervals use 2,000 stratified paired percentile resamples of B jets. The distin
 | 8 | 0 | 0.701926 [0.696209, 0.707743] | 0.50009 [0.49362, 0.50648] | 0.694149 [0.694123, 0.694174] | +0.001002 | 0.250501 |
 | 8 | 1000 | 0.607960 [0.601773, 0.614110] | 0.50004 [0.49365, 0.50650] | 0.693008 [0.693003, 0.693013] | -0.000139 | 0.249930 |
 | 8 | 2000 | 0.316607 [0.310785, 0.322543] | 0.49995 [0.49374, 0.50623] | 0.693472 [0.693467, 0.693476] | +0.000324 | 0.250162 |
+| 9 | 0 | 0.336775 [0.330607, 0.342973] | 0.49992 [0.49350, 0.50620] | 0.710121 [0.710057, 0.710184] | +0.016974 | 0.258374 |
+| 9 | 1000 | 0.671877 [0.665829, 0.677929] | 0.50009 [0.49372, 0.50645] | 0.693067 [0.693056, 0.693079] | -0.000080 | 0.249960 |
+| 9 | 2000 | 0.407009 [0.400872, 0.412908] | 0.49999 [0.49356, 0.50659] | 0.693346 [0.693334, 0.693358] | +0.000199 | 0.250100 |
 
 | Cell | Step | B accuracy [95% CI] | Fraction called top | SD log odds | ρ mass | ρ initialization |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -150,6 +153,9 @@ Intervals use 2,000 stratified paired percentile resamples of B jets. The distin
 | 8 | 0 | 0.492937 [0.492937, 0.492937] | 0.0000 | 0.004961 | +0.5973 | +1.0000 |
 | 8 | 1000 | 0.507062 [0.507062, 0.507062] | 1.0000 | 0.000887 | +0.1736 | +0.2673 |
 | 8 | 2000 | 0.492937 [0.492937, 0.492937] | 0.0000 | 0.000897 | -0.5673 | -0.7910 |
+| 9 | 0 | 0.492937 [0.492937, 0.492937] | 0.0000 | 0.013107 | -0.5694 | +1.0000 |
+| 9 | 1000 | 0.492937 [0.492937, 0.492937] | 0.0000 | 0.002219 | +0.5479 | -0.9302 |
+| 9 | 2000 | 0.430969 [0.425719, 0.436251] | 0.4900 | 0.002146 | -0.3503 | +0.6968 |
 
 ## Resource observations
 
@@ -165,7 +171,7 @@ Local NVIDIA GeForce RTX 5070 Laptop GPU. No cloud cost. Fit wall time includes 
 | 6 | 0 | 484.5 | 2.24 | 4.51 | 25.66 | 25.1 | 0.657 |
 | 7 | 0 | 482.5 | 2.24 | 4.51 | 24.08 | 25.7 | 0.657 |
 | 8 | 0 | 485.9 | 2.24 | 4.51 | 24.27 | 32.7 | 0.657 |
-| 9 | 0 | 482.0 | 2.24 | 4.51 | 24.60 | 36.4 | — |
+| 9 | 0 | 482.0 | 2.24 | 4.51 | 24.60 | 36.4 | 0.657 |
 
 [Tensor states and examples](https://huggingface.co/BurnyCoder/collider-ml-validation-controls) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
