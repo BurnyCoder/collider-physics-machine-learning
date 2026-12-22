@@ -6,18 +6,18 @@ Global context:
          `tau_1, tau_2, tau_3, tau_21, tau_32` per Thaler & Van Tilburg 2011, arXiv:1011.2268).
       2. Final-layer `h_s` Ridge linear probes (`arXiv:2606.21790` Table 3) fitted on `val`
          and evaluated on `test` to measure physical substructure encoding.
-      3. Three-part QCD mass-sculpting audit:
+      3. Three-part mass-sculpting audit (Top settings below, QG uses a separate range):
            - Block estimate of distance correlation from U-centered covariance terms
-             computed over QCD background jets.
+             computed over the label-zero subset. Its interpretation depends on the control.
            - `eps_S = 0.50` Jensen-Shannon Divergence `JSD` on 20 bins over `[0, 300]` GeV.
            - Mass-windowed (`m_J in [140, 210]` GeV) `R_50` and `R_30`.
-      4. Counterfactual Lorentz-boost generalization sweep (`gamma in {1.0, 1.5, 2.0, 3.0, 5.0}`).
+      4. Numerical Lorentz-boost stress test (`gamma in {1.0, 1.5, 2.0, 3.0, 5.0}`).
 
 References:
     - Thaler & Van Tilburg (2011), Identifying Boosted Objects with N-subjettiness, arXiv:1011.2268
     - Szekely & Rizzo (2014), Partial distance correlation with methods for dissimilarities, Ann. Stat.
     - Kasieczka & Shih (2020), DisCo: Distance Correlation Decorrelation, arXiv:2001.05310
-    - Agarwal, Khare, Kumar (2026), What Do Equivariant Taggers Learn?, arXiv:2606.21790
+    - Agarwal, Khare, Kumar (2026), What Do Lorentz-Equivariant Jet Taggers Learn?, https://arxiv.org/abs/2606.21790
 """
 
 from __future__ import annotations
@@ -26,11 +26,16 @@ from typing import Any
 
 import numpy as np
 from scipy.spatial.distance import cdist, jensenshannon
+from scipy.special import log_expit
 from sklearn.linear_model import RidgeCV
 from sklearn.metrics import r2_score
 from sklearn.preprocessing import StandardScaler
 
-from collider_ml.evaluation.metrics import background_rejection_at_tpr, logits_to_probs_np
+from collider_ml.evaluation.metrics import (
+    background_rejection_at_tpr,
+    logits_to_log_odds_np,
+    logits_to_probs_np,
+)
 
 
 def _compute_tau_n_single_jet(pt: np.ndarray, eta: np.ndarray, phi: np.ndarray, r0: float = 0.8) -> tuple[float, float, float]:
@@ -142,17 +147,18 @@ def compute_jet_observables(
     return out
 
 
-def unbiased_distance_correlation(
+def block_distance_correlation(
     x: np.ndarray,
     y: np.ndarray,
     block_size: int = 2000,
     max_blocks: int = 25,
     seed: int = 42,
-) -> dict[str, float]:
+) -> dict[str, float | None]:
     """Estimate distance correlation from unbiased squared covariance terms.
 
-    The historical function name refers to U-centering. The clipped ratio and
-    square root are nonlinear and do not inherit unbiasedness.
+    Only the squared covariance terms are unbiased. Clipping, normalization
+    and the square root are nonlinear. Dispersion requires multiple blocks.
+    https://dcor.readthedocs.io/en/latest/theory.html
 
     Global context:
         Measures nonlinear statistical dependence between classifier score `s` and QCD jet mass
@@ -164,8 +170,23 @@ def unbiased_distance_correlation(
     x_arr = np.asarray(x, dtype=np.float64).reshape(-1)
     y_arr = np.asarray(y, dtype=np.float64).reshape(-1)
     n = len(x_arr)
+    if n != len(y_arr) or not np.isfinite(x_arr).all() or not np.isfinite(y_arr).all():
+        raise ValueError("Distance correlation requires finite paired samples")
+    if (
+        not isinstance(block_size, (int, np.integer)) or block_size < 4
+        or not isinstance(max_blocks, (int, np.integer)) or max_blocks < 1
+    ):
+        raise ValueError("U-centering requires blocks of at least four observations")
     if n < 10:
-        return {"dcorr": float("nan"), "dcorr_se": float("nan"), "n_used": int(n)}
+        return {"dcorr": None, "dcorr_se": None, "n_used": 0, "n_blocks": 0}
+
+    def safe_scale(v):
+        # Distance correlation is scale invariant. Rescale numerical extremes before
+        # squaring distances, keeping ordinary input arithmetic unchanged.
+        scale = np.max(np.abs(v))
+        return v / scale if 0 < scale < 1e-10 or scale > 1e50 else v
+
+    x_arr, y_arr = safe_scale(x_arr), safe_scale(y_arr)
 
     rng = np.random.default_rng(seed)
     perm = rng.permutation(n)
@@ -205,7 +226,7 @@ def unbiased_distance_correlation(
     yy_arr = np.asarray(yy_list, dtype=np.float64)
 
     def _dcorr_from_means(m_xy: float, m_xx: float, m_yy: float) -> float:
-        if m_xx > 1e-15 and m_yy > 1e-15:
+        if m_xx > 0 and m_yy > 0:
             return float(np.sqrt(np.clip(max(m_xy, 0.0) / np.sqrt(m_xx * m_yy), 0.0, 1.0)))
         return 0.0
 
@@ -225,13 +246,48 @@ def unbiased_distance_correlation(
         )
         se = float(np.sqrt(((k - 1) / float(k)) * np.sum((jk - jk.mean()) ** 2)))
     else:
-        se = 0.0
+        se = None
     return {
         "dcorr": point_est,
         "dcorr_se": se,
         "n_used": int(n_blocks * eff_block),
         "n_blocks": int(n_blocks),
     }
+
+
+# Backward-compatible import for archived scripts. The name describes only U-centering.
+unbiased_distance_correlation = block_distance_correlation
+
+
+def _median_probability_logit(z):
+    """Represent the median probability in log odds even when a sigmoid rounds to one.
+
+    For two central probabilities p and q, the odds of their average equal
+    (p+q)/((1-p)+(1-q)). Compute each sum in log space before subtraction.
+    https://numpy.org/doc/stable/reference/generated/numpy.logaddexp.html
+    """
+    left, right = (len(z) - 1) // 2, len(z) // 2
+    middle = np.partition(z, (left, right))[[left, right]]
+    if middle[0] == middle[1]:
+        return float(middle[0])
+    log_pos = -np.logaddexp(0.0, -middle)
+    log_neg = -np.logaddexp(0.0, middle)
+    return float(np.logaddexp.reduce(log_pos) - np.logaddexp.reduce(log_neg))
+
+
+def _probability_coordinates(z, probability):
+    """Preserve pairwise probability distances up to a common scale near saturation.
+
+    Distance correlation is unchanged by translation and nonzero rescaling.
+    For a = min(z), b = max(z), sigmoid s, use the identity
+    (s(z) - s(a)) / (s(-a) s(b)) = s(z) / s(b) * (1 - exp(a-z)).
+    log_expit and expm1 avoid a rounded probability difference of zero.
+    https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.log_expit.html
+    https://numpy.org/doc/stable/reference/generated/numpy.expm1.html
+    """
+    if np.ptp(probability) > np.sqrt(np.finfo(float).eps):
+        return probability
+    return np.exp(log_expit(z) - log_expit(z.max())) * -np.expm1(z.min() - z)
 
 
 def compute_mass_sculpting_audit(
@@ -242,7 +298,7 @@ def compute_mass_sculpting_audit(
     jsd_bins: int = 20,
     jsd_range: tuple[float, float] = (0.0, 300.0),
 ) -> dict[str, Any]:
-    """Run the preregistered three-part QCD mass-sculpting & decorrelation audit (Review Pass 1 C5 / Pass 6 C1).
+    """Measure score dependence, inclusive-to-passing mass distortion and in-window ranking.
 
     Local explanation:
         1. `qcd_dcorr`: Block estimate of dependence between raw signal probability and background mass.
@@ -252,10 +308,20 @@ def compute_mass_sculpting_audit(
            (`[140, 210]` GeV for Top, exploratory `[25, 55]` GeV for QG_exp), returning `None` (never bare
            JSON `NaN`) when fewer than 21 jets or only one class falls inside the window.
     """
-    y = np.asarray(y_true, dtype=np.int64).reshape(-1)
+    y = np.asarray(y_true).reshape(-1)
+    z = logits_to_log_odds_np(logits)
+    mass = np.asarray(jet_mass, dtype=np.float64).reshape(-1)
+    if (
+        y.shape != z.shape or y.shape != mass.shape
+        or not np.isin(y, [0, 1]).all() or not np.isfinite(z).all() or not np.isfinite(mass).all()
+        or jsd_bins < 1 or not np.isfinite(jsd_range).all() or jsd_range[1] <= jsd_range[0]
+        or (mass_window is not None and (
+            not np.isfinite(mass_window).all() or mass_window[1] <= mass_window[0]
+        ))
+    ):
+        raise ValueError("Invalid binary mass audit inputs or histogram settings")
     probs = logits_to_probs_np(logits)
     score = probs if probs.ndim == 1 else probs[:, 1]
-    mass = np.asarray(jet_mass, dtype=np.float64).reshape(-1)
 
     qcd_mask = y == 0
     sig_mask = y == 1
@@ -270,11 +336,12 @@ def compute_mass_sculpting_audit(
             "mass_window_r50": None,
             "mass_window_r30": None,
         }
-    dcorr_res = unbiased_distance_correlation(score[qcd_mask], mass[qcd_mask])
+    coordinates = _probability_coordinates(z[qcd_mask], score[qcd_mask])
+    dcorr_res = block_distance_correlation(coordinates, mass[qcd_mask])
 
     # Determine signal-efficiency = 0.50 score threshold on signal jets
-    thr_50 = float(np.quantile(score[sig_mask], 0.50))
-    qcd_pass = qcd_mask & (score >= thr_50)
+    thr_50 = _median_probability_logit(z[sig_mask])
+    qcd_pass = qcd_mask & (z >= thr_50)
     hist_all, _ = np.histogram(mass[qcd_mask], bins=jsd_bins, range=jsd_range)
     hist_pass, _ = np.histogram(mass[qcd_pass], bins=jsd_bins, range=jsd_range)
     if int(np.sum(hist_pass)) == 0 or int(np.sum(hist_all)) == 0:
@@ -290,8 +357,8 @@ def compute_mass_sculpting_audit(
         in_win = (mass >= mass_window[0]) & (mass <= mass_window[1])
         n_win = int(np.sum(in_win))
         has_both = n_win > 20 and np.any(y[in_win] == 0) and np.any(y[in_win] == 1)
-        r50_win: float | None = background_rejection_at_tpr(y[in_win], score[in_win], 0.50) if has_both else None
-        r30_win: float | None = background_rejection_at_tpr(y[in_win], score[in_win], 0.30) if has_both else None
+        r50_win: float | None = background_rejection_at_tpr(y[in_win], z[in_win], 0.50) if has_both else None
+        r30_win: float | None = background_rejection_at_tpr(y[in_win], z[in_win], 0.30) if has_both else None
     else:
         n_win = 0
         r50_win = None

@@ -69,7 +69,7 @@ def test_paired_bootstrap_and_holm_bonferroni() -> None:
 
 
 def test_stratified_bootstrap_constant_predictor_auc_half() -> None:
-    """Verify tie-collapsing in `stratified_bootstrap_binary` gives AUC=0.50 on constant logits (Review Pass 3 C2)."""
+    """A predictor with only ties has AUC 0.5 in every two-class resample."""
     y = np.concatenate([np.zeros(400, dtype=np.int64), np.ones(400, dtype=np.int64)])
     const_logits = np.zeros((800, 2), dtype=np.float32)
 
@@ -86,7 +86,7 @@ def test_stratified_bootstrap_constant_predictor_auc_half() -> None:
 
 
 def test_dcorr_and_mass_sculpting_audit() -> None:
-    """Verify unbiased DCorr distinguishes independent vs. correlated mass sculpting."""
+    """Check block distance correlation and mass histogram diagnostics on simulated scores."""
     rng = np.random.default_rng(7)
     mass = rng.normal(100.0, 30.0, size=600)
     indep_score = rng.uniform(0.0, 1.0, size=600)
