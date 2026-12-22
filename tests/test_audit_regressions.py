@@ -170,7 +170,8 @@ def test_static_pauc_loss_parity_and_cuda_graph_safety() -> None:
     s = (logits[:, 1] - logits[:, 0]).detach()
     k_hard = max(1, int(math.ceil(0.10 * 16)))
     hard_negs, _ = torch.topk(s[y == 0], k=k_hard, largest=True)
-    ref = torch.nn.functional.softplus((1.0 - (s[y == 1].unsqueeze(0) - hard_negs.unsqueeze(1))) / 0.5).mean() * 0.5
+    # The registered formula puts temperature inside softplus only.
+    ref = torch.nn.functional.softplus((1.0 - (s[y == 1].unsqueeze(0) - hard_negs.unsqueeze(1))) / 0.5).mean()
     assert abs(float(got.item()) - float(ref.item())) < 1e-6
 
     # Single-class edge batch must yield exact finite zero and finite zero gradients

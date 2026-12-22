@@ -3,7 +3,7 @@
 Global context:
     Implements:
       1. Standard cross-entropy / binary cross-entropy loss matching `tagging-guide` and `OmniLearned`.
-      2. Preregistered smooth top-q Partial-AUC composite loss (`T1-M3`, `reports/preregistration.md` §3.5)
+      2. Preregistered smooth top-q surrogate (`T1-M3`, `reports/preregistration.md` §2.2 item 6)
          targeting the low-FPR Neyman-Pearson tail (`R_30`, `R_50`) via hard-negative top-q
          pairwise margin softplus (`q = 0.10, m = 1.0, tau = 0.5, lambda in {0.05, 0.1, 0.2}`).
 
@@ -41,12 +41,11 @@ def logits_to_binary_score(logits: torch.Tensor) -> torch.Tensor:
 class SmoothPartialAUCLoss(nn.Module):
     """Preregistered top-q hard-negative pairwise softplus surrogate for one-way Partial AUC (M6).
 
-    Global context (`reports/preregistration.md` §3.5):
+    Global context (`reports/preregistration.md` §2.2 item 6):
         Selects the hardest top-`q` (`q = 0.10`, `k = max(1, ceil(q * |N|))`) highest-scoring
         background jets in the batch and penalizes pairwise margin violations against all signal
-        jets via `mean_{i in P, j in TopQ(N)} softplus((m - (s_i - s_j)) / tau) * tau`.
-        Unlike unbounded log-sum-exp over extreme logits, exact top-q selection cannot collapse
-        onto a single outlier jet and matches the preregistered formula verbatim.
+        jets via `mean_{i in P, j in TopQ(N)} softplus((m - (s_i - s_j)) / tau)`.
+        This is a local microbatch surrogate. It can select just one hard negative.
 
     Ref: Zhu, Li, Wang, Wu, Yang (ICML 2022), arXiv:2203.00176.
     """
@@ -64,15 +63,8 @@ class SmoothPartialAUCLoss(nn.Module):
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         """Compute static-shape, CUDA-Graph-safe top-q hard-negative pairwise softplus Partial-AUC loss.
 
-        Global context (Review Pass 6 C3):
-            Replaces dynamic boolean indexing (`scores[y == 1]`, `scores[y == 0]`) with fixed-shape
-            `torch.where` + `torch.topk` over `k_hard = max(1, ceil(top_q * B / 2))` so `T1-M3`
-            captures cleanly inside shared-pool IEEE FP32 CUDA Graphs (~5x faster on Windows WDDM).
-            For balanced batches (`|N| == B/2`), `k_hard` matches `ceil(top_q * |N|)` identically;
-            if a batch contains fewer than `k_hard` negatives or zero positives, invalid pairs are
-            masked out cleanly before `softplus` (differentiable zero, no NaN/Inf gradients).
-            Note: the outer `* self.tau` scale gives exact margin-unit hinge asymptote `max(0, m - (s_i - s_j))`
-            as `tau -> 0`, documented explicitly alongside `preregistration.md` §3.5.
+        Reserve space for the all-background case, then mask to ceil(q * actual negatives)
+        on device. This keeps static shapes and returns differentiable zero for one-class batches.
         """
         scores = logits_to_binary_score(logits).float()
         y = targets.long().view(-1)
@@ -82,13 +74,14 @@ class SmoothPartialAUCLoss(nn.Module):
         b = int(scores.shape[0])
         if b == 0:
             return scores.sum() * 0.0
-        k_hard = max(1, min(b, int(math.ceil(self.top_q * (b * 0.5)))))
+        k_hard = math.ceil(self.top_q * b)
 
         # Mask non-background entries to a large negative sentinel so topk selects strictly real negatives first
-        sentinel = torch.full_like(scores, -1.0e9)
+        sentinel = torch.full_like(scores, -torch.inf)
         neg_masked = torch.where(is_neg, scores, sentinel)
         hard_negs, hard_idx = torch.topk(neg_masked, k=k_hard, largest=True)
-        hard_is_neg = is_neg[hard_idx]  # (k_hard,)
+        selected = torch.arange(k_hard, device=y.device) < torch.ceil(is_neg.sum().double() * self.top_q)
+        hard_is_neg = is_neg[hard_idx] & selected
 
         # Mask invalid `(hard_neg, pos)` pairs BEFORE softplus so `-1e9` sentinel never affects backward grads
         pair_valid = hard_is_neg.unsqueeze(1) & is_pos.unsqueeze(0)  # (k_hard, B)
@@ -96,7 +89,7 @@ class SmoothPartialAUCLoss(nn.Module):
         safe_violation = torch.where(pair_valid, raw_violation, torch.zeros_like(raw_violation))
         loss_mat = torch.where(pair_valid, F.softplus(safe_violation), torch.zeros_like(safe_violation))
         denom = pair_valid.to(scores.dtype).sum().clamp(min=1.0)
-        return (loss_mat.sum() / denom) * self.tau
+        return loss_mat.sum() / denom
 
 
 class CompositeJetLoss(nn.Module):
