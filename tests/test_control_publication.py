@@ -30,6 +30,8 @@ def test_the_common_seed_pair_is_never_counted_as_two_trajectories():
     assert "raised B AUC in 1, lowered it in 1" in s
     assert "recurred" in s
     assert not reports.outside(0.49) and not reports.outside(0.51)
+    first = reports.summary({"records": c["records"][:1]})
+    assert first.count("0.4920") == 1 and "1 assessment complete" in first
 
 
 def test_current_publication_contains_the_full_control_schedule():
