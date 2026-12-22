@@ -68,14 +68,14 @@ def qg_chunks(path, pid_counts):
             yield p4.astype("f4"), y[i : i + 10_000], extra
 
 
-def verify_split(root, split, files, manifest, pid_counts):
+def verify_split(root, split, files, manifest, pid_counts, raw_dir=None):
     """Stream source rows and verify every converted constituent, count and label."""
     keys, bins, capped, labels, masses = [], [], [], [], []
     row = 0
     lengths = []
     with h5py.File(root / "csr" / f"{split}.csr.h5") as csr:
         for name in files:
-            path = root / "raw" / name
+            path = (raw_dir if raw_dir is not None else root / "raw") / name
             if digest(path, "md5") != manifest[name]:
                 raise ValueError(f"Zenodo MD5 mismatch: {path}")
             chunks = top_chunks(path) if root.name == "top" else qg_chunks(path, pid_counts)
@@ -115,7 +115,7 @@ def verify_split(root, split, files, manifest, pid_counts):
     return tuple(np.concatenate(arr) for arr in (keys, bins, capped, labels, lengths, masses))
 
 
-def audit(root, record):
+def audit(root, record, *, raw_dir=None, output=OUTPUT):
     """Produce split-level counts and a mask for every archived post hoc analysis."""
     metadata = fetch_zenodo_files(record)
     qg = ["QG_jets.npz"] + [f"QG_jets_{i}.npz" for i in range(1, 20)]
@@ -126,7 +126,7 @@ def audit(root, record):
     data = []
     for split, group in zip(SPLITS, files, strict=True):
         print(f"Auditing {root.name}/{split}", flush=True)
-        data.append(verify_split(root, split, group, checksums, pid_counts))
+        data.append(verify_split(root, split, group, checksums, pid_counts, raw_dir))
         keys, bins, capped, y, n, mass = data[-1]
         report["splits"][split] = {
             "class_counts": np.bincount(y.astype(int)).tolist(),
@@ -156,7 +156,7 @@ def audit(root, record):
             "agreement": float(np.mean(shuffled == train_y)),
             "correlation": float(np.corrcoef(shuffled, train_y)[0, 1]),
         }
-    dest = OUTPUT / f"{root.name}.npz"
+    dest = output / f"{root.name}.npz"
     np.savez_compressed(dest, **panel)
     report["panel_sha256"] = digest(dest)
     print(root.name, report["rounded"], flush=True)
