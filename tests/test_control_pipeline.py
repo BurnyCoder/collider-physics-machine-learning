@@ -34,7 +34,7 @@ class Tiny(torch.nn.Module):
         super().__init__()
         self.head = torch.nn.Linear(4, 2)
 
-    def forward(self, *, fourmomenta, scalars, mask, is_spurion, return_features):
+    def forward(self, *, fourmomenta, scalars, mask, is_spurion, return_features=False):
         return self.head(fourmomenta.sum(1) / 600)
 
 
@@ -94,6 +94,53 @@ def test_control_pipeline_keeps_all_states_and_rejects_relabelled_selection(tmp_
     assert complete["assessment_examples"]["1"][1]["index"] == 18
     with pytest.raises(FileExistsError):
         run.assess(1, env, out, logger)
+    # Reopen this tiny local release using the complete verification path without Hub access.
+    monkeypatch.syspath_prepend(str(run.ROOT))
+    from scripts import audit_controls as audit
+
+    monkeypatch.setattr(audit, "SIZE", size)
+    monkeypatch.setattr(audit, "STEPS", steps)
+    monkeypatch.setattr(audit, "DIRECTORY", out)
+    monkeypatch.setattr(audit, "inputs", lambda: (meta, raw))
+    monkeypatch.setattr(audit, "build_model_phase", lambda *args: Tiny())
+    training, panels = audit.sealed_inputs(folder, 128)
+    model_root = env["CHECKPOINT_DIR"]
+    metadata = model_root / complete["run_id"] / "record.json"
+    metadata.write_text(json.dumps(complete))
+    deltas = {}
+    result = audit.verify_cell(
+        complete, model_root.joinpath, training, panels, torch.device("cpu"), logger, deltas
+    )
+    from collider_ml.publication.control_check import validate_cell
+
+    # The receipt must reconstruct all comparisons, including a zero-change case.
+    validate_cell(complete, result, deltas.copy(), raw["train"], out, steps)
+    assert len(deltas) == len(panels) * len(steps) * 2
+    changed = deepcopy(result)
+    changed["first"]["assigned"]["loss_error"] += 1
+    with pytest.raises(ValueError, match="first step"):
+        validate_cell(complete, changed, deltas.copy(), raw["train"], out, steps)
+    changed = deepcopy(result)
+    changed["panels"]["assessment"]["0"]["replay_sha256"] = "missing"
+    with pytest.raises(ValueError, match="replay"):
+        validate_cell(complete, changed, deltas.copy(), raw["train"], out, steps)
+    assert result["first"]["assigned"]["matches"]
+    assert result["first"]["status"] == "assigned only"
+    assert result["max_mass_error_gev"] < 1e-8
+    for states in result["panels"].values():
+        assert set(states) == set(map(str, steps))
+        assert all(m["same_rows"] == size for m in states.values())
+    (metadata.parent / "step-0.pt").write_bytes(b"wrong file")
+    with pytest.raises(ValueError, match="digest mismatch"):
+        audit.verify_cell(
+            complete, model_root.joinpath, training, panels, torch.device("cpu"), logger, {}
+        )
+    # A bad denominator can change the reference score without changing the saved logits.
+    changed = deepcopy(complete)
+    changed["assessment_positive"] += 1
+    (out / f"{controls.identity(1)}.json").write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="assessment"):
+        records.check_record(1, out)
     complete["selection"]["selected"] = 3 - complete["selection"]["selected"]
     (out / f"{controls.identity(1)}.json").write_text(json.dumps(complete))
     with pytest.raises(AssertionError):

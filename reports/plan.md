@@ -12,6 +12,10 @@ On simulated jets, do explicit interactions between scalar and vector channels a
 
 4. [Follow-up verification](reviews/validation-control-protocol.md) checks released weights against the archived outputs, including precision and linear probe diagnostics. A separate validation-only experiment investigates the shuffled-label failure. The [original run queue](runs.md) stays paused.
 
+5. [Measured inputs and conditional rankings](reviews/input-sensitivity-plan.md) address numerical limits, simple observables, common support and residual ranking. The [validation-only JetClass source check](../docs/datasets.md#jetclass-validation-data) covers an untrained data path. These calculations cannot supply a missing ablation.
+6. [Control replay](reviews/control-replay-plan.md) fixes a comparison of the first training loss with the assigned and original labels, followed by verification of every published control state. [Interval precision](reviews/precision-plan.md) fixes a larger resampling calculation on the original predictions and a separate paired-design sensitivity illustration. Both were added after seeing results and preserve the original decisions.
+
+
 ## Before new confirmatory training
 
 - Group equal jets, and related generator events where identifiable, before splitting. Hold back an independent, blinded sample. Preserve canonical results as a separate benchmark. Freeze preprocessing, seed list, tuning budgets, checkpoint rule, resource accounting and all stopping rules.

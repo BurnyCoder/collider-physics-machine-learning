@@ -1,0 +1,19 @@
+# Precision checks for rejection and replication
+
+**22 December 2026. Post hoc numerical verification.** The [original intervals](../../results/_score_audit.json) and the [failure to complete the registered comparisons](independent-review.md) are known. The full-sample M2v3 versus B2 R50 interval reaches zero. The filtered interval narrowly excludes it. This plan fixes the extra calculations before running them. No checkpoint, outcome, decision rule or primary result changes.
+
+## Could finite bootstrap simulation change a reported lower bound?
+
+Use the [frozen predictions](../../results/frozen/manifest.json), full and filtered test panels and all three existing paired comparisons. Recalculate both R50 and R30 using exactly the historical fractional ROC interpolation and half-background cap. Draw positives and negatives with replacement separately at their original sample sizes. Both models receive the same jet indices. Recompute the signal cut and background acceptance on every draw.
+
+Use 50 blocks of 2,000 replicates for each panel. Use NumPy `SeedSequence(20261222).spawn(2)` for full then filtered and each child’s `spawn(50)` in order. All comparisons within the panel share draws. Pool all 100,000 predeclared replicates and compute the linear 2.5th and 97.5th percentiles. Retain all original results. Report each block’s interval and the number of blocks whose lower endpoint is positive. These counts describe numerical variation in the calculation, with no hypothesis-test interpretation. No extra draws based on the sign.
+
+For each pooled endpoint separately, let $q_p$ be the lower inverse of the conditional bootstrap distribution at probability $p$. With $B$ draws and $K\sim\mathrm{Binomial}(B,p)$ take $l$ and $u$ to be the 2.5th and 97.5th percentiles of $K$. Report the one-based order statistics $X_{(l)}$ and $X_{(u+1)}$ as a Monte Carlo interval. Indeed $P(X\le q_p)\ge p$ and $P(X<q_p)\le p$. The two noncoverage probabilities are bounded by $P(K<l)$ and $P(K>u)$. The interval can be conservative at jumps. It bounds simulation error for a quantile, **not** the sampling error of the original estimate. The interpolated empirical percentile and an empirical inverse CDF can differ. Check the optimized count calculation against direct resampling including ties and zero accepted backgrounds.
+
+[Hesterberg §3.6](https://arxiv.org/abs/1411.5279) · [Quantile simulation accuracy](https://pmc.ncbi.nlm.nih.gov/articles/PMC9197539/) · [NumPy stream spawning](https://numpy.org/doc/stable/reference/random/parallel.html) · [SciPy binomial quantiles](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binom.html)
+
+## What do small seed counts permit?
+
+For design context only, compute the standardized paired mean difference required for 80% power in an idealized two-sided paired t-test with the registered three and five replications. Consider a single 5% test and the first 5%/6 Holm threshold as a sensitivity check. Assume independent normally distributed paired differences and use the exact noncentral t distribution. Verify against [statsmodels](https://www.statsmodels.org/stable/generated/statsmodels.stats.power.TTestPower.solve_power.html). Show the minimum two-sided exact sign-flip p-value for equally likely sign patterns with no zero differences as a separate illustration. This does not substitute a new test for the preregistered tests. A paired test does not describe the Welch design. Do not estimate training variability from jet bootstrap draws or label controls. No observed-power estimate, adjusted p-value for this study or retroactive family definition.
+
+[Preregistration](../preregistration.md) · [Noncentral t](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.nct.html) · [Paired permutations](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html)

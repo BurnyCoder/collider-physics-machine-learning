@@ -57,6 +57,9 @@ def metrics(d):
         "DeltaAuc": f"{pair['roc_auc']['estimate']:.6f}",
         "DeltaLoss": f"{-pair['nll']['estimate']:.6f}",
         "Repetitions": f"{main['replicates']:,}",
+        "SimulationCount": f"{d['precision']['length'] * d['precision']['blocks']:,}",
+        "SimulationFull": "[" + ", ".join(f"{z:+.2f}" for z in d["precision"]["panels"]["full"]["B2"]["r50"]["pooled"]) + "]",
+        "SimulationKept": "[" + ", ".join(f"{z:+.2f}" for z in d["precision"]["panels"]["filtered"]["B2"]["r50"]["pooled"]) + "]",
         "RunSeed": str(main["seed"]),
         "ResampleSeed": str(d["seed"]),
         "Steps": f"{params['max_steps']:,}",
@@ -272,10 +275,8 @@ def followup(d):
         r"\newpage",
         r"\section{Validation-only training controls}",
         design(c),
-        r"The \repo{reports/reviews/validation-controls.md}{complete analysis} includes the protocol, inputs, "
-        r"trajectory logs, conditional randomization reference, filtered selection and examples. "
-        r"These are additional controls motivated by the original C1a failure. "
-        r"No new test-set outcome enters this appendix.",
+        r"The \repo{reports/reviews/validation-controls.md}{full analysis} gives the protocol, "
+        r"selection checks, label-randomization reference and examples.",
         "",
         summary(c),
     ]
@@ -286,7 +287,7 @@ def followup(d):
         parts.extend([
             r"\results{controls}{Top validation AUC at fixed steps. Seed controls initialization and order, "
             r"Perm.\ controls the training targets. A step is chosen on the original validation prefix. "
-            r"$\Delta$ is selected minus final AUC on B. Missing entries await assessment.}{\scriptsize}",
+            r"$\Delta$ is selected minus final AUC on B.}{\scriptsize}",
             "",
         ])
     if done:
@@ -296,12 +297,170 @@ def followup(d):
             r"and selection uncertainty lie outside these intervals.}{controlsplot}",
             interpretation(c),
             "",
-            r"\textbf{Limits.} This design has two slices sharing a common cell. The same jets enter all "
-            r"comparisons. No complete factorial design or simultaneous significance test is implied. "
-            r"A negative-control result on B cannot validate the original architecture hypotheses.",
+            r"The same jets enter all comparisons. The design is not fully factorial and cannot "
+            r"validate the original architecture hypotheses.",
         ])
     return "\n".join(parts)
 
+
+
+def control_verification(c):
+    """Distinguish a directly checked first update from checks of the fitted functions."""
+    from .control_check import replay_summary
+
+    data = c["replay"]
+    if not data:
+        return ""
+    rows = []
+    for r in c["records"]:
+        v = data["runs"][r["run_id"]]["first"]
+        a, b = v["assigned"], v["original"]
+        rows.append([
+            str(r["cell"]), f"{v['different_targets']}/{v['n']}",
+            *(f"{x['loss_ce']:.6f}" for x in (v["logged"], a, b)),
+            *(f"{x['grad_norm']:.5f}" for x in (v["logged"], a, b)),
+        ])
+    tabular("first_step", "rrrrrrrr", [
+        "Cell", "Different", "CE log", "Shuffled", "Original",
+        r"$\|g\|$ log", "Shuffled", "Original",
+    ], rows)
+    checks = list(data["runs"].values())
+    metrics = [v for x in checks for panel in x["panels"].values() for v in panel.values()]
+    identity = max(r["first"][k]["identity_error"] for r in checks for k in ("assigned", "original"))
+    return "\n\n".join([
+        r"\newpage" "\n" r"\section{An independent check of the first training batch}",
+        r"The recorded assignment is evidence of what the training code was asked to do. "
+        r"The loss and its gradient provide a second check of which targets it consumed. "
+        r"The \repo{reports/reviews/control-replay-plan.md}{post hoc protocol} fixed "
+        r"these checks after the first assessments and before the independent recalculation.",
+        r"For each initialization, we take the first complete optimizer batch in saved order. "
+        r"For the same forward pass we differentiate mean cross-entropy (CE) once with the "
+        r"shuffled targets and once with the original labels. The calculation uses eager "
+        r"\href{https://docs.pytorch.org/docs/stable/generated/torch.autograd.grad.html}{autograd} "
+        r"in place of the captured CUDA training graph. It makes no parameter update. "
+        r"The pre-clipping norm combines the accumulated gradients over trainable parameters. "
+        r"For label $y$ and logit difference $s$ we also calculate the loss directly in FP64,",
+        r"\[\ell(y,s)=\log(1+\exp[(1-2y)s]).\]",
+        f"The maximum absolute difference in microbatch mean loss was {identity:.3g} nats. "
+        r"For the comparison with rounded log entries we allowed absolute errors of "
+        r"$10^{-5}$ in CE and $10^{-4}+10^{-5}\lVert g\rVert_2$ in gradient norm.",
+        r"\results{first_step}{First optimizer batch of each diagnostic fit. Different counts "
+        r"rows whose assigned label changed. Log columns reproduce the rounded training record. "
+        r"The following columns give the corresponding eager calculations.}{\scriptsize}",
+        replay_summary(c),
+        r"\paragraph{Replay of both validation panels.} We verify the SHA-256 digest of each "
+        r"public state dictionary against its training record before loading. "
+        f"The maximum changes were {max(m['logits']['max'] for m in metrics):.3g} in a logit, "
+        f"{max(m['probability']['max'] for m in metrics):.3g} in positive probability and "
+        f"{max(abs(m['saved_auc']-m['replayed_auc']) for m in metrics):.3g} in AUC. "
+        r"See the \repo{reports/reviews/validation-controls.md}{state-by-state checks}, "
+        r"\repo{results/controls/replay.json}{source revision and discrepancies} and "
+        r"\repo{scripts/audit_controls.py}{reconstruction code}.",
+    ])
+
+def input_diagnostics(d):
+    """Distinguish a conditional comparison from a causal or full-sample effect."""
+    from .sensitivity import BINS, physical_text
+
+    top = d["inputs"]["conditional"]["top"]
+    qg = d["inputs"]["conditional"]["qg_exp"]
+    check = d["inputs"]["reference"]
+    total = sum(int(q["estimates"]) for q in check)
+    rows = []
+    for key, label in BINS.items():
+        subset = top[key]
+        diff = subset["adjusted"]["difference"]
+        lo, hi = diff["interval"]
+        rows.append([
+            label.replace("×", r"$\times$"),
+            *(f"{n:,}" for n in subset["included"]),
+            f"{subset['pooled']['difference']['auc']:+.6f}",
+            f"{diff['auc']:+.6f} [{lo:+.6f}, {hi:+.6f}]",
+        ])
+    tabular("input", "lrrrr", ["Strata", "Background", "Top", "Pooled", "Within strata [95\\% CI]"], rows)
+    return "\n\n".join([
+        r"\clearpage\section{Physical inputs and conditional ranking}\label{sec:input}",
+        r"\textbf{Validity of the mass formula.} " + physical_text(d)
+        + r" The \repo{reports/reviews/input-sensitivity.md}{full measurements} include both precisions and the extra check on pairs with nonnegative constituent squares.",
+        r"\textbf{Ranking with simple observables.} On the filtered data, decreasing absolute distance from "
+        r"\href{https://pdg.lbl.gov/2025/reviews/rpp2024-rev-top-quark.pdf}{172.5 GeV} gives Top AUC "
+        f"{top['full']['proximity']['auc']:.4f}. Lower particle count gives QG AUC "
+        f"{qg['full']['negative_count']['auc']:.4f}. These are unfitted references.",
+        r"\textbf{Comparison within bins.} Retain at least 50 jets per class per bin. Average the bin AUCs "
+        r"with weights $w_b$ proportional to signal counts, giving half credit for ties "
+        r"(\href{https://pmc.ncbi.nlm.nih.gov/articles/PMC2758790/}{Janes et al.}, Eq.~1). "
+        r"At fixed counts use $\sum_b w_b^2\widehat V_b$ with independent strata and paired "
+        r"\href{https://pubmed.ncbi.nlm.nih.gov/3203132/}{DeLong} variances $\widehat V_b$. "
+        r"The \repo{scripts/verify_auc.R}{pROC check} agrees on all "
+        f"{total} area estimates or contrasts and associated variances within " + r"$10^{-10}$.",
+        r"\results{input}{Post hoc Top AUC differences, M2v3 minus B2. Pooled uses the same eligible rows "
+        r"as each within-bin calculation. Intervals condition on scores and counts.}{\footnotesize}",
+        r"\plot{conditional_auc}{The eligible population varies across bin definitions. Predictive information "
+        r"remains within bins even for the failed C1a control. The comparison cannot establish "
+        r"mass independence or identify an architectural cause.}{conditional}",
+    ])
+
+
+
+def simulation_precision(d):
+    """Distinguish Monte Carlo variation at the rejection endpoints from variation across fits."""
+    result = d["precision"]
+    blocks, length = result["blocks"], result["length"]
+
+    def ci(bounds):
+        return f"[{bounds[0]:+.2f}, {bounds[1]:+.2f}]"
+
+    rows = []
+    for model in result["models"][1:]:
+        for panel in ("full", "filtered"):
+            for key in result["metrics"]:
+                x = result["panels"][panel][model][key]
+                old = d["pairs"][model][panel][key]
+                rows.append([
+                    model, panel, key.upper(), ci((old["ci95_low"], old["ci95_high"])),
+                    ci(x["pooled"]), ci(x["mc"][0]), f"{x['lower_positive']}/{blocks}",
+                ])
+    tabular("simulation", "lllrrrr", [
+        "vs.", "Sample", "Metric", f"{length:,} draws", f"{length*blocks:,} draws",
+        "MC lower", "Positive",
+    ], rows)
+    checks = result["power"]["checks"]
+    tabular("power", "rrrrr",
+        ["Pairs", "Level", "Power", r"Required $|\delta|$", "R check"],
+        [[str(a["pairs"]), f"{a['alpha']:.6f}", f"{a['target']:.2f}", f"{a['required']:.4f}",
+          f"{a['r_shift']:.4f}"] for a in checks],
+    )
+    return "\n\n".join([
+        r"\newpage" "\n" r"\section{Interval precision and replication limits}\label{sec:precision}",
+        r"The original intervals were visible when we fixed this "
+        r"\repo{reports/reviews/precision-plan.md}{post hoc calculation}. "
+        rf"We generated {blocks} new blocks of {length:,} paired draws per sample with "
+        r"the same within-class sampling and a fresh signal cut on each draw. "
+        r"The block count describes numerical variability, not repeated training. "
+        r"See \href{https://arxiv.org/abs/1411.5279}{Hesterberg, Sec.~3.6}.",
+        r"\results{simulation}{M2v3 minus comparator. Both draw columns report 95\% jet intervals. "
+        r"MC lower is a pointwise 95\% Monte Carlo interval for the lower bootstrap quantile. "
+        r"Positive counts blocks whose lower endpoint exceeded zero.}{\scriptsize}",
+        r"For a conditional bootstrap quantile at probability $p$, let $l,u$ be the "
+        r"2.5th and 97.5th percentiles of a binomial count with size equal to the pooled "
+        r"draw count and probability $p$. We use order statistics $l$ and $u+1$ "
+        r"(one-based). This bound can be conservative at jumps. More draws cannot repair "
+        r"unmeasured training variability or event dependence. "
+        r"\repo{reports/reviews/precision.md}{All endpoints, assumptions and checks}.",
+        r"\subsection*{What the planned seed counts could detect}",
+        r"As an illustration assume independent normal paired differences with mean $\mu$, "
+        r"SD $\sigma>0$ and $\delta=\mu/\sigma$. With $n$ pairs the squared t statistic has "
+        r"a \href{https://docs.scipy.org/doc/scipy/tutorial/stats/continuous_ncf.html}"
+        r"{noncentral F distribution} with degrees of freedom $(1,n-1)$ and "
+        r"noncentrality $n\delta^2$. We solve for the standardized effect at the target power "
+        r"and verify against \repo{scripts/verify_power.R}{R with both tails included}.",
+        r"\results{power}{Power for one paired contrast at a nominal level or the first "
+        r"threshold under Holm for six tests. The last column independently recomputes "
+        r"the required standardized effect.}{\small}",
+        r"The study contains no estimate of the paired training variance from independent "
+        r"replications of the benchmark. This calculation gives neither observed power "
+        r"nor a guarantee about joint hypotheses or the planned Welch comparison.",
+    ])
 
 
 def build_pdf():
@@ -348,6 +507,9 @@ def render(d, *, skip_pdf=False):
     metrics(d)
     performance(d)
     appendix(d)
-    write(GENERATED / "supplement.tex", replay.appendix(d) + "\n" + followup(d))
+    write(GENERATED / "supplement.tex", "\n".join([
+        replay.appendix(d), followup(d), control_verification(d["controls"]),
+    ]))
+    write(GENERATED / "input_diagnostics.tex", input_diagnostics(d) + "\n" + simulation_precision(d))
     if not skip_pdf:
         build_pdf()

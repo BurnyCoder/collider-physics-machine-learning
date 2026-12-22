@@ -1,4 +1,4 @@
-"""Tests verifying verbatim upstream baselines (L-GATr-slim, LLoCa, ParT, PFN) forward, backward & features."""
+"""Smoke tests for the L-GATr-slim, LLoCa, ParT and local PFN wrappers and their features."""
 
 from __future__ import annotations
 

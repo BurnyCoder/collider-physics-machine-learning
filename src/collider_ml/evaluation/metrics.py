@@ -6,13 +6,13 @@ Global context:
       - Binary (Top, QG_exp): Accuracy, ROC AUC, R_50, R_30, NLL, Brier, raw ECE, and
         val-calibrated temperature-scaled ECE (fitted strictly on `val`, never `test`).
       - Multi-class (JetClass 10-class): Accuracy, macro OvO ROC AUC, and all 9 per-class
-        background rejections vs. QCD (`R_50` and `R_99` for leptonic channels).
-      - Paired stratified bootstrap 95% CIs (`B = 2000`) for single-seed and paired comparisons.
+        background rejections vs. QCD (50%, except 99% for Hqql and 99.5% for Tbl).
+      - Class-stratified 95% bootstrap intervals, with the draw count chosen per analysis.
       - Two-sided Welch / paired t-tests and Holm-Bonferroni family-wise error control.
 
 References:
-    - Kasieczka et al. (2019), Top Tagging Reference, arXiv:1902.09914
-    - Qu, Li, Qian (2022), ParT Table 2 (JetClass rejections), arXiv:2202.03772
+    - https://arxiv.org/abs/1902.09914 and https://zenodo.org/records/2603256
+    - https://arxiv.org/abs/2202.03772 Eq. (2), footnote 3 and Table 1
     - Guo et al. (2017), Temperature Scaling & ECE, arXiv:1706.04599
     - Holm (1979), A Simple Sequentially Rejective Multiple Test Procedure, Scand. J. Stat.
 """
@@ -25,9 +25,10 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from scipy import stats
+from scipy.special import log_softmax
 from sklearn.metrics import roc_auc_score, roc_curve
 
-# Official JetClass 10-class ordering (Qu et al. 2022 / Weaver / OmniLearned)
+# https://github.com/jet-universe/particle_transformer/blob/2925bdb249e8ef78560cc2b9b651eda3615da8c7/dataloader.py
 JETCLASS_CLASSES: tuple[str, ...] = (
     "QCD",
     "Hbb",
@@ -41,7 +42,7 @@ JETCLASS_CLASSES: tuple[str, ...] = (
     "Tbl",
 )
 
-# Signal efficiency targets per JetClass signal channel (ParT Table 2 convention)
+# Signal efficiency targets per JetClass signal channel (ParT Table 1 convention)
 JETCLASS_EFF_TARGETS: dict[str, float] = {
     "Hbb": 0.50,
     "Hcc": 0.50,
@@ -72,6 +73,24 @@ def logits_to_probs_np(logits: np.ndarray) -> np.ndarray:
     return exps / np.sum(exps, axis=-1, keepdims=True)
 
 
+def _aligned_scores(y_true, scores):
+    """Check hard class indices before any integer conversion or NumPy broadcasting.
+
+    Integer targets follow https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html
+    A single column expresses the positive class score in a binary problem.
+    """
+    raw = np.asarray(y_true).reshape(-1)
+    arr = np.asarray(scores, dtype=np.float64)
+    if arr.ndim not in (1, 2) or not len(raw) or len(arr) != len(raw) or not arr.size:
+        raise ValueError("Expected a nonempty score vector or matrix aligned to the labels")
+    if arr.ndim == 2 and arr.shape[1] == 1:
+        arr = arr[:, 0]
+    k = 2 if arr.ndim == 1 else arr.shape[1]
+    if not np.isfinite(arr).all() or not np.isin(raw, np.arange(k)).all():
+        raise ValueError("Expected finite scores and integer labels in the class range")
+    return raw.astype(np.int64), arr
+
+
 def background_rejection_at_tpr(y_true: np.ndarray, y_score: np.ndarray, target_tpr: float) -> float:
     """Interpolate rejection on the empirical ROC with a historical half-event FPR floor.
 
@@ -84,8 +103,9 @@ def background_rejection_at_tpr(y_true: np.ndarray, y_score: np.ndarray, target_
     """
     if not 0 < target_tpr <= 1:
         raise ValueError("Signal efficiency must lie in (0, 1]")
-    y = np.asarray(y_true, dtype=np.int64).reshape(-1)
-    s = np.asarray(y_score, dtype=np.float64).reshape(-1)
+    y, s = _aligned_scores(y_true, y_score)
+    if s.ndim != 1:
+        raise ValueError("Rejection requires a single ranking score per jet")
     n_neg = int(np.sum(y == 0))
     if n_neg == 0 or int(np.sum(y == 1)) == 0:
         return float("nan")
@@ -111,8 +131,13 @@ def compute_ece(y_true: np.ndarray, probs: np.ndarray, n_bins: int = 15) -> floa
 
     Ref: Guo et al. (2017), arXiv:1706.04599 Eq. (3).
     """
-    y = np.asarray(y_true, dtype=np.int64).reshape(-1)
-    p = np.asarray(probs, dtype=np.float64)
+    y, p = _aligned_scores(y_true, probs)
+    if not isinstance(n_bins, (int, np.integer)) or n_bins <= 0:
+        raise ValueError("The number of calibration bins must be a positive integer")
+    if np.any((p < 0) | (p > 1)) or (
+        p.ndim == 2 and not np.allclose(p.sum(axis=1), 1.0, atol=1e-6, rtol=0)
+    ):
+        raise ValueError("Expected probabilities in [0,1] with normalized multiclass rows")
     if p.ndim == 1:
         conf = np.where(p >= 0.5, p, 1.0 - p)
         pred = (p >= 0.5).astype(np.int64)
@@ -136,12 +161,13 @@ def compute_ece(y_true: np.ndarray, probs: np.ndarray, n_bins: int = 15) -> floa
 def fit_temperature_scaling(val_logits: np.ndarray, val_targets: np.ndarray) -> float:
     """Fit a single positive scalar temperature `T` strictly on validation logits minimizing NLL.
 
-    Global context (Review Pass 1 M4):
-        NEVER pass test logits to this function; fit `T` on `val` and apply `test_logits / T`
+    Temperature calibration (https://arxiv.org/abs/1706.04599):
+        Fit `T` on `val` and apply `test_logits / T`
         when evaluating post-hoc calibration. Separate input overlap must be audited.
     """
-    logits_t = torch.tensor(val_logits, dtype=torch.float64)
-    y_t = torch.tensor(val_targets, dtype=torch.long).view(-1)
+    targets, logits = _aligned_scores(val_targets, val_logits)
+    logits_t = torch.tensor(logits, dtype=torch.float64)
+    y_t = torch.tensor(targets, dtype=torch.long)
     log_temp = torch.zeros(1, dtype=torch.float64, requires_grad=True)
 
     optimizer = torch.optim.LBFGS([log_temp], lr=0.1, max_iter=100, line_search_fn="strong_wolfe")
@@ -162,7 +188,7 @@ def fit_temperature_scaling(val_logits: np.ndarray, val_targets: np.ndarray) -> 
 
 
 def logits_to_log_odds_np(logits: np.ndarray) -> np.ndarray:
-    """Convert 1-logit or 2-logit binary array into exact FP64 log-odds `z = l_1 - l_0` (avoids sigmoid saturation)."""
+    """Convert 1-logit or 2-logit binary array into FP64 log-odds `z = l_1 - l_0` (avoids sigmoid saturation)."""
     arr = np.asarray(logits, dtype=np.float64)
     if arr.ndim == 1 or (arr.ndim == 2 and arr.shape[1] == 1):
         return arr.reshape(-1)
@@ -191,7 +217,7 @@ def compute_binary_metrics(
     arr = np.asarray(logits, dtype=np.float64)
     probs = logits_to_probs_np(arr)
     p_sig = probs if probs.ndim == 1 else probs[:, 1]
-    # Rank strictly on FP64 log-odds so extreme |z| > 36.7 never saturates sigmoid to exact 1.0 ties
+    # Rank on FP64 log odds because large distinct logits can have identical floating-point probabilities.
     log_odds = logits_to_log_odds_np(arr)
     _validate_binary(y, log_odds)
     signed = np.where(y == 1, -log_odds, log_odds)
@@ -232,12 +258,15 @@ def compute_multiclass_metrics(
 ) -> dict[str, Any]:
     """Compute JetClass 10-class metrics (Accuracy, macro OvO AUC, 9 per-class rejections vs QCD).
 
-    Ref: Qu, Li, Qian (2022) ParT Table 2, arXiv:2202.03772.
+    See https://arxiv.org/abs/2202.03772 Table 1. Mean log rejection is a local summary.
     """
-    y = np.asarray(y_true, dtype=np.int64).reshape(-1)
-    arr = np.asarray(logits, dtype=np.float64)
+    y, arr = _aligned_scores(y_true, logits)
+    if tuple(class_names) != JETCLASS_CLASSES or arr.shape != (len(y), len(class_names)):
+        raise ValueError("JetClass requires aligned labels and finite logits in the declared class order")
+    if temperature is not None and (not np.isfinite(temperature) or temperature <= 0):
+        raise ValueError("Temperature must be finite and positive")
     probs = logits_to_probs_np(arr)
-    preds = np.argmax(probs, axis=-1)
+    preds = np.argmax(arr, axis=-1)
 
     acc = float(np.mean(preds == y))
     # Macro One-vs-One ROC AUC (official JetClass convention)
@@ -247,10 +276,13 @@ def compute_multiclass_metrics(
     else:
         macro_ovo_auc = float("nan")
 
-    nll = float(np.mean(np.logaddexp.reduce(arr, axis=1) - arr[np.arange(len(y)), y]))
+    # Avoid cancellation from subtracting a large logit after computing logsumexp.
+    # https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.log_softmax.html
+    rows = (np.arange(len(y)), y)
+    nll = float(-log_softmax(arr, axis=1)[rows].mean())
     ece_raw = compute_ece(y, probs, n_bins=15)
 
-    # Compute per-signal rejection vs QCD (class 0) using standard likelihood ratio p_c / (p_c + p_0)
+    # Rank by the logit of p_c / (p_c + p_0) for each signal versus QCD (class zero).
     rejections: dict[str, float] = {}
     qcd_mask = y == 0
     for idx, cname in enumerate(class_names):
@@ -272,14 +304,14 @@ def compute_multiclass_metrics(
         "macro_ovo_auc": macro_ovo_auc,
         "nll": nll,
         "ece_raw": ece_raw,
-        "mean_log_rejection": float(np.mean(np.log(valid_rejs))) if valid_rejs else float("nan"),
+        "mean_log_rejection": float(np.mean(np.log(valid_rejs))) if len(valid_rejs) == len(rejections) else float("nan"),
         "per_class_rejections": rejections,
     }
     if temperature is not None:
         cal_probs = logits_to_probs_np(arr / float(temperature))
         scaled = arr / float(temperature)
         out["val_temperature"] = float(temperature)
-        out["nll_temp_scaled"] = float(np.mean(np.logaddexp.reduce(scaled, axis=1) - scaled[np.arange(len(y)), y]))
+        out["nll_temp_scaled"] = float(-log_softmax(scaled, axis=1)[rows].mean())
         out["ece_temp_scaled"] = compute_ece(y, cal_probs, n_bins=15)
     return out
 
@@ -293,7 +325,7 @@ def stratified_bootstrap_binary(
 ) -> dict[str, Any]:
     """Compute stratified bootstrap 95% CIs (and paired differences if `logits_b` is given).
 
-    Global context (Review Pass 1 C5):
+    Sampling unit:
         Resamples signal and background jets separately to preserve exact class balance. When
         `logits_b` is supplied, both models share the exact same bootstrap jet indices so
         differences account for covariance on shared test jets. This conditions on the fitted
@@ -333,7 +365,7 @@ def stratified_bootstrap_binary(
         return float(1.0 / max(f_val, min_fpr))
 
     def _prepare_score_ranks(z_arr: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]:
-        """Pre-sort scores ONCE into unique descending tie-buckets for O(N) bincount ROC evaluation (Review Pass 6 m4)."""
+        """Pre-sort scores ONCE into unique descending tie-buckets for O(N) bincount ROC evaluation."""
         order = np.argsort(-z_arr, kind="mergesort")
         z_ord = z_arr[order]
         is_new = np.empty(len(z_ord), dtype=np.int64)
@@ -355,7 +387,7 @@ def stratified_bootstrap_binary(
         p_local: np.ndarray,
         n_local: np.ndarray,
     ) -> tuple[float, float, float, float]:
-        """Exact tie-preserving R30, R50, ROC AUC, and accuracy via O(N) bincount (~20x faster than re-sorting)."""
+        """Exact tie-preserving R30, R50, ROC AUC, and accuracy via O(N) bincount."""
         p_cnt = np.bincount(pos_ranks[p_local], minlength=n_buckets)
         n_cnt = np.bincount(neg_ranks[n_local], minlength=n_buckets)
         nz = (p_cnt + n_cnt) > 0
@@ -416,7 +448,7 @@ def multi_seed_comparison(
 ) -> dict[str, float]:
     """Run a two-sided paired or Welch t-test on independent training replicates.
 
-    Global context (Review Pass 1 C4):
+    Statistical scope:
         Paired inputs must already be aligned by seed. The quadrature summaries
         are descriptive and do not estimate the SE of a paired difference.
     """

@@ -77,7 +77,10 @@ def update(path: Path, sections: dict[str, str]):
 def load_study() -> dict:
     """Cross-check identities, panel bindings and contrasts, keeping raw files immutable."""
     from .control_reports import verified_controls
+    from .precision import verified_precision
+    from .probes import checked_probes
     from .replay import verified_replays
+    from .sensitivity import verified_inputs
 
     meta, scores = read("frozen/manifest"), read("_score_audit")
     splits, logs = read("_split_audit"), read("_provenance")
@@ -184,6 +187,9 @@ def load_study() -> dict:
     return {
         "runs": runs,
         "replay": verified_replays(runs),
+        "inputs": verified_inputs(splits, scores["runs"]),
+        "precision": verified_precision(),
+        "probe_check": checked_probes(),
         "controls": verified_controls(),
         "pairs": pairs,
         "splits": splits,

@@ -2,7 +2,7 @@
 
 A jet is a spray of particles. A fast top quark can decay into several smaller sprays that a detector reconstructs as one jet. Other processes in quantum chromodynamics (QCD) can look similar. On [simulated Top jets](https://zenodo.org/records/2603256), we asked whether a network could tell them apart more reliably by comparing particle pairs in the jet’s own rest frame and letting two kinds of internal features interact.
 
-We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compared it with a wider version of the original network. **For these fitted models, the extension ranked jets better and gave lower log loss.** The amount of background it can reject is less certain. We have one training seed, repeated jets across splits, and a shuffled-label check that missed its target. The study cannot establish a general advantage or identify which change helped.
+We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compared it with a wider version of the original network. **For these fitted models, the extension ranked jets better and gave lower log loss.** The larger [resampling check](reports/reviews/precision.md) favors it over the wider model at one background rejection cut. That result does not extend to the other cut or the original-width model. We have one benchmark training seed, repeated jets across splits, and a shuffled-label check that missed its target. The study cannot establish a general advantage or identify which change helped.
 
 We also trained from scratch to separate quark and gluon jets using particle identities. That comparison still lacks a completed local baseline. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
 
@@ -21,9 +21,11 @@ Across 404,000 Top test jets, M2v3 scored **94.295%** accuracy and **0.987298** 
 | --- | ---: | ---: | ---: | ---: | ---: |
 | B2 | full | -0.003089 [-0.003481, -0.002686] | +0.000578 [0.000506, 0.000648] | +42.27 [0.00, 84.35] | +53.36 [-335.91, 506.96] |
 | B2 | filtered | -0.003050 [-0.003439, -0.002643] | +0.000569 [0.000495, 0.000640] | +41.50 [2.62, 83.75] | +83.38 [-315.84, 556.64] |
+
+**How much does the simulation matter?** With 100,000 paired draws per panel, the M2v3 minus B2 R50 interval is [+3.01, +84.67] on the full sample and [+1.47, +84.06] after filtering. In independent batches of 2,000 draws, the respective lower bounds were positive in 47/50 and 39/50 batches. This measures simulation variability on fixed scores. It cannot resolve uncertainty from the original split, training or adaptive selection. R30 against B2 and both rejection intervals against B1 still span zero. [Endpoint precision](reports/reviews/precision.md)
 <!-- END headline -->
 
-![Observed full and filtered test differences with paired intervals and an explicit zero line. Both full-sample rejection intervals touch or cross zero.](assets/figures/paired_intervals.png)
+![Observed full and filtered test differences with paired intervals and an explicit zero line. Both full-sample rejection intervals in the original resampling calculation touch or cross zero.](assets/figures/paired_intervals.png)
 
 **Reading the scores.** Accuracy counts correct decisions at probability 0.5. ROC AUC measures how often a signal jet ranks above a background jet, giving half credit for ties. Negative log likelihood (NLL) penalizes confident mistakes. NLL(T) uses one temperature fitted to validation scores. R50 and R30 are the reciprocals of the background fractions accepted when retaining 50% and 30% of signal. Small numbers of surviving background jets make these ratios noisy. [Definitions and uncertainty](reports/standardized-methods-review.md) · [Paired results](results/_score_audit.json)
 
@@ -47,7 +49,7 @@ C2 is the local [Particle Flow Network](https://arxiv.org/abs/1810.05165) (PFN) 
 ### What held up, and what failed
 
 <!-- BEGIN checks -->
-- **Repeated jets.** 4,692 validation rows matched training. 4,727 test rows matched training and 1,569 matched validation. Removing either kind of test overlap and keeping one copy per remaining input left 396,909 jets. The AUC and log-loss differences persist. The filtered R50 interval excludes zero, while the full interval touches zero. Filtering cannot undo development on overlapping data. [Source audit](results/_split_audit.json)
+- **Repeated jets.** 4,692 validation rows matched training. 4,727 test rows matched training and 1,569 matched validation. Removing either kind of test overlap and keeping one copy per remaining input left 396,909 jets. The AUC and log-loss differences persist. In the original 2,000 draws the R50 interval against B2 touched zero on the full sample and excluded zero after filtering. See the [larger simulation](reports/reviews/precision.md) for uncertainty in these bounds. Filtering cannot undo development on overlapping data. [Source audit](results/_split_audit.json)
 - **C1a failed** the registered 0.49–0.51 AUC band with 0.574311 [0.572659, 0.576131]. The training-label permutation had correlation -0.000528 with the original labels. Clean validation-prefix AUC moved from 0.373171 to 0.574382, and the higher value selected the checkpoint. Raw top probabilities spanned 0.49317–0.50905. NLL was 0.692786 versus 0.693147 for a constant half-probability. **C1b passed** with 0.498575 [0.496731, 0.500152]. Neither control can certify absence of leakage. [Controls and calibration](reports/experiments/t1_c1a_top_shuffled_s42/experiment.md)
 - **Boosts and probes.** At γ = 5 the archived mean relative logit error under joint boosts was 0.001694 for M2v3 and 0.029415 for M2v2. This exceeds the registered FP32 tolerance. A linear readout of M2v3 features recovered jet mass with R² 0.9785, multiplicity with 0.9442 and approximate τ₃ with 0.8537. Accessibility alone cannot establish what the classifier uses. [Per-run diagnostics](reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md)
 <!-- END checks -->
@@ -62,6 +64,16 @@ Replayed **8 of 8** archived evaluations from pinned parameters. Of 6,049,000 va
 Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands. [Validation control study](reports/reviews/validation-controls.md)
 
 ![AUC at three states on validation jets outside checkpoint selection. Intervals condition on the trained models.](assets/figures/validation_controls.png)
+
+### Ranking at similar mass and particle count
+
+On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273. Comparing signal and background within the same 10 GeV mass and five-particle count bins gives 0.9314 for M2v3 and 0.9280 for B2. The paired difference is 0.003389 [0.002743, 0.004036] (approximate conditional 95% interval). The required class support leaves 57,280/198,384 background and 193,283/198,525 signal jets. This post hoc comparison changes the population and leaves finer variation within bins. It cannot isolate a mechanism. [Methods and all strata](reports/reviews/input-sensitivity.md)
+
+![Pooled and within-bin AUC with common support and conditional intervals](assets/figures/conditional_auc.png)
+
+### Which jet properties can a linear model read out?
+
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 0 of 6 taggers. [Targets and controls](reports/reviews/probe-sensitivity.md)
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics

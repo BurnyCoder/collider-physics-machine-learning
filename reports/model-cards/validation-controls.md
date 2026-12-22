@@ -14,6 +14,8 @@ Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At 
 
 Panel A contains the first 32,000 original validation jets. Its filtered sensitivity keeps 31,615. Panel B consists of the next 32,000 eligible jets through original zero-based index 64,418. A rounded four-momentum match with training or any earlier validation row disqualifies a jet from B. Underlying events could still be shared. This is a new analysis of an existing development split.
 
+
+
 Use the [protocol](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/validation-control-protocol.md), [results and intervals](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/validation-controls.md), [data and evidence guide](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/controls/README.md) and [code](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/src/collider_ml/training/control_fit.py). The starting and fitted tensor states use a local coupled L-GATr-slim classifier on simulated [Top jets](https://zenodo.org/records/2603256) with no extra particle identifiers. [Architecture and precision caveats](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md) · [Original study](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
 ## Example raw top probabilities

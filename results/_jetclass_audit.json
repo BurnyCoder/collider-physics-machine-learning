@@ -1,0 +1,41 @@
+{
+  "files": 50,
+  "source_rows": 5000000,
+  "take_per_file": 10000,
+  "n_jets": 500000,
+  "n_particles": 19680262,
+  "class_counts": {
+    "QCD": 50000,
+    "Hbb": 50000,
+    "Hcc": 50000,
+    "Hgg": 50000,
+    "H4q": 50000,
+    "Hqql": 50000,
+    "Zqq": 50000,
+    "Wqq": 50000,
+    "Tbqq": 50000,
+    "Tbl": 50000
+  },
+  "channels": [
+    "energy",
+    "px",
+    "py",
+    "pz",
+    "charge",
+    "isChargedHadron",
+    "isNeutralHadron",
+    "isPhoton",
+    "isElectron",
+    "isMuon",
+    "d0val",
+    "d0err",
+    "dzval",
+    "dzerr"
+  ],
+  "max_tanh_error": 6.011042708031766e-08,
+  "exact_repeated_rows": 0,
+  "rounded_repeated_rows": 0,
+  "archive": "JetClass_Pythia_val_5M.tar",
+  "source_md5": "7235ccb577ed85023ea3ab4d5e6160cf",
+  "record": "https://zenodo.org/records/6619768"
+}

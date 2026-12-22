@@ -192,6 +192,7 @@ def check_record(cell, out=DIRECTORY, *, resample=False):
             scores.shape != (len(STEPS), SIZE, 2)
             or not np.all(np.isfinite(mass))
             or mass.shape != (SIZE,)
+            or result["assessment_positive"] != int(y.sum())
         ):
             raise ValueError("Invalid assessment outputs")
         if resample:

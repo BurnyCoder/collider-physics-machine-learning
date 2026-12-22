@@ -103,9 +103,11 @@ C1a shuffled training labels and failed its original control band. C1b reused M2
 
 The [verification report]({origin}/reports/reviews/released-weights.md) compares archived scores to inference from pinned releases. The [shuffled-label follow-up]({origin}/reports/reviews/validation-controls.md) reports selected and fixed states separately. Its [source arrays]({origin}/results/controls/README.md) use validation data only for selection and assessment. The training targets are permuted. These diagnostics are excluded from the test leaderboard.
 
+The [precision analysis]({origin}/reports/reviews/precision.md) reports all original and expanded paired intervals. The extended R50 comparison against the wider control has positive bounds in both samples. This does not hold at R30 or against the original-width baseline. The [input checks]({origin}/reports/reviews/input-sensitivity.md) compare rankings at similar mass and multiplicity. The [probe analysis]({origin}/reports/reviews/probe-sensitivity.md) distinguishes historical and FastJet observables.
+
 ## Sources and attribution
 
-Data adapted from [Top Tagging Reference Dataset]({origin}/docs/datasets.md) by Kasieczka, Plehn, Thompson and Russel ([Zenodo](https://doi.org/10.5281/zenodo.2603256)) and [quark–gluon jets](https://doi.org/10.5281/zenodo.3164691) by Komiske, Metodiev and Thaler under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived quantities include scores, jet summaries, sampled constituents, predictions and overlap masks. Consult the respective sources for software, paper and model terms.
+Data adapted from [Top Tagging Reference Dataset]({origin}/docs/datasets.md) by Kasieczka, Plehn, Thompson and Russel ([Zenodo](https://doi.org/10.5281/zenodo.2603256)) and [quark–gluon jets](https://doi.org/10.5281/zenodo.3164691) by Komiske, Metodiev and Thaler under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived quantities include scores, jet summaries, sampled constituents, predictions, observable targets, frozen representations and overlap masks. Consult the respective sources for software, paper and model terms.
 """.encode()
     out["source_revision.txt"] = (revision + "\n").encode()
     return out

@@ -1,18 +1,11 @@
 """Lund-inspired rest-frame pair bias with a double-precision boost and detector ablation.
 
-Global context:
-    Motivation:
-      1. `SlimSelfAttention` relies solely on normalized bilinear inner products and lacks
-         explicit log-scale pairwise resonance/substructure features (cf. ParT arXiv:2202.03772).
-      2. Local geometric processing is a candidate inductive bias (arXiv:2603.08802).
-    Computes the rest boost in FP64 and the pair stage at input precision (at least FP32), encodes
-    them once through a compact, activation-checkpointed pointwise network (keeping 8 GB VRAM
-    usage low), and exposes an LHC detector-frame ParT bias mode for causal ablation `T1-A4`.
+The local encoder maps all constituent pairs to a shared attention bias. It uses
+a boost in FP64, then computes rest-frame pairs in FP32 or FP64. The optional
+detector version changes both frame and observables. See docs/architecture.md.
 
-References:
-    - Qu, Li, Qian (2022), Particle Transformer (ParT), arXiv:2202.03772 Eq. (3)
-    - Esmail, Hammad, Nojiri (2026), IAFormer, arXiv:2505.03258 Eq. (11) (pair energy sum)
-    - Favaro et al. (2025/2026), LLoCa, arXiv:2508.14898 (polar boost & rest-frame geometry)
+https://arxiv.org/abs/2202.03772 Eq. (3), https://arxiv.org/abs/2505.03258 Eq. (11)
+https://arxiv.org/abs/1807.04758 and https://arxiv.org/abs/2508.14898 §2.4
 """
 
 from __future__ import annotations
@@ -32,23 +25,16 @@ def compute_rest_frame_lund_features(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute five rest-frame pair features. Use GeV for dimensional inputs.
 
-    Local explanation:
-        1. Sums `valid_particle_mask` constituents (excluding spurions, class tokens, and padding)
-           in FP64 to form total jet 4-momentum `P` and mass `M_J = sqrt(max(<P, P>_M, eps^2))`.
-        2. Applies exact polar boost `B(P)` in FP64 to obtain rest-frame 4-momenta `p_i^* = (E_i^*, vec(p_i)^*)`.
-        3. Computes pairwise invariants for all pairs `(i, j)` using strictly non-negative,
-           subtraction-free identities in the jet rest frame:
-           - `ln(Delta_ij^*)` where `Delta_ij^* = |u_i - u_j|_2 = 2*sin(theta_ij^*/2)` via non-mm `cdist`
-           - `ln(m_ij^2)` via exact subtraction-free `m_i^2 + m_j^2 + 2*(m_i^2 p_j^2 + m_j^2 p_i^2 + m_i^2 m_j^2)/(E_i E_j + p_i p_j) + p_i p_j Delta^2`
-           - `ln(k_T,ij^*)` where `k_T,ij^* = max(min(E_i^*, E_j^*) * Delta_ij^*, eps)`
-           - `ln(z_ij^*)` where `z_ij^* = max(min(E_i^*, E_j^*) / max(E_i^* + E_j^*, eps), eps)`
-           - `ln(f_E,ij^*)` where `f_E,ij^* = max((E_i^* + E_j^*) / M_J, eps)`
-        4. Masks diagonal `(i == j)` and invalid/spurion/padded pairs strictly to zero.
+    Sum physical constituents in FP64. For a future timelike total the pure boost
+    takes it to rest up to numerical safeguards. Use the logged squared pair mass,
+    chord between unit three-momenta, minimum rest energy times chord, smaller
+    energy share and pair energy divided by jet mass, in that order. The mass
+    identity in docs/architecture.md assumes physical constituents. We set
+    negative individual squared masses to zero and regularize small arguments.
 
-    Note (Review Pass 1 C3):
-        For physical massless pairs before floors, m² = k_T² (1-z)/z. Smooth
-        floors add 1 GeV² to mass squared and 1e-3 in the chosen units to each
-        other feature before taking logs. There is no declustering tree.
+    For massless pairs before offsets, m² = k_T² (1-z)/z. Smooth floors add 1 GeV²
+    to mass squared and 1e-3 in the chosen units to each other feature before
+    taking logs. There is no declustering tree.
 
     Parameters
     ----------
@@ -62,7 +48,7 @@ def compute_rest_frame_lund_features(
     Returns
     -------
     features : torch.Tensor
-        FP32 tensor of shape `(B, N, N, 5)` with invalid and diagonal pairs set to 0.0.
+        Shape `(B, N, N, 5)`, FP64 for FP64 inputs and FP32 otherwise. Masked pairs are zero.
     pair_mask : torch.Tensor
         Boolean mask `(B, N, N)` that is True for valid off-diagonal constituent pairs.
     """
@@ -161,13 +147,10 @@ def compute_lhc_detector_pair_features(
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute a ParT-inspired detector representation in order (ln m², ln Delta, ln kT, ln z, ln fE).
 
-    Global context:
-        Used ONLY in causal ablation `T1-A4` (`LHC-Bias` vs. `O(1,3)-Lund`) to test whether
-        exact O(1,3) rest-frame invariants beat standard LHC detector-frame pairwise biases
-        (following ParT arXiv:2202.03772 Eq. 3, using rapidity y and periodic dphi wrapping).
-        When `smooth_floors=True` (Review Pass 6 C4), applies the exact same hadron-scale smooth
-        floors (`ln(1 + m^2)` and `1e-3` angular/kT/z/fE floors) as `compute_rest_frame_lund_features`
-        so `T1-A4-Reg` isolates detector-frame vs. rest-frame geometry cleanly without a hard-clamp confounder.
+    Follow ParT (https://arxiv.org/abs/2202.03772 Eq. 3) for the first four quantities
+    using rapidity and periodic azimuth. The fifth uses the pair energy divided
+    by the jet energy in the lab. Matching offsets across variants does not
+    isolate the reference frame since the energy and angular definitions change.
     """
     b, n, _ = fourmomenta.shape
     device = fourmomenta.device
@@ -216,18 +199,12 @@ def compute_lhc_detector_pair_features(
 
 
 class PairwiseAttentionBiasEncoder(nn.Module):
-    """Shared memory-lean pairwise interaction encoder producing per-head attention biases.
+    """Encode a shared (B, H, N, N) bias once per forward pass.
 
-    Global context:
-        Computes the shared `(B, H, N, N)` attention bias ONCE per forward pass (avoiding
-        IAFormer's 19.3 GB per-layer 32-ch pair convs), using compact width `hidden_dim=32`
-        with optional gradient checkpointing so FP32 training fits well inside 8 GB VRAM.
-
-    Initialization invariant (Review Pass 1 C3):
-        Final linear projection is zero-initialized (`W_out=0, b_out=0`), while per-block
-        head gates `block_gates` in the transformer are initialized to `1.0`—guaranteeing
-        exact zero bias at step 0 (matching unmodified `LGATrSlim`) with full nonzero
-        multi-layer gradients immediately at step 0.
+    For finite features, zero output weights and bias give zero score correction
+    at initialization. Only the final affine layer of this path can receive a data
+    gradient then. Its zero weight blocks gradients to the hidden layers and its
+    zero output gives zero gate gradients. See tests/test_geometry_domain.py.
     """
 
     def __init__(
@@ -283,7 +260,7 @@ class PairwiseAttentionBiasEncoder(nn.Module):
                     fourmomenta, valid_particle_mask, smooth_floors=self.smooth_floors
                 )
 
-        # Checkpoint the O(B * N^2 * 32) intermediate activations during training for 8 GB VRAM safety
+        # Recompute hidden pair activations in backward when checkpointing is enabled.
         if self.checkpoint_mlp and self.training and torch.is_grad_enabled():
             bias = checkpoint(self._encode_mlp, feats, use_reentrant=False)
         else:
@@ -296,12 +273,11 @@ class PairwiseAttentionBiasEncoder(nn.Module):
 
 
 class LorentzKNNLocalEncoder(nn.Module):
-    """Optional strictly O(1,3)-invariant kNN local geometric encoder (Tier-2 ablation `T1-A5b`).
+    """Optional local aggregation over neighbors ranked by regularized pair mass.
 
-    Global context:
-        Directly tests the hypothesis raised by `arXiv:2603.08802` (where global-attention L-GATr
-        trailed local-kNN PET on H1 DIS) using exact Minkowski invariant-mass neighbors `m_ij^2`
-        instead of non-equivariant `(deta, dphi)` kNN. Zero-initialized residual output.
+    Inspired by the discussion following https://arxiv.org/abs/2603.08802 Table 4.
+    It is a local design. Finite precision, ties in topk and the validity of the rest
+    frame limit any permutation or Lorentz symmetry claim.
     """
 
     def __init__(self, hidden_s_channels: int, k: int = 10, pair_dim: int = 5) -> None:
@@ -320,7 +296,7 @@ class LorentzKNNLocalEncoder(nn.Module):
         nn.init.zeros_(self.out_proj.bias)
 
     def forward(self, fourmomenta: torch.Tensor, valid_particle_mask: torch.Tensor) -> torch.Tensor:
-        """Compute O(1,3)-invariant local kNN scalar residual of shape `(B, N, C_s)`."""
+        """Compute a scalar residual of shape `(B, N, C_s)` for each particle."""
         b, n, _ = fourmomenta.shape
         with torch.no_grad():
             feats, pair_mask = compute_rest_frame_lund_features(fourmomenta, valid_particle_mask)
@@ -334,7 +310,7 @@ class LorentzKNNLocalEncoder(nn.Module):
         knn_feats = torch.gather(feats, dim=2, index=idx_exp)  # (B, N, k_eff, 5)
         knn_valid = torch.gather(pair_mask, dim=2, index=knn_idx)  # (B, N, k_eff)
 
-        # Softmax-weighted local aggregation over valid neighbors (PET-v2 style, strictly O(1,3)-invariant)
+        # Learn softmax weights for valid neighbors. An empty neighborhood contributes zero before projection.
         edge_h = self.edge_mlp(knn_feats)  # (B, N, k_eff, C_s)
         logits = self.gate_proj(edge_h).squeeze(-1)  # (B, N, k_eff)
         logits = logits.masked_fill(~knn_valid, -1e9)

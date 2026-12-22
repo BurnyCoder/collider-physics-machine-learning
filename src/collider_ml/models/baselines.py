@@ -123,7 +123,8 @@ class UpstreamLLoCaWrapper(nn.Module):
         Uses `lloca.framesnet.equi_frames.LearnedPDFrames` with `MLPVectors` to predict
         per-particle Lorentz local frames on packed valid tokens, canonicalizes 4-momenta
         into local frames, and runs `lloca.backbone.transformer.Transformer` with
-        `attn_reps` preserving exact Lorentz equivariance (Favaro et al. arXiv:2508.14898).
+        the specified attention representations. See https://arxiv.org/abs/2508.14898
+        for assumptions on the learned frames and residual symmetries.
     """
 
     # Sparse valid-token packing (`p4_scaled[mask]`) has data-dependent length -> eager mode only
@@ -155,7 +156,7 @@ class UpstreamLLoCaWrapper(nn.Module):
             gamma_hardness=None,
             mass_reg=None,
         )
-        # Official LLoCa global -> local vector transform (`frames.matrices`, Review Pass 2 C4)
+        # Official LLoCa global -> local vector transform (`frames.matrices`)
         self.vec_to_local = TensorRepsTransform(TensorReps("1x1n"))
         # Local canonicalized 4-momentum (4 dims) + scalar inputs
         self.backbone = LLoCaTransformer(
@@ -178,13 +179,10 @@ class UpstreamLLoCaWrapper(nn.Module):
         is_spurion: torch.Tensor,
         return_features: bool = False,
     ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
-        """Run packed sparse `LearnedPDFrames` + `LLoCaTransformer` with exact O(1,3) equivariance.
+        """Pack valid tokens before learning per-particle frames and attention.
 
-        Global context (Review Pass 2 C4):
-            Packs strictly valid tokens into sparse `(N_valid, 4)` with exact batch `ptr` before
-            `framesnet` so padded slots NEVER enter the EquiEdgeConv graph or edge statistics,
-            transforms into local frames via `frames.matrices` (`TensorRepsTransform`), and unpacks
-            padded frame slots cleanly to `I_4`.
+        Reference tokens participate in frame construction. Padding does not enter
+        the sparse graph. The padded frame slots are set to the identity.
         """
         b, n, _ = fourmomenta.shape
         device, dtype = fourmomenta.device, fourmomenta.dtype
@@ -311,7 +309,7 @@ class PFNBaseline(nn.Module):
     """Particle Flow Network / Deep Sets fast control baseline (`T1-C2`, Komiske et al. 2019).
 
     Global context:
-        Permutation-invariant per-particle MLP `Phi` + masked sum pooling + jet-level MLP `F`.
+        Apply the same MLP `Phi` to every particle, then sum over valid entries and run MLP `F`.
         This is a separate baseline. See results/t1_c2_top_pfn_s42.json for actual timing.
     Ref: Komiske, Metodiev, Thaler (2019), arXiv:1810.05165.
     """

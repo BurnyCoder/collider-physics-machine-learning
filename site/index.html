@@ -32,7 +32,7 @@
         <p>We compared a transformer that looks at particle pairs in a jet’s rest frame with a wider version of its parent network.</p>
         <p id="verdict"></p>
         <nav class="tabs" aria-label="Explore results">
-          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#supplement">Audit</a>
+          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#inputs">Inputs</a><a href="#supplement">Audit</a>
         </nav>
       </div>
       <a class="hero-jet" href="#events" aria-label="Inspect the highlighted test jet">
@@ -50,6 +50,11 @@
       </div>
       <p id="pairNote"></p>
       <div id="pairCards" class="pair-grid" aria-live="polite"></div>
+      <details id="mcDetail">
+        <summary>How stable are the rejection intervals?</summary>
+        <div id="mcIntervals" aria-live="polite"></div>
+        <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/precision.md">Simulation plan, both interval limits and seed-count analysis ↗</a>
+      </details>
       <div class="note" id="pairRead"></div>
       <details>
         <summary>Overlap counts, exclusions and uncertainty</summary>
@@ -115,6 +120,20 @@
       <div id="curve"></div><p id="curveNote"></p>
       <details><summary>Validation checkpoints and run resources</summary><div id="logTable"></div></details>
       <div id="screen"></div>
+    </section>
+    <section class="card" id="inputs">
+      <div class="section-top">
+        <div><div class="eyebrow">Post hoc &nbsp; / &nbsp; filtered jets</div><h2>Which jets are compared?</h2></div>
+        <label>Task<select id="inputTask"><option value="top">Top vs QCD</option><option value="qg_exp">Quark vs gluon</option></select></label>
+        <label>Compare within<select id="inputBins"><option value="joint">Mass and count</option><option value="mass">Mass</option><option value="multiplicity">Particle count</option></select></label>
+      </div>
+      <p>AUC measures how often a positive jet outranks a negative one. The pooled AUC uses all such pairs on the eligible rows. The within-bin AUC compares only similar jets and weights each bin by its share of positives. Ties count half. Intervals are pointwise 95% normal approximations conditional on the fitted models.</p>
+      <div id="inputFindings" aria-live="polite"></div>
+      <details>
+        <summary>Inspect the four-vector calculation for this task</summary>
+        <div id="inputPhysics"></div>
+      </details>
+      <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/input-sensitivity.md">Support, uncertainty and physical checks ↗</a>
     </section>
     <section class="card" id="supplement">
       <h2>Independent checks</h2>

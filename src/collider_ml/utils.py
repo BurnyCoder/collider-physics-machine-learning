@@ -51,10 +51,11 @@ def load_project_env(env_path: Path | None = None) -> dict[str, str]:
 
 
 def seed_everything(seed: int) -> None:
-    """Set deterministic RNG seeds across Python, NumPy, and PyTorch (CPU & CUDA).
+    """Seed Python, the legacy NumPy RNG and PyTorch on CPU and CUDA.
 
     Global context:
-        Ensures reproducible single-seed ablations and clean multi-seed variance estimates.
+        Explicit NumPy Generators need their own seeds. Seeding alone cannot guarantee
+        identical CUDA kernels or exact replay across software and hardware changes.
     Ref: https://pytorch.org/docs/stable/notes/randomness.html
     """
     # Seed Python built-in PRNG for data shuffling and sampling helpers

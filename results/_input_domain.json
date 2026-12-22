@@ -1,0 +1,186 @@
+{
+  "top": {
+    "train": {
+      "jets": 1211000,
+      "particles": 59397681,
+      "capped": 134,
+      "cut_ties": 0,
+      "different_at_cut": 0,
+      "nonpositive_energy": 0,
+      "spacelike_constituents": 29699717,
+      "large_relative_deficits": 0,
+      "jets_with_spacelike": 1210986,
+      "min_particle_m2": -0.38764524832367897,
+      "min_jet_m2": -0.02424598508514464,
+      "nonphysical_totals": 1,
+      "fallback": 1,
+      "single_constituent": 3,
+      "fallback_with_pairs": 0,
+      "speed_cap": 0,
+      "ordered_p4_sha256": "acb19d1fc1cab4e8f568eaf9c697a6515ee81bab5681df871ac3727ee031b452"
+    },
+    "val": {
+      "jets": 403000,
+      "particles": 19777000,
+      "capped": 43,
+      "cut_ties": 0,
+      "different_at_cut": 0,
+      "nonpositive_energy": 0,
+      "spacelike_constituents": 9888029,
+      "large_relative_deficits": 0,
+      "jets_with_spacelike": 402997,
+      "min_particle_m2": -0.39127485547214746,
+      "min_jet_m2": -0.06417553592473269,
+      "nonphysical_totals": 1,
+      "fallback": 1,
+      "single_constituent": 1,
+      "fallback_with_pairs": 0,
+      "speed_cap": 0,
+      "ordered_p4_sha256": "263721fd51bb3ee41dbae819015906e8838c30bee80a030e23e805830e9fb225"
+    },
+    "test": {
+      "jets": 404000,
+      "particles": 19809298,
+      "capped": 48,
+      "cut_ties": 0,
+      "different_at_cut": 0,
+      "nonpositive_energy": 0,
+      "spacelike_constituents": 9905000,
+      "large_relative_deficits": 0,
+      "jets_with_spacelike": 403993,
+      "min_particle_m2": -0.3627251163125038,
+      "min_jet_m2": -0.196743817999959,
+      "nonphysical_totals": 2,
+      "fallback": 2,
+      "single_constituent": 3,
+      "fallback_with_pairs": 0,
+      "speed_cap": 0,
+      "ordered_p4_sha256": "d54133b94d569e02876c1038fe17b7988cbe7295ed6be1cee7ff42f28bfcd390",
+      "max_test_mass_error_gev": 2.3437252139046905e-11,
+      "pairs": {
+        "jets": 1024,
+        "n": 1345636,
+        "negative_direct": 1103,
+        "any_spacelike": 1008114,
+        "absolute_log_errors": {
+          "hard_fp32": {
+            "median": 8.326637046529584e-07,
+            "p99": 0.0009062257559944799,
+            "max": 20.18150321456265,
+            "max_no_spacelike": 1.7122996020191295e-05
+          },
+          "hard_fp64": {
+            "median": 8.237531893551253e-07,
+            "p99": 0.0009062048578744802,
+            "max": 20.181503850317874,
+            "max_no_spacelike": 1.7403870700150037e-07
+          },
+          "smooth_fp32": {
+            "median": 3.8164006792296146e-07,
+            "p99": 0.00024353487742183376,
+            "max": 0.056543104350566864,
+            "max_no_spacelike": 8.14867033627209e-07
+          },
+          "smooth_fp64": {
+            "median": 3.718707694555512e-07,
+            "p99": 0.0002435231968703592,
+            "max": 0.05654311430885501,
+            "max_no_spacelike": 2.204516014181479e-10
+          }
+        }
+      }
+    }
+  },
+  "qg_exp": {
+    "train": {
+      "jets": 1600000,
+      "particles": 69254915,
+      "capped": 58,
+      "cut_ties": 0,
+      "different_at_cut": 0,
+      "nonpositive_energy": 0,
+      "spacelike_constituents": 34627242,
+      "large_relative_deficits": 0,
+      "jets_with_spacelike": 1599963,
+      "min_particle_m2": -0.25828088191337883,
+      "min_jet_m2": -0.17471371963620186,
+      "nonphysical_totals": 11,
+      "fallback": 11,
+      "single_constituent": 23,
+      "fallback_with_pairs": 0,
+      "speed_cap": 0,
+      "ordered_p4_sha256": "c0841ce372ff69b2f05fb0c82c541f5af380aae9cec11e9e51b0dd308b9ea187"
+    },
+    "val": {
+      "jets": 200000,
+      "particles": 8658837,
+      "capped": 9,
+      "cut_ties": 0,
+      "different_at_cut": 0,
+      "nonpositive_energy": 0,
+      "spacelike_constituents": 4327745,
+      "large_relative_deficits": 0,
+      "jets_with_spacelike": 199993,
+      "min_particle_m2": -0.26585672167129815,
+      "min_jet_m2": -0.05730056203901768,
+      "nonphysical_totals": 2,
+      "fallback": 2,
+      "single_constituent": 3,
+      "fallback_with_pairs": 0,
+      "speed_cap": 0,
+      "ordered_p4_sha256": "e134c596a988bace543d49dc28ae9cb5f6292e86be3a4c6e261018f7e2f5147c"
+    },
+    "test": {
+      "jets": 200000,
+      "particles": 8665540,
+      "capped": 7,
+      "cut_ties": 0,
+      "different_at_cut": 0,
+      "nonpositive_energy": 0,
+      "spacelike_constituents": 4332037,
+      "large_relative_deficits": 0,
+      "jets_with_spacelike": 199996,
+      "min_particle_m2": -0.2424254457000643,
+      "min_jet_m2": -0.02506923396140337,
+      "nonphysical_totals": 3,
+      "fallback": 3,
+      "single_constituent": 5,
+      "fallback_with_pairs": 0,
+      "speed_cap": 0,
+      "ordered_p4_sha256": "aaf8627f77a46075117dd9433213787000e6c7cb6a03c585674cda5a93f50f71",
+      "max_test_mass_error_gev": 6.491573945055507e-11,
+      "pairs": {
+        "jets": 1024,
+        "n": 1099817,
+        "negative_direct": 75,
+        "any_spacelike": 824687,
+        "absolute_log_errors": {
+          "hard_fp32": {
+            "median": 5.228065557805195e-06,
+            "p99": 0.006292895981694478,
+            "max": 19.109187998498196,
+            "max_no_spacelike": 2.2806447310230737e-05
+          },
+          "hard_fp64": {
+            "median": 5.22865414542828e-06,
+            "p99": 0.006293110103666057,
+            "max": 19.109188905324512,
+            "max_no_spacelike": 1.7700118526420283e-07
+          },
+          "smooth_fp32": {
+            "median": 7.531022683249233e-07,
+            "p99": 0.0006127548120508354,
+            "max": 0.043058130164210645,
+            "max_no_spacelike": 4.2338593075896824e-07
+          },
+          "smooth_fp64": {
+            "median": 7.508565946778845e-07,
+            "p99": 0.0006127611000162109,
+            "max": 0.04305818523601291,
+            "max_no_spacelike": 1.4487100408189235e-10
+          }
+        }
+      }
+    }
+  }
+}

@@ -2,6 +2,8 @@
 *.md text eol=lf
 *.json text eol=lf
 *.tex text eol=lf
+*.cc text eol=lf
+*.tsv text eol=lf
 *.bib text eol=lf
 *.html text eol=lf
 *.css text eol=lf

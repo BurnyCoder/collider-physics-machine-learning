@@ -70,6 +70,70 @@ uv run --frozen python scripts/audit_scores.py
 
 The [independent reader](../scripts/audit_splits.py) requires connectivity to Zenodo for the release checksums even with a populated cache. It verifies all raw files and compares the converted momenta, labels and particle features before computing overlap. See [split evidence](../results/_split_audit.json). Do not treat checksums as proof of statistically independent events.
 
+## Check the physical inputs and conditional AUC
+
+The [analysis plan](../reports/reviews/input-sensitivity-plan.md) preceded these calculations on already observed data. The [full report](../reports/reviews/input-sensitivity.md) includes the later check on pairs whose constituents have nonnegative squared mass. The source scan needs all six Top and QG caches. It uses CPU tensors to run only the pair-feature formula. The conditional analysis can also run from the committed [physical check](../results/_input_domain.json), [panel masks](../results/frozen/README.md) and [scores](../results/_score_audit.json) alone.
+
+```powershell
+uv run --frozen python scripts/audit_input_domain.py
+uv run --frozen python scripts/audit_conditional.py
+uv run --frozen python scripts/regenerate_all.py
+```
+
+For an independent implementation, install [R](https://cran.r-project.org/) and [pROC](https://cran.r-project.org/package=pROC). The R verification is optional for routine regeneration. It rebuilds the bin membership and class counts, fixes the score direction, evaluates each AUC and its [DeLong variance](https://pubmed.ncbi.nlm.nih.gov/3203132/) and compares every estimate with Python. The intermediate TSVs contain per-jet results and are ignored by Git. The aggregate verification file records the pROC version actually used. Rerunning the check may give slightly different rounding on another system.
+
+```powershell
+uv run --frozen python scripts/audit_conditional.py --reference-dir tmp/auc
+Rscript --vanilla scripts/verify_auc.R tmp/auc
+Copy-Item -LiteralPath tmp/auc/verified.tsv -Destination results/_auc_crosscheck.tsv
+uv run --frozen python scripts/regenerate_all.py
+```
+
+To recheck the [mass diagnostics](../reports/reviews/input-sensitivity.md#can-unrelated-code-reproduce-the-mass-diagnostics) on CPU, use the optional [dcor](https://dcor.readthedocs.io/en/latest/) reference package. Disabling Numba compilation avoids cache path problems on Windows. The separate script reads the frozen arrays and compares all fields to [the corrected measurements](../results/_score_audit.json) before it writes [the verification record](../results/_mass_crosscheck.json). The routine report build only needs the record.
+
+```powershell
+$previous = $env:NUMBA_DISABLE_JIT
+try {
+    $env:NUMBA_DISABLE_JIT = "1"
+    uv run --frozen --with dcor==0.7 python scripts/audit_mass.py
+} finally {
+    $env:NUMBA_DISABLE_JIT = $previous
+}
+```
+
+
+## Check interval simulation and design sensitivity
+
+The [simulation](../reports/reviews/precision.md) needs the frozen arrays and the independent [R power solution](../results/_power_reference.tsv). Reuse the committed R result or rerun [the short R script](../scripts/verify_power.R) with base R. It requests both rejection tails with `strict = TRUE`. The Python calculation uses the noncentral F distribution for the square of the t statistic and cross-checks the answer in statsmodels. It logs each completed simulation block. Worker count affects scheduling only. Results include all paired differences in arrays indexed by block, replicate, comparator and metric, in the order given by [the metadata](../results/_precision.json).
+
+```powershell
+# Optional independent solution for the seed-count illustration
+Rscript --vanilla scripts/verify_power.R results/_power_reference.tsv
+# Recompute the fixed simulation on CPU, comparing with the original measurements
+uv run --frozen --with statsmodels==0.15.0 python scripts/audit_precision.py --workers 2
+uv run --frozen python scripts/regenerate_all.py
+```
+
+To keep a second copy, append `--out tmp/precision-check` to the audit command and compare that directory with [the published draws](../results/_precision_draws.npz). The study generator reads the version under `results/`.
+
+
+## Check JetClass validation data
+
+The optional [source verification](../scripts/audit_jetclass.py) reads only the [official validation archive](https://zenodo.org/records/6619768), builds or checks the [local subset](datasets.md#jetclass-validation-data) and writes [the verification results](../results/_jetclass_audit.json). It does not evaluate a tagger. Choose a healthy volume with room for both the archive and the uncompressed cache. A preexisting cache requires its matching raw archive. To avoid replacing an incompatible file, use a fresh data root. The following uses space in the checkout.
+
+```powershell
+$previous = $env:DATA_DIR
+try {
+    $env:DATA_DIR = Join-Path (Get-Location) "tmp/jetclass-check"
+    uv run --frozen python scripts/audit_jetclass.py
+} finally {
+    $env:DATA_DIR = $previous
+}
+```
+
+The archive must match the MD5 digest in the [Zenodo metadata](https://zenodo.org/api/records/6619768). A write failure interrupted local staging. The recorded result uses a verified copy on a separate volume. The validation data pass gives no evidence about the other splits.
+
+
 ## Reuse the released models
 
 The [card manifest](../reports/model-cards/manifest.json) maps the [collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) to immutable weight revisions. After the cache preparation above, try a validation jet or check the live cards without uploading anything.
@@ -122,6 +186,55 @@ uv run --frozen python scripts/validation_control.py --recompute --cell $run --o
 
 The [fit and assessment paths](../src/collider_ml/training/control_fit.py) use CUDA, FP32, disabled TF32, the C1a recipe, verified row order and fixed random seeds. No benchmark evaluation is invoked. The original training source and the corrected derivative differ. A recorded seed alone cannot ensure identical floating-point execution. [PyTorch reproducibility](https://docs.pytorch.org/docs/stable/notes/randomness.html) · [Synthetic pipeline test](../tests/test_control_pipeline.py) · [CPU analysis](../src/collider_ml/evaluation/controls.py)
 
+
+### Verify the assignment and all validation states
+
+The [independent check](../reports/reviews/control-replay-plan.md) uses the unmodified Top training and validation CSR files, the saved row IDs and a single [control release](https://huggingface.co/BurnyCoder/collider-ml-validation-controls). The command only reads trainer inputs, runs differentiation and evaluation and writes diagnostics in a separate directory. It does not update weights. For a first verification before a report exists, supply the immutable revision of the release after all assessments. For a repeat use the recorded revision.
+
+```powershell
+$revision = (Get-Content -Raw results/controls/replay.json | ConvertFrom-Json).revision
+uv run --frozen python scripts/audit_controls.py --revision $revision --out tmp/control-replay
+```
+
+Compare the saved state hashes and logged first step with the [independent calculations](../src/collider_ml/evaluation/control_replay.py). Each result stores the two eager counterfactuals and the full logit, probability, AUC and decision comparisons. The companion `replay.npz` uses keys `{run}-{panel}-{step}-rows` and `{run}-{panel}-{step}-logits` for changed rows. To reconstruct a replay, replace the listed rows at that step in the original [control archive](../results/controls/README.md) with the corresponding two logits. The [publication check](../src/collider_ml/publication/control_check.py) verifies the reconstructed arrays and recalculates both AUCs. Empty replacement arrays indicate that no values changed. Hardware, timing and floating-point order may differ. The exact numerical check is local to the stated implementation and batches.
+
+## Check the substructure targets and linear readouts
+
+The [methods check](../reports/reviews/probe-sensitivity.md) uses the historical Top and QG validation and test prefixes, with controls on the same retained jets. It never trains a classifier. Recreating the frozen encoder features needs the original CSR data. Fitting the auxiliary regressions from archived matrices needs only the Git files. The [plan](../reports/reviews/probe-check-plan.md) names the fixed penalty, prefix lengths, masks, targets and resampling scheme.
+
+### Reference observables from the source jets
+
+[FastJet contrib](https://fastjet.fr/contrib/) is used through its C++ interface. The following example matches the checked x86-64 Ubuntu build with g++, curl, unzip and [this wheel](https://pypi.org/project/fastjet/3.5.3.0/). Use Bash in the project root on Linux or in WSL. Only headers and shared libraries are needed. The executable checks the azimuth branch cut, normalized distance and scaling at startup.
+
+```bash
+set -eu
+mkdir -p tmp/fj
+curl --fail --location 'https://files.pythonhosted.org/packages/22/be/84e2f1d8cd5e0cb2cd7ce056a785cbb280bf1820f58c3d26966427cb62a3/fastjet-3.5.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl' -o tmp/fj/lib.whl
+echo '111dc2620d57648ea52534604f1efa3f116330c040b3836c6b2b51d2f67f5b82  tmp/fj/lib.whl' | sha256sum -c -
+unzip -q -o tmp/fj/lib.whl -d tmp/fj
+base=$PWD/tmp/fj/fastjet
+g++ -std=c++17 -Wall -Wextra -O2 -I"$base/include" scripts/fastjet_tau.cc \
+  -L"$base/lib64" -Wl,-rpath,"$base/lib64" -lfastjetcontribfragile \
+  -lfastjettools -lfastjet -o tmp/fj/fastjet_tau
+```
+
+From the same repository root, run the following in PowerShell. On native Linux omit `--wsl Ubuntu`. Compare `tmp/probe-check/observables.json` with [the reference](../results/probes/observables.json). Report any discrepancy before using that build. The [input checks](../scripts/audit_observables.py) use the ordered CSR hashes. The program does no jet finding before computing candidate axes.
+
+```powershell
+uv run --frozen python scripts/audit_observables.py --wsl Ubuntu --fastjet tmp/fj/fastjet_tau --out tmp/probe-check
+```
+
+### Recreate or check the frozen readouts
+
+The first command below replays all taggers with archived probes on their full original panels and exports just the matrices for the observable prefixes. The second runs the [comparison](../scripts/audit_probes.py) with the archived local and FastJet measurements. The two commands accept the same subset of model keys. Preserve the two separate output directories and use new ones for a different build. Running the final command alone verifies the alternative fits, test predictions and conditional intervals from the published matrices for the named model. For other public records replace `M2v3` with the respective model key. Use a key only once its [matrices and readout record](../results/probes/) are available.
+
+```powershell
+uv run --frozen python scripts/audit_release.py --keys M2v3 B2 B1 M2v2 C2 M4a --feature-dir tmp/probe-features --out tmp/probe-replay
+uv run --frozen python scripts/audit_probes.py --keys M2v3 B2 B1 M2v2 C2 M4a --receipts tmp/probe-replay --out tmp/probe-features
+uv run --frozen python scripts/audit_probes.py --keys M2v3
+```
+
+The two historical global-token readouts use the same numerical design matrix. The [export](../scripts/audit_release.py) checks equality before retaining a single copy. Any change in input order or classifier logits requires investigation before refitting. The validation scaler and coefficients cannot consume test targets. Changing held-out truth in a [synthetic test](../tests/test_probe_check.py) checks this explicitly.
 
 ## Reading the training monitor
 

@@ -1,0 +1,27 @@
+\clearpage\section{Physical inputs and conditional ranking}\label{sec:input}
+
+\textbf{Validity of the mass formula.} Of 4,018,000 jets across the six splits, 20 triggered the identity fallback and 0 of those had any off-diagonal pair. Stored constituents frequently have slightly negative squared mass. On the first 1,024 Top test jets, the FP32 logged pair-mass feature differs from the direct four-vector calculation by up to 20.18 log units with the hard floor and 0.05654 with the smooth offset, each relative to its own regularized reference. This check measures features. Its effect on AUC is unknown. The \repo{reports/reviews/input-sensitivity.md}{full measurements} include both precisions and the extra check on pairs with nonnegative constituent squares.
+
+\textbf{Ranking with simple observables.} On the filtered data, decreasing absolute distance from \href{https://pdg.lbl.gov/2025/reviews/rpp2024-rev-top-quark.pdf}{172.5 GeV} gives Top AUC 0.9273. Lower particle count gives QG AUC 0.8397. These are unfitted references.
+
+\textbf{Comparison within bins.} Retain at least 50 jets per class per bin. Average the bin AUCs with weights $w_b$ proportional to signal counts, giving half credit for ties (\href{https://pmc.ncbi.nlm.nih.gov/articles/PMC2758790/}{Janes et al.}, Eq.~1). At fixed counts use $\sum_b w_b^2\widehat V_b$ with independent strata and paired \href{https://pubmed.ncbi.nlm.nih.gov/3203132/}{DeLong} variances $\widehat V_b$. The \repo{scripts/verify_auc.R}{pROC check} agrees on all 91 area estimates or contrasts and associated variances within $10^{-10}$.
+
+\results{input}{Post hoc Top AUC differences, M2v3 minus B2. Pooled uses the same eligible rows as each within-bin calculation. Intervals condition on scores and counts.}{\footnotesize}
+
+\plot{conditional_auc}{The eligible population varies across bin definitions. Predictive information remains within bins even for the failed C1a control. The comparison cannot establish mass independence or identify an architectural cause.}{conditional}
+\newpage
+\section{Interval precision and replication limits}\label{sec:precision}
+
+The original intervals were visible when we fixed this \repo{reports/reviews/precision-plan.md}{post hoc calculation}. We generated 50 new blocks of 2,000 paired draws per sample with the same within-class sampling and a fresh signal cut on each draw. The block count describes numerical variability, not repeated training. See \href{https://arxiv.org/abs/1411.5279}{Hesterberg, Sec.~3.6}.
+
+\results{simulation}{M2v3 minus comparator. Both draw columns report 95\% jet intervals. MC lower is a pointwise 95\% Monte Carlo interval for the lower bootstrap quantile. Positive counts blocks whose lower endpoint exceeded zero.}{\scriptsize}
+
+For a conditional bootstrap quantile at probability $p$, let $l,u$ be the 2.5th and 97.5th percentiles of a binomial count with size equal to the pooled draw count and probability $p$. We use order statistics $l$ and $u+1$ (one-based). This bound can be conservative at jumps. More draws cannot repair unmeasured training variability or event dependence. \repo{reports/reviews/precision.md}{All endpoints, assumptions and checks}.
+
+\subsection*{What the planned seed counts could detect}
+
+As an illustration assume independent normal paired differences with mean $\mu$, SD $\sigma>0$ and $\delta=\mu/\sigma$. With $n$ pairs the squared t statistic has a \href{https://docs.scipy.org/doc/scipy/tutorial/stats/continuous_ncf.html}{noncentral F distribution} with degrees of freedom $(1,n-1)$ and noncentrality $n\delta^2$. We solve for the standardized effect at the target power and verify against \repo{scripts/verify_power.R}{R with both tails included}.
+
+\results{power}{Power for one paired contrast at a nominal level or the first threshold under Holm for six tests. The last column independently recomputes the required standardized effect.}{\small}
+
+The study contains no estimate of the paired training variance from independent replications of the benchmark. This calculation gives neither observed power nor a guarantee about joint hypotheses or the planned Welch comparison.
