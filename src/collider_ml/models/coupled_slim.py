@@ -44,7 +44,8 @@ class PerGradeRMSNorm(nn.Module):
     """Per-grade RMS normalization normalizing Lorentz scalars and 4-vectors independently.
 
     Global context:
-        Matches Bahl et al. (arXiv:2611.05463 Eq. 31) and EquiformerV2's separable norm.
+        Inspired by https://arxiv.org/abs/2611.05463 and EquiformerV2. The
+        stabilization constants and scalar/vector layout are local choices.
         Used ONLY for block pre-norms (`norm1`, `norm2`); QKV attention norm stays joint
         `SlimRMSNorm` to prevent compounding 10^4x amplification on massless lightlike inputs.
 
@@ -101,8 +102,8 @@ class CoupledSlimMLP(nn.Module):
     """Compact bidirectional vector-scalar coupled GLU MLP (+24.6k params/block at v=32, s=96, r=4).
 
     Global context:
-        Directly fixes the severed scalar-vector exchange in upstream `SlimGLU` without
-        inflating parameter count by +87% (Review Pass 1 C2):
+        Adds two explicit paths within the GLU. Upstream normalization and attention
+        already depend on both streams.
           - Scalar -> Vector gate: `W_{s->v}` projects input `scalars` (`C_s`) into the
             expanded vector gate (`H_v = mlp_ratio * C_v`).
           - Vector -> Scalar readout: `W_{v->s}` projects compressed Minkowski inner products

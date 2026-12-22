@@ -4,7 +4,7 @@ Global context:
     Provides one clean, readable entry module calling modular subpackage phases:
       1. `prepare_data_phase`: Loads canonical `.csr.h5` (or deterministic synthetic) splits,
          screens a prefix for overlaps and constructs dynamic batch-local DataLoaders.
-      2. `build_model_phase`: Instantiates Track-1 extensions, verbatim baselines, or Track-2
+      2. `build_model_phase`: Instantiates Track-1 extensions, local baselines, or Track-2
          OmniLearned hybrids from YAML config.
       3. `train_phase`: Runs atomic resumable training with live telemetry & val-only checkpointing.
       4. `evaluate_and_diagnose_phase`: Fits val temperature scaling, scores a frozen
@@ -228,7 +228,7 @@ def prepare_data_phase(
     num_workers = int(data_cfg.get("num_workers", 0))
     pin = torch.cuda.is_available()
 
-    # Exact mathematically unbiased within-macrobatch sorting (disabled for pairwise batch losses like PartialAUC)
+    # Preserve optimizer-batch membership. Pairwise losses depend on within-batch grouping.
     pauc_w = float(lcfg.get("pauc_weight", 0.0))
     use_within_sort = bool(data_cfg.get("within_macrobatch_sort", pauc_w <= 0.0 and grad_accum > 1))
     use_sorted_eval = bool(data_cfg.get("length_sorted_eval", True))
@@ -277,7 +277,7 @@ def prepare_data_phase(
             collate_fn=collator,
         )
         if max_val_batches is not None:
-            # Sort ONLY the exact unbiased canonical prefix `[0, max_val_batches * eval_bs)` for mid-training val
+            # Select the validation prefix before sorting it into length buckets.
             val_sub_sampler = LengthSortedBatchSampler(
                 val_ds.jet_lengths(),
                 batch_size=eval_bs,
@@ -373,7 +373,7 @@ def build_model_phase(
     env: dict[str, str],
     logger: logging.Logger,
 ) -> nn.Module:
-    """Phase 2: Construct Track-1 extension, verbatim baseline, or Track-2 OmniLearned model."""
+    """Construct the Track-1 extension, local baseline or Track-2 OmniLearned wrapper."""
     mcfg = dict(cfg.get("model", {}))
     mtype = mcfg.pop("type", "extended_lgatr_slim").lower()
     num_classes = int(data_bundle["num_classes"])
@@ -612,7 +612,7 @@ def evaluate_and_diagnose_phase(
         )
     test_metrics["loss"] = test_out["metrics"]["loss"]
 
-    # 2b. Full-split exact train/test duplicate sensitivity audit (Zenodo 2603256 transparency)
+    # Train-only overlap sensitivity. scripts/audit_splits.py checks all three splits.
     dedup_test_metrics: dict[str, Any] = {}
     full_overlap_count = -1
     if (

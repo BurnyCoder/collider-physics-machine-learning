@@ -79,8 +79,8 @@ def compute_rest_frame_lund_features(
     jet_m2 = minkowski_norm_sq(jet_p4).clamp(min=eps * eps)
     jet_m = torch.sqrt(jet_m2)  # (B,)
 
-    # Exact FP64 O(B*N) polar pure boost into jet rest frame: P -> (M_J, 0, 0, 0)
-    # Eliminates lab-frame Lorentz-boost collinear cancellation before O(B*N^2) pairwise math!
+    # A pure boost takes a future timelike total to rest when safeguards are inactive.
+    # FP64 reduces cancellation without undoing rounding in stored four-momenta.
     boost = rest_frame_boost_matrix(jet_p4, eps_mass=eps)  # (B, 4, 4)
     p_rest64 = torch.einsum("bij,bnj->bni", boost, p64_masked)  # (B, N, 4)
 
@@ -103,7 +103,7 @@ def compute_rest_frame_lund_features(
     u_hat = u_hat64.to(work_dtype)
     jet_m_w = jet_m.to(work_dtype)
 
-    # Compute exact chordal distance without matmul-form |u|^2 + |v|^2 - 2 u.v cancellation
+    # Compute chord distance directly to reduce cancellation for nearby directions.
     nonzero_p3 = (p_abs > 1e-7).unsqueeze(2) & (p_abs > 1e-7).unsqueeze(1)
     delta_raw = torch.cdist(u_hat, u_hat, p=2, compute_mode="donot_use_mm_for_euclid_dist")
     delta_raw = torch.where(nonzero_p3, delta_raw, torch.zeros_like(delta_raw))
@@ -118,7 +118,7 @@ def compute_rest_frame_lund_features(
     mass_cross = (mi2 * p_j.square() + mj2 * p_i.square() + mi2 * mj2) / (e_i * e_j + p_i * p_j).clamp(min=1e-12)
     m2_raw = (mi2 + mj2 + 2.0 * mass_cross + p_i * p_j * delta_raw.square()).clamp(min=0.0)
 
-    # Rest-frame Altarelli-Parisi splitting fraction z_ij^*, Durham k_T,ij^*, and jet energy fraction
+    # Rest-frame energy sharing, Durham-like transverse scale and pair energy fraction.
     e_min = torch.minimum(e_i, e_j)
     e_sum = (e_i + e_j).clamp(min=eps)
     if smooth_floors:
@@ -256,7 +256,7 @@ class PairwiseAttentionBiasEncoder(nn.Module):
         self.act = nn.GELU()
         self.fc_out = nn.Linear(hidden_dim, num_heads)
 
-        # Zero-init ONLY the output layer so initial bias == 0.0 while gradients flow cleanly
+        # A zero output layer initially blocks gradients to the encoder trunk and head gates.
         nn.init.zeros_(self.fc_out.weight)
         nn.init.zeros_(self.fc_out.bias)
 

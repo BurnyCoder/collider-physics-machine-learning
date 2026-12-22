@@ -2,11 +2,11 @@
 
 Global context:
     Drives all Track-1 and Track-2 training runs with:
-      - Full crash/reboot resumability (atomic `.tmp` rename of model, optimizer, scheduler,
+      - Atomic state checkpoints (rename of model, optimizer, scheduler,
         step counter, best metric, and Python/NumPy/PyTorch/CUDA RNG states).
       - Strict FP32 default for Track-1 Lorentz-equivariant models (arXiv:2608.02735 §2.2),
         optional BF16 autocast for Track-2 foundation models.
-      - Zero test leakage: checkpoint selection (`best.pt`) and early stopping inspect `val` ONLY.
+      - Validation-only selection of best.pt. Split overlap requires a separate check.
       - Real-time JSONL telemetry + live sample jet predictions streamed to the FastAPI dashboard.
 """
 
@@ -381,7 +381,7 @@ def _save_checkpoint_atomic(path: Path, payload: dict[str, Any], max_retries: in
 
 
 def _capture_rng_states() -> dict[str, Any]:
-    """Capture Python, NumPy, CPU Torch, and CUDA RNG states for exact resume fidelity."""
+    """Capture random number states. They alone cannot restore the position in an epoch."""
     state: dict[str, Any] = {
         "python": random.getstate(),
         "numpy": np.random.get_state(),
@@ -483,7 +483,7 @@ def train_model(
     # Pure CE loss for mid-training validation so length-sorted val batches never contaminate val_loss with pAUC (Review Pass 6 C3)
     val_loss_fn = CompositeJetLoss(num_classes=cfg.num_classes, pauc_weight=0.0)
 
-    # Optional shared-pool bucketed CUDA Graphs (3x-8.6x faster in strict IEEE FP32 on Windows WDDM)
+    # Optional CUDA Graphs. Serial replays consume their outputs before the next bucket.
     train_graph_runner: BucketedCUDAGraphTrainRunner | None = None
     eval_graph_runner: BucketedCUDAGraphEvalRunner | None = None
     if cfg.use_cuda_graphs and device.type == "cuda":
