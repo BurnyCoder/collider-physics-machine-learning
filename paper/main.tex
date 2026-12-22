@@ -44,7 +44,7 @@
 for jet tagging with a slim Lorentz transformer}\\[6pt]
 {\color{ink}\rule{\textwidth}{0.6pt}}\\[6pt]
 \textbf{Libor \textquotedblleft Burny\textquotedblright{} Burian} \quad Hypercurious Lab\\
-\href{mailto:burian.lib@gmail.com}{\texttt{burian.lib@gmail.com}}\qquad 22 December 2026
+\href{mailto:burian.lib@gmail.com}{\texttt{burian.lib@gmail.com}}\qquad 23 December 2026
 \end{center}
 
 \begin{abstract}
@@ -108,7 +108,7 @@ u&=\tfrac12 v_1\cdot v_2, &
 v'&=D_v[v_0\,\sigma(u+W_{sv}s)],\\
 s'&=D_s[s_0\,\mathrm{GELU}(s_1)]+W_{vs}\,\mathrm{sign}(u)\log(1+|u|).\nonumber
 \end{align}
-Both added matrices start at zero. With identical common weights and dropout off, the added paths initially preserve the upstream map. This is a \repo{tests/test_scientific_contract.py}{tested property}, not a claim that independent fits started with equal weights. The classifier reads the global scalar token. We freeze the unused final vector down projection and scalar-to-vector gate. Some rows of a trainable fused matrix receive no data gradient.
+Both added matrices start at zero. With identical common weights and dropout off, the added paths initially preserve the upstream map. This is a \repo{tests/test_scientific_contract.py}{tested property}, not a claim that independent fits started with equal weights. The classifier reads the final global scalars. The last vector down projection and scalar-to-vector gate are frozen. Some rows of a trainable fused matrix receive zero data gradient. The final pair gates also have zero data gradient since the global query has zero pair bias and no subsequent layer mixes tokens.
 
 The \repo{src/collider_ml/training/optimizers.py}{local Muon variant} uses Nesterov momentum 0.95 and five FP32 quintic Newton--Schulz steps per hidden matrix, separating fused projections along output rows. After transposing tall matrices, dividing by the Frobenius norm plus $10^{-7}$, and setting $A=XX^\top$ at each iteration, we update
 \begin{equation}

@@ -2,7 +2,7 @@
 
 A jet is a spray of particles. A fast top quark can decay into several smaller sprays that a detector reconstructs as one jet. Other processes in quantum chromodynamics (QCD) can look similar. On [simulated Top jets](https://zenodo.org/records/2603256), we asked whether a network could tell them apart more reliably by comparing particle pairs in the jet’s own rest frame and letting two kinds of internal features interact.
 
-We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compared it with a wider version of the original network. **For these fitted models, the extension ranked jets better and gave lower log loss.** The larger [resampling check](reports/reviews/precision.md) favors it over the wider model at one background rejection cut. That result does not extend to the other cut or the original-width model. We have one benchmark training seed, repeated jets across splits, and a shuffled-label check that missed its target. The study cannot establish a general advantage or identify which change helped.
+We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compared it with a wider version of the original network. **For these fitted models, the extension ranked jets better and gave lower log loss.** The larger [resampling check](reports/reviews/precision.md) favors it over the wider model at one background rejection cut. That result does not extend to the other cut or the original-width model. We have one benchmark training seed, repeated jets across splits, and a shuffled-label check that missed its target. The study cannot establish a general advantage or identify which change improved learning.
 
 We also trained from scratch to separate quark and gluon jets using particle identities. That comparison still lacks a completed local baseline. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
 
@@ -75,11 +75,15 @@ On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273
 
 ### Which jet properties can a linear model read out?
 
-On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 3 of 6 taggers.
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
 
 After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification. [Targets and controls](reports/reviews/probe-sensitivity.md)
 
 ![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)
+
+### What happens if an added component is switched off?
+
+Validation-only interventions cover 0 of 4 eligible classifiers. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [All edits and checks](reports/reviews/ablations.md)
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics

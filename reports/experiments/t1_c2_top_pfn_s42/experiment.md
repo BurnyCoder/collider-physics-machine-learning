@@ -49,6 +49,10 @@ Background distance correlation 0.79754 ± 0.00177 (block jackknife SE), base-2 
 
 Features were fit with validation-only standardization and ridge selection, then scored on test prefixes. The τ targets use approximate axes. A duplicate scalar column can arise from the same pooled representation. [Probe implementation](../../../src/collider_ml/evaluation/diagnostics.py)
 
+## Comparison with fixed and permuted-target readouts
+
+[All definitions and intervals](../../reviews/probe-sensitivity.md#c2) · [Validation and test matrices](../../../results/probes/C2.npz) · [Predictions](../../../results/probes/C2-predictions.npz)
+
 ## Example outputs
 
 | Row | Target | Prediction | Raw P(class 1) | pT (GeV) | Mass (GeV) | N | Shown |

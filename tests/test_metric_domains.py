@@ -12,7 +12,21 @@ from collider_ml.evaluation.metrics import (
     compute_ece,
     compute_multiclass_metrics,
     fit_temperature_scaling,
+    stratified_bootstrap_binary,
 )
+
+
+def test_binary_panels_cannot_turn_one_hot_classes_into_extra_jets():
+    # The number of elements matches only if one flattens both class columns.
+    labels = np.eye(2)
+    scores = [1.0, -1.0, -1.0, 1.0]
+    with pytest.raises(ValueError):
+        compute_binary_metrics(labels, scores)
+    with pytest.raises(ValueError):
+        stratified_bootstrap_binary(labels, scores, n_bootstrap=2)
+    with pytest.raises(ValueError):
+        fit_temperature_scaling(scores, labels)
+    assert compute_binary_metrics(labels[:, :1], [1.0, -1.0])["accuracy"] == 1
 
 
 def test_log_loss_is_invariant_to_a_shared_logit_offset():
