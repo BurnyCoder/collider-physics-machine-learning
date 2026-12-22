@@ -181,6 +181,7 @@ M4a measures a second training task. It is not zero-shot transfer. It provides n
 
 \newpage
 \section{Physics and numerical diagnostics}
+Appendix~\ref{sec:input} examines physical input validity and discrimination within mass and multiplicity bins.
 
 \results{diagnostics}{Full samples. Smaller Brier score and expected calibration error (ECE) are preferable. Distance correlation (dCor) and Jensen--Shannon divergence (JSD) concern background mass. The last column recomputes rejection in the mass window. M4a uses QG. C1b is excluded because its labels no longer identify the physical class. \repo{results/_score_audit.json}{Replay}.}{\footnotesize}
 
@@ -264,6 +265,7 @@ Permuting only training labels, as in C1a, leaves the clean evaluation labels as
 Hold the training seed fixed and vary the permutation, then hold the permutation fixed and vary the seed. Compare step zero, both validation checkpoints and the checkpoint selected on the original validation prefix (A). The primary follow-up measurement is the final fixed-step AUC on a separate validation panel (B). We exclude training matches, earlier validation matches and repeats from B using the same ordered fingerprint rule as above. Panel B is outside checkpoint selection in this diagnostic, but belongs to an already used development split. The \href{https://jmlr.org/papers/v11/cawley10a.html}{finite-sample selection problem} motivates separating these panels. Neither the two slices nor the number of jets establishes training-population uncertainty.
 
 \input{generated/supplement.tex}
+\input{generated/input_diagnostics.tex}
 \section*{AI disclosure}
 Codex wrote this codebase and paper from the exact specification supplied by a human. Human cleanup and rewriting are in progress.
 \end{document}

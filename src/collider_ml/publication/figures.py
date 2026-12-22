@@ -759,6 +759,86 @@ def validation_controls(c):
     save(fig, "validation_controls")
 
 
+def conditional_auc(data):
+    """Keep the eligible population fixed across each plotted comparison."""
+    from .sensitivity import BINS, LABEL
+
+    result = data["inputs"]["conditional"]
+    fig = plt.figure(figsize=(13.5, 7.6))
+    title(
+        fig, "How well do the scores rank jets of similar mass and multiplicity?",
+        "Filtered test jets  /  post hoc comparison  /  at least 50 jets per class in each retained bin",
+    )
+    ax = fig.add_axes([0.16, 0.175, 0.335, 0.565])
+    groups = []
+    for task, name in (("top", "Top"), ("qg_exp", "QG")):
+        values = result[task]["joint"]
+        for key in values["pooled"]:
+            if key != "difference":
+                groups.append((name, LABEL.get(key, key), values["pooled"][key], values["adjusted"][key]))
+    ax.axvline(0.5, color=SLATE, linestyle="--", linewidth=1.1)
+    ax.set_xlim(0.40, 1.01)
+    ax.set_xticks([0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1])
+    ax.set_ylim(len(groups) - 0.45, -0.65)
+    labels = []
+    for i, (name, label, pooled, adjusted) in enumerate(groups):
+        labels.append(label)
+        if i and groups[i - 1][0] != name:
+            ax.axhline(i - 0.5, color=SLATE, lw=0.8)
+        if i == 0 or groups[i - 1][0] != name:
+            ax.text(-0.418, i, name, transform=ax.get_yaxis_transform(), weight="bold", va="center")
+        ax.plot([pooled["auc"], adjusted["auc"]], [i - 0.09, i + 0.09], lw=1.0, color=SLATE)
+        for item, x, offset, c, marker in ((pooled, 1.13, -0.09, BLUE, "o"), (adjusted, 1.355, 0.09, ORANGE, "D")):
+            mid = item["auc"]
+            lo, hi = item["interval"] or (mid, mid)
+            ax.errorbar(
+                mid, i + offset, xerr=[[mid - lo], [hi - mid]], color=c, fmt=marker,
+                markersize=4.2, lw=1.1, capsize=2, zorder=3,
+            )
+            ax.text(
+                x, i, f"{mid:.4f}", transform=ax.get_yaxis_transform(),
+                color=c, ha="center", va="center", fontsize=10, family="monospace",
+            )
+    ax.set_yticks(range(len(labels)), labels, fontsize=10)
+    ax.tick_params(axis="y", length=0, pad=6)
+    ax.set_xlabel("ROC AUC   ·   chance = 0.5", labelpad=5)
+    for x, name, c in ((1.13, "Pooled", BLUE), (1.355, "Within", ORANGE)):
+        ax.text(x, 1.02, name, transform=ax.transAxes, ha="center", fontsize=10, color=c, weight="bold")
+    fig.text(0.04, 0.803, "Same eligible rows  /  10 GeV × 5 particles", size=12, weight="bold")
+    fig.text(0.04, 0.752, "●  Pooled across bins", color=BLUE, size=10)
+    fig.text(0.20, 0.752, "◆  Within bins, weighted by signal count", color=ORANGE, size=10)
+    delta = fig.add_axes([0.69, 0.175, 0.275, 0.56])
+    fig.text(0.69, 0.803, "Top  /  M2v3 minus B2", size=12, weight="bold")
+    fig.text(0.69, 0.752, "Within-bin differences  ·  95% intervals", size=10, color=SLATE)
+    delta.axvline(0, color=SLATE, lw=1)
+    delta.set_ylim(-0.6, 3.25)
+    delta.set_yticks([])
+    delta.set_xlabel("Difference in ROC AUC", labelpad=5)
+    delta.xaxis.set_major_locator(MaxNLocator(5))
+    for i, (key, title_text) in enumerate(BINS.items()):
+        group = result["top"][key]
+        est = group["adjusted"]["difference"]
+        lo, hi = est["interval"]
+        mid, y = est["auc"], 2.23 - 1.30 * i
+        delta.errorbar(mid, y, xerr=[[mid - lo], [hi - mid]], color=TEAL, fmt="o", capsize=4, lw=2)
+        for line, dy, c, size in (
+            (f"{title_text}   {mid:+.5f}", 0.64, INK, 10.5),
+            (" / ".join(f"{n:,}" for n in group["included"]) + "  background / signal", 0.35, SLATE, 9.5),
+        ):
+            delta.text(0.075, y + dy, line, va="center", transform=delta.get_yaxis_transform(),
+                       color=c, fontsize=size, bbox={"facecolor": "white", "pad": 1.3, "edgecolor": "none"})
+    delta.margins(x=0.05)
+    for axis in (ax, delta):
+        axis.set_axisbelow(True)
+        axis.grid(axis="x", color=LINE, linewidth=0.8)
+        axis.spines[["top", "left", "right"]].set_visible(False)
+    fig.text(0.04, 0.05,
+             "Pointwise 95% normal intervals condition on fitted scores and samples. Some are narrower than the symbols.",
+             color=SLATE, fontsize=10)
+    save(fig, "conditional_auc")
+
+
+
 def render(data):
     """Generate all scientific graphics. The dashboard screenshot is a captured UI record."""
     with plt.rc_context(
@@ -783,3 +863,4 @@ def render(data):
         summary(data)
         poster(data)
         validation_controls(data["controls"])
+        conditional_auc(data)

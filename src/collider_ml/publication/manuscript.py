@@ -304,6 +304,50 @@ def followup(d):
 
 
 
+def input_diagnostics(d):
+    """Distinguish a conditional comparison from a causal or full-sample effect."""
+    from .sensitivity import BINS, physical_text
+
+    top = d["inputs"]["conditional"]["top"]
+    qg = d["inputs"]["conditional"]["qg_exp"]
+    check = d["inputs"]["reference"]
+    total = sum(int(q["estimates"]) for q in check)
+    rows = []
+    for key, label in BINS.items():
+        subset = top[key]
+        diff = subset["adjusted"]["difference"]
+        lo, hi = diff["interval"]
+        rows.append([
+            label.replace("×", r"$\times$"),
+            *(f"{n:,}" for n in subset["included"]),
+            f"{subset['pooled']['difference']['auc']:+.6f}",
+            f"{diff['auc']:+.6f} [{lo:+.6f}, {hi:+.6f}]",
+        ])
+    tabular("input", "lrrrr", ["Strata", "Background", "Top", "Pooled", "Within strata [95\\% CI]"], rows)
+    return "\n\n".join([
+        r"\clearpage\section{Physical inputs and conditional ranking}\label{sec:input}",
+        r"\textbf{Validity of the mass formula.} " + physical_text(d)
+        + r" The \repo{reports/reviews/input-sensitivity.md}{full measurements} include both precisions and the extra check on pairs with nonnegative constituent squares.",
+        r"\textbf{Ranking with simple observables.} On the filtered data, decreasing absolute distance from "
+        r"\href{https://pdg.lbl.gov/2025/reviews/rpp2024-rev-top-quark.pdf}{172.5 GeV} gives Top AUC "
+        f"{top['full']['proximity']['auc']:.4f}. Lower particle count gives QG AUC "
+        f"{qg['full']['negative_count']['auc']:.4f}. These are unfitted references.",
+        r"\textbf{Comparison within bins.} Retain at least 50 jets per class per bin. Average the bin AUCs "
+        r"with weights $w_b$ proportional to signal counts, giving half credit for ties "
+        r"(\href{https://pmc.ncbi.nlm.nih.gov/articles/PMC2758790/}{Janes et al.}, Eq.~1). "
+        r"At fixed counts use $\sum_b w_b^2\widehat V_b$ with independent strata and paired "
+        r"\href{https://pubmed.ncbi.nlm.nih.gov/3203132/}{DeLong} variances $\widehat V_b$. "
+        r"The \repo{scripts/verify_auc.R}{pROC check} agrees on all "
+        f"{total} area estimates or contrasts and associated variances within " + r"$10^{-10}$.",
+        r"\results{input}{Post hoc Top AUC differences, M2v3 minus B2. Pooled uses the same eligible rows "
+        r"as each within-bin calculation. Intervals condition on scores and counts.}{\footnotesize}",
+        r"\plot{conditional_auc}{The eligible population varies across bin definitions. Predictive information "
+        r"remains within bins even for the failed C1a control. The comparison cannot establish "
+        r"mass independence or identify an architectural cause.}{conditional}",
+    ])
+
+
+
 def build_pdf():
     """Build from clean sources without stale auxiliary files or shell escape."""
     cache = ROOT / "tmp/pdfs"
@@ -349,5 +393,6 @@ def render(d, *, skip_pdf=False):
     performance(d)
     appendix(d)
     write(GENERATED / "supplement.tex", replay.appendix(d) + "\n" + followup(d))
+    write(GENERATED / "input_diagnostics.tex", input_diagnostics(d))
     if not skip_pdf:
         build_pdf()

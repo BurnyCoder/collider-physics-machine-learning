@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 from . import control_reports as controls
-from . import replay
+from . import replay, sensitivity
 from . import tables as t
 from .data import DATASETS, HUB, OLD, PAUSED, ROOT, read, update, write
 
@@ -531,6 +531,7 @@ def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
     files, matrix = config_tables(d)
     c = d["controls"]
+    update(REPORTS / "reviews/input-sensitivity.md", sensitivity.generated_sections(d))
     status = controls.summary(c)
     detail = status + "\n\n" + controls.interpretation(c)
     section = "## Follow-up with shuffled training labels"
@@ -548,6 +549,13 @@ def render(d):
                 extra += thumb
             if path.name == "progress.md":
                 extra += "\n\n" + controls.progress(c)
+            if path.name != "progress.md":
+                extra += "\n\n### Ranking at similar mass and particle count\n\n"
+                extra += sensitivity.headline(d, prefix)
+                if path.name == "README.md":
+                    extra += "\n\n![Pooled and within-bin AUC with common support and conditional intervals](assets/figures/conditional_auc.png)"
+                else:
+                    extra += "\n\n" + sensitivity.physical_text(d)
             update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
@@ -586,6 +594,7 @@ def render(d):
     if d["replay"]:
         summary_text += "\n## Verification from the released models\n\n" + replay.findings(d, "reviews/")
     summary_text += f"\n\n{section}\n\n{detail}\n\n[Protocol, scores and uncertainty](reviews/validation-controls.md)"
+    summary_text += "\n\n## Input checks\n\n" + sensitivity.headline(d, "reviews/")
     write(REPORTS / "summary.md", summary_text)
     for key, r in d["runs"].items():
         experiment(d, key, r, files[r["id"]])

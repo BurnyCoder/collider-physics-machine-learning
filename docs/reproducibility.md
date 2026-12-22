@@ -70,6 +70,25 @@ uv run --frozen python scripts/audit_scores.py
 
 The [independent reader](../scripts/audit_splits.py) requires connectivity to Zenodo for the release checksums even with a populated cache. It verifies all raw files and compares the converted momenta, labels and particle features before computing overlap. See [split evidence](../results/_split_audit.json). Do not treat checksums as proof of statistically independent events.
 
+## Check the physical inputs and conditional AUC
+
+The [analysis plan](../reports/reviews/input-sensitivity-plan.md) preceded these calculations on already observed data. The [full report](../reports/reviews/input-sensitivity.md) includes the later check on pairs whose constituents have nonnegative squared mass. The source scan needs all six Top and QG caches. It uses CPU tensors to run only the pair-feature formula. The conditional analysis can also run from the committed [physical check](../results/_input_domain.json), [panel masks](../results/frozen/README.md) and [scores](../results/_score_audit.json) alone.
+
+```powershell
+uv run --frozen python scripts/audit_input_domain.py
+uv run --frozen python scripts/audit_conditional.py
+uv run --frozen python scripts/regenerate_all.py
+```
+
+For an independent implementation, install [R](https://cran.r-project.org/) and [pROC](https://cran.r-project.org/package=pROC). The R verification is optional for routine regeneration. It rebuilds the bin membership and class counts, fixes the score direction, evaluates each AUC and its [DeLong variance](https://pubmed.ncbi.nlm.nih.gov/3203132/) and compares every estimate with Python. The intermediate TSVs contain per-jet results and are ignored by Git. The aggregate verification file records the pROC version actually used. Rerunning the check may give slightly different rounding on another system.
+
+```powershell
+uv run --frozen python scripts/audit_conditional.py --reference-dir tmp/auc
+Rscript --vanilla scripts/verify_auc.R tmp/auc
+Copy-Item -LiteralPath tmp/auc/verified.tsv -Destination results/_auc_crosscheck.tsv
+uv run --frozen python scripts/regenerate_all.py
+```
+
 ## Reuse the released models
 
 The [card manifest](../reports/model-cards/manifest.json) maps the [collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) to immutable weight revisions. After the cache preparation above, try a validation jet or check the live cards without uploading anything.

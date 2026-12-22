@@ -342,6 +342,47 @@ function controlDetail() {
     <p>${link(root+"reports/experiments/"+encodeURIComponent(r.run_id)+"/experiment.md","Per-run evidence ↗")}</p></div></div>`;
 }
 
+// Compare the same eligible rows before and after case-weighting within strata.
+// The source contains DeLong intervals and no estimates from a fresh training run.
+function inputComparison() {
+  const box = $("inputFindings"), detail = $("inputPhysics");
+  const task = $("inputTask").value, bin = $("inputBins").value;
+  const evidence = data.inputs?.conditional?.[task];
+  const support = evidence?.[bin], domain = data.inputs?.physical?.[task];
+  if (!support || !domain) {
+    box.innerHTML = noData("No verified comparison for this panel.");
+    detail.textContent = "";
+    return;
+  }
+  const descriptors = {mass:"10 GeV mass bins",multiplicity:"the exact particle count",joint:"10 GeV mass bins and groups of five particles"};
+  const labels = {mass:"Higher mass",proximity:"Closer to 172.5 GeV",count:"More particles",
+    negative_mass:"Lower mass",negative_count:"Fewer particles",difference:"M2v3 − B2"};
+  const [neg,pos] = support.included, [n0,n1] = evidence.class_counts;
+  const [background,signal] = task==="top" ? ["QCD","top"] : ["gluon","quark"];
+  const rows = Object.entries(support.adjusted).map(([key,v])=>{
+    const prec = key==="difference"?signed:fmt;
+    const ci = v.interval ? `[${prec(v.interval[0],6)}, ${prec(v.interval[1],6)}]` : "Zero estimated variance";
+    return [esc(labels[key] || key),prec(support.pooled[key].auc,6),prec(v.auc,6),ci,prec(evidence.full[key].auc,6)];
+  });
+  box.innerHTML = `<p class="note">With ${descriptors[bin]}, ${count(support.strata)} of ${count(support.total_strata)}
+    bins have at least 50 jets per class. These bins retain ${count(neg)} of ${count(n0)} ${background} jets
+    and ${count(pos)} of ${count(n1)} ${signal} jets.</p>`+
+    table(["Ranking","Eligible pooled","Within bins","Within bins · 95% CI","All filtered"],rows,"ROC AUC by sample and weighting")+
+    `<p>The final column includes jets outside eligible bins. Changing bin definitions changes the sample.
+    Finer variation within bins can still be predictive. ${task==="top"?"C1a is the failed shuffled-label control.":"The simple rankings use no fit. M4a lacks a matched trained QG baseline."}</p>`;
+  const physical = Object.entries(domain).map(([name,v])=>[
+    esc(name), count(v.jets), count(v.particles), count(v.spacelike_constituents), count(v.fallback),count(v.fallback_with_pairs)
+  ]);
+  const pairs = domain.test.pairs;
+  const errors = Object.entries(pairs.absolute_log_errors).map(([key,v])=>[
+    esc(key.replace("_"," ")),small(v.median),small(v.p99),small(v.max),small(v.max_no_spacelike)
+  ]);
+  detail.innerHTML = `<p>Some stored momenta have slightly negative squared mass. A jet without a valid rest frame uses the identity transform. Only a jet with two or more particles can contribute an off-diagonal pair.</p>`+
+    table(["Split","Jets","Particles","Particles with p² < 0","Fallback jets","Fallbacks with pairs"],physical,"Physical domain")+
+    `<p>On ${count(pairs.n)} pairs from the first ${count(pairs.jets)} test jets, compare the logarithm of the regularized pair mass squared with a direct calculation using the corresponding floor or offset. The final column is an extra check after observing the extremes.</p>`+
+    table(["Feature","Median |error|","99th percentile","Maximum","Max if both p² ≥ 0"],errors,"Absolute log-mass feature differences");
+}
+
 function render() {
   const m = runs.M2v3;
   $("verdict").textContent = `Ranking improved and log loss fell for these fitted models. Rejection is uncertain. One training seed, repeated inputs and a failed label-shuffle control (AUC ${fmt(runs.C1a.full.roc_auc,6)} outside 0.49–0.51) limit the claim.`;
@@ -352,7 +393,8 @@ function render() {
   $("screen").innerHTML = `<p>Early screens were validation-only. Individual raw histories are missing for most of them. ${link(root+"reports/experiments/t1_stage1_screening/experiment.md","View all ablations and learning rates ↗")}</p>`;
   $("content").hidden = false;
   $("status").hidden = true;
-  paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves();
+  paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves(); inputComparison();
+  for (const id of ["inputTask","inputBins"]) $(id).onchange = inputComparison;
   $("baseline").onchange = paired;
   for (const id of ["dataset","source","panel","metric"]) $(id).onchange = benchmarks;
   for (const id of ["frame","diagnostic"]) $(id).onchange = diagnostics;
