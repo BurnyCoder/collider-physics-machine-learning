@@ -199,6 +199,12 @@ Stars are retained from source model names. Each paper uses its own training, ev
 
 [Run matrix with configurations](reports/runs.md) · [Progress](reports/progress.md) · [All experiments](reports/experiments/experiments.md) · [Learnings](reports/experiments/learnings.md)
 
+## Explore the evidence
+
+[![Interactive results explorer showing a test jet and conditional intervals for the wider-baseline comparison.](assets/figures/explorer_screenshot.png)](https://burnycoder.github.io/collider-physics-machine-learning/)
+
+Use the [interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) to switch between baseline models, compare exclusion policies, inspect the saved jets and follow the recorded training curves. The dashed reference line in a paired comparison means equal scores.
+
 ## Reproduction and monitoring
 
 Use Python 3.12, [uv](https://docs.astral.sh/uv/), Git and a TeX installation with `pdflatex` for the paper. The lock targets the CUDA 12.8 PyTorch index. The analysis works on CPU. The full training recipes expect an NVIDIA GPU. [Setup, data locations, version pins and limitations](docs/reproducibility.md)

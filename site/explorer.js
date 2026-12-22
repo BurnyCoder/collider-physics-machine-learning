@@ -1,0 +1,317 @@
+"use strict";
+
+// All scores originate in data.json. Use the same render path for controls and primary models.
+const $ = id => document.getElementById(id);
+const root = "https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/";
+const colors = { M2v3:"#007566", B2:"#205096", B1:"#a34310", M2v2:"#7747ad",
+  C2:"#635132", C1a:"#ba3666", M1:"#476379", M4a:"#007566", B5a:"#205096" };
+const measures = { nll:"Raw log loss", roc_auc:"ROC AUC", r50:"Rejection at 50%", r30:"Rejection at 30%",
+  accuracy:"Accuracy", nll_temp_scaled:"Scaled log loss" };
+const tasks = { top:"Top vs QCD", qg_exp:"Quark vs gluon" };
+const isNum = Number.isFinite;
+const count = n => isNum(n) ? n.toLocaleString("en-US") : "—";
+const fmt = (n,k=4) => isNum(n) ? n.toFixed(k).replace(/^-0\.0+$/,m=>m.slice(1)) : "—";
+const signed = (n,k) => (n>0 ? "+" : "") + fmt(n,k);
+const digits = key => ["r50","r30"].includes(key) ? 2 : 6;
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = n => isNum(n) ? fmt(100*n,3)+"%" : "—";
+const options = entries => entries.map(([k,label])=>`<option value="${esc(k)}">${esc(label)}</option>`).join("");
+const link = (url,name) => `<a href="${esc(url)}">${esc(name)}</a>`;
+const evidence = run => root+"reports/experiments/"+encodeURIComponent(run.id)+"/experiment.md";
+const noData = explanation => `<p class="note">${esc(explanation)}</p>`;
+let data, runs, example = 0;
+let visible = new Set(["M2v3","B2","B1","M2v2"]);
+
+// All free-text cells are escaped at their source. A scrollable table retains full precision on phones.
+function table(headers, rows, caption) {
+  const head = headers.map(t=>`<th scope="col">${esc(t)}</th>`).join("");
+  const body = rows.map(r=>`<tr>${r.map(t=>`<td>${t}</td>`).join("")}</tr>`).join("");
+  return `<div class="scroll" tabindex="0" role="region" aria-label="${esc(caption)}">
+    <table aria-label="${esc(caption)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+// A true zero is always in the displayed domain. Match scale across both panel rows.
+function pairPlot(values, metric) {
+  const lower = metric.includes("nll"), d = digits(metric);
+  const a = values.full[metric], b = values.filtered[metric];
+  const lo = Math.min(0,a.ci95_low,b.ci95_low);
+  const hi = Math.max(0,a.ci95_high,b.ci95_high);
+  const x = n => 10 + 380*(n-lo)/(hi-lo || 1);
+  function row(c,name,color) {
+    return `<div class="pair-row" style="color:${color}"><b>${name} &nbsp; ${signed(c.estimate,d)}</b>
+      <span>[${fmt(c.ci95_low,d)}, ${fmt(c.ci95_high,d)}]</span></div>
+      <svg viewBox="0 0 400 26" aria-hidden="true">
+        <path d="M10 13H390" stroke="#d3dee6"/>
+        <path d="M${x(0)} 1V25" stroke="#516877" stroke-dasharray="3 2" stroke-width="1.5"/>
+        <path d="M${x(c.ci95_low)} 7v12m0 -6H${x(c.ci95_high)}v-6v12" fill="none" stroke="${color}" stroke-width="2"/>
+        <circle cx="${x(c.estimate)}" cy="13" r="5.6" fill="${color}" stroke="#fff"/>
+      </svg>`;
+  }
+  return `<article class="pair"><div class="pair-heading"><h3>${measures[metric]}</h3>
+    <small>${lower ? "← Lower" : "Higher →"} favors M2v3</small></div>
+    ${row(a,"Full","#145197")}${row(b,"Filtered","#007566")}</article>`;
+}
+
+function paired() {
+  const base = $("baseline").value;
+  const pair = data.pairs[base];
+  $("pairNote").textContent = `Each point is the observed difference. The line and brackets show a 95% paired bootstrap interval from ${count(runs.M2v3.replicates)} resamples of the same jets. The dashed line marks zero. Each metric has its own scale.`;
+  $("pairCards").innerHTML = ["nll","roc_auc","r50","r30","accuracy","nll_temp_scaled"]
+    .map(m=>pairPlot(pair,m)).join("");
+  const main = runs.M2v3;
+  const context = {
+    B2:"Both full-sample rejection intervals include zero. After exclusions only the R50 interval is entirely positive. The result depends on the sample policy.",
+    B1:"The loss and ranking differences favor M2v3. Both rejection intervals include zero on both panels.",
+    M2v2:"R50 is higher on both panels. R30 clears zero only after filtering. Numerical floors, regularization and schedule changed together."
+  };
+  $("pairRead").textContent = `${context[base]} Full test · ${count(main.full_n)} jets. Filtered · ${count(main.filtered_n)}. Accuracy differences are proportions. Each interval concerns these checkpoints, with one training seed.`;
+  const rows = [];
+  for (const [ds,s] of Object.entries(data.splits)) {
+    const m = s.rounded;
+    for (const p of ["train","val","test"]) {
+      rows.push([tasks[ds],p,count(s.splits[p].class_counts.reduce((a,b)=>a+b,0)),
+        count(m[p+"_repeats"]),p==="train" ? "—":count(m["train_"+p]),
+        p==="test"?count(m.val_test):"—",count(m[p+"_retained"])]);
+    }
+  }
+  $("overlap").innerHTML = table(["Task","Split","Jets","Repeat rows","In train","In val","Retained"],rows,"Repeated inputs by split") +
+    "<p>Exclusion categories overlap. Retained training counts illustrate unique inputs. The original training rows were not changed.</p>";
+}
+
+function interval(label,text,point,l,u,min,max,color) {
+  const x = n => 100*(n-min)/(max-min||1);
+  const ci = isNum(l)&&isNum(u) ? `<i style="left:${x(l)}%;width:${x(u)-x(l)}%"></i>`:"";
+  const zero = min<0&&max>=0 ? `<span class="dash" style="left:${x(0)}%"></span>`:"";
+  return `<div class="band"><strong>${label}</strong>
+    <div class="interval" style="color:${color}" aria-hidden="true">${zero}${ci}<b class="dot" style="left:${x(point)}%"></b></div>
+    <output>${text}</output></div>`;
+}
+
+// Reference rows stay on their original samples even when local filters are active.
+function benchmark(ds) {
+  const metric = $("metric").value, panel = $("panel").value, src = $("source").value;
+  const rows = [], marks = [], d = digits(metric);
+  const local = Object.entries(runs).filter(([,r])=>r.dataset===ds);
+  if (src!=="papers") {
+    for (const [key,r] of local) {
+      const m = r[panel];
+      const same = panel==="train_excluded" && data.splits[ds].rounded.train_test===0;
+      const c = r[(same?"full":panel)+"_intervals"]?.[metric];
+      const title = link(evidence(r),key);
+      rows.push([title,esc(r.label),count(r.params),pct(m.accuracy),fmt(m.roc_auc,6),fmt(m.r50,2),fmt(m.r30,2),fmt(m.nll,6),fmt(m.nll_temp_scaled,6)]);
+      const text = fmt(m[metric],d) + (c? ` [${fmt(c.ci95_low,d)}, ${fmt(c.ci95_high,d)}]`:"");
+      if (isNum(m[metric])) marks.push({title, text, n:m[metric], low:c?.ci95_low, high:c?.ci95_high, color:"#007566"});
+    }
+  }
+  if (src!=="local") {
+    for (const r of data.references.filter(r=>r.dataset===ds)) {
+      const title = link("https://arxiv.org/pdf/"+r.arxiv,r.name);
+      const n = r[metric], e = r[metric+"_err"];
+      rows.push([title,esc(r.training)+" · paper",esc(r.size),pct(r.accuracy),fmt(r.roc_auc,6),fmt(r.r50,2),fmt(r.r30,2),"—","—"]);
+      if (isNum(n)) marks.push({title, n, low:isNum(e)?n-e:null, high:isNum(e)?n+e:null,
+        text:fmt(n,d)+(isNum(e)?" ± "+fmt(e,d):""), color:"#254f9b"});
+    }
+  }
+  const max = ["accuracy","roc_auc"].includes(metric)?1:1.04*Math.max(1,...marks.map(m=>m.high??m.n));
+  const graph = marks.map(m=>interval(m.title,m.text,m.n,m.low,m.high,0,max,m.color)).join("");
+  const scale = `<div class="axis">${measures[metric]} &nbsp; · &nbsp; 0 to ${fmt(max,2)} &nbsp; · &nbsp; ${metric.includes("nll")?"lower":"higher"} is better</div>`;
+  const plot = graph ? graph+scale : noData("No paper row supplies the selected loss. The available measurements are listed below.");
+  const sampleSize = panel==="full" ? local[0][1].full_n : panel==="filtered" ? local[0][1].filtered_n :
+    local[0][1].full_n-data.splits[ds].rounded.train_test;
+  const summary = ds==="top" ?
+    "C1a shuffled training labels. C1b mismatched jets and labels. C2 is the local PFN." :
+    "M4a was trained separately with particle ID and charge on a local file split. B5a is paused. No test inputs matched training, so excluding train matches leaves the full panel.";
+  return `<article class="task"><h3>${tasks[ds]}</h3>
+    ${src==="papers"?"":`<p>Local test · ${count(sampleSize)} jets. ${summary}</p>`}
+    ${plot}${table(["Model","Description","Parameters","Accuracy","AUC","R50","R30","NLL","NLL(T)"],rows,tasks[ds]+" results")}</article>`;
+}
+
+function benchmarks() {
+  const source = $("source").value, ds = $("dataset").value;
+  $("panel").disabled = ["papers","track2"].includes(source) || ds==="jetclass";
+  let html;
+  if (ds==="jetclass") html = noData("No local JetClass evaluation. Published reference rows are in the linked benchmark review.");
+  else if (source==="track2") html = noData("No local pretrained evaluation. The OmniLearned wrappers and fusion proposal have no test scores.");
+  else {
+    const legend = source==="papers"?"": "Green points are local estimates. Brackets show 95% test-jet intervals where computed. ";
+    const ref = source==="local"?"":"Blue points are published on their original samples. Reported ± spreads have different meanings. ";
+    html = `<p>${legend}${ref}Points without lines have no supplied uncertainty here. Select a model name to read its source.</p>`
+      + (ds==="all"?Object.keys(tasks):[ds]).map(benchmark).join("");
+  }
+  $("benchmarks").innerHTML = html;
+}
+
+// Equal angular scales, a common domain for a dataset, and circle area proportional to pT.
+function jet(s, kind) {
+  const edge = Math.max(1,...runs[kind].samples.flatMap(x=>x.constituents.map(v=>Math.max(Math.abs(v.deta),Math.abs(v.dphi)))));
+  const extent = Math.ceil(10*edge)/10;
+  const scale = 134/extent, cx=189, cy=166;
+  const circles = [...s.constituents].sort((a,b)=>b.pt-a.pt).map(v=>
+    `<circle cx="${cx+scale*v.deta}" cy="${cy-scale*v.dphi}" r="${Math.sqrt(v.pt)*1.44}" fill="#64edd4" fill-opacity=".72" stroke="#e0fff8" stroke-width=".75">
+       <title>pT ${fmt(v.pt,3)} GeV · Δη ${fmt(v.deta)} · Δφ ${fmt(v.dphi)}</title>
+     </circle>`).join("");
+  const grid = [-1,-.5,0,.5,1].map(t=>{
+    const x = cx+t*scale,y = cy-t*scale;
+    return `<path d="M${x} 32V300 M55 ${y}H323" stroke="${t===0?"#7094af":"#2c506a"}" fill="none" stroke-dasharray="${t===0?"0":"3 4"}"/>
+      <text x="${x}" y="320">${t}</text><text x="36" y="${y+4}">${t}</text>`;
+  }).join("");
+  return `<svg viewBox="0 0 370 350" role="img" aria-label="Jet ${s.index}, offsets in pseudorapidity and azimuth">
+    <g fill="#b9cee1" text-anchor="middle" font-size="12">${grid}
+    <text x="47" y="18">Δφ (rad)</text><text x="189" y="339">Δη</text></g>${circles}</svg>`;
+}
+
+function events() {
+  const key = $("exampleSet").value, set = runs[key], s = set.samples[example];
+  const shuffled = key==="C1b", qg = key==="M4a";
+  const arms = key==="M2v3"?["M2v3","B2","B1","M2v2","C2","C1a"]:[key];
+  $("eventButtons").innerHTML = set.samples.map((v,i)=>
+    `<button type="button" aria-pressed="${example===i}" data-index="${i}">#${v.index} · ${esc(v.true_name)}</button>`).join("");
+  $("eventPlot").innerHTML = jet(s,key);
+  const rows = arms.map(k=>{
+    const row = runs[k].samples.find(v=>v.index===s.index);
+    if (!row || row.true_label!==s.true_label) throw Error("Inconsistent sample identity");
+    return [link(evidence(runs[k]),k),fmt(row.probabilities[1],5),esc(row.pred_name),row.pred_label===s.true_label?"Correct":"Miss"];
+  });
+  const title = shuffled?"Target label only":"Ground truth";
+  const explanation = shuffled?noData("The entire jet has been permuted relative to the label. The target does not identify this jet’s physical class."):"";
+  $("eventText").innerHTML = `<h3>${title} · ${esc(s.true_name)} &nbsp; / &nbsp; row ${s.index}</h3>
+    ${explanation}<p>Mass ${fmt(s.jet_mass,2)} GeV · transverse momentum ${fmt(s.jet_pt,1)} GeV · pseudorapidity ${fmt(s.jet_eta,3)}</p>
+    ${table(["Run",qg?"P(quark)":"P(top)","Prediction","vs label"],rows,"Raw model predictions")}
+    <p>${s.constituents.length} of ${s.multiplicity} retained particles shown. Each circle’s area is proportional to transverse momentum. Hover for values. The axes show pseudorapidity and azimuth relative to the jet.</p>
+    <p>Probabilities are rounded, before temperature scaling. These label-balanced illustrations cannot estimate accuracy.</p>`;
+}
+
+function diagnostics() {
+  const id = $("diagnostic").value, r = runs[id], p = r.probes;
+  const m = r.mass, a = r.full;
+  $("mass").innerHTML = table(["Run","Brier","T","ECE","ECE(T)","dCor ± SE","JSD","Window R50","Window R30"],[
+    [link(evidence(r),id),fmt(a.brier,5),fmt(a.val_temperature,5),fmt(a.ece_raw,5),fmt(a.ece_temp_scaled,5),
+      fmt(m.qcd_dcorr)+" ± "+fmt(m.qcd_dcorr_se),fmt(m.qcd_jsd_eps50),fmt(m.mass_window_r50,2),fmt(m.mass_window_r30,2)]
+  ],"Calibration and mass diagnostics") + `<p>Brier measures squared probability error. ECE is the binned confidence gap. Lower is preferable. Distance correlation (dCor) uses a block jackknife for its standard error. Jensen–Shannon divergence (JSD) compares passing and inclusive negative-class mass histograms. Windowed rejection recomputes the ROC within ${m.mass_window_gev.join("–")} GeV.</p>` +
+    (id==="C1b"?noData("Realigned masses refer to the permuted jets. The resulting label-zero mixture is not a QCD background sample."):"");
+  const names = { jet_mass:"Mass",jet_eta:"Pseudorapidity",jet_pt:"Transverse pT",multiplicity:"Multiplicity",
+    tau1:"τ₁",tau2:"τ₂",tau3:"τ₃",tau21:"τ₂ / τ₁",tau32:"τ₃ / τ₂" };
+  const lower = Math.min(0,...Object.values(p).map(v=>v.r2));
+  $("probes").innerHTML = Object.keys(p).length ?
+    Object.entries(p).map(([k,v])=>interval(esc(names[k]||k),fmt(v.r2)+" · n "+count(v.n_test),v.r2,null,null,lower,1,"#205096")).join("")+
+      `<div class="axis">Test R² · ${fmt(lower,2)} to 1</div><p>Validation-fitted ridge regression. Higher values indicate better linear reconstruction. They cannot establish how the model uses that information. The τ observables use approximate axes.</p>` :
+    noData("No archived linear probes for this run.");
+  const boosts = r.boost[$("frame").value] || {};
+  $("frame").disabled = !Object.keys(r.boost).length;
+  $("boost").innerHTML = Object.keys(boosts).length ?
+    table(["γ","Mean rel.","Max rel.","Mean |Δp|","Max |Δp|"],
+      Object.entries(boosts).map(([g,b])=>[esc(g.replace("gamma_","")),fmt(b.rel_logit_err_mean,6),
+        fmt(b.rel_logit_err_max,6),fmt(b.abs_prob_err_mean,6),fmt(b.abs_prob_err_max,6)]),"Boost errors") +
+      "<p>Original test prefix. Relative logit errors divide by the absolute original logit plus 10⁻⁸. Small logits inflate this ratio. Δp is the change in positive probability. Only the joint transformation probes the stated symmetry. The archived tables omit decision flips.</p>" :
+    noData("No archived boost sweep for this run.");
+}
+
+// Use every logged point and break lines on step rollback. Do not extrapolate paused runs.
+function curves() {
+  const task = $("curveTask").value, metric = $("curveMetric").value;
+  const keys = Object.keys(data.logs).filter(k=>(["M4a","B5a"].includes(k)?"qg_exp":"top")===task);
+  $("curveKeys").innerHTML = keys.map(k=>`<button type="button" data-key="${k}" aria-pressed="${visible.has(k)}">
+    <span class="chip" style="background:${colors[k]}"></span>${k}${runs[k]?"":" · paused"}</button>`).join("");
+  const ids = keys.filter(k=>visible.has(k)), entries = [];
+  for (const id of ids) {
+    const log = data.logs[id];
+    let segment = [];
+    const points = metric==="loss_total"?log.training:log.validation.map(e=>[e.step,e[metric]]);
+    for (const [x,y] of points) {
+      if (!isNum(y)) continue;
+      if (segment.length && x<=segment.at(-1)[0]) {
+        entries.push({id,segment}); segment=[];
+      }
+      segment.push([x,y]);
+    }
+    if (segment.length) entries.push({id,segment});
+  }
+  const pts=entries.flatMap(e=>e.segment);
+  if (!pts.length) {
+    $("curve").innerHTML = noData("Select a recorded series to plot.");
+    $("curveNote").textContent = "";
+    $("logTable").replaceChildren();
+    return;
+  }
+  // Adapt the viewBox to keep labels legible without sideways page scrolling.
+  const w=Math.min(1050,Math.max(282,$("curve").clientWidth)), h=w<550?250:330;
+  const xmax=Math.max(...pts.map(v=>v[0])), ys=pts.map(v=>v[1]);
+  const min=Math.min(...ys), max=Math.max(...ys);
+  const pad=Math.max((max-min)*.09,.00001);
+  const x = v=>63+(w-85)*v/xmax, y = v=>h-42-(h-62)*(v-min+pad)/(max-min+2*pad);
+  const digitsY = max-min>20?0:max-min<.01?5:3;
+  let svg="";
+  for(let i=0;i<5;i++){
+    const ny=min+(max-min)*i/4;
+    if (max===min && i>0) break;
+    svg+=`<path d="M63 ${y(ny)}H${w-22}" stroke="#d4dee8"/>
+      <text x="55" y="${y(ny)+4}" text-anchor="end">${fmt(ny,digitsY)}</text>`;
+  }
+  const steps=w<550?2:5;
+  for(let i=0;i<=steps;i++){
+    const t=Math.round(xmax*i/steps);
+    svg+=`<text x="${x(t)}" y="${h-21}" text-anchor="middle">${count(t)}</text>`;
+  }
+  for(const {id,segment} of entries) {
+    const line=segment.map(([a,b])=>x(a)+","+y(b)).join(" ");
+    svg+=`<polyline points="${line}" fill="none" stroke="${colors[id]}" stroke-width="2"/>`;
+    if (segment.length<=80) svg+=segment.map(([a,b])=>
+      `<circle cx="${x(a)}" cy="${y(b)}" r="3" fill="${colors[id]}"><title>${id} · step ${count(a)} · ${b}</title></circle>`).join("");
+  }
+  const name = $("curveMetric").selectedOptions[0].textContent;
+  $("curve").innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(name)} by optimizer step" font-size="11" fill="#435875">
+     ${svg}<text x="${w/2}" y="${h-3}" text-anchor="middle">Optimizer step</text></svg>`;
+  $("curveNote").textContent = `${name} · unsmoothed logged values, vertical axis zoomed. Prefix sizes and recipes differ. Historical losses are sampled optimizer steps. M1 and B5a are paused. C1b reused M2v2.`;
+  $("logTable").innerHTML = table(["Run","Prefix","Best step","Latest saved","Peak alloc. GiB","System RAM max GiB","Mean system CPU %"],
+    ids.map(k=>{const l=data.logs[k];return [k,count(runs[k]?.prefix),count(l.best_step),count(l.latest_step),fmt(l.peak_allocated_gib,2),
+      fmt(l.max_sampled_system_ram_gib,2),fmt(l.mean_sampled_cpu_percent,1)];}),"Training history") +
+    table(["Run","Step","Val. loss","Accuracy","AUC","R50","R30"],ids.flatMap(k=>data.logs[k].validation.map(e=>
+      [k,count(e.step),fmt(e.val_loss,5),pct(e.val_accuracy),fmt(e.val_roc_auc,6),fmt(e.val_r50,2),fmt(e.val_r30,2)])),"Validation checkpoints");
+}
+
+function render() {
+  const m = runs.M2v3;
+  $("verdict").textContent = `Ranking improved and log loss fell for these fitted models. Rejection is uncertain. One training seed, repeated inputs and a failed label-shuffle control (AUC ${fmt(runs.C1a.full.roc_auc,6)} outside 0.49–0.51) limit the claim.`;
+  const s = m.samples[1];
+  $("preview").innerHTML = jet(s,"M2v3");
+  $("previewLabel").textContent = `Test jet #${s.index} · ${s.true_name} · M2v3 P(top) ${fmt(s.probabilities[1],5)} ↘`;
+  $("diagnostic").innerHTML = options(Object.entries(runs).map(([k,r])=>[k,k+" · "+r.label]));
+  $("screen").innerHTML = `<p>Early screens were validation-only. Individual raw histories are missing for most of them. ${link(root+"reports/experiments/t1_stage1_screening/experiment.md","View all ablations and learning rates ↗")}</p>`;
+  $("content").hidden = false;
+  $("status").hidden = true;
+  paired(); benchmarks(); events(); diagnostics(); curves();
+  $("baseline").onchange = paired;
+  for (const id of ["dataset","source","panel","metric"]) $(id).onchange = benchmarks;
+  for (const id of ["frame","diagnostic"]) $(id).onchange = diagnostics;
+  $("exampleSet").onchange = ()=>{example=0; events();};
+  $("eventButtons").onclick = e=>{
+    const button = e.target.closest("button");
+    if (!button) return;
+    example=Number(button.dataset.index); events();
+    $("eventButtons").children[example].focus({preventScroll:true});
+  };
+  $("preview").parentElement.onclick = ()=>{$("exampleSet").value="M2v3";example=1;events();};
+  $("curveKeys").onclick = e=>{
+    const k=e.target.closest("button")?.dataset.key;
+    if (!k) return;
+    if (visible.has(k)) visible.delete(k); else visible.add(k);
+    curves();
+    $("curveKeys").querySelector(`[data-key="${k}"]`).focus({preventScroll:true});
+  };
+  $("curveTask").onchange = ()=>{
+    visible = new Set($("curveTask").value==="top"?["M2v3","B2","B1","M2v2"]:["M4a","B5a"]);
+    curves();
+  };
+  $("curveMetric").onchange=curves;
+  window.addEventListener("resize",curves);
+}
+
+fetch("data.json").then(res=>{
+  if (!res.ok) throw Error("Missing results");
+  return res.json();
+}).then(d=>{data=d;runs=d.runs;render();}).catch(error=>{
+  console.error(error);
+  $("content").hidden = true;
+  $("status").hidden = false;
+  $("status").textContent = "Results could not be loaded. Serve this folder over HTTP with its matching data.json or read the linked paper.";
+});

@@ -16,6 +16,7 @@ def test_sources_and_permutation():
     assert perm["mass"]["qcd_dcorr"] > 0.8
     assert perm["train_excluded"]["roc_auc"] == pytest.approx(0.49866022)
     assert perm["weights"] is None
+    assert data["runs"]["M4a"]["train_excluded"] == data["runs"]["M4a"]["full"]
     assert main["full"]["roc_auc"] - data["runs"]["B2"]["full"]["roc_auc"] == pytest.approx(
         data["pairs"]["B2"]["full"]["roc_auc"]["estimate"]
     )
@@ -49,3 +50,33 @@ def test_same_numbers_reach_readers():
         assert f"{row['full']['roc_auc']:.6f}" in text
         report = ROOT / "reports/experiments" / row["id"] / "experiment.md"
         assert f"{row['full']['roc_auc']:.6f}" in report.read_text(encoding="utf-8")
+
+
+def test_source_scope_figures_and_manuscript():
+    """Keep the original reader-facing figure set and verify the paper's score rows."""
+    data = load_study()
+    files = json.loads((ROOT / "results/_review_scope.json").read_bytes())["paths"]
+    for path in files:
+        if path.startswith("assets/figures/"):
+            assert (ROOT / path).is_file()
+    for figure in (ROOT / "paper/figures").glob("*.png"):
+        assert figure.read_bytes() == (ROOT / "assets/figures" / figure.name).read_bytes()
+    for k, r in data["runs"].items():
+        name = "qg" if k == "M4a" else "main"
+        body = (ROOT / f"paper/generated/table_{name}.tex").read_text(encoding="utf-8")
+        line = next(row for row in body.splitlines() if r["id"] in row)
+        assert f"{r['full']['roc_auc']:.6f}" in line and f"{r['full']['nll']:.6f}" in line
+    pair = data["pairs"]["B2"]["full"]["nll"]
+    assert f"{pair['estimate']:+.6f}" in (ROOT / "paper/generated/table_paired.tex").read_text()
+
+
+def test_explorer_reads_measures_instead_of_embedded_results():
+    """Prevent copied numbers from drifting when the evidence is updated."""
+    folder = ROOT / "site"
+    html = (folder / "index.html").read_text(encoding="utf-8")
+    js = (folder / "explorer.js").read_text(encoding="utf-8")
+    assert "data.json" in js and 'src="explorer.js"' in html
+    for r in load_study()["runs"].values():
+        assert f"{r['full']['roc_auc']:.5f}" not in html + js
+    for field in ("filtered", "ci95_low", "ci95_high", "estimate", "val_roc_auc", "rel_logit_err_max"):
+        assert field in js

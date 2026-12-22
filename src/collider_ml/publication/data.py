@@ -139,6 +139,13 @@ def load_study() -> dict:
                 raise ValueError(f"Validation prefix disagrees with training log for {run_id}")
         # A feature-shuffled control reuses weights. Its old mass and train-exclusion
         # fields indexed the wrong jet. All public consumers use the aligned replay.
+        excluded = row.get("corrected_train_exclusion", raw["test_metrics_dedup"])
+        # QG saved no exclusion scores because it had no train matches. With the
+        # original temperature the unchanged panel has exactly its full scores.
+        if not excluded and splits[ds]["rounded"]["train_test"] == 0:
+            excluded = row["full"]
+        if any(not math.isfinite(excluded[m]) for m in METRICS):
+            raise ValueError(f"Unverified exclusion panel for {run_id}")
         runs[key] = {
             **row,
             "prefix": prefix,
@@ -150,7 +157,7 @@ def load_study() -> dict:
             "trainable": raw["n_trainable_params"],
             "config": raw["config"],
             "validation": raw["val_metrics"],
-            "train_excluded": row.get("corrected_train_exclusion", raw["test_metrics_dedup"]),
+            "train_excluded": excluded,
             "samples": raw["samples"],
             "boost": raw["boost_sweep"],
             "probes": raw["linear_probes"],
