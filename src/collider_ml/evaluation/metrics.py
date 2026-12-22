@@ -25,6 +25,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from scipy import stats
+from scipy.special import log_softmax
 from sklearn.metrics import roc_auc_score, roc_curve
 
 # https://github.com/jet-universe/particle_transformer/blob/2925bdb249e8ef78560cc2b9b651eda3615da8c7/dataloader.py
@@ -72,6 +73,24 @@ def logits_to_probs_np(logits: np.ndarray) -> np.ndarray:
     return exps / np.sum(exps, axis=-1, keepdims=True)
 
 
+def _aligned_scores(y_true, scores):
+    """Check hard class indices before any integer conversion or NumPy broadcasting.
+
+    Integer targets follow https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html
+    A single column expresses the positive class score in a binary problem.
+    """
+    raw = np.asarray(y_true).reshape(-1)
+    arr = np.asarray(scores, dtype=np.float64)
+    if arr.ndim not in (1, 2) or not len(raw) or len(arr) != len(raw) or not arr.size:
+        raise ValueError("Expected a nonempty score vector or matrix aligned to the labels")
+    if arr.ndim == 2 and arr.shape[1] == 1:
+        arr = arr[:, 0]
+    k = 2 if arr.ndim == 1 else arr.shape[1]
+    if not np.isfinite(arr).all() or not np.isin(raw, np.arange(k)).all():
+        raise ValueError("Expected finite scores and integer labels in the class range")
+    return raw.astype(np.int64), arr
+
+
 def background_rejection_at_tpr(y_true: np.ndarray, y_score: np.ndarray, target_tpr: float) -> float:
     """Interpolate rejection on the empirical ROC with a historical half-event FPR floor.
 
@@ -84,8 +103,9 @@ def background_rejection_at_tpr(y_true: np.ndarray, y_score: np.ndarray, target_
     """
     if not 0 < target_tpr <= 1:
         raise ValueError("Signal efficiency must lie in (0, 1]")
-    y = np.asarray(y_true, dtype=np.int64).reshape(-1)
-    s = np.asarray(y_score, dtype=np.float64).reshape(-1)
+    y, s = _aligned_scores(y_true, y_score)
+    if s.ndim != 1:
+        raise ValueError("Rejection requires a single ranking score per jet")
     n_neg = int(np.sum(y == 0))
     if n_neg == 0 or int(np.sum(y == 1)) == 0:
         return float("nan")
@@ -111,8 +131,13 @@ def compute_ece(y_true: np.ndarray, probs: np.ndarray, n_bins: int = 15) -> floa
 
     Ref: Guo et al. (2017), arXiv:1706.04599 Eq. (3).
     """
-    y = np.asarray(y_true, dtype=np.int64).reshape(-1)
-    p = np.asarray(probs, dtype=np.float64)
+    y, p = _aligned_scores(y_true, probs)
+    if not isinstance(n_bins, (int, np.integer)) or n_bins <= 0:
+        raise ValueError("The number of calibration bins must be a positive integer")
+    if np.any((p < 0) | (p > 1)) or (
+        p.ndim == 2 and not np.allclose(p.sum(axis=1), 1.0, atol=1e-6, rtol=0)
+    ):
+        raise ValueError("Expected probabilities in [0,1] with normalized multiclass rows")
     if p.ndim == 1:
         conf = np.where(p >= 0.5, p, 1.0 - p)
         pred = (p >= 0.5).astype(np.int64)
@@ -140,8 +165,9 @@ def fit_temperature_scaling(val_logits: np.ndarray, val_targets: np.ndarray) -> 
         Fit `T` on `val` and apply `test_logits / T`
         when evaluating post-hoc calibration. Separate input overlap must be audited.
     """
-    logits_t = torch.tensor(val_logits, dtype=torch.float64)
-    y_t = torch.tensor(val_targets, dtype=torch.long).view(-1)
+    targets, logits = _aligned_scores(val_targets, val_logits)
+    logits_t = torch.tensor(logits, dtype=torch.float64)
+    y_t = torch.tensor(targets, dtype=torch.long)
     log_temp = torch.zeros(1, dtype=torch.float64, requires_grad=True)
 
     optimizer = torch.optim.LBFGS([log_temp], lr=0.1, max_iter=100, line_search_fn="strong_wolfe")
@@ -234,19 +260,11 @@ def compute_multiclass_metrics(
 
     See https://arxiv.org/abs/2202.03772 Table 1. Mean log rejection is a local summary.
     """
-    raw = np.asarray(y_true).reshape(-1)
-    arr = np.asarray(logits, dtype=np.float64)
-    if (
-        not len(raw)
-        or tuple(class_names) != JETCLASS_CLASSES
-        or arr.shape != (len(raw), len(class_names))
-        or not np.isfinite(arr).all()
-        or not np.isin(raw, np.arange(len(class_names))).all()
-    ):
+    y, arr = _aligned_scores(y_true, logits)
+    if tuple(class_names) != JETCLASS_CLASSES or arr.shape != (len(y), len(class_names)):
         raise ValueError("JetClass requires aligned labels and finite logits in the declared class order")
     if temperature is not None and (not np.isfinite(temperature) or temperature <= 0):
         raise ValueError("Temperature must be finite and positive")
-    y = raw.astype(np.int64)
     probs = logits_to_probs_np(arr)
     preds = np.argmax(arr, axis=-1)
 
@@ -258,7 +276,10 @@ def compute_multiclass_metrics(
     else:
         macro_ovo_auc = float("nan")
 
-    nll = float(np.mean(np.logaddexp.reduce(arr, axis=1) - arr[np.arange(len(y)), y]))
+    # Avoid cancellation from subtracting a large logit after computing logsumexp.
+    # https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.log_softmax.html
+    rows = (np.arange(len(y)), y)
+    nll = float(-log_softmax(arr, axis=1)[rows].mean())
     ece_raw = compute_ece(y, probs, n_bins=15)
 
     # Rank by the logit of p_c / (p_c + p_0) for each signal versus QCD (class zero).
@@ -290,7 +311,7 @@ def compute_multiclass_metrics(
         cal_probs = logits_to_probs_np(arr / float(temperature))
         scaled = arr / float(temperature)
         out["val_temperature"] = float(temperature)
-        out["nll_temp_scaled"] = float(np.mean(np.logaddexp.reduce(scaled, axis=1) - scaled[np.arange(len(y)), y]))
+        out["nll_temp_scaled"] = float(-log_softmax(scaled, axis=1)[rows].mean())
         out["ece_temp_scaled"] = compute_ece(y, cal_probs, n_bins=15)
     return out
 
