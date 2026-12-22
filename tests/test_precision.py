@@ -56,3 +56,47 @@ def test_quantile_band_counts_are_one_based():
 
 def test_power_increases_with_sample_size_and_level():
     assert required_shift(3, 0.05 / 6) > required_shift(3, 0.05) > required_shift(5, 0.05)
+
+
+def test_public_draws_match_sklearn_on_real_resamples():
+    """Check each endpoint block on both populations with a direct ROC implementation."""
+    from sklearn.metrics import roc_curve
+
+    from collider_ml.publication.data import COHORT, RESULTS, read
+
+    r = read("_precision")
+    folder = RESULTS / "frozen"
+    with np.load(folder / "top.npz", allow_pickle=False) as data:
+        keep = data["test_keep"]
+        y = data["test_y"]
+    scores = []
+    for model in r["models"]:
+        with np.load(folder / f"{COHORT[model][0]}.npz", allow_pickle=False) as data:
+            logits = data["test_logits"].astype(np.float64)
+            np.testing.assert_array_equal(y, data["test_targets"])
+            scores.append(logits[:, 1] - logits[:, 0])
+
+    # The first threshold reaching target efficiency handles plateaus. Keep
+    # every ROC point, including repeated TPRs, for the fractional tie rule.
+    # https://scikit-learn.org/stable/modules/generated/sklearn.metrics.roc_curve.html
+    def from_roc(ids, z, backgrounds):
+        fpr, tpr, _ = roc_curve(y[ids], z[ids], drop_intermediate=False)
+        rates = []
+        for target in [0.5, 0.3]:
+            end = np.searchsorted(tpr, target)
+            value = np.interp(target, tpr[end - 1:end + 1], fpr[end - 1:end + 1])
+            rates.append(1 / max(value, 0.5 / backgrounds))
+        return rates
+
+    streams = np.random.SeedSequence(r["seed"]).spawn(2)
+    with np.load(RESULTS / "_precision_draws.npz", allow_pickle=False) as sims:
+        for i, label in enumerate(["full", "filtered"]):
+            select = keep if i else np.ones_like(y, dtype=bool)
+            signal, bkg = (np.flatnonzero(select & (y == t)) for t in (1, 0))
+            blocks = streams[i].spawn(r["blocks"])
+            values = sims[label]
+            for k in (0, -1):
+                rng = np.random.default_rng(blocks[k])
+                idx = np.r_[rng.choice(signal, len(signal)), rng.choice(bkg, len(bkg))]
+                reference = np.array([from_roc(idx, z, len(bkg)) for z in scores])
+                np.testing.assert_allclose(reference[0] - reference[1:], values[k, 0], rtol=0, atol=1e-8)
