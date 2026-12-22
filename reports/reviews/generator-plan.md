@@ -4,7 +4,7 @@
 
 ## Motivation and limits
 
-[Butter et al., §§2–4 and Figs. 1–5](https://arxiv.org/pdf/2212.10493) studied the same generator pair. They report smaller separation of quark and gluon multiplicities in Herwig, with worse performance on Herwig than Pythia for a Pythia-trained tagger. Their network, input cap and training procedure differ from ours. Compare the same fixed classifier on two samples. This differs from varying the training generator and holding evaluation data fixed, as distinguished in [Aguilar-Saavedra, §III](https://arxiv.org/pdf/2201.11143). Performance, calibration and a particular selection efficiency can move differently.
+[Butter et al., §§2–4 and Figs. 1–5](https://arxiv.org/pdf/2212.10493) studied the same generator pair. They report smaller separation of quark and gluon multiplicities in Herwig, with worse performance on Herwig than Pythia for a Pythia-trained tagger. Their network, input cap and training procedure differ from ours. Compare the same fixed classifier on two samples. This differs from varying the training generator and holding evaluation data fixed, as distinguished in [Aguilar-Saavedra, §IV](https://arxiv.org/pdf/2201.11143). Performance, calibration and a particular selection efficiency can move differently.
 
 The labels represent the parton in the hard process used for generation. They are simulation labels with a sample definition, without a unique observable ground truth for each jet in data. See [Gras et al., §2](https://arxiv.org/pdf/1704.03878). A change in the evaluation distribution includes parton shower, hadronization and other simulation differences. It cannot isolate one cause, set an experimental systematic uncertainty or predict performance on detector data.
 
