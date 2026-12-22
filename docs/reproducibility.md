@@ -83,6 +83,14 @@ uv run --frozen python scripts/upload_hf.py --verify-cards
 
 For maintainers, [the uploader](../scripts/upload_hf.py) separates `--cards-only` from `--run-id ... --checkpoint .../best.pt --result ...json`. The latter is for a trusted new binary run with its prediction archive beside the checkpoint. It checks row order, metric agreement, examples, the selection step and file digests. It refuses to overwrite an existing model repository. Never supply an untrusted full training checkpoint. The old records predate these digests and remain available through their pinned releases. [Atomic commits](https://huggingface.co/docs/huggingface_hub/package_reference/hf_api#huggingface_hub.HfApi.create_commit) · [Card format](https://huggingface.co/docs/hub/model-cards)
 
+## Reading the training monitor
+
+Run `uv run --frozen uvicorn collider_ml.dashboard.server:app --host 127.0.0.1 --port 8765` and open [the local view](http://127.0.0.1:8765). A clean checkout has no live logs. Start a smoke test in another terminal to populate the view or point `LOGS_DIR` at existing run files. Keep this server local. Its [API](../src/collider_ml/dashboard/server.py) exposes log tails and results. The [public explorer](https://burnycoder.github.io/collider-physics-machine-learning/) instead reads a generated snapshot.
+
+The [display](../src/collider_ml/dashboard/static/monitor.js) polls the latest entries. A result on disk can predate today's session. Training and validation points can come from different steps. Runs can resume from earlier steps, so the plotted trace breaks when the step counter goes backwards. Axis limits adapt to the displayed data. Sparse validation rows get priority when reducing long series. Each logged training loss reflects a single accumulated update. The historical learning rate is the next scheduled rate, while new logs report the rate applied. Validation jets are early examples within class. They can differ from [test examples](../reports/experiments/experiments.md). Only the stored particle subset appears. The two angular axes have equal scale.
+
+[GPU peak allocation](https://docs.pytorch.org/docs/main/generated/torch.cuda.memory.max_memory_allocated.html) measures live tensor memory at its process peak. [Reserved memory](https://docs.pytorch.org/docs/stable/notes/cuda.html#memory-management) includes the allocator cache. [Host RAM](https://psutil.readthedocs.io/en/latest/) is system-wide. Values use GiB. The [gradient ratio](../src/collider_ml/training/optimizers.py) compares the lower medians of post-clipping spectral norms of selected vector and scalar projection gradients. The old PFN placeholder for an absent ratio is suppressed. No fixed device-wide memory cap or live process detection is implied.
+
 ## Training, evaluation and restart
 
 ```powershell
