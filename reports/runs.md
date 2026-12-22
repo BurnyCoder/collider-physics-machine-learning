@@ -73,7 +73,7 @@ See the [training history](../results/_provenance.json) and [model-by-model deta
 These are separate validation-only trajectories. [Design, hardware and measured intervals](reviews/validation-controls.md) · [Commands](../docs/reproducibility.md#reproduce-the-shuffled-training-label-diagnostic)
 
 <!-- BEGIN follow-up -->
-Validation-only controls have 4 of 9 fits frozen and 4 assessments complete. At training seed 42, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6489). A selected the earlier state in 1/4 fits. Among these, selection raised B AUC in 1, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 5 of 9 fits frozen and 4 assessments complete. At training seed 42, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6489). A selected the earlier state in 1/4 fits. Among these, selection raised B AUC in 1, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
 | Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -81,13 +81,13 @@ Validation-only controls have 4 of 9 fits frozen and 4 assessments complete. At 
 | [2](experiments/validation_c1a_s42_p1338/experiment.md) | 42 | 1338 | Assessed | 2000 | 531.8 | 76.7 | 0.648589 [0.643193, 0.654495] |
 | [3](experiments/validation_c1a_s42_p1339/experiment.md) | 42 | 1339 | Assessed | 2000 | 526.7 | 85.4 | 0.648858 [0.642870, 0.654951] |
 | [4](experiments/validation_c1a_s42_p1340/experiment.md) | 42 | 1340 | Assessed | 1000 | 525.9 | 85.6 | 0.612589 [0.606109, 0.619088] |
-| 5 | 42 | 1341 | Planned | — | — | — | — |
+| [5](experiments/validation_c1a_s42_p1341/experiment.md) | 42 | 1341 | Fit frozen | 1000 | 544.5 | — | — |
 | 6 | 0 | 1337 | Planned | — | — | — | — |
 | 7 | 1 | 1337 | Planned | — | — | — | — |
 | 8 | 2 | 1337 | Planned | — | — | — | — |
 | 9 | 3 | 1337 | Planned | — | — | — | — |
 
-At the median completed time per stage, about 51 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
+At the median completed time per stage, about 42 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
 <!-- END follow-up -->
 
 ## Planned comparisons beyond individual recipes

@@ -86,7 +86,7 @@ Replayed **8 of 8** archived evaluations from pinned parameters. Of 6,049,000 va
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 4 of 9 fits frozen and 4 assessments complete. At training seed 42, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6489). A selected the earlier state in 1/4 fits. Among these, selection raised B AUC in 1, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 5 of 9 fits frozen and 4 assessments complete. At training seed 42, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6489). A selected the earlier state in 1/4 fits. Among these, selection raised B AUC in 1, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
 At the fixed endpoint, 1 AUCs were below the band and 3 were above it. Relative to predicting one half, log loss changed by -0.000280 to -0.000021 nats per jet. Log-odds SD ranged from 0.000282 to 0.002201. Excluding overlaps and repeats from A switched 0/4 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
