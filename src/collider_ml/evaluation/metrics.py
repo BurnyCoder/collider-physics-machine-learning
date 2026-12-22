@@ -429,6 +429,8 @@ def multi_seed_comparison(
         raise ValueError("Expected finite one-dimensional seed panels")
     if paired and len(a) != len(b):
         raise ValueError("Paired seeds require equal panel sizes")
+    if (paired and np.ptp(a - b) == 0) or (not paired and np.ptp(a) == np.ptp(b) == 0):
+        raise ValueError("No empirical variance for the requested t-test")
     if paired:
         res = stats.ttest_rel(a, b, alternative="two-sided")
         test_name = "paired_t"
@@ -438,8 +440,11 @@ def multi_seed_comparison(
 
     std_a = float(np.std(a, ddof=1))
     std_b = float(np.std(b, ddof=1))
+    ci = res.confidence_interval(confidence_level=0.95)
     return {
         "test": test_name,
+        "ci95_low": float(ci.low),
+        "ci95_high": float(ci.high),
         "n_a": int(len(a)),
         "n_b": int(len(b)),
         "mean_a": float(np.mean(a)),
