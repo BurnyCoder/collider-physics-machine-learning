@@ -102,6 +102,23 @@ try {
 ```
 
 
+## Check JetClass validation data
+
+The optional [source verification](../scripts/audit_jetclass.py) reads only the [official validation archive](https://zenodo.org/records/6619768), builds or checks the [local subset](datasets.md#jetclass-validation-data) and writes [the verification results](../results/_jetclass_audit.json). It does not evaluate a tagger. Choose a healthy volume with room for both the archive and the uncompressed cache. A preexisting cache requires its matching raw archive. To avoid replacing an incompatible file, use a fresh data root. The following uses space in the checkout.
+
+```powershell
+$previous = $env:DATA_DIR
+try {
+    $env:DATA_DIR = Join-Path (Get-Location) "tmp/jetclass-check"
+    uv run --frozen python scripts/audit_jetclass.py
+} finally {
+    $env:DATA_DIR = $previous
+}
+```
+
+The archive must match the MD5 digest in the [Zenodo metadata](https://zenodo.org/api/records/6619768). A write failure interrupted local staging. The recorded result uses a verified copy on a separate volume. The validation data pass gives no evidence about the other splits.
+
+
 ## Reuse the released models
 
 The [card manifest](../reports/model-cards/manifest.json) maps the [collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) to immutable weight revisions. After the cache preparation above, try a validation jet or check the live cards without uploading anything.

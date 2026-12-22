@@ -578,7 +578,7 @@ def render(d):
          "follow-up": status + "\n\n" + controls.matrix(c) + "\n\n" + controls.progress(c)},
     )
     update(REPORTS / "progress.md", {"current": progress(d), "resources": t.resources(d, "../")})
-    update(ROOT / "docs/datasets.md", {"counts": t.splits(d)})
+    update(ROOT / "docs/datasets.md", {"counts": t.splits(d), "jetclass": sensitivity.jetclass_source()})
     additional = []
     for panel in read("_comparison_tables"):
         additional.extend(["## " + panel["heading"], panel["note"]])

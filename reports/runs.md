@@ -97,7 +97,7 @@ Assessment time is unmeasured. The runs are local and serial. No cloud instance 
 | M1 against A1, A2, A3, A4 and A5a | Early validation screens only. Requires complete matched test comparisons. |
 | M2v3 against regularized A1, A3 and A4 | YAML variants exist. No complete single-factor test. Also cross the smooth floors with dropout and decay. |
 | M3 and M3-Reg | Tail surrogate deferred. Freeze the negative fraction, temperature and calibration guardrails. |
-| M4a/B5a and M4b/B5b | B5a paused, JetClass unverified. Confirm the full test size and class order before training. |
+| M4a/B5a and M4b/B5b | B5a paused. [JetClass validation conversion](../docs/datasets.md#jetclass-validation-data) checked against the source. Training and test conversion, split independence and scoring on a fitted tagger remain unverified. |
 | A5b and A6 | Local-neighborhood variant and precision sensitivity remain proposals. |
 | T1-S1 and S2 | The five-seed confirmation and additional optimizer checks lack replicated matched outcomes. Specify arms, seed pairing, sample size and multiplicity before new testing. |
 | T2-B1 and M1 | Small OmniLearned fine-tuning, signs at inference, and the residual branch have partial code. Preprocessing parity needs validation. |

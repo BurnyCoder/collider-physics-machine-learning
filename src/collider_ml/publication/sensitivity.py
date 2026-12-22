@@ -291,6 +291,37 @@ def mass_check_table(d):
     )
 
 
+def jetclass_source():
+    """Limit this statement to the real validation archive and its retained subset."""
+    from collider_ml.data.jetclass import FIELDS, PANELS
+    from collider_ml.evaluation.metrics import JETCLASS_CLASSES
+
+    r = read("_jetclass_audit")
+    archive, layout = PANELS["val"]
+    counts = r["class_counts"]
+    if (
+        r["archive"] != archive or r["source_md5"] != "7235ccb577ed85023ea3ab4d5e6160cf"
+        or tuple(counts) != JETCLASS_CLASSES or set(counts.values()) != {layout.per_class * layout.take}
+        or r["n_jets"] != layout.size or r["take_per_file"] != layout.take
+        or r["files"] != len(counts) * layout.per_class
+        or r["source_rows"] != r["files"] * layout.entries or r["n_particles"] < layout.size
+        or tuple("part_" + channel for channel in r["channels"]) != FIELDS
+        or not 0 <= r["max_tanh_error"] <= 2e-7
+    ):
+        raise ValueError("Inconsistent JetClass validation record")
+    return (
+        f"On [the verified archive]({r['record']}), the [source check](../scripts/audit_jetclass.py) "
+        f"read labels for {r['source_rows']:,} jets in {r['files']} files. It compared all "
+        f"{r['n_particles']:,} particles across {len(r['channels'])} stored channels for "
+        f"{r['n_jets']:,} retained jets ({r['take_per_file']:,} per file). Each of "
+        f"{', '.join(counts)} contributed {next(iter(counts.values())):,} jets, in that class order. "
+        f"The largest absolute deviation in the two tanh channels against float64 was "
+        f"{r['max_tanh_error']:.3g}. The fingerprint counts were "
+        f"{r['exact_repeated_rows']:,} exact and {r['rounded_repeated_rows']:,} rounded repeats. "
+        "[Source record](../results/_jetclass_audit.json) · [Failure tests](../tests/test_jetclass_source.py)"
+    )
+
+
 def generated_sections(d):
     """Return small replaceable blocks for the methods and robustness report."""
     source = d["inputs"]["reference"]
