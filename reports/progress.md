@@ -37,6 +37,7 @@ The interrupted M1 and B5a states are local training checkpoints. Published weig
 The source checks, score replay and publication corrections are separate from the historical experiments. The audit’s [analysis plan](reviews/independent-protocol.md) specifies how it treats the existing results. Further study requires disjoint development and evaluation groups, replicated training, fixed comparisons and a prespecified stopping rule. No reliable completion time follows from the historical schedule. There is no scheduled wait.
 
 <!-- BEGIN supplement -->
+The [next checks](reviews/validation-control-protocol.md) are independent model replay and a validation-only control study. The original queue stays paused. No new control weights have yet been fitted in this investigation. Resource estimates use the [historical C1a record](experiments/t1_c1a_top_shuffled_s42/experiment.md), with additional time for replay, resampling, verification and publication.
 
 <!-- END supplement -->
 

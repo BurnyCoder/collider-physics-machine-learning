@@ -112,4 +112,5 @@ The plan calls for five independent Track 1 training seeds and three for Track 2
 The highest-value follow-up is to vary the training-label permutation while holding model initialization, batch order and optimizer fixed, score the untrained model and fixed training horizons, and separate clean validation selection from assessment. A new performance study also needs disjoint groups before fitting, untouched test data, matched tuning and resource reporting, a crossed coupling-by-bias ablation, a detector-frame alternative, a precision check, seed sensitivity and a generator shift. Do not select the best fresh result and reuse it for confirmation. [Plan](../plan.md) · [NeurIPS checklist](https://neurips.cc/public/guides/PaperChecklist) · [ML pitfalls](https://arxiv.org/abs/2108.02497)
 
 <!-- BEGIN supplement -->
+The [post hoc follow-up](validation-control-protocol.md) separates reproduction of the existing models from a fixed validation-only experiment investigating the shuffled-label anomaly.
 <!-- END supplement -->

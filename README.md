@@ -57,6 +57,7 @@ C2 is the local [Particle Flow Network](https://arxiv.org/abs/1810.05165) (PFN) 
 - **Selection and uncertainty.** Later recipes followed earlier test reports. The [registered stage-two tests](reports/preregistration.md) require independent fits that were never completed. The [review](reports/reviews/independent-review.md) evaluates each prediction separately, including the control failure and the limits on causal attribution.
 
 <!-- BEGIN supplement -->
+**Follow-up audit.** The [frozen protocol](reports/reviews/validation-control-protocol.md) specifies how to check the original outputs against the released weights and investigate the failed shuffled-label control. New training is confined to a validation-only diagnostic. It cannot confirm the main hypotheses.
 
 <!-- END supplement -->
 
