@@ -10,7 +10,7 @@ tags:
 
 These deliberately corrupted training assignments are for studying evaluation methodology. They are unsuitable for scientific tagging or deployment. Author of the study is Libor “Burny” Burian, Hypercurious Lab.
 
-Validation-only controls have 9 of 9 fits frozen and 8 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 5/8 fits. Among these, selection raised B AUC in 5, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
 Panel A contains the first 32,000 original validation jets. Its filtered sensitivity keeps 31,615. Panel B consists of the next 32,000 eligible jets through original zero-based index 64,418. A rounded four-momentum match with training or any earlier validation row disqualifies a jet from B. Underlying events could still be shared. This is a new analysis of an existing development split.
 
@@ -30,7 +30,7 @@ Each row shows the first eligible jet on the indicated validation panel. The A p
 | [6](https://huggingface.co/BurnyCoder/collider-ml-validation-controls/tree/main/validation_c1a_s0_p1337) | 0 | 1337 | B | 32000 | Top | 0.52184 | 0.49148 | 0.50013 | 0.353346 |
 | [7](https://huggingface.co/BurnyCoder/collider-ml-validation-controls/tree/main/validation_c1a_s1_p1337) | 1 | 1337 | B | 32000 | Top | 0.57113 | 0.50473 | 0.49997 | 0.581017 |
 | [8](https://huggingface.co/BurnyCoder/collider-ml-validation-controls/tree/main/validation_c1a_s2_p1337) | 2 | 1337 | B | 32000 | Top | 0.47616 | 0.50477 | 0.49542 | 0.316607 |
-| [9](https://huggingface.co/BurnyCoder/collider-ml-validation-controls/tree/main/validation_c1a_s3_p1337) | 3 | 1337 | A | 0 | QCD | 0.42699 | 0.49204 | 0.50040 | pending |
+| [9](https://huggingface.co/BurnyCoder/collider-ml-validation-controls/tree/main/validation_c1a_s3_p1337) | 3 | 1337 | B | 32000 | Top | 0.42113 | 0.49313 | 0.50054 | 0.407009 |
 
 ## Loading a tensor state
 

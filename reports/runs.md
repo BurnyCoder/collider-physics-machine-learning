@@ -73,7 +73,7 @@ See the [training history](../results/_provenance.json) and [model-by-model deta
 These are separate validation-only trajectories. [Design, hardware and measured intervals](reviews/validation-controls.md) · [Commands](../docs/reproducibility.md#reproduce-the-shuffled-training-label-diagnostic)
 
 <!-- BEGIN follow-up -->
-Validation-only controls have 9 of 9 fits frozen and 8 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 5/8 fits. Among these, selection raised B AUC in 5, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
 | Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -85,9 +85,9 @@ Validation-only controls have 9 of 9 fits frozen and 8 assessments complete. At 
 | [6](experiments/validation_c1a_s0_p1337/experiment.md) | 0 | 1337 | Assessed | 1000 | 519.4 | 76.5 | 0.353346 [0.347300, 0.359528] |
 | [7](experiments/validation_c1a_s1_p1337/experiment.md) | 1 | 1337 | Assessed | 1000 | 515.0 | 76.8 | 0.581017 [0.574480, 0.587124] |
 | [8](experiments/validation_c1a_s2_p1337/experiment.md) | 2 | 1337 | Assessed | 1000 | 515.1 | 76.9 | 0.316607 [0.310785, 0.322543] |
-| [9](experiments/validation_c1a_s3_p1337/experiment.md) | 3 | 1337 | Fit frozen | 1000 | 513.3 | — | — |
+| [9](experiments/validation_c1a_s3_p1337/experiment.md) | 3 | 1337 | Assessed | 1000 | 513.3 | 77.1 | 0.407009 [0.400872, 0.412908] |
 
-At the median completed time per stage, about 1 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
+The follow-up matrix is complete. There are no scheduled fits or waits.
 <!-- END follow-up -->
 
 ## Planned comparisons beyond individual recipes
