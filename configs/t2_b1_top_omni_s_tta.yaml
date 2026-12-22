@@ -1,0 +1,54 @@
+run_id: t2_b1_top_omni_s_tta_s42
+display_name: "T2-B1-TTA: OmniLearned-s Fine-Tune + 4-Fold Symmetry TTA"
+track: track2
+category: baseline
+dataset: top
+seed: 42
+
+data:
+  max_constituents: 128
+  include_spurions: true
+  auxiliary_scalars: none
+  num_workers: 0
+
+model:
+  type: omnilearned
+  size: small
+  load_pretrained: true
+  use_tta: true
+  use_equiv_adapter: false
+  lora_rank: 0
+  freeze_backbone: false
+  activation_checkpointing: true
+
+optimizer:
+  name: lion
+  lr: 5.0e-5
+  body_lr_factor: 0.2
+  betas: [0.95, 0.98]
+  weight_decay: 0.0
+
+loss:
+  pauc_weight: 0.0
+
+training:
+  batch_size: 32
+  eval_batch_size: 64
+  grad_accum_steps: 4
+  grad_clip_norm: 1.0
+  max_steps: 60000
+  warmup_steps: 2000
+  val_interval_steps: 3000
+  log_interval_steps: 200
+  max_val_batches: 500
+  use_amp: true
+  amp_dtype: bfloat16
+  device: cuda
+
+evaluation:
+  bootstrap_samples: 2000
+  run_linear_probes: true
+  max_probe_jets: 10000
+  run_mass_audit: true
+  run_boost_sweep: false
+  save_predictions: true

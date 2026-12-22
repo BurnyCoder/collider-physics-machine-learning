@@ -19,11 +19,14 @@ uv run ruff check src/ tests/ scripts/
 # Smoke run (CPU/GPU, <60s)
 uv run python scripts/train.py --config configs/smoke_track1.yaml
 
-# Full Track-1 main model (resumable across OS restarts)
-uv run python scripts/train.py --config configs/t1_m1_top.yaml
+# Full Track-1 regularized flagship `T1-M2v3` (resumable across OS restarts, FP32)
+uv run python scripts/train.py --config configs/t1_m2_c3_top_muon_reg.yaml
 
 # Evaluate frozen checkpoint on held-out test split + diagnostics
-uv run python scripts/evaluate.py --config configs/t1_m1_top.yaml --checkpoint <path/to/best.pt>
+uv run python scripts/evaluate.py --config configs/t1_m2_c3_top_muon_reg.yaml --checkpoint <path/to/best.pt>
+
+# Recompute exact paired stratified bootstraps (`results/_paired_comparisons.json`)
+uv run python scripts/compute_paired_bootstraps.py
 
 # Regenerate ALL paper tables, README tables, figures, and site JSON from results/
 uv run python scripts/regenerate_all.py

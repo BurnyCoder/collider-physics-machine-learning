@@ -1,5 +1,5 @@
 run_id: t2_b1_top_omni_s_s42
-display_name: "T2-B1: OmniLearned-s Fine-Tune + 4-Fold TTA"
+display_name: "T2-B1: OmniLearned-s Fine-Tune (No TTA)"
 track: track2
 category: baseline
 dataset: top
