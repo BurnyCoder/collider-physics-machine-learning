@@ -79,3 +79,7 @@ At γ = 5, M2v3 with jointly transformed reference vectors has mean and maximum 
 The maximum absolute discrepancy across independently recomputed full validation and test metrics was 4.55e-13. The largest archived single-model bootstrap discrepancy was 3.42e-10. The maximum discrepancy in paired summaries was 4.55e-13. The [score replay](../scripts/audit_scores.py) checked 64 saved example records against labels, scores and multiplicities. An audit-time digest does not reconstruct missing event IDs or prove how a model was trained. See the [evidence guide](../results/README.md) for missing original data.
 
 [Historical pre-audit summary](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/summary.md) · [Paper](paper.pdf) · [Public results](https://burnycoder.github.io/collider-physics-machine-learning/)
+
+## Verification from the released models
+
+Replayed **1 of 8** archived evaluations from pinned parameters. Of 807,000 validation and test predictions, 807,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reviews/released-weights.md) · [Follow-up protocol](reviews/validation-control-protocol.md)
