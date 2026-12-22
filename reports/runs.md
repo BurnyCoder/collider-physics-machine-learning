@@ -1,60 +1,86 @@
-# Experiment Run Matrix & Resource Telemetry (Rev 2.0 — Wrap-Up Snapshot, Post Review Pass 7)
+# Run matrix and resource record
 
-*All training runs execute locally on the NVIDIA GeForce RTX 5070 Laptop GPU (8 GB VRAM, \$0 cloud cost). Total runs are explicitly counted individually (no hidden multi-run bundling) and organized into **Tier-1 Core** (mandatory for all hypotheses $H_1\text{–}H_6$) and **Tier-2 Extended** (additional generalization & sensitivity depth within the 1-week budget).*
+<!-- BEGIN current -->
+**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+<!-- END current -->
 
-## Resource & Budget Summary
-- **Completed Runs**: **`8` full test-evaluated runs (`8/34` Tier-1 Core = `23.5%` | `8/46` full matrix = `17.4%`: `7` Top 404k + `1` `QG_exp` 200k `T1-M4a` `84.30% / 0.91453 / R50=41.9 / R30=105.2`)** + **`15` Stage-1 causal screening probes completed**
-- **Current State (Wrapped Up)**: **`T1-B5a`** (`QG_exp` baseline) atomically checkpointed at `step 40,000` (`42,600` reached, `~2.4 h` remaining on resume); all remaining runs deferred per user request; **7 models live on Hugging Face** and interactive `site/` deployed to GitHub Pages (PR #23).
-- **Hardware Ceiling**: NVIDIA RTX 5070 Laptop (8,151 MiB VRAM; ~5.8 GiB free with desktop active; strict IEEE FP32 + shared-pool CUDA Graphs keeps peak VRAM `1.68–2.31 GiB`!), AMD Ryzen 7 260 (8C/16T), 32 GB RAM, `D:\AI` (`167.7 GiB` free).
-- **Cloud Cost**: `\$0.00` (100% local GPU).
-- **Measured Wall-Clock Rates (RTX 5070, Strict IEEE FP32 + CUDA Graphs, `B_eff=128`)**:
-  - `T1-M2v2` / `T1-M2v3` (`ExtendedLGATrSlim-v2`, `2.33M` + batched `SplitBlockMuon`): `4.68–4.76 st/s` → `~5.8 h` per 100k steps (`~11.8 h` per 200k steps)
-  - `T1-B1` / `T1-B1-Muon` (Verbatim `LGATrSlim`, `2.03M`): `6.92–7.47 st/s` → `~3.8–4.0 h` per 100k steps
-  - `T1-B2-Muon` (Param-matched `v=32, s=104`, `2.34M`): `~6.4 st/s` → `~4.3 h` per 100k steps
+This is an inventory of [configuration files](../configs/), not a queue. Only a link in the Evidence column denotes a frozen test record. Each such YAML mapping is checked against the complete configuration in the corresponding raw JSON during the [rebuild](../src/collider_ml/publication/reports.py). A separate [Stage 1 transcription](experiments/t1_stage1_screening/experiment.md) documents the short screens. A recipe alone proves neither execution nor feasibility.
 
----
+## Configured jobs
 
-## Tier-1 Core Run Matrix (34 Individual Runs — Directly Tests $H_{1a}, H_{1b}, H_2, H_3, H_4, H_5, H_{6a/b}$)
+Dropout, auxiliary AdamW settings, exact validation schedule, input caps and dataset options are in the linked YAML. AMP indicates automatic mixed precision was requested, not measured. Batch × accum. gives microbatch size and number of gradient accumulations. LR means initial target learning rate. Decay is the primary parameter group's weight decay. Selection uses validation AUC on these binary jobs.
 
-| Order | Run ID | Track | Model / Architecture | Key Difference | Dataset (Locked Splits) | Precision | Locked Optimizer / Hyperparams | Seed(s) (# Runs) | Est. Peak VRAM | Est. Time (Total) | Cost | Status |
-| :---: | :--- | :---: | :--- | :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
-| 1 | `T1-M1` | 1 | Extended `L-GATr-slim` (All 4 ON: Coupled GLU + Per-Grade Norm + FP64 Lund Bias + 2×CaiT ClassAttn) | Initial all-4 prototype (`aux=None`, 3 spurions); paused at 50k (`val AUC=0.98245`) for Stage-1 causal screening | Top (1.2M/403k/404k) | FP32 | Lion (`lr=3e-5, wd=2.0, β=(0.9,0.99)`, Cosine 200k, $B_{\text{micro}}=32\times 4=128$) | `42` (1) | 2.31 GiB | ~3.2 h *(50k)* | \$0 | Paused (Stage-1) |
-| 1b | `T1-M2v2` | 1 | Extended `L-GATr-slim` **`C2`** (`SlimRMSNorm + CoupledGLU + LundBias + GlobalToken`, `2.33M`) | `[POST-HOC STAGE-1 WINNER]` First full 404k test run (`Acc=94.20%, AUC=0.98674, R50=487.7, R30=1999.1`, dedup `0.98673`) | Top (1.2M/403k/404k) | FP32 | Batched `SplitBlockMuon` (`lr=5e-4, wd=0.01, adamw_lr=3e-4`, Cosine 200k, early-stopped 100k, `best=75k`) | `42` (1) | **2.25 GiB** | **6.12 h** | \$0 | **DONE (HF live)** |
-| 2 | `T1-C1a/b` | 1 | Shuffled-Label (`C2+Muon`, 2k steps) & Eval Feature-Shuffle (`T1-M2v2 best.pt`) Controls | Zero leakage verified (`C1b AUC=0.49857, DCorr=0.0`; `C1a NLL=0.69279≈ln2, Brier=0.24982`, step-0 random projection analyzed) | Top (1.2M/404k) | FP32 | `SplitBlockMuon` (`5e-4`, 2k steps, $B=128$) / frozen `T1-M2v2` | `42` (2) | **2.23 GiB** | **24.5 m** | \$0 | **DONE** |
-| 3 | `T1-C2` | 1 | Kinematic PFN (Deep Sets, `[100,100,128]` + `[100,100,100]`, `57k` params, 6.3 ep) | Fast classical baseline (`Acc=91.70%, AUC=0.97173, R50=94.8, R30=302.7, DCorr=0.7975, Win R50=17.8`) | Top (1.2M/404k) | FP32 | AdamW (`lr=1e-3, wd=1e-4`, Cosine, 30k steps, $B=256$) | `42` (1) | **0.10 GiB** | **11.6 m** *(16.2 m tot)* | \$0 | **DONE (HF live)** |
-| 4 | `T1-M2v3` | 1 | Extended `L-GATr-slim` **`C2`** + Smooth Lund Floors + Moonlight Decay + Dropout (`2.33M`) | `[POST-HOC COMPOSITE REG]` **NEW RECORD**: `Acc=94.30%, AUC=0.98730, R50=573.6, R30=2347.8` (dedup `0.98730 / 575.0 / 2375.4`, 0/1024 boost flips!) | Top (1.2M/403k/404k) | FP32 | Batched `SplitBlockMuon` (`lr=5e-4, wd=0.15, dropout=0.05, 100k` steps, $B_{\text{eff}}=128$) | `42` (1) | **2.31 GiB** | **6.57 h** | \$0 | **DONE (HF live)** |
-| 4b | `T1-B1-Muon-Reg` | 1 | Verbatim `L-GATr-slim` (`2.03M`) | Exact `Reg-Muon` match for `T1-M2v3`: `Acc=94.18%, AUC=0.98682, R50=537.0, R30=2148.0` (`T1-M2v3` wins `+0.00048` AUC, single-seed test-bootstrap `z=13.4, P=1.000`) | Top (1.2M/403k/404k) | FP32 | Identical to `T1-M2v3` (`SplitBlockMuon lr=5e-4, wd=0.15, drop=0.05, 100k`) | `42` (1) | **1.68 GiB** | **4.43 h** | \$0 | **DONE (HF live)** |
-| 4c | `T1-B2-Muon-Reg` | 1 | Param-Matched Wider Verbatim `L-GATr-slim` (`v=32, s=104` = `2.34M`, `+0.51%` vs `T1-M2v3`) | Exact scalar-width capacity + `Reg-Muon` control: `Acc=94.17%, AUC=0.98672, R50=531.4, R30=2294.5` (`T1-M2v3` wins `+0.00058` AUC, test-bootstrap `z=15.7, P=1.000`, seed 42!) | Top (1.2M/403k/404k) | FP32 | Identical to `T1-M2v3` (`SplitBlockMuon lr=5e-4, wd=0.15, drop=0.05, 100k`) | `42` (1) | **1.73 GiB** | **4.59 h** | \$0 | **DONE (HF live)** |
-| 5 | `T1-M3-Reg` | 1 | `T1-M2v3` (`C2`) + Static-Shape Smooth `PartialAUC` Loss | Tests $H_5$ (`λ=0.1`, $q=10\%, m=1, \tau=0.5$, CUDA-Graph-safe `B_micro=64×2`) | Top (1.2M) | FP32 | Identical `Reg-Muon` (`100k` steps) | `42` (1) | ~2.8 GiB | ~6.5 h | \$0 | Planned |
-| 6 | `T1-M4a` | 1 | `T1-M2v3` (`C2`, `2.33M`) on `QG_exp` | Out-of-task generalization: `Acc=84.30%, AUC=0.91453, R50=41.9, R30=105.2`, `0/1024` boost flips (exceeds `ParT_exp` outside 95% CI on Acc/AUC; overlaps on `R50/R30`) | `QG_exp` (1.6M/200k/200k) | FP32 | Identical `Reg-Muon` (`100k` steps, $B_{\text{eff}}=128$) | `42` (1) | **2.30 GiB** | **5.89 h** | \$0 | **DONE (HF live)** |
-| 7 | `T1-M4b` | 1 | Extended `L-GATr-slim` on `JetClass-10M` | 10-class heavy-resonance validation (17 features) | JetClass (`part0` 10M / 500k val / **full 20M test**) | FP32 | AdamW (`lr=2.5e-4, wd=1e-2`, Cosine 10% warmup, **100k steps**, $B_{\text{micro}}=32\times 16=512$) | `42` (1) | ~4.4 GB | ~8–10 h | \$0 | Planned |
-| 8 | `T1-B1` | 1 | Verbatim `L-GATr-slim` (`lgatr`, `v=32, s=96, 12B, mlp4`) | Primary from-scratch SoTA baseline (matched upstream Lion config) | Top (1.2M) | FP32 | Lion (`3e-5, wd=2.0`, Cosine, 200k steps, $B_{\text{eff}}=128$) | `42` (1) | ~1.7 GiB | ~7.6 h | \$0 | Planned |
-| 9 | `T1-B2` | 1 | Parameter-Matched Wider `L-GATr-slim` (`v=32, s=104`, 2.34M = `+0.51%` vs `T1-M2v3`) | Capacity confounder control for $H_{1a} + H_2$ | Top (1.2M) | FP32 | Lion (`3e-5, wd=2.0`, Cosine, 200k steps, $B_{\text{eff}}=128$) | `42` (1) | ~1.8 GiB | ~8.6 h | \$0 | Planned |
-| 10 | `T1-B3` | 1 | Verbatim `LLoCa-Transformer` (`lloca`, 12B, 8H, 12s+1v, $1.6\text{M}$) | Compute-matched 200k local canonicalization baseline (noting `2508.14898` used 300k warm-restart) | Top (1.2M) | FP32 | Lion (`3e-5, wd=2.0`, Frames-Net drop `0.1`, Cosine, 200k, $B=128$) | `42` (1) | ~3.0 GB | ~2.5 h | \$0 | Planned |
-| 11 | `T1-B4` | 1 | Verbatim `ParT` (`lloca`/`tagging-guide`, 8+2B, 8H, $2.14\text{M}$) | Non-equivariant pairwise baseline (matched Lion recipe) | Top (1.2M) | FP32 | Lion (`3e-5, wd=2.0`, Cosine, 200k steps, $B_{\text{eff}}=128$) | `42` (1) | ~3.2 GB | ~3.0 h | \$0 | Planned |
-| 12 | `T1-B5a/b` | 1 | Verbatim `L-GATr-slim` on `QG_exp` & `JetClass-10M` | Matched generalization baselines (`T1-B5a` atomically checkpointed at `step 40k` / `42.6k` reached, `val AUC=0.91018`, `~2.4 h` left on resume!) | `QG_exp` & JetClass-10M (20M test) | FP32 | Identical to `T1-M4a/b` | `42` (2) | **1.68 GiB** (`QG`) | **4.13 h** (`QG`, `~2.4 h` left) | \$0 | **Paused (`40k` ckpt)** |
-| 13 | `T1-A1-Reg` | 1 | Ablation: `-CoupledGLU` (`RestFrameLundBias` Only, `2.03M`) | Removes bidirectional vector–scalar MLP cross-talk ($H_{1a}$) | Top (1.2M) | FP32 | Identical to `T1-M2v3` (`Reg-Muon, 100k`) | `42` (1) | ~2.2 GiB | ~5.8 h | \$0 | Planned |
-| 14 | `T1-A2` | 1 | Ablation: `-PerGradeNorm` (Stage-1 falsified) | Reverted to joint `SlimRMSNorm` after Stage-1 screening falsified $H_{1b}$ | Top (1.2M) | FP32 | Screened in Stage-1 (`+0.0050` / `+0.0368` NLL) | `42` (1) | — | — | \$0 | Falsified (Stage-1) |
-| 15 | `T1-A3-Reg` | 1 | Ablation: `-LundBias` (`CoupledSlimGLU` Only, `2.33M`) | Removes pairwise Lund-inspired attention bias ($H_2$) | Top (1.2M) | FP32 | Identical to `T1-M2v3` (`Reg-Muon, 100k`) | `42` (1) | ~1.8 GiB | ~4.8 h | \$0 | Planned |
-| 16 | `T1-A4-Reg` | 1 | Ablation: `LHC-Bias` (smooth detector-frame ParT bias, `2.33M`) | Tests $O(1,3)$ rest-frame Lund bias vs. smooth detector-frame ParT bias ($H_2$) | Top (1.2M) | FP32 | Identical to `T1-M2v3` (`Reg-Muon, 100k`) | `42` (1) | ~2.2 GiB | ~5.5 h | \$0 | Planned |
-| 17 | `T1-A5a` | 1 | Ablation: `-ClassAttn` (Stage-1 falsified) | End-only CaiT class attention falsified in Stage-1 (`+0.0086` NLL under `aux=none`) | Top (1.2M) | FP32 | Screened in Stage-1 | `42` (1) | — | — | \$0 | Falsified (Stage-1) |
-| 18 | `T1-S1` | 1 | **Confirmatory 5-Seed Sweep** (4 additional seeds each for: Best Track-1 Lion, Best Track-1 Irrep-Opt, Param-Matched `T1-B2`, Verbatim `T1-B1` — 12 extra runs + seed 42 already done = 4×5 seeds) | Confirmatory statistical tests for $H_{1a}$ and $H_4$ ($n=5$ seeds each!) | Top (1.2M) | FP32 | Matched (`seeds 42, 101, 202, 303, 404`) | 4 extra × 3 core models = (12) *(see note)* | ~3.8 GB | ~28–36 h | \$0 | Planned |
-| 19 | `T2-M1` | 2 | `OmniLearned-s` + Zero-Init `C2` Equivariant Residual Adapter + 4-Fold TTA | First Track-2 main model (`pretrain_s` 34.6 MB + 3-block `C2` equivariant branch, $\alpha=0$) | Top (1.2M) | BF16+FP32 | Lion (`lr_body=1e-5, lr_head=5e-5, β=(0.95,0.98), wd=0`, Cosine, 60k steps = 6.3 ep, $B_{\text{eff}}=128$) | `42` (1) | ~3.4 GB | ~2.0 h | \$0 | Planned |
-| 20 | `T2-B1 / B1-TTA` | 2 | Verbatim `OmniLearned-s` f.t. evaluated BOTH No-TTA & 4-Fold Symmetry TTA | Cleanly isolates $H_{6a}$ (4-fold TTA) & matches `T2-M1` adapter comparison (zero retrain) | Top (1.2M) | BF16 | Lion (`1e-5 / 5e-5`, 60k steps = 6.3 ep, $B_{\text{eff}}=128$) | `42` (1) | ~2.8 GB | ~1.5 h | \$0 | Planned |
-| 21 | `T2-M2a/b` | 2 | `OmniLearned-m` (58M) f.t. vs. `+Equivariant Adapter` | Medium 1B-jet foundation hillclimbing (`pretrain_m` 604 MB) | Top (1.2M) | BF16+ckpt | Lion (`1e-5 / 5e-5`, 10 ep, $B_{\text{micro}}=16\times 2=32$) | `42` (2) | ~5.0 GB | ~7–9 h | \$0 | Planned |
-| 22 | `T2-M3` | 2 | **Dual-Paradigm Fusion** (`OmniLearned-m` + Best Track-1) vs. **Val-Calibrated Logistic Stacking Control** | Tests $H_{6b}$ cross-paradigm representation synergy vs. calibrated stacking | Top (1.2M) | BF16+FP32 | 5 ep fusion head / joint fine-tune ($B=32$) | `42` (1) | ~4.8 GB | ~2.5 h | \$0 | Planned |
-| 23 | `T2-M4` | 2 | `OmniLearned-l` (423M, 4.45 GB) **BF16 LoRA (r=16) + Equivariant Adapter** | Memory-bounded large foundation adaptation (2 epochs = ~18.7k steps at $B_{\text{eff}}=128$ to fit ~6h) | Top (1.2M) | BF16+LoRA | AdamW (`lr=1e-4`, 2 ep, $B_{\text{micro}}=8\times 16=128$) | `42` (1) | ~5.0 GB | ~6.0 h | \$0 | Planned |
+<!-- BEGIN matrix -->
+| Recipe | Evidence | Data | Model | Settings | Seed | Optimizer LR / decay | Batch × accum. | Planned steps | Precision |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [`smoke_track1`](../configs/smoke_track1.yaml) | Smoke only | synthetic_top | extended_lgatr_slim | coupling, per-grade, class attention, lund_rest, 24 scalars | 42 | lion 0.0001 / 0.1 | 16 × 2 | 4 | FP32 |
+| [`t1_a1_no_coupled_glu`](../configs/t1_a1_no_coupled_glu.yaml) | Deferred | top | extended_lgatr_slim | per-grade, class attention, lund_rest, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_a1_reg_no_coupled_glu`](../configs/t1_a1_reg_no_coupled_glu.yaml) | Deferred | top | extended_lgatr_slim | offsets, lund_rest, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t1_a2_no_per_grade_norm`](../configs/t1_a2_no_per_grade_norm.yaml) | Deferred | top | extended_lgatr_slim | coupling, class attention, lund_rest, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_a3_no_lund_bias`](../configs/t1_a3_no_lund_bias.yaml) | Deferred | top | extended_lgatr_slim | coupling, per-grade, class attention, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_a3_reg_no_lund_bias`](../configs/t1_a3_reg_no_lund_bias.yaml) | Deferred | top | extended_lgatr_slim | coupling, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t1_a4_lhc_bias`](../configs/t1_a4_lhc_bias.yaml) | Deferred | top | extended_lgatr_slim | coupling, per-grade, class attention, lhc_part, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_a4_reg_lhc_bias`](../configs/t1_a4_reg_lhc_bias.yaml) | Deferred | top | extended_lgatr_slim | coupling, offsets, lhc_part, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t1_a5a_no_class_attn`](../configs/t1_a5a_no_class_attn.yaml) | Deferred | top | extended_lgatr_slim | coupling, per-grade, lund_rest, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_b1_top`](../configs/t1_b1_top.yaml) | Deferred | top | lgatr_slim | 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_b1_top_muon`](../configs/t1_b1_top_muon.yaml) | Deferred | top | lgatr_slim | 96 scalars | 42 | muon 0.0005 / 0.01 | 32 × 4 | 200000 | FP32 |
+| [`t1_b1_top_muon_reg`](../configs/t1_b1_top_muon_reg.yaml) | [B1](experiments/t1_b1_top_muon_reg_s42/experiment.md) | top | lgatr_slim | 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t1_b2_c2_matched_muon`](../configs/t1_b2_c2_matched_muon.yaml) | Deferred | top | lgatr_slim | 104 scalars | 42 | muon 0.0005 / 0.01 | 32 × 4 | 200000 | FP32 |
+| [`t1_b2_c2_matched_muon_reg`](../configs/t1_b2_c2_matched_muon_reg.yaml) | [B2](experiments/t1_b2_c2_matched_muon_reg_s42/experiment.md) | top | lgatr_slim | 104 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t1_b2_top`](../configs/t1_b2_top.yaml) | Deferred | top | lgatr_slim | 112 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_b3_top_lloca`](../configs/t1_b3_top_lloca.yaml) | Deferred | top | lloca | — | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_b4_top_part`](../configs/t1_b4_top_part.yaml) | Deferred | top | part | — | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_b5a_qg_exp`](../configs/t1_b5a_qg_exp.yaml) | B5a paused | qg_exp | lgatr_slim | 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t1_c1a_top`](../configs/t1_c1a_top.yaml) | [C1a](experiments/t1_c1a_top_shuffled_s42/experiment.md) | top | extended_lgatr_slim | coupling, offsets, lund_rest, 96 scalars, label shuffle | 42 | muon 0.0005 / 0.01 | 32 × 4 | 2000 | FP32 |
+| [`t1_c1b_top`](../configs/t1_c1b_top.yaml) | [C1b](experiments/t1_c1b_top_featshuffle_s42/experiment.md) | top | extended_lgatr_slim | coupling, lund_rest, 96 scalars, test permutation | 42 | reuse | — | — | FP32 |
+| [`t1_c2_top`](../configs/t1_c2_top.yaml) | [C2](experiments/t1_c2_top_pfn_s42/experiment.md) | top | pfn | — | 42 | adamw 0.001 / 0.0001 | 256 × 1 | 30000 | FP32 |
+| [`t1_m1_top`](../configs/t1_m1_top.yaml) | M1 paused | top | extended_lgatr_slim | coupling, per-grade, class attention, lund_rest, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
+| [`t1_m2_c2_top_muon`](../configs/t1_m2_c2_top_muon.yaml) | [M2v2](experiments/t1_m2_c2_top_muon_s42/experiment.md) | top | extended_lgatr_slim | coupling, lund_rest, 96 scalars | 42 | muon 0.0005 / 0.01 | 32 × 4 | 200000 | FP32 |
+| [`t1_m2_c3_top_muon_reg`](../configs/t1_m2_c3_top_muon_reg.yaml) | [M2v3](experiments/t1_m2_c3_top_muon_reg_s42/experiment.md) | top | extended_lgatr_slim | coupling, offsets, lund_rest, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t1_m2_top_muon`](../configs/t1_m2_top_muon.yaml) | Deferred | top | extended_lgatr_slim | coupling, per-grade, class attention, lund_rest, 96 scalars | 42 | muon 0.001 / 0.01 | 32 × 4 | 200000 | FP32 |
+| [`t1_m3_reg_top_pauc`](../configs/t1_m3_reg_top_pauc.yaml) | Deferred | top | extended_lgatr_slim | coupling, offsets, lund_rest, 96 scalars, tail loss | 42 | muon 0.0005 / 0.15 | 64 × 2 | 100000 | FP32 |
+| [`t1_m3_top_pauc`](../configs/t1_m3_top_pauc.yaml) | Deferred | top | extended_lgatr_slim | coupling, per-grade, class attention, lund_rest, 96 scalars, tail loss | 42 | lion 3e-05 / 2 | 64 × 2 | 200000 | FP32 |
+| [`t1_m4a_qg_exp`](../configs/t1_m4a_qg_exp.yaml) | [M4a](experiments/t1_m4a_qg_exp_muon_reg_s42/experiment.md) | qg_exp | extended_lgatr_slim | coupling, offsets, lund_rest, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t2_b1_top_omni_s`](../configs/t2_b1_top_omni_s.yaml) | Deferred | top | omnilearned | — | 42 | lion 5e-05 / 0 | 32 × 4 | 60000 | AMP |
+| [`t2_b1_top_omni_s_tta`](../configs/t2_b1_top_omni_s_tta.yaml) | Deferred | top | omnilearned | TTA | 42 | lion 5e-05 / 0 | 32 × 4 | 60000 | AMP |
+| [`t2_m1_top_omni_s_equiv`](../configs/t2_m1_top_omni_s_equiv.yaml) | Deferred | top | omnilearned | TTA, adapter | 42 | lion 5e-05 / 0 | 32 × 4 | 60000 | AMP |
+<!-- END matrix -->
 
-*Note on `T1-S1` & matrix count*: The original preregistered Tier-1 Core counted 34 runs (expanded with `1b`, `4b`, `4c` post-Stage-1 while `T1-A2` and `T1-A5a` were falsified in Stage-1 and `T1-M1` paused). `T1-S1` adds 4 extra seeds (`101, 202, 303, 404`) across core Track-1 models (`T1-M2v3`, `T1-B2-Muon-Reg`, and `T1-B1` once completed) for 5 full seeds each!
+The M2v2 schedule was stopped before the configured horizon. C1a used the smooth pair implementation with lower decay and no dropout. It does not duplicate either complete main recipe. C1b used M2v2 with a permutation of test features. The PFN used a separate learning rate, optimizer and features. M4a was initialized and trained on QG with particle ID. These differences matter for [attribution](reviews/independent-review.md).
 
----
+## Measured resources
 
-## Tier-2 Extended Run Matrix (12 Individual Runs — Additional Ablations, `QG_exp` Transfer & Track-2 Seeds)
+<!-- BEGIN resources -->
+| Fit | Best | Saved | Last log | Resumes | Hours | GPU alloc. | GPU reserved | CPU % | RAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [B1](https://huggingface.co/BurnyCoder/collider-ml-t1-b1-top-muon-reg-s42) | 95,000 | 100,000 | 100,000 | — | 4.426 | 1.681 | 3.039 | 17.9 | 26.01 |
+| [B2](https://huggingface.co/BurnyCoder/collider-ml-t1-b2-c2-matched-muon-reg-s42) | 100,000 | 100,000 | 100,000 | — | 4.589 | 1.733 | 3.166 | 16.6 | 27.63 |
+| [C1a](https://huggingface.co/BurnyCoder/collider-ml-t1-c1a-top-shuffled-s42) | 2,000 | 2,000 | 2,000 | — | 0.132 | 2.229 | 4.531 | 14.7 | 19.68 |
+| [C2](https://huggingface.co/BurnyCoder/collider-ml-t1-c2-top-pfn-s42) | 30,000 | 30,000 | 30,000 | — | 0.193 | 0.099 | 0.229 | 61.9 | 19.05 |
+| [M2v2](https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c2-top-muon-s42) | 75,000 | 100,000 | 100,400 | 40,000 | 6.115 | 2.246 | 4.559 | 14.6 | 20.90 |
+| [M2v3](https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42) | 100,000 | 100,000 | 100,000 | 80,000 | 6.573 | 2.314 | 4.621 | 23.1 | 30.85 |
+| [M4a](https://huggingface.co/BurnyCoder/collider-ml-t1-m4a-qg-exp-muon-reg-s42) | 90,000 | 100,000 | 100,000 | — | 5.890 | 2.296 | 4.615 | 42.5 | 27.93 |
+| M1 | 50,000 | 50,000 | 50,200 | 2,500, 10,000 | — | 3.484 | 6.982 | 44.7 | 31.14 |
+| B5a | 35,000 | 40,000 | 42,600 | — | — | 1.681 | 3.041 | 50.1 | 27.83 |
 
-| Run ID | Track | Model / Experiment | Purpose | Dataset | Seeds (# Runs) | Est. Time | Status |
-| :--- | :---: | :--- | :--- | :--- | :---: | :---: | :---: |
-| `T1-A5b` | 1 | `+LocalKNN` ($K=10$ Minkowski kNN local geometric block) | Tests whether local kNN edges further help `L-GATr-slim` ([2603.08802](https://arxiv.org/abs/2603.08802)) | Top (1.2M) | `42` (1) | ~3.5 h | Planned |
-| `T1-A6a/b/c` | 1 | `No-Spurions` (unbroken $O(1,3)$), `+AuxiliaryScalars` (`all`), and `BF16` AMP precision ablation | Confirms symmetry-breaking necessity, auxiliary scalar effect, and `2608.02735` §2.2 FP32 requirement | Top (1.2M) | `42` (3) | ~7.5 h | Planned |
-| `T1-S2` | 1 | `AdamW` & `T1-B1` (verbatim `L-GATr-slim`) extra seeds (`101, 202`) | Secondary optimizer baseline (`2609.08381`) + verbatim `L-GATr-slim` 3-seed std | Top (1.2M) | (3) | ~8.0 h | Planned |
-| `T2-M3-QG` | 2 | `OmniLearned-s` f.t. vs. Dual-Paradigm Fusion on `QG_exp` | Out-of-task Track-2 generalization | `QG_exp` (1.6M) | `42` (2) | ~3.5 h | Planned |
-| `T2-S1` | 2 | Track-2 3-Seed Confirmation (`OmniLearned-m` f.t. vs. Dual-Paradigm Fusion, seeds `101, 202`) | Multi-seed Track-2 confirmation ($H_{6b}$) | Top (1.2M) | (3) | ~9–12 h | Planned |
+[Telemetry](../results/_provenance.json) from local runs. Hours are reported elapsed training time, including validation where timed. Dashes indicate no recorded value or no restart. Memory in GiB shows peak PyTorch allocation, maximum sampled GPU reservation and maximum sampled system RAM. CPU is the mean of system samples. These are neither total GPU usage nor dedicated process CPU/RAM. C1b reused M2v2. M1 and B5a are paused. No cloud training charge was reported. Electricity, energy, GPU utilization and total search cost were not measured.
+<!-- END resources -->
+
+See the [training history](../results/_provenance.json) and [model-by-model details](experiments/experiments.md). Peak allocation covers logged process peaks, including the earlier settings of M1. A paused run's last log can be beyond the last recoverable state. Resume skips neither the partial epoch deterministically nor reconstructs its exact minibatch order. There is no live estimate for a paused queue.
+
+## Planned comparisons beyond individual recipes
+
+| Planned evidence | Status and remaining design work |
+| --- | --- |
+| M1 against A1, A2, A3, A4 and A5a | Early validation screens only. Requires complete matched test comparisons. |
+| M2v3 against regularized A1, A3 and A4 | YAML variants exist. No complete single-factor test. Also cross the smooth floors with dropout and decay. |
+| M3 and M3-Reg | Tail surrogate deferred. Freeze the negative fraction, temperature and calibration guardrails. |
+| M4a/B5a and M4b/B5b | B5a paused, JetClass unverified. Confirm the full test size and class order before training. |
+| A5b and A6 | Local-neighborhood variant and precision sensitivity remain proposals. |
+| T1-S1 and S2 | The five-seed confirmation and additional optimizer checks lack replicated matched outcomes. Specify arms, seed pairing, sample size and multiplicity before new testing. |
+| T2-B1 and M1 | Small OmniLearned fine-tuning, signs at inference, and the residual branch have partial code. Preprocessing parity needs validation. |
+| T2-M2 through M4 and S1 | Medium model comparison, fusion, logistic stacking, large-model low-rank adaptation and three-seed confirmation remain deferred. Memory fit is unmeasured. |
+
+[Original budget and grouped schedule](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/runs.md) · [Preregistration](preregistration.md) · [Plan](plan.md)
+
+The historical 34-core and 46-total figures were planning labels. That schedule groups multiple configurations, counts tests separately in some places, and assigns twelve extra fits while naming four models with four new seeds each in the S1 description. Its denominator cannot support an exact fraction completed. The old time and memory forecasts are retained in the linked archive as estimates only. No deferred experiment is currently scheduled.

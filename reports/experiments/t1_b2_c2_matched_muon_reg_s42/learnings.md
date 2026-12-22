@@ -1,9 +1,7 @@
-# Experiment Learnings: `T1-B2-Muon-Reg` (`t1_b2_c2_matched_muon_reg_s42`)
+# B2 · Interpretation
 
-1. **Widening unmodified `L-GATr-slim`'s scalar stream gives zero return on Top Tagging**:
-   - Increasing `hidden_s_channels` from `96 -> 104` (`2,030,626 -> 2,339,042` params, `+15.2%`) under the identical `Reg-Muon` recipe slightly *hurt* AUC (`0.98682 -> 0.98672`), Accuracy (`94.18% -> 94.17%`), $R_{50}$ (`537.0 -> 531.4`), calibrated NLL (`0.14447 -> 0.14497`), and mass-windowed `[140, 210]` GeV $R_{30}$ (`417.9 -> 400.0`).
-   - This directly corroborates our full-text diagnosis of [Petitjean et al. (2025/2026), arXiv:2512.17011](https://arxiv.org/abs/2512.17011) and [Agarwal et al. (2026), arXiv:2606.21790](https://arxiv.org/abs/2606.21790): `L-GATr-slim` is **structurally bottlenecked** by the lack of bidirectional vector–scalar MLP cross-talk and explicit log-scale pairwise geometry — not by scalar channel width.
-2. **Smooth hadron-scale Lund bias restores FP32 boost stability to parity with unmodified `L-GATr-slim`**:
-   - Evaluating frozen `T1-B2-Muon-Reg` in FP64 at $\gamma = 5.0$ gave exact $O(1,3)$ invariance (`max |Δz| = 2.86e-9, mean = 1.53e-10`). Its larger FP32 cancellation drift (`abs_prob_err_max = 0.1008`, 1-jet `R50` shift `252 -> 168`, `0/1,024` hard flips) reflects slightly larger single-seed trained weight norms, whereas `T1-M2v3`'s smooth Lund floors (`abs_prob_err_mean = 1.50e-4`, `max = 0.01185`) restored FP32 stability to parity with unmodified `T1-B1-Muon-Reg` (`mean = 1.41e-4`, `max = 0.01389`).
-3. **Why single-seed $R_{30}$ needs multi-seed sweeps while AUC / Acc / $R_{50}$ / NLL are already crystal clear**:
-   - Even with `404,000` test jets, `R30` depends on only `~85–90` passing background jets (`bootstrap std = 247–262`), giving `T1-B2-Muon-Reg` a lucky single-seed $R_{30}$ uptick (`2294.5`) despite clearly worse `AUC` (`-0.00058`, test-bootstrap `z=15.7`), `Acc` (`-0.127%`, `z=6.4`), `cal NLL` (`+0.00308`), `R50` (`-42.7`, `z=2.01`), `Win R30` (`-74.6`), and `QCD DCorr` (`+0.0113`). This directly validates our preregistered rule against judging single-seed models by $R_{30}$ alone and underscores the necessity of our upcoming single-factor ablations (`T1-A1-Reg`, `T1-A3-Reg`, `T1-A4-Reg`) and 5-seed sweep (`T1-S1`).
+Additional width did not match the observed AUC of M2v3 here. Similar parameter count leaves representation, optimization geometry, throughput and tuning effort unmatched. This does not exclude capacity as a general explanation.
+
+Repeat with paired initializations where possible, a fixed tuning budget, and independent training seeds. Include a compute-matched control.
+
+[Scores, configuration and limitations](experiment.md) · [Methods](../../standardized-methods-review.md) · [Historical notes](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/t1_b2_c2_matched_muon_reg_s42/learnings.md)

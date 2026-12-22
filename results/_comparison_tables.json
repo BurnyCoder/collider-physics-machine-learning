@@ -1,0 +1,76 @@
+[
+  {
+    "heading": "Additional Top references",
+    "note": "The original comparison did not support its BDT range from the cited table. TopoDNN and LoLa use the single-model rejection column there. Dashes indicate no transcribed value. References using different recipes should not be pooled.",
+    "header": ["Method", "Recipe", "Acc.", "AUC", "R50", "R30", "Table"],
+    "rows": [
+      ["TopoDNN", "scratch", 0.916, 0.972, "—", "295 ± 5", "1902.09914#1"],
+      ["LoLa", "scratch", 0.929, 0.980, "—", "722 ± 17", "1902.09914#1"],
+      ["ParT", "scratch", 0.940, 0.9858, "413 ± 16", "1602 ± 81", "2202.03772#5"],
+      ["Transformer", "scratch", 0.9393, 0.9855, "389 ± 6", "1613 ± 118", "2508.14898#8"],
+      ["LorentzNet", "scratch", 0.942, 0.9868, "498 ± 18", "2195 ± 173", "2512.17011#1"],
+      ["CGENN", "scratch", 0.942, 0.9869, "500", "2172", "2512.17011#1"],
+      ["PELICAN", "scratch", 0.9426, 0.9870, "—", "2250 ± 75", "2512.17011#1"],
+      ["ParticleNet", "fine-tuned", 0.942, 0.9866, "487 ± 9", "1771 ± 80", "2202.03772#5"],
+      ["OmniLearn", "fine-tuned", 0.942, 0.9872, "568 ± 9", "2647 ± 192", "2512.17011#1"],
+      ["ParT", "fine-tuned", 0.944, 0.9877, "691 ± 15", "2766 ± 130", "2202.03772#5"],
+      ["MIParT-L", "fine-tuned", 0.944, 0.9878, "640 ± 10", "2789 ± 133", "2407.08682#II"],
+      ["L-GATr", "fine-tuned", 0.9446, 0.98793, "651 ± 11", "2894 ± 84", "2411.00446#2"],
+      ["L-GATr-slim (2M)", "fine-tuned", 0.9442, 0.9879, "655 ± 5", "2927 ± 70", "2512.17011#1"]
+    ]
+  },
+  {
+    "heading": "Additional quark–gluon references",
+    "note": "Full PID can convey particle species information suppressed by coarse detector categories. Groupings follow source descriptions. No paired jets or common training budget are assumed.",
+    "header": ["Method", "Recipe", "Acc.", "AUC", "R50", "R30", "Table"],
+    "rows": [
+      ["ParticleNet exp", "scratch", 0.840, 0.9116, "39.8 ± 0.2", "98.6 ± 1.3", "2202.03772#6"],
+      ["ParT exp", "fine-tuned", 0.843, 0.9151, "42.4 ± 0.2", "107.9 ± 0.5", "2202.03772#6"],
+      ["OmniLearn", "fine-tuned", 0.844, 0.9159, "43.7 ± 0.3", "107.7 ± 1.5", "2510.24066#III"],
+      ["OmniLearned-s", "fine-tuned", 0.844, 0.9153, "42.9 ± 0.2", "108 ± 0.5", "2510.24066#III"],
+      ["ParT full", "scratch", 0.849, 0.9203, "47.9 ± 0.5", "129.5 ± 0.9", "2407.08682#III"],
+      ["MIParT full", "scratch", 0.851, 0.9215, "49.3 ± 0.4", "133.9 ± 1.4", "2407.08682#III"],
+      ["PELICAN", "scratch", 0.8551, 0.9252, "52.3 ± 0.3", "149.8 ± 2.4", "2505.03258#2"],
+      ["MIParT-L full", "fine-tuned", 0.853, 0.9237, "51.9 ± 0.5", "141.4 ± 1.5", "2407.08682#III"]
+    ]
+  },
+  {
+    "heading": "JetClass with 10M training jets",
+    "note": "Background rejection against QCD at 50% signal efficiency for the listed hadronic channels. AUC follows each paper. IAFormer-L supplies the rejection columns without the two aggregate values in that table.",
+    "header": ["Model", "Acc.", "AUC", "H→bb", "H→cc", "H→4q", "t→bqq′", "W→qq′", "Z→qq", "Table"],
+    "rows": [
+      ["ParticleNet", 0.837, 0.9837, 5848, 2070, 770, 5495, 307, 253, "2202.03772#3"],
+      ["ParT", 0.850, 0.9860, 8734, 3040, 1274, 12579, 431, 324, "2202.03772#3"],
+      ["MIParT-L", 0.850, 0.9861, 8000, 3003, 1281, 16529, 440, 336, "2407.08682#V"],
+      ["IAFormer-L", "—", "—", 8264, 2968, 1280, 14314, 423, 345, "2505.03258#3"],
+      ["L-GATr", 0.859, 0.9875, 9804, 3883, 1791, 24691, 506, 373, "2411.00446#5"]
+    ]
+  },
+  {
+    "heading": "JetClass with 100M training jets",
+    "note": "The two rejection columns use 50% signal efficiency. H100 training hours, forward FLOPs, memory and learnable parameters are the first source’s reported costs. They do not predict laptop requirements.",
+    "header": ["Model", "Acc.", "AUC", "H→bb", "t→bqq′", "Hours", "FLOPs (M)", "Memory (G)", "Params (K)", "Tables"],
+    "rows": [
+      ["Transformer", 0.855, 0.9867, 10753, 24390, 15, 210, 2.3, 1979, "2512.17011#2–3"],
+      ["ParT", 0.861, 0.9877, 10638, 32787, 33, 211, 13.3, 2141, "2512.17011#2–3"],
+      ["MIParT-L", 0.861, 0.9878, 10753, 31250, 43, 225, 53.6, 2380, "2512.17011#2–3"],
+      ["LLoCa-Transformer", 0.864, 0.9882, 11628, 39216, 28, 219, 4.1, 1980, "2512.17011#2–3"],
+      ["LLoCa-ParT", 0.864, 0.9882, 11561, 41667, 66, 315, 19.9, 2160, "2512.17011#2–3"],
+      ["L-GATr", 0.866, 0.9885, 12987, 47619, 166, 2060, 19.0, 1079, "2512.17011#2–3"],
+      ["L-GATr-slim", 0.866, 0.9885, 12121, 40113, 27, 329, 8.1, 2031, "2512.17011#2–3"]
+    ]
+  },
+  {
+    "heading": "Separate JetClass implementation study",
+    "note": "The arrows indicate changes reported after compiler, kernel and geometric-product optimizations. Keep these profiles distinct from the original rejection measurements. The table reports runs without automatic mixed precision.",
+    "header": ["Model", "Acc.", "AUC", "Time (h)", "FLOPs (M)", "Memory (G)", "Table"],
+    "rows": [
+      ["Transformer", 0.855, 0.9867, "15 → 9", 210, 2.3, "2608.02735#2"],
+      ["ParT", 0.861, 0.9878, "33 → 19", 211, "13.3 → 7.2", "2608.02735#2"],
+      ["L-GATr sparse", 0.865, 0.9885, "166 → 63", "2060 → 352", "19.0 → 16.8", "2608.02735#2"],
+      ["L-GATr dense", 0.865, 0.9885, "166 → 57", "2060 → 1999", "19.0 → 14.3", "2608.02735#2"],
+      ["L-GATr-slim", 0.866, 0.9885, "27 → 16", 329, 8.1, "2608.02735#2"],
+      ["LLoCa-Transformer", 0.864, 0.9882, "28 → 12", 219, 4.1, "2608.02735#2"]
+    ]
+  }
+]

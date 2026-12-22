@@ -1,34 +1,65 @@
-# Experiment Report: `T1-C1a` (`t1_c1a_top_shuffled_s42`)
+# C1a · Shuffled training labels on Top
 
-- **Display Name**: `T1-C1a: Shuffled-Label Control (C2+Muon)`
-- **Pre-Hoc / Post-Hoc Tag**: `[PREREGISTERED NEGATIVE CONTROL]` (aligned in PR #14 to train the exact active flagship `C2 + SplitBlockMuon` architecture for 2,000 steps on randomly permuted training labels `control_seed: 1337`).
-- **Config**: [configs/t1_c1a_top.yaml](../../../configs/t1_c1a_top.yaml)
-- **Single-Source Raw Results**: [results/t1_c1a_top_shuffled_s42.json](../../../results/t1_c1a_top_shuffled_s42.json)
+[Configuration](../../../configs/t1_c1a_top.yaml) · [Original record](../../../results/t1_c1a_top_shuffled_s42.json) · [Replay](../../../results/_score_audit.json) · [Telemetry](../../../results/_provenance.json) · [Pinned weights](https://huggingface.co/BurnyCoder/collider-ml-t1-c1a-top-shuffled-s42/tree/c583a60c0ce4c74ab37a8d12d21ae510fca43e9e)
 
-## 1. Purpose & Methodology
-Tests for **training-loop leakage or reward hacking** by shuffling all `1,211,000` Top Tagging training labels (`corr(real, shuffled) = -0.000528`, verified directly on `CSRJetDataset`), training `ExtendedLGATrSlim` (`C2`, `2.33M`, `pair_smooth_floors: true`) with `SplitBlockMuon(lr=5e-4, wd=0.01)` for `2,000` steps (`473.8 s`, `vram_peak = 2.23 GiB`), and evaluating on the unshuffled `403k` val and `404k` test splits.
+## Question and status
 
-## 2. Results & Methodological Discovery (Random-Projection Effect on Unshuffled AUC)
-| Metric | `T1-C1a` (404k Official Test) | Bootstrap 95% CI (`B=500`) | Coin-Flip Null | Interpretation |
-|---|---:|---|---:|---|
-| **Test NLL (raw)** | **`0.69279`** | — | `0.69315` ($\ln 2$) | **Zero label learning (`Δ = 0.00036` nats)** |
-| **Brier Score** | **`0.24982`** | — | `0.25000` | **Zero label learning (`Δ = 0.00018`)** |
-| **Test Log-Odds Mean / Std** | `+0.00353` / **`0.00596`** | `min=-0.0273, max=+0.0362` | `0.0 / 0.0` | **Collapsed to $p \in [0.493, 0.509]$** |
-| **ROC AUC** | `0.57431` | `[0.57266, 0.57613]` | `0.50000` | **Random-feature projection sign (see §3)** |
-| **Accuracy** | `0.54350` | `[0.54242, 0.54466]` | `0.50000` | Same `0.006`-amplitude residual |
-| **$R_{50}$ / $R_{30}$** | `2.484` / `4.535` | `[2.467, 2.504]` / `[4.482, 4.593]` | `2.00` / `3.33` | Near-chance tail rejection |
+Break the association between training inputs and targets while keeping validation and test labels intact.
 
-## 3. Causal Proof: Why Single-Seed Rank-Invariant AUC Deviates from `0.50` on Unshuffled Real Test Labels
-At `step 1,000`, `T1-C1a` scored `val_loss = 0.6934`, **`val AUC = 0.37317`** (`-0.127` *below* chance); at `step 2,000`, it scored `val_loss = 0.6928`, **`val AUC = 0.57438`** (`+0.074` *above* chance), and `best.pt` selected step `2,000` by `max(val_auc)`.
+Failed the registered AUC band. Tiny variation in nearly constant probabilities can carry ranking information. Validation-based selection can favor a positive sign. The data do not identify a unique cause or establish freedom from leakage. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
 
-To test whether `AUC = 0.574` reflects leakage or simply **random-feature geometry of a smooth equivariant network on a strongly linearly separable physics manifold** (Top $m_J \approx 173\text{ GeV}$ vs. QCD $m_J \approx 50\text{ GeV}$), we evaluated **five freshly initialized, completely untrained (`step 0`) networks** (zero training steps, zero label access) on 1,024 real Top validation jets:
+## Implementation
 
-| Untrained Step-0 Seed | Untrained ROC AUC (Zero Labels!) | Raw Log-Odds Std |
-|:---:|---:|---:|
+12 blocks, 8 heads, 32 vector and 96 scalar channels, dropout 0. 2,327,284 parameters, 2,310,900 trainable. FP32 cross-entropy training with seed 42, SplitBlockMuon at 0.0005, decay 0.01 with auxiliary AdamW at 0.0003, decay 0.01. Microbatch 32 × 4 accumulated batches. Linear warmup over 200 updates, cosine schedule planned for 2,000 steps. Validate every 1,000 steps on the first 32,000 validation jets. The highest logged validation AUC selected step 2,000. The last saved step is 2,000. The selected checkpoint scored 0.573368 AUC on full validation. Recorded training time 473.80 s, peak allocation 2.229 GiB.
+
+## Observed test scores
+
+Full sample 404,000 jets. Filtered sample 396,909 jets. Intervals use 500 class-stratified resamples of jets with checkpoint and calibration fixed. Exclude train removes inputs found in training. Filtered additionally excludes validation matches and later copies within test, then uses a temperature fitted on unique validation rows outside training. A dash denotes an unavailable or inapplicable statistic. [Metric definitions](../../standardized-methods-review.md) · [Masks](../../../results/_split_audit.json)
+
+| Metric | Full | Full 95% CI | Exclude train | Filtered | Filtered 95% CI |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy | 0.543500 | [0.542416, 0.544660] | 0.543543 | 0.543470 | — |
+| AUC | 0.574311 | [0.572659, 0.576131] | 0.574352 | 0.574308 | — |
+| NLL | 0.692786 | [0.692776, 0.692794] | 0.692785 | 0.692786 | — |
+| NLL(T) | 0.687486 | [0.687195, 0.687731] | 0.687476 | 0.687488 | — |
+| R50 | 2.48 | [2.47, 2.50] | 2.49 | 2.49 | — |
+| R30 | 4.54 | [4.48, 4.59] | 4.53 | 4.53 | — |
+| Brier | 0.249819 | — | 0.249819 | 0.249819 | — |
+| ECE | 0.042179 | — | 0.042222 | 0.042148 | — |
+| T | 0.032590 | — | 0.032590 | 0.032450 | — |
+| ECE(T) | 0.004837 | — | 0.004872 | 0.004684 | — |
+
+## Control check
+
+**C1a failed** the registered 0.49–0.51 AUC band with 0.574311 [0.572659, 0.576131]. The training-label permutation had correlation -0.000528 with the original labels. Clean validation-prefix AUC moved from 0.373171 to 0.574382, and the higher value selected the checkpoint. Raw top probabilities spanned 0.49317–0.50905. NLL was 0.692786 versus 0.693147 for a constant half-probability. **C1b passed** with 0.498575 [0.496731, 0.500152]. Neither control can certify absence of leakage.
+
+Log-odds SD 0.005960. A strictly increasing rescaling preserves ranks. Validation-fitted T = 0.032590 expands these small residual scores. The old initialization screen below used a different, smaller validation subset. Its logits are missing. It cannot provide a causal explanation for this run. [Transcription](../../../results/_screening.json)
+
+| Historical initialization | Validation AUC | Log-odds SD |
+| --- | ---: | ---: |
 | `seed = 0` | `0.28191` | `0.00987` |
 | `seed = 1` | `0.69442` | `0.01500` |
 | `seed = 2` | `0.72352` | `0.00491` |
 | `seed = 3` | `0.32627` | `0.01335` |
 | `seed = 42` | `0.34853` | `0.01798` |
 
-**Conclusion**: Any smooth deterministic function of jet kinematics $f_\theta(x)$ with tiny nonzero amplitude ($\sigma_z = 0.006$) has a random sign correlation with $(m_J, N)$ on unshuffled real labels (`|AUC - 0.50| ≈ 0.15–0.22` even at **step 0** with zero labels!). Training on shuffled labels actually **shrank** `|AUC - 0.50|` from `0.151` (`seed=42` untrained: `0.3485`) down to `0.074` (`0.5743`), collapsed predicted probabilities to $p \in [0.493, 0.509]$, and drove proper scoring rules strictly to coin-flip entropy (**`NLL = 0.69279 vs. ln 2 = 0.69315`**, **`Brier = 0.24982 vs. 0.25000`**). Together with `T1-C1b` (`AUC = 0.49857 [0.49673, 0.50015]`), this confirms **zero training or evaluation leakage** and exposes a subtle methodological pitfall in judging shuffled-label controls solely by single-seed rank-invariant AUC on unshuffled test sets.
+## Dependence on reconstructed mass
+
+Background distance correlation 0.07574 ± 0.00252 (block jackknife SE), base-2 Jensen–Shannon divergence 0.00161 with 81,275 background jets passing the signal-median cut. Restricting to [140, 210] GeV retains 205,417 jets. Within that range R50 is 2.56 and R30 is 4.87. These diagnostics cannot establish decorrelation, independence or physical discovery sensitivity.
+
+## Example outputs
+
+| Row | Target | Prediction | Raw P(class 1) | pT (GeV) | Mass (GeV) | N | Shown |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | QCD | Top | 0.5022 | 604.31 | 73.59 | 17 | 17 |
+| 30 | Top | Top | 0.5049 | 551.76 | 165.97 | 38 | 38 |
+| 1 | QCD | Top | 0.5014 | 564.02 | 113.15 | 61 | 40 |
+| 31 | Top | Top | 0.5010 | 636.02 | 179.94 | 45 | 40 |
+| 2 | QCD | QCD | 0.5000 | 646.01 | 71.6 | 45 | 40 |
+| 32 | Top | Top | 0.5003 | 646.02 | 175.64 | 51 | 40 |
+| 3 | QCD | Top | 0.5007 | 577.56 | 150.7 | 74 | 40 |
+| 33 | Top | Top | 0.5023 | 566.76 | 170.22 | 41 | 40 |
+
+Class-balanced lowest indices. Scores are rounded. For C1b the target identifies the original row, not the source class.
+
+[Learnings](learnings.md) · [Original report, superseded interpretation](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/t1_c1a_top_shuffled_s42/experiment.md)

@@ -1,30 +1,67 @@
-# Experiment Report: `T1-C2` (`t1_c2_top_pfn_s42`)
+# C2 · Local PFN on Top
 
-- **Display Name**: `T1-C2: PFN Deep Sets Baseline`
-- **Pre-Hoc / Post-Hoc Tag**: `[PREREGISTERED FAST CLASSICAL BASELINE]` (`< 1 hour` controls & lower-bound batch).
-- **Config**: [configs/t1_c2_top.yaml](../../../configs/t1_c2_top.yaml)
-- **Single-Source Raw Results**: [results/t1_c2_top_pfn_s42.json](../../../results/t1_c2_top_pfn_s42.json)
-- **Hugging Face Repo**: `BurnyCoder/collider-ml-t1-c2-top-pfn-s42`
+[Configuration](../../../configs/t1_c2_top.yaml) · [Original record](../../../results/t1_c2_top_pfn_s42.json) · [Replay](../../../results/_score_audit.json) · [Telemetry](../../../results/_provenance.json) · [Pinned weights](https://huggingface.co/BurnyCoder/collider-ml-t1-c2-top-pfn-s42/tree/cb707907d1e31e4cc036a5a3d4e39721d23a2ea5)
 
-## 1. Methodology & Setup
-- **Model**: `PFNBaseline` (Particle Flow Network / Deep Sets, [Komiske, Metodiev, Thaler 2019](https://arxiv.org/abs/1810.05165)): per-particle MLP $\Phi = [100, 100, 128]$ (ReLU) + masked sum pooling + jet-level MLP $F = [100, 100, 100]$ (ReLU) on 7 detector-frame constituent kinematics $(\Delta\eta, \Delta\phi, \ln p_T, \ln E, \ln(p_T/p_{T,J}), \ln(E/E_J), \Delta R)$, **`57,130` parameters**.
-- **Training**: Strict IEEE FP32, `AdamW(lr=1e-3, wd=1e-4)`, cosine annealing (`warmup=1,000`, `max_steps=30,000`, `batch_size=256` $\approx 6.34$ full Top Tagging epochs), `vram_peak = 0.10 GiB`, `11.6 min` training (`695.4 s`) / `16.2 min` total wall-clock including 403k val + 404k test evaluation (`\$0.00` cloud cost).
-- **Important Training-Horizon & Citation Transparency**: Because `T1-C2` belongs to the `< 1 hour` fast classical lower-bound batch (`57k` params, `6.3` epochs, unstandardized `det_part` inputs), its raw performance sits below the published 100-epoch `86.1k`-parameter Top Tagging PFN (`Phi=[100,100,256]`, `Acc = 0.932, AUC = 0.9819, R50 = 247 ± 3, R30 = 888 ± 17`, architecture from [Komiske et al., arXiv:1810.05165](https://arxiv.org/abs/1810.05165) and Top Tagging benchmark numbers from [Qu & Gouskos, arXiv:1902.08570](https://arxiv.org/abs/1902.08570) Table II / [Kasieczka et al., arXiv:1902.09914](https://arxiv.org/abs/1902.09914)). We cite those published numbers alongside our 6.3-epoch local PFN everywhere to prevent any strawman comparison.
+## Question and status
 
-## 2. Official 404,000 Test Results & Physics Diagnostics
-| Metric | `T1-C2` Local PFN (`57k`, 6.3 ep) | Bootstrap 95% CI (`B=2000`) | Dedup Test (`399,273` jets) | `T1-M2v2` (`2.33M`, Raw 4-Vec) |
-|---|---:|---|---:|---:|
-| **Accuracy** | `0.91698` (`91.70%`) | `[0.91613, 0.91782]` | `0.91698` | **`0.94197`** (`94.20%`) |
-| **ROC AUC** | `0.97173` | `[0.97126, 0.97218]` | `0.97173` | **`0.98674`** |
-| **$R_{50}$** | `94.8` | `[90.8, 99.1]` | `94.6` | **`487.7`** (`5.14×`) |
-| **$R_{30}$** | `302.7` | `[280.8, 327.8]` | `301.9` | **`1999.1`** (`6.60×`) |
-| **Test NLL (raw / val-$T$ `T=1.029`)** | `0.20410` / `0.20407` | — | `0.20408` / `0.20405` | **`0.14699` / `0.14512`** |
-| **ECE (raw / val-$T$)** | `0.00146` / **`0.00134`** | — | `0.00142` / `0.00137` | `0.00775` / `0.00255` |
-| **QCD Mass-Sculpting `DCorr`** | `0.7975 ± 0.0018` | — | — | **`0.6692 ± 0.0026`** *(see sigmoid caveat below)* |
-| **QCD `JSD` ($\varepsilon_S=0.50$)** | `0.6529` | — | — | **`0.6383`** |
-| **Mass-Window `[140, 210]` GeV $R_{50}$ / $R_{30}$** | `17.8` / `54.3` | — | — | **`95.6` (`5.37×`) / `400.0` (`7.37×`)** |
+Provide a fast set-based comparison using a per-particle network, masked sum and jet-level network on detector features.
 
-- **100-dim Final-Layer Linear Probes (Ridge fitted on `val`, scored on `test`)**: `jet_mass R^2 = 0.9685`, `tau1 R^2 = 0.9706`, `multiplicity R^2 = 0.8925`, `tau2 R^2 = 0.7984`, `tau3 R^2 = 0.7276`, `tau32 R^2 = 0.4083`, `tau21 R^2 = 0.3476`, `jet_pt R^2 = 0.0708`, `jet_eta R^2 = 0.0003`.
+Its lower scores are informative about this local implementation. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
 
-## 3. Physics Insight
-Comparing `T1-C2` (Deep Sets, sum-pooled single-particle features) against `T1-M2v2` (explicit $O(1,3)$-equivariant transformer with pairwise Lund attention bias) highlights the role of pairwise multi-prong geometry: inside the `[140, 210]` GeV top mass window—where inclusive jet mass alone cannot separate top from QCD—the non-pairwise Deep Sets baseline drops to `R50 = 17.8` / `R30 = 54.3`, whereas `T1-M2v2` delivers **`5.37×` higher windowed $R_{50}$ (`95.6`)** and **`7.37×` higher windowed $R_{30}$ (`400.0`)** alongside stronger 3-prong $\tau_{32}$ encoding (`0.5458 vs. 0.4083` at matched probe widths `96` vs. `100` dims). Note on `QCD DCorr`: while `T1-M2v2` exhibits lower post-sigmoid `DCorr` (`0.6692 vs. 0.7975`), post-sigmoid `DCorr` is partly confounded by probability saturation near `0` on low-mass QCD jets (and `JSD` at $\varepsilon_S=0.50$ is close: `0.6383 vs. 0.6529`); accordingly, mass-windowed `[140, 210]` GeV rejection provides the cleanest mass-decorrelated comparison.
+## Implementation
+
+Per-particle widths [100, 100, 128] and readout widths [100, 100, 100]. 57,130 parameters, 57,130 trainable. FP32 cross-entropy training with seed 42, AdamW at 0.001, decay 0.0001. Microbatch 256 × 1 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 30,000 steps. Validate every 3,000 steps on the first 102,400 validation jets. The highest logged validation AUC selected step 30,000. The last saved step is 30,000. The selected checkpoint scored 0.970768 AUC on full validation. Recorded training time 695.44 s, peak allocation 0.099 GiB.
+
+## Observed test scores
+
+Full sample 404,000 jets. Filtered sample 396,909 jets. Intervals use 2,000 class-stratified resamples of jets with checkpoint and calibration fixed. Exclude train removes inputs found in training. Filtered additionally excludes validation matches and later copies within test, then uses a temperature fitted on unique validation rows outside training. A dash denotes an unavailable or inapplicable statistic. [Metric definitions](../../standardized-methods-review.md) · [Masks](../../../results/_split_audit.json)
+
+| Metric | Full | Full 95% CI | Exclude train | Filtered | Filtered 95% CI |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy | 0.916978 | [0.916126, 0.917819] | 0.916979 | 0.916951 | — |
+| AUC | 0.971725 | [0.971265, 0.972182] | 0.971725 | 0.971697 | — |
+| NLL | 0.204104 | [0.202506, 0.205789] | 0.204081 | 0.204172 | — |
+| NLL(T) | 0.204073 | [0.202504, 0.205724] | 0.204051 | 0.204140 | — |
+| R50 | 94.80 | [90.83, 99.12] | 94.61 | 94.51 | — |
+| R30 | 302.72 | [280.83, 327.78] | 301.87 | 301.50 | — |
+| Brier | 0.061356 | — | 0.061343 | 0.061376 | — |
+| ECE | 0.001463 | — | 0.001421 | 0.001437 | — |
+| T | 1.029018 | — | 1.029018 | 1.028477 | — |
+| ECE(T) | 0.001336 | — | 0.001371 | 0.001306 | — |
+
+## Dependence on reconstructed mass
+
+Background distance correlation 0.79754 ± 0.00177 (block jackknife SE), base-2 Jensen–Shannon divergence 0.65295 with 2,130 background jets passing the signal-median cut. Restricting to [140, 210] GeV retains 205,417 jets. Within that range R50 is 17.79 and R30 is 54.26. These diagnostics cannot establish decorrelation, independence or physical discovery sensitivity.
+
+## Archived linear probes
+
+| Observable | Val rows | Test rows | R² | Ridge α | Scalar R² |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| jet_mass | 10000 | 10000 | 0.968466 | 0.031623 | — |
+| jet_pt | 10000 | 10000 | 0.070752 | 0.31623 | — |
+| jet_eta | 10000 | 10000 | 0.000293 | 10000 | — |
+| multiplicity | 10000 | 10000 | 0.892535 | 0.031623 | — |
+| tau1 | 2000 | 2000 | 0.970643 | 0.1 | — |
+| tau2 | 2000 | 2000 | 0.798432 | 0.1 | — |
+| tau3 | 2000 | 2000 | 0.727649 | 0.31623 | — |
+| tau21 | 2000 | 2000 | 0.347640 | 0.31623 | — |
+| tau32 | 2000 | 2000 | 0.408299 | 0.31623 | — |
+
+Features were fit with validation-only standardization and ridge selection, then scored on test prefixes. The τ targets use approximate axes. A duplicate scalar column can arise from the same pooled representation. [Probe implementation](../../../src/collider_ml/evaluation/diagnostics.py)
+
+## Example outputs
+
+| Row | Target | Prediction | Raw P(class 1) | pT (GeV) | Mass (GeV) | N | Shown |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | QCD | QCD | 0.0002 | 604.31 | 73.59 | 17 | 17 |
+| 30 | Top | Top | 0.9906 | 551.76 | 165.97 | 38 | 38 |
+| 1 | QCD | QCD | 0.0093 | 564.02 | 113.15 | 61 | 40 |
+| 31 | Top | Top | 0.9856 | 636.02 | 179.94 | 45 | 40 |
+| 2 | QCD | QCD | 0.0000 | 646.01 | 71.6 | 45 | 40 |
+| 32 | Top | Top | 0.9973 | 646.02 | 175.64 | 51 | 40 |
+| 3 | QCD | QCD | 0.3335 | 577.56 | 150.7 | 74 | 40 |
+| 33 | Top | Top | 0.9975 | 566.76 | 170.22 | 41 | 40 |
+
+Class-balanced lowest indices. Scores are rounded. For C1b the target identifies the original row, not the source class.
+
+[Learnings](learnings.md) · [Original report, superseded interpretation](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/t1_c2_top_pfn_s42/experiment.md)

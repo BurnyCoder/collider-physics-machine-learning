@@ -1,23 +1,53 @@
-# Experiment Report: `T1-C1b` (`t1_c1b_top_featshuffle_s42`)
+# C1b · Permuted M2v2 inputs on Top
 
-- **Display Name**: `T1-C1b: Eval Feature-Shuffle Control (T1-M2v2)`
-- **Pre-Hoc / Post-Hoc Tag**: `[PREREGISTERED NEGATIVE CONTROL]` (aligned in PR #14 to evaluate the active flagship checkpoint `t1_m2_c2_top_muon_s42/best.pt`).
-- **Config**: [configs/t1_c1b_top.yaml](../../../configs/t1_c1b_top.yaml)
-- **Single-Source Raw Results**: [results/t1_c1b_top_featshuffle_s42.json](../../../results/t1_c1b_top_featshuffle_s42.json)
+[Configuration](../../../configs/t1_c1b_top.yaml) · [Original record](../../../results/t1_c1b_top_featshuffle_s42.json) · [Replay](../../../results/_score_audit.json) · [Telemetry](../../../results/_provenance.json)
 
-## 1. Purpose & Falsification Criterion
-Verifies **zero evaluation-stage data leakage, zero label-order memorization, and zero hidden shortcut signals** in `evaluate_and_diagnose_phase` and `CSRJetDataset`. Frozen `T1-M2v2` (`best.pt`, `step 75,000`, `val_temperature = 1.1793` fitted strictly on uncorrupted `val`) is evaluated on the full `404,000` official Top Tagging test set after randomly permuting constituent arrays across test jets (`shuffle_test_features: true`, `control_seed: 1337`).
-- **Pass criterion (preregistered)**: Test ROC AUC within `0.50 ± 0.01`, `R50 ≈ 2.0`, `R30 ≈ 3.33`. Any significant deviation above `0.51` would falsify evaluation integrity.
+## Question and status
 
-## 2. Results (Full 404,000 Official Test Split)
-| Metric | Measured Value | Stratified Bootstrap 95% CI (`B=500`) | Theoretical Chance | Status |
-|---|---:|---|---:|:---:|
-| **Accuracy** | `0.49889` | `[0.49735, 0.50035]` | `0.50000` | **PASS** |
-| **ROC AUC** | `0.49857` | `[0.49673, 0.50015]` | `0.50000` | **PASS** |
-| **$R_{50}$** | `1.992` | `[1.979, 2.003]` | `2.000` | **PASS** |
-| **$R_{30}$** | `3.324` | `[3.290, 3.356]` | `3.333` | **PASS** |
-| **Deduplicated Test AUC (`399,273` jets)** | `0.49857` | — | `0.50000` | **PASS** |
-| **QCD Mass-Sculpting `DCorr` / `JSD`** | `0.0000` / `0.00002` | — | `0.0000` | **PASS** |
+Break the correspondence between whole jets and test labels while preserving each jet internally. Validation remains unpermuted.
 
-## 3. Conclusion
-Every single 95% stratified bootstrap confidence interval spans exact theoretical chance (`Acc = 0.50`, `AUC = 0.50`, `R50 = 2.0`, `R30 = 3.33`), and background mass-sculpting collapses cleanly to zero (`DCorr = 0.0`, `JSD = 1.55e-5`). The evaluation pipeline has **zero leakage**.
+Passed the AUC band but made confident mistakes and had much higher log loss. The original mass and train-exclusion fields used the wrong input order. The corrected statistics are permutation diagnostics only. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
+
+## Implementation
+
+Evaluation only. Reused the M2v2 checkpoint at step 75,000. The test permutation seed was 1337.
+
+## Observed test scores
+
+Full sample 404,000 jets. Filtered sample 396,909 jets. Intervals use 500 class-stratified resamples of jets with checkpoint and calibration fixed. Exclude train removes inputs found in training. Filtered additionally excludes validation matches and later copies within test, then uses a temperature fitted on unique validation rows outside training. A dash denotes an unavailable or inapplicable statistic. [Metric definitions](../../standardized-methods-review.md) · [Masks](../../../results/_split_audit.json)
+
+| Metric | Full | Full 95% CI | Exclude train | Filtered | Filtered 95% CI |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy | 0.498891 | [0.497351, 0.500348] | 0.498967 | 0.498961 | — |
+| AUC | 0.498575 | [0.496731, 0.500152] | 0.498660 | 0.498713 | — |
+| NLL | 3.192615 | [3.180955, 3.204936] | 3.192213 | 3.191666 | — |
+| NLL(T) | 2.727663 | [2.717774, 2.738111] | 2.727320 | 2.724027 | — |
+| R50 | 1.99 | [1.98, 2.00] | 1.99 | 1.99 | — |
+| R30 | 3.32 | [3.29, 3.36] | 3.33 | 3.33 | — |
+| Brier | 0.464172 | — | 0.464091 | 0.464085 | — |
+| ECE | 0.450642 | — | 0.450576 | 0.450573 | — |
+| T | 1.179313 | — | 1.179313 | 1.180609 | — |
+| ECE(T) | 0.440924 | — | 0.440857 | 0.440780 | — |
+
+## Permutation alignment
+
+**C1a failed** the registered 0.49–0.51 AUC band with 0.574311 [0.572659, 0.576131]. The training-label permutation had correlation -0.000528 with the original labels. Clean validation-prefix AUC moved from 0.373171 to 0.574382, and the higher value selected the checkpoint. Raw top probabilities spanned 0.49317–0.50905. NLL was 0.692786 versus 0.693147 for a constant half-probability. **C1b passed** with 0.498575 [0.496731, 0.500152]. Neither control can certify absence of leakage.
+
+Correlation with the permuted source log odds is 0.9999999999. Using the actual input row for mass gives dCor 0.838147 and JSD 0.224487 in the target-zero group. This group mixes physical classes. Ignore the old JSON fields `mass_sculpting` and `test_metrics_dedup`. Use `mass` and `corrected_train_exclusion` in the replay instead.
+
+## Example outputs
+
+| Row | Target | Prediction | Raw P(class 1) | pT (GeV) | Mass (GeV) | N | Shown |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | QCD | Top | 1.0000 | 602.77 | 198.89 | 49 | 40 |
+| 30 | Top | Top | 0.9996 | 567.73 | 181.01 | 71 | 40 |
+| 1 | QCD | Top | 0.9778 | 572.81 | 161.81 | 63 | 40 |
+| 31 | Top | Top | 0.9263 | 641.19 | 179.47 | 78 | 40 |
+| 2 | QCD | QCD | 0.0001 | 617.27 | 55.6 | 42 | 40 |
+| 32 | Top | Top | 0.9999 | 552.26 | 172.29 | 58 | 40 |
+| 3 | QCD | QCD | 0.0010 | 592.07 | 104.65 | 75 | 40 |
+| 33 | Top | Top | 0.9993 | 582.25 | 176.29 | 46 | 40 |
+
+Class-balanced lowest indices. Scores are rounded. For C1b the target identifies the original row, not the source class.
+
+[Learnings](learnings.md) · [Original report, superseded interpretation](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/t1_c1b_top_featshuffle_s42/experiment.md)

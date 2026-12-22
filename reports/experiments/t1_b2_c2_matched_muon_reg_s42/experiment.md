@@ -1,35 +1,93 @@
-# Experiment Report: `T1-B2-Muon-Reg` (`t1_b2_c2_matched_muon_reg_s42`)
+# B2 · Wider L-GATr-slim on Top
 
-- **Display Name**: `T1-B2-Muon-Reg: Param-Matched Wider L-GATr-slim 2.34M (Reg-Muon)`
-- **Pre-Hoc / Post-Hoc Tag**: `[PARAMETER- & RECIPE-MATCHED CAPACITY CONTROL]` — unmodified upstream `lgatr.nets.slim.LGATrSlim` widened to `hidden_v_channels=32, hidden_s_channels=104` (**`2,339,042` total parameters = `+0.51%` *more* than `T1-M2v3`'s `2,327,284`**) and trained under the **exact same** `Reg-Muon` recipe (`lr=5e-4, wd=0.15, dropout_prob=0.05, 100k` cosine, `aux=none`, seed `42`) as `T1-M2v3` to definitively rule out parameter-count confounding for $H_{1a} + H_2$.
-- **Config**: [configs/t1_b2_c2_matched_muon_reg.yaml](../../../configs/t1_b2_c2_matched_muon_reg.yaml)
-- **Single-Source Raw Results**: [results/t1_b2_c2_matched_muon_reg_s42.json](../../../results/t1_b2_c2_matched_muon_reg_s42.json)
-- **Hugging Face Repo**: https://huggingface.co/BurnyCoder/collider-ml-t1-b2-c2-matched-muon-reg-s42
+[Configuration](../../../configs/t1_b2_c2_matched_muon_reg.yaml) · [Original record](../../../results/t1_b2_c2_matched_muon_reg_s42.json) · [Replay](../../../results/_score_audit.json) · [Telemetry](../../../results/_provenance.json) · [Pinned weights](https://huggingface.co/BurnyCoder/collider-ml-t1-b2-c2-matched-muon-reg-s42/tree/3810de194d132b58a37f799d64377641f49beaf6)
 
-## 1. Methodology & Training Summary
-- **Model**: Verbatim `UpstreamLGATrSlimWrapper` (`lgatr.nets.slim.LGATrSlim`, `num_blocks=12, v=32, s=104, num_heads=8, mlp_ratio=4`), **`2,339,042` total parameters** (`2,322,626` trainable; `16,416` upstream dead-tail frozen) — **`+11,758` (`+0.51%`) larger than `T1-M2v3`**.
-- **Training**: Strict IEEE FP32 (`allow_tf32=False`), shared-pool bucketed CUDA Graphs, `WithinMacroBatchLengthSampler(B_micro=32×4=128)`, `SplitBlockMuon(lr=5e-4, wd=0.15, adamw_lr=3e-4, adamw_wd=0.01, warmup=1000, max_steps=100000)`, `dropout_prob=0.05`, pure raw 4-momenta `aux=none`.
-- **Wall-Clock & Hardware**: **`16,519.68 s` (`4.59 h`)** training (`4.75 h` total with full 403k/404k evaluation), **`vram_peak = 1.733 GiB`**, **`\$0.00` cloud cost**. `best.pt` selected strictly on validation at `step 100,000` (64k val: `val_loss=0.1503, AUC=0.98584`; full 403k val: `val_loss=0.14866, Acc=0.94086, AUC=0.98619, R50=440.0, R30=1995.1`; val-only `T = 1.1246`).
+## Question and status
 
-## 2. Official 404,000 Test Results & Exact Paired Bootstrap (`T1-M2v3 − T1-B2-Muon-Reg`)
-*(All numbers verified verbatim from `results/t1_b2_c2_matched_muon_reg_s42.json`, `results/t1_m2_c3_top_muon_reg_s42.json`, and paired `predictions.npz` on the identical 404,000 test jets.)*
+Increase hidden scalar width to approximate the total parameter count of the coupled model. Keep the optimizer recipe, training horizon and input features fixed.
 
-| Metric | `T1-B2-Muon-Reg` (Matched `2.34M`) | Bootstrap 95% CI (`B=2000`) | Dedup (`399,273` jets) | `T1-M2v3` (`C2 2.33M`) | Paired Bootstrap Mean $\Delta$ (`T1-M2v3 − B2`, 95% CI) |
-|---|---:|---|---:|---:|---|
-| **Accuracy** | `0.94168` (`94.17%`) | `[0.94094, 0.94239]` | `0.94165` | **`0.94295`** (`94.30%`) | **`+0.00127`** `[+0.00087, +0.00166]` (test-bootstrap **`z=6.4`**, $P=1.000$) |
-| **ROC AUC** | `0.98672` | `[0.98645, 0.98698]` | `0.98673` | **`0.98730`** | **`+0.00058`** `[+0.00051, +0.00065]` (test-bootstrap **`z=15.7`**, $P=1.000$) |
-| **$R_{50}$** | `531.4` | `[480.7, 588.7]` | `533.5` | **`573.6`** | **`+42.7`** `[0.0, +84.3]` (test-bootstrap **`z=2.01`**, $P=0.9745$; point diff `+42.3`) |
-| **$R_{30}$** | `2294.5` | `[1887.0, 2843.9]` | `2320.2` | **`2347.8`** | `+72.4` `[-335.9, +507.0]` ($P=0.6065$; point diff `+53.4`) |
-| **NLL (raw / val-$T$)** | `0.14595` / `0.14497` | — | `0.14591` / `0.14493` | **`0.14286` / `0.14189`** | **`-0.00308`** calibrated NLL |
-| **ECE (raw / val-$T$)** | `0.00743` / **`0.00139`** | — | `0.00745` / `0.00142` | `0.00759` / `0.00143` | `+0.00005` |
-| **QCD `DCorr` / `JSD`** | `0.6757 ± 0.0026` / `0.6498` | — | — | **`0.6644` / `0.6397`** | **`-0.0113`** lower mass sculpting |
-| **Windowed `[140, 210]` GeV $R_{50}$ / $R_{30}$** | `104.9` / `400.0` | — | — | **`108.5` / `474.5`** | **`+3.7` / `+74.6` (`+18.6%`)** |
+Additional width did not match the observed AUC of M2v3 here. Similar parameter count leaves representation, optimization geometry, throughput and tuning effort unmatched. This does not exclude capacity as a general explanation. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
 
-## 3. Physics Diagnostics (Identical Routine vs. `T1-M2v3`)
-- **104-dim Global-Token Scalar Linear Probes (`h_s[:, 0]`)**: `jet_mass=0.9750` (vs. `T1-M2v3` **`0.9785`**), `multiplicity=0.9493` (vs. `0.9442`), `tau1=0.9608` (vs. `0.9597`), `tau2=0.9014` (vs. **`0.9051`**), `tau3=0.8281` (vs. **`0.8537`** — `+0.0255` stronger 3-prong $\tau_3$ representation in `T1-M2v3`!), `tau21=0.5725` (vs. `0.5629`), `tau32=0.6131` (vs. `0.5933`), `jet_pt=0.1529`, `jet_eta=0.1438`.
-- **Exact $O(1,3)$ Boost Sweep ($\gamma \in \{1.0, 1.5, 2.0, 3.0, 5.0\}$, joint spurions)**: **0 / 1,024 decision flips** at every $\gamma$ (`Acc = 0.96484`), exact FP64 invariance (`max |Δz| = 2.86e-9, mean = 1.53e-10` at $\gamma=5.0$). In FP32 at $\gamma = 5.0$, weight-norm-conditioned Minkowski cancellation reached `abs_prob_err_mean = 6.33e-4`, `abs_prob_err_max = 0.1008`, `rel_logit_err_mean = 0.0195`, shifting 1,024-jet `R50` by 1 background jet (`2 -> 3` passing out of `504`: `252.0 -> 168.0`), whereas `T1-M2v3` (`abs_prob_err_mean = 1.50e-4`, `max = 0.01185`) matched unmodified `T1-B1-Muon-Reg` (`mean = 1.41e-4`, `max = 0.01389`).
+## Implementation
 
-## 4. Scientific Conclusion
-1. **Scalar-width capacity confounder strongly ruled out on seed 42 (5-seed `T1-S1` pending)**: Simply adding `+308k` scalar parameters to unmodified upstream `L-GATr-slim` (`2.03M -> 2.34M`, keeping `v=32`) produced **zero improvement** (`AUC: 0.98682 -> 0.98672`, `Acc: 94.18% -> 94.17%`, `R50: 537.0 -> 531.4`, `cal NLL: 0.14447 -> 0.14497`, `Win R30: 417.9 -> 400.0`).
-2. **Structural gain at matched parameter count (disclosing remaining confounders)**: With `11,758` *fewer* total parameters (`2,327,284` vs. `2,339,042`; `2,306,804` vs. `2,322,626` effective active trainable weights), `T1-M2v3` (`CoupledSlimGLU + RestFrameLundBias`) beats `T1-B2-Muon-Reg` on seed 42 by **`+0.00058` ROC AUC (test-bootstrap `z=15.7, P=1.000`)**, **`+0.127%` Accuracy (`z=6.4, P=1.000`)**, **`+42.7` paired bootstrap $R_{50}$ (`z=2.01, P=0.9745`)**, **`-0.00308` calibrated NLL**, **`-0.0113` lower QCD mass sculpting (`DCorr`)**, and **`+18.6%` higher mass-windowed `[140, 210]` GeV $R_{30}$ (`474.5 vs. 400.0`)** — while noting `+43.2%` higher wall-clock (`6.57 h vs. 4.59 h`) and zero-shot `Reg-Muon` transfer to `B1/B2`.
-3. **Next steps**: Independent Adversarial Review Pass 6 across `T1-B1-Muon-Reg` and `T1-B2-Muon-Reg`, followed by out-of-task generalization (`T1-M4a` / `T1-B5a` on `QG_exp`), single-factor causal ablations (`T1-A1-Reg` `-CoupledGLU`, `T1-A3-Reg` `-LundBias`, `T1-A4-Reg` `LHC-Bias`), cross-family baselines (`ParT`, `LLoCa`, `Lion`), and 5-seed confirmatory sweeps (`T1-S1`).
+12 blocks, 8 heads, 32 vector and 104 scalar channels, dropout 0.05. 2,339,042 parameters, 2,322,626 trainable. FP32 cross-entropy training with seed 42, SplitBlockMuon at 0.0005, decay 0.15 with auxiliary AdamW at 0.0003, decay 0.01. Microbatch 32 × 4 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 100,000 steps. Validate every 5,000 steps on the first 64,000 validation jets. The highest logged validation AUC selected step 100,000. The last saved step is 100,000. The selected checkpoint scored 0.986193 AUC on full validation. Recorded training time 16519.68 s, peak allocation 1.733 GiB.
+
+## Observed test scores
+
+Full sample 404,000 jets. Filtered sample 396,909 jets. Intervals use 2,000 class-stratified resamples of jets with checkpoint and calibration fixed. Exclude train removes inputs found in training. Filtered additionally excludes validation matches and later copies within test, then uses a temperature fitted on unique validation rows outside training. A dash denotes an unavailable or inapplicable statistic. [Metric definitions](../../standardized-methods-review.md) · [Masks](../../../results/_split_audit.json)
+
+| Metric | Full | Full 95% CI | Exclude train | Filtered | Filtered 95% CI |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy | 0.941683 | [0.940938, 0.942391] | 0.941646 | 0.941659 | [0.940964, 0.942395] |
+| AUC | 0.986720 | [0.986447, 0.986980] | 0.986729 | 0.986724 | [0.986470, 0.986986] |
+| NLL | 0.145948 | [0.144396, 0.147519] | 0.145908 | 0.145928 | [0.144379, 0.147481] |
+| NLL(T) | 0.144969 | [0.143554, 0.146402] | 0.144930 | 0.144951 | [0.143557, 0.146352] |
+| R50 | 531.35 | [480.72, 588.67] | 533.52 | 531.86 | [482.66, 586.98] |
+| R30 | 2294.48 | [1887.05, 2843.86] | 2320.17 | 2306.79 | [1889.37, 2917.41] |
+| Brier | 0.043110 | — | 0.043111 | 0.043116 | — |
+| ECE | 0.007426 | — | 0.007454 | 0.007451 | — |
+| T | 1.124638 | — | 1.124638 | 1.124979 | — |
+| ECE(T) | 0.001386 | — | 0.001416 | 0.001454 | — |
+
+## Observed differences with paired 95% intervals
+
+| M2v3 minus | Sample | Accuracy | AUC | NLL | NLL(T) | R50 | R30 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| B2 | full | +0.001267 [0.000869, 0.001661] | +0.000578 [0.000506, 0.000648] | -0.003089 [-0.003481, -0.002686] | -0.003083 [-0.003430, -0.002721] | +42.27 [0.00, 84.35] | +53.36 [-335.91, 506.96] |
+| B2 | filtered | +0.001242 [0.000847, 0.001610] | +0.000569 [0.000495, 0.000640] | -0.003050 [-0.003439, -0.002643] | -0.003048 [-0.003388, -0.002686] | +41.50 [2.62, 83.75] | +83.38 [-315.84, 556.64] |
+
+Subtraction is always M2v3 minus the named comparator. Smaller log losses and larger classification metrics favor M2v3. No adjustment for repeated model development or multiple endpoints.
+
+## Dependence on reconstructed mass
+
+Background distance correlation 0.67568 ± 0.00258 (block jackknife SE), base-2 Jensen–Shannon divergence 0.64977 with 380 background jets passing the signal-median cut. Restricting to [140, 210] GeV retains 205,417 jets. Within that range R50 is 104.86 and R30 is 399.97. These diagnostics cannot establish decorrelation, independence or physical discovery sensitivity.
+
+## Archived linear probes
+
+| Observable | Val rows | Test rows | R² | Ridge α | Scalar R² |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| jet_mass | 10000 | 10000 | 0.974996 | 0.1 | 0.974996 |
+| jet_pt | 10000 | 10000 | 0.152940 | 1 | 0.152940 |
+| jet_eta | 10000 | 10000 | 0.143839 | 0.31623 | 0.143839 |
+| multiplicity | 10000 | 10000 | 0.949325 | 0.031623 | 0.949325 |
+| tau1 | 2000 | 2000 | 0.960809 | 0.1 | 0.960809 |
+| tau2 | 2000 | 2000 | 0.901391 | 0.1 | 0.901391 |
+| tau3 | 2000 | 2000 | 0.828131 | 0.1 | 0.828131 |
+| tau21 | 2000 | 2000 | 0.572461 | 0.31623 | 0.572461 |
+| tau32 | 2000 | 2000 | 0.613108 | 1 | 0.613108 |
+
+Features were fit with validation-only standardization and ridge selection, then scored on test prefixes. The τ targets use approximate axes. A duplicate scalar column can arise from the same pooled representation. [Probe implementation](../../../src/collider_ml/evaluation/diagnostics.py)
+
+## Archived boost stress test
+
+| References | γ | Mean rel. | Max rel. | Mean abs Δp | Max abs Δp | Max abs Δlog odds | AUC | Accuracy | R50 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| joint | 1.0 | 0 | 0 | 0 | 0 | 0 | 0.989454 | 0.964844 | 252 |
+| joint | 1.5 | 0.0014989 | 0.841244 | 6.84516e-05 | 0.0102196 | 0.13806 | 0.989454 | 0.964844 | 252 |
+| joint | 2.0 | 0.00509603 | 4.22472 | 0.000109058 | 0.0119145 | 0.288709 | 0.989469 | 0.964844 | 252 |
+| joint | 3.0 | 0.00622815 | 3.06241 | 0.000275573 | 0.0294055 | 2.03529 | 0.989457 | 0.964844 | 252 |
+| joint | 5.0 | 0.0194569 | 12.1556 | 0.000633366 | 0.100793 | 1.35595 | 0.989431 | 0.964844 | 168 |
+| fixed_lab | 1.0 | 0 | 0 | 0 | 0 | 0 | 0.989454 | 0.964844 | 252 |
+| fixed_lab | 1.5 | 1.76219 | 1689.84 | 0.0501469 | 0.891888 | 9.7705 | 0.980311 | 0.933594 | 168 |
+| fixed_lab | 2.0 | 1.7416 | 1769.47 | 0.0626029 | 0.968285 | 9.92291 | 0.979842 | 0.928711 | 126 |
+| fixed_lab | 3.0 | 1.59379 | 819.248 | 0.0961593 | 0.885407 | 8.28433 | 0.972768 | 0.889648 | 126 |
+| fixed_lab | 5.0 | 2.25618 | 1647.5 | 0.175538 | 0.993443 | 12.2037 | 0.961306 | 0.821289 | 63 |
+
+Relative error uses each logit, which can be close to zero. Absolute probability and log-odds differences are less sensitive to a common logit shift. A dash means the archive lacks the field. Fixed laboratory references change the physical relation to the beams. Repeated γ values reuse jets. [Implementation](../../../src/collider_ml/pipeline.py)
+
+## Example outputs
+
+| Row | Target | Prediction | Raw P(class 1) | pT (GeV) | Mass (GeV) | N | Shown |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | QCD | QCD | 0.0001 | 604.31 | 73.59 | 17 | 17 |
+| 30 | Top | Top | 0.9999 | 551.76 | 165.97 | 38 | 38 |
+| 1 | QCD | QCD | 0.0095 | 564.02 | 113.15 | 61 | 40 |
+| 31 | Top | Top | 0.9977 | 636.02 | 179.94 | 45 | 40 |
+| 2 | QCD | QCD | 0.0002 | 646.01 | 71.6 | 45 | 40 |
+| 32 | Top | Top | 0.9981 | 646.02 | 175.64 | 51 | 40 |
+| 3 | QCD | QCD | 0.2961 | 577.56 | 150.7 | 74 | 40 |
+| 33 | Top | Top | 0.9865 | 566.76 | 170.22 | 41 | 40 |
+
+Class-balanced lowest indices. Scores are rounded. For C1b the target identifies the original row, not the source class.
+
+[Learnings](learnings.md) · [Original report, superseded interpretation](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/t1_b2_c2_matched_muon_reg_s42/experiment.md)

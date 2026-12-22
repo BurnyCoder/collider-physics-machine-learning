@@ -1,26 +1,23 @@
-# AGENTS.md — Repository Map & Conventions
+# Repository map and research conventions
 
-## Project Goal
-Two-track scientific hillclimbing of collider physics jet-tagging models on local hardware (RTX 5070 Laptop 8 GB VRAM, zero cloud cost):
-- **Track 1 (From-Scratch Explicit Lorentz Equivariance)**: Surgical, zero-initialized extensions to `lgatr.nets.slim.LGATrSlim` (`heidelberg-hepml/lgatr`): promoted `C2` (`SlimRMSNorm` + coupled vector–scalar GLU + exact FP64 $O(1,3)$-invariant smooth-floor Jet-Rest-Frame Lund-Plane pairwise attention bias + 12-block global token) with shape-batched FP32 `SplitBlockMuon` / `BlockNorm-AdamW` (`PerGradeRMSNorm` and end-only CaiT `ClassAttn` were Stage-1 falsified under raw `aux=none`).
-- **Track 2 (Pretrained Foundation Model Hybridization)**: Exact detector-plane symmetry TTA and zero-initialized Lorentz-equivariant residual adaptation / dual-paradigm fusion built on official `OmniLearned` checkpoints (`ViniciusMikuni/OmniLearned`).
+## Scope
 
-## Directory Structure
-- `src/collider_ml/`: Modular Python package (`pipeline.py` top-level wrapper, `data/`, `models/`, `training/`, `evaluation/`, `dashboard/`).
-- `configs/`: YAML experiment configurations for smoke tests, Track 1, and Track 2.
-- `scripts/`: CLI entrypoints (`train.py`, `evaluate.py`, `compute_paired_bootstraps.py`, `regenerate_all.py`, `upload_hf.py`).
-- `tests/`: Pytest suite covering $O(1,3)$ equivariance, zero-init baseline identity, irrep-block optimizer norms, data integrity / zero leakage, metric accuracy, and checkpoint resumability.
-- `reports/`: Literature review, SoTA review, standardized methods review, preregistration, run matrix, progress log, NeurIPS-style adversarial reviews (`reports/reviews/`), per-experiment logs (`reports/experiments/`), `summary.md`, and compiled `paper.pdf`.
-- `paper/`: LaTeX source (`main.tex`, scripted macros in `paper/generated/`).
-- `site/`: Interactive HTML/JS visualization explorer deployed live to GitHub Pages (`https://burnycoder.github.io/collider-physics-machine-learning/`).
-- `results/`: Raw JSON metric outputs, bootstrap CIs, linear probe scores, and sample jet predictions (single source of truth for `scripts/regenerate_all.py`).
-- `logs/`: Timestamped training/evaluation logs and live JSONL streams for the dashboard.
-- `docs/`: Technical documentation (`architecture.md`, `datasets.md`, `reproducibility.md`).
+This repository studies supervised classification of simulated particle jets. [Track 1](docs/architecture.md) extends the [L-GATr-slim backbone](https://github.com/heidelberg-hepml/lgatr) with a coupled feed-forward layer and rest-frame pair bias. It uses a local split-matrix Muon variant. Treat the results as exploratory. Separate normalization and end-only class attention have [early screening evidence](reports/experiments/t1_stage1_screening/experiment.md) only. The implemented joint transformation has [kinematic and numerical limits](docs/architecture.md).
 
-## Non-Negotiable Engineering & Scientific Rules
-1. **Single-source numbers**: Never hand-type experimental metrics into `README.md`, `paper/main.tex`, or `site/`. Always regenerate via `uv run python scripts/regenerate_all.py`.
-2. **FP32 for Track-1 equivariant models**: Per [arXiv:2608.02735](https://arxiv.org/abs/2608.02735) §2.2, `bf16` AMP degrades Lorentz-equivariant transformers; Track 1 defaults to FP32 with gradient accumulation to stay $\le 5.2\text{ GB}$ VRAM.
-3. **Zero test leakage**: All tuning, early stopping, and checkpoint selection use `val` only; `test` is evaluated once per frozen checkpoint.
-4. **Upstream reuse**: Import `lgatr`, `lloca`, and upstream `tagging-guide` / `OmniLearned` components verbatim wherever no scientifically justified modification exists.
-5. **Storage hygiene**: Large datasets and checkpoints live in `D:\AI\...` (configured via `.env`), never committed to Git.
-6. **Git workflow**: Commit functional units on feature branches, open PRs, and merge cleanly into `main`. Never commit credentials or `.env`.
+Track 2 proposes [OmniLearned](https://github.com/ViniciusMikuni/OmniLearned) fine-tuning, sign averaging, residual adaptation and fusion. No test score here establishes an effect for those proposals. Check the [run matrix](reports/runs.md) and [independent review](reports/reviews/independent-review.md) before making a claim.
+
+## Files
+
+- [Pipeline](src/collider_ml/pipeline.py), [data](src/collider_ml/data/), [models](src/collider_ml/models/), [training](src/collider_ml/training/), [evaluation](src/collider_ml/evaluation/) and [local monitor](src/collider_ml/dashboard/) implement the research workflow. [YAML recipes](configs/) include deferred variants.
+- [Scripts](scripts/) launch fits, evaluation, source checks, frozen-array replay, publication and Hugging Face uploads. [Tests](tests/) include analytic examples, upstream parity, CUDA, resume and publication checks. Tests cannot establish the absence of leakage.
+- [Results](results/README.md) include immutable historical measurements and separate corrections. [Logs](reports/progress.md) are local. Compact telemetry and pinned release identifiers are in [provenance](results/_provenance.json).
+- [Reports](reports/) hold the [original protocol](reports/preregistration.md), [plan](reports/plan.md), [experiments](reports/experiments/), [reviews](reports/reviews/), [summary](reports/summary.md) and [paper](reports/paper.pdf). [LaTeX source](paper/main.tex), [publication code](src/collider_ml/publication/), [explorer](site/) and [documentation](docs/) are tracked. [Pages](https://burnycoder.github.io/collider-physics-machine-learning/) serves the static analysis, separate from the local monitor.
+
+## Non-negotiable engineering and scientific rules
+
+1. Keep measured numbers in results files. Regenerate tables, figures, README sections, paper and explorer data with `uv run --frozen python scripts/regenerate_all.py`. Do not edit generated measurements by hand. Validate the [reproduction procedure](docs/reproducibility.md).
+2. Default to FP32 for Track 1 and use gradient accumulation for a target allocation of at most 5.2 GB. Treat this as a resource goal. Measure peak and reserved memory separately. [The precision study, §2.2](https://arxiv.org/pdf/2608.02735) motivates checking reduced precision in each setup.
+3. Use validation only for tuning, stopping and checkpoint selection. Freeze the protocol and evaluate test once per checkpoint. Reanalysis must be identified separately. Check *all* splits before training. The [historical Top overlaps](docs/datasets.md) and shared evaluation history preclude a blanket claim of disjointness.
+4. Reuse upstream `lgatr`, `lloca`, [tagging-guide](https://github.com/heidelberg-hepml/tagging-guide) and OmniLearned components wherever practical. Document and test deviations. A wrapper is not evidence that a complete upstream recipe was reproduced.
+5. Keep datasets and weights outside Git, configured through `.env`. See [the example](.env.example). Never commit credentials or local environment files. Preserve frozen results and use new run IDs.
+6. Commit functional units on feature branches, open pull requests and merge verified changes into `main`. Preserve negative results, historical context and visualizations.

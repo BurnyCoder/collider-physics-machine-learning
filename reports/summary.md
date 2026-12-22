@@ -1,26 +1,81 @@
-# Experimental Results Summary (Auto-Generated)
+# Results and verification
 
-- **Generated**: `2026-12-22T14:26:40` via `scripts/regenerate_all.py`
-- **Completed Local Runs**: `8`
-- **Single Source of Truth**: `results/*.json` (zero hand-typed metrics)
+**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
-## Combined Benchmark Table
+[Review](reviews/independent-review.md) · [Score replay](../results/_score_audit.json) · [Inputs](../results/_split_audit.json) · [Training and releases](../results/_provenance.json) · [Methods](standardized-methods-review.md)
 
-| Run / Model | Track | Dataset | Params (M) | Acc | ROC AUC | R50 | R30 | ECE (cal) | QCD DCorr | Peak VRAM |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| T1-B1-Muon-Reg: Verbatim L-GATr-slim 2.03M (Reg-Muon) | track1 | top | 2.03 | 0.9418 | 0.98682 | 537.0 | 2148.0 | 0.0012 | 0.6723 | 1.68 |
-| T1-B2-Muon-Reg: Param-Matched Wider L-GATr-slim 2.34M (Reg-Muon) | track1 | top | 2.34 | 0.9417 | 0.98672 | 531.4 | 2294.5 | 0.0014 | 0.6757 | 1.73 |
-| T1-C1a: Shuffled-Label Control (C2+Muon) | track1 | top | 2.33 | 0.5435 | 0.57431 | 2.5 | 4.5 | 0.0048 | 0.0757 | 2.23 |
-| T1-C1b: Eval Feature-Shuffle Control (T1-M2v2) | track1 | top | 2.33 | 0.4989 | 0.49857 | 2.0 | 3.3 | 0.4409 | 0.0000 | --- |
-| T1-C2: PFN Deep Sets Baseline | track1 | top | 0.06 | 0.9170 | 0.97173 | 94.8 | 302.7 | 0.0013 | 0.7975 | 0.10 |
-| T1-M2v2: Coupled-Lund L-GATr-slim (Split-Block Muon, 2.33M) | track1 | top | 2.33 | 0.9420 | 0.98674 | 487.7 | 1999.1 | 0.0025 | 0.6692 | 2.25 |
-| T1-M2v3: Coupled-Lund L-GATr-slim (Reg-Muon + Smooth Lund, 2.33M) | track1 | top | 2.33 | 0.9430 | 0.98730 | 573.6 | 2347.8 | 0.0014 | 0.6644 | 2.31 |
-| T1-M4a: Coupled-Lund L-GATr-slim QG_exp (Reg-Muon, 2.33M) | track1 | qg_exp | 2.33 | 0.8430 | 0.91453 | 41.9 | 105.2 | 0.0031 | 0.2052 | 2.30 |
-| L-GATr-slim (arXiv:2512.17011) | published | top | 2.00 | 0.9420 | 0.98690 | 546.0 | 2264.0 | --- | --- | --- |
-| OmniLearned-s (arXiv:2510.24066) | published | top | 3.00 | 0.9440 | 0.98750 | 565.0 | 2637.0 | --- | --- | --- |
-| OmniLearned-m (arXiv:2510.24066) | published | top | 58.00 | 0.9440 | 0.98800 | 656.0 | 3208.0 | --- | --- | --- |
-| OmniLearned-l (arXiv:2510.24066) | published | top | 423.00 | 0.9440 | 0.98800 | 688.0 | 3486.0 | --- | --- | --- |
-| OmniLearned-m QG_exp (arXiv:2510.24066) | published | qg_exp | 58.00 | 0.8450 | 0.91620 | 43.2 | 111.2 | --- | --- | --- |
-| IAFormer QG_exp (arXiv:2505.03258) | published | qg_exp | 0.21 | 0.8440 | 0.91720 | 42.0 | 101.0 | --- | --- | --- |
-| PET v2-s scratch QG_exp (arXiv:2510.24066) | published | qg_exp | 3.00 | 0.8420 | 0.91370 | 41.7 | 104.4 | --- | --- | --- |
-| ParT_exp QG_exp (arXiv:2202.03772) | published | qg_exp | 2.10 | 0.8400 | 0.91210 | 41.3 | 101.2 | --- | --- | --- |
+## Local results
+
+| Run | Task | Method | Params | Accuracy ↑ | AUC ↑ | NLL ↓ | NLL(T) ↓ | R50 ↑ | R30 ↑ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [M2v3](../results/t1_m2_c3_top_muon_reg_s42.json) | Top | Coupled GLU + smooth pair bias | 2,327,284 | 94.295% | 0.987298 | 0.142859 | 0.141886 | 573.62 | 2347.84 |
+| [B2](../results/t1_b2_c2_matched_muon_reg_s42.json) | Top | Wider L-GATr-slim | 2,339,042 | 94.168% | 0.986720 | 0.145948 | 0.144969 | 531.35 | 2294.48 |
+| [B1](../results/t1_b1_top_muon_reg_s42.json) | Top | L-GATr-slim | 2,030,626 | 94.177% | 0.986817 | 0.145382 | 0.144473 | 537.01 | 2148.02 |
+| [M2v2](../results/t1_m2_c2_top_muon_s42.json) | Top | Coupled GLU + hard pair floor | 2,327,284 | 94.197% | 0.986742 | 0.146988 | 0.145119 | 487.71 | 1999.15 |
+| [C2](../results/t1_c2_top_pfn_s42.json) | Top | Local PFN | 57,130 | 91.698% | 0.971725 | 0.204104 | 0.204073 | 94.80 | 302.72 |
+| [C1a](../results/t1_c1a_top_shuffled_s42.json) | Top | Shuffled training labels | 2,327,284 | 54.350% | 0.574311 | 0.692786 | 0.687486 | 2.48 | 4.54 |
+| [C1b](../results/t1_c1b_top_featshuffle_s42.json) | Top | Permuted M2v2 inputs | 2,327,284 | 49.889% | 0.498575 | 3.192615 | 2.727663 | 1.99 | 3.32 |
+| [M4a](../results/t1_m4a_qg_exp_muon_reg_s42.json) | QG | QG with particle ID | 2,327,860 | 84.301% | 0.914528 | 0.370976 | 0.370205 | 41.88 | 105.15 |
+
+Open each report for the exact method, source links, full and filtered test scores, single-model intervals, training history and examples.
+
+[M2v3](experiments/t1_m2_c3_top_muon_reg_s42/experiment.md) · [B2](experiments/t1_b2_c2_matched_muon_reg_s42/experiment.md) · [B1](experiments/t1_b1_top_muon_reg_s42/experiment.md) · [M2v2](experiments/t1_m2_c2_top_muon_s42/experiment.md) · [C2](experiments/t1_c2_top_pfn_s42/experiment.md) · [C1a](experiments/t1_c1a_top_shuffled_s42/experiment.md) · [C1b](experiments/t1_c1b_top_featshuffle_s42/experiment.md) · [M4a](experiments/t1_m4a_qg_exp_muon_reg_s42/experiment.md)
+
+## Observed differences with pointwise 95% intervals
+
+| M2v3 minus | Sample | Accuracy | AUC | NLL | NLL(T) | R50 | R30 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| B2 | full | +0.001267 [0.000869, 0.001661] | +0.000578 [0.000506, 0.000648] | -0.003089 [-0.003481, -0.002686] | -0.003083 [-0.003430, -0.002721] | +42.27 [0.00, 84.35] | +53.36 [-335.91, 506.96] |
+| B2 | filtered | +0.001242 [0.000847, 0.001610] | +0.000569 [0.000495, 0.000640] | -0.003050 [-0.003439, -0.002643] | -0.003048 [-0.003388, -0.002686] | +41.50 [2.62, 83.75] | +83.38 [-315.84, 556.64] |
+| B1 | full | +0.001181 [0.000794, 0.001599] | +0.000481 [0.000409, 0.000553] | -0.002523 [-0.002927, -0.002137] | -0.002587 [-0.002941, -0.002238] | +36.61 [-10.47, 81.40] | +199.82 [-165.47, 665.65] |
+| B1 | filtered | +0.001179 [0.000811, 0.001562] | +0.000476 [0.000405, 0.000548] | -0.002507 [-0.002913, -0.002123] | -0.002573 [-0.002931, -0.002231] | +35.74 [-5.99, 80.00] | +210.12 [-186.35, 713.23] |
+| M2v2 | full | +0.000985 [0.000597, 0.001384] | +0.000556 [0.000476, 0.000636] | -0.004129 [-0.004612, -0.003664] | -0.003233 [-0.003640, -0.002826] | +85.90 [40.28, 129.32] | +348.69 [-32.23, 823.72] |
+| M2v2 | filtered | +0.001010 [0.000610, 0.001401] | +0.000575 [0.000501, 0.000658] | -0.004245 [-0.004731, -0.003798] | -0.003335 [-0.003750, -0.002950] | +88.32 [44.25, 129.66] | +406.33 [37.36, 893.12] |
+
+Accuracy differences are proportions. Lower NLL and higher values for the other discrimination metrics favor M2v3. The [post hoc protocol](reviews/independent-protocol.md) specifies 2,000 paired class-stratified replicates, RNG seed 42. Resampling one common set of row indices for each pair preserves score dependence. Training and validation calibration are held fixed. The intervals are conditional, unadjusted for multiplicity or test reuse, and assume independent rows within class. The full sample violates exact input uniqueness. No p-values or seed-level effects follow from these intervals.
+
+For example, the observed M2v3–B2 AUC difference is 0.98729771 − 0.98671977 = 0.00057793. For each paired draw we recomputed both AUCs and subtracted. The empirical 2.5% and 97.5% quantiles are 0.00050591 and 0.00064838. Zero lies outside this interval. That addresses finite test samples at fixed weights. A training-seed test would require independent fits.
+
+At the full M2v3 R50 and R30 operating points, about 352 and 86 of 201,914 background jets survive. For instance, 201,914 / 352 = 573.62 at 50% signal efficiency. R30 is sensitive to very few events. Both full-sample rejection intervals against B2 include zero. The filtered R50 interval excludes zero. Its sign is fragile across sample policies. Against M2v2 the R50 difference is positive in both analyses, but changes to floors, dropout, decay and horizon occurred together. Its R30 interval excludes zero only after filtering.
+
+## Source and split checks
+
+| Task | Split | Class 0 | Class 1 | Over cap | Repeat rows | In train | In val | Retained |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Top | train | 605,523 | 605,477 | 134 | 7,363 | — | — | 1,203,637 |
+| Top | val | 201,503 | 201,497 | 43 | 814 | 4,692 | — | 397,494 |
+| Top | test | 201,914 | 202,086 | 48 | 795 | 4,727 | 1,569 | 396,909 |
+| QG | train | 800,000 | 800,000 | 58 | 0 | — | — | 1,600,000 |
+| QG | val | 100,000 | 100,000 | 9 | 0 | 0 | — | 200,000 |
+| QG | test | 100,000 | 100,000 | 7 | 0 | 0 | 0 | 200,000 |
+
+Repeat rows count later copies within one split. Cross-split counts include every affected row of the later split. Those categories overlap. Retained means first copy with no match to an earlier split. No training examples were actually removed from past fits. Train-only exclusion left 399,273 Top test jets and gave M2v3 AUC 0.987300. Full filtering leaves 396,909 and gives 0.987294. No QG input repetitions were detected under these match rules. Event relatedness and shared simulation systematics remain possible.
+
+## Negative controls
+
+**C1a failed** the registered 0.49–0.51 AUC band with 0.574311 [0.572659, 0.576131]. The training-label permutation had correlation -0.000528 with the original labels. Clean validation-prefix AUC moved from 0.373171 to 0.574382, and the higher value selected the checkpoint. Raw top probabilities spanned 0.49317–0.50905. NLL was 0.692786 versus 0.693147 for a constant half-probability. **C1b passed** with 0.498575 [0.496731, 0.500152]. Neither control can certify absence of leakage.
+
+C1a Brier score 0.249819 is close to the constant predictor’s 0.250000. Its filtered AUC is 0.574308. These observations are compatible with small but structured residuals. The source-aligned C1b train-exclusion AUC is 0.498660. Its log odds correlate 0.9999999999 with permuted M2v2. C1b’s corrected dCor is 0.838147 in a mixed target-zero group. Physical mass claims for this group are invalid.
+
+## Calibration, backgrounds and symmetry
+
+| Run | Brier | T | ECE | ECE(T) | dCor ± SE | JSD | Window R50 | Window R30 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M2v3 | 0.04218 | 1.12683 | 0.00759 | 0.00143 | 0.6644 ± 0.0025 | 0.6397 | 108.52 | 474.54 |
+| B2 | 0.04311 | 1.12464 | 0.00743 | 0.00139 | 0.6757 ± 0.0026 | 0.6498 | 104.86 | 399.97 |
+| B1 | 0.04298 | 1.12028 | 0.00707 | 0.00117 | 0.6723 ± 0.0025 | 0.6424 | 106.05 | 417.88 |
+| M2v2 | 0.04299 | 1.17931 | 0.00775 | 0.00255 | 0.6692 ± 0.0026 | 0.6383 | 95.56 | 399.97 |
+| C2 | 0.06136 | 1.02902 | 0.00146 | 0.00134 | 0.7975 ± 0.0018 | 0.6529 | 17.79 | 54.26 |
+| C1a | 0.24982 | 0.03259 | 0.04218 | 0.00484 | 0.0757 ± 0.0025 | 0.0016 | 2.56 | 4.87 |
+| C1b | 0.46417 | 1.17931 | 0.45064 | 0.44092 | — | — | — | — |
+| M4a | 0.11469 | 1.07839 | 0.01199 | 0.00310 | 0.2052 ± 0.0035 | 0.3088 | 30.22 | 89.47 |
+
+Mass windows in GeV are [140.0, 210.0] for Top and [25, 55] for QG. dCor errors reflect a block jackknife only. Jensen–Shannon divergence compares selected to inclusive negative-class histograms. Temperature scaling changes confidence, leaving the mathematical ranking invariant. ECE depends on binning.
+
+At γ = 5, M2v3 with jointly transformed reference vectors has mean and maximum relative logit errors 0.00169399 and 0.0746095. The mean and maximum probability changes are 0.000149693 and 0.0118494. Holding reference vectors fixed gives mean probability change 0.137474. Only the former addresses the joint symmetry. These are aggregate measurements from the [original record](../results/t1_m2_c3_top_muon_reg_s42.json). Its probe and boost prefixes contain 161 of 10,000 and 6 of 1,024 rows excluded by the stricter filter respectively. They are descriptive and share inputs with the original analysis.
+
+## Verification coverage
+
+The maximum absolute discrepancy across independently recomputed full validation and test metrics was 4.55e-13. The largest archived single-model bootstrap discrepancy was 3.42e-10. The maximum discrepancy in paired summaries was 4.55e-13. The [score replay](../scripts/audit_scores.py) checked 64 saved example records against labels, scores and multiplicities. An audit-time digest does not reconstruct missing event IDs or prove how a model was trained. See the [evidence guide](../results/README.md) for missing original data.
+
+[Historical pre-audit summary](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/summary.md) · [Paper](paper.pdf) · [Public results](https://burnycoder.github.io/collider-physics-machine-learning/)
