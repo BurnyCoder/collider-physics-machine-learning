@@ -5,8 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from . import ablations, precision, probes, replay, sensitivity
 from . import control_reports as controls
-from . import precision, probes, replay, sensitivity
 from . import tables as t
 from .control_check import replay_summary
 from .data import DATASETS, HUB, OLD, PAUSED, ROOT, read, update, write
@@ -264,6 +264,20 @@ def experiment(d, key, r, config):
                 "[Implementation](../../../src/collider_ml/pipeline.py)",
             ]
         )
+    if key in d["probe_check"]["records"]:
+        sections += [
+            "## Comparison with fixed and permuted-target readouts",
+            f"[All definitions and intervals](../../reviews/probe-sensitivity.md#{key.lower()}) "
+            f"· [Validation and test matrices](../../../results/probes/{key}.npz) "
+            f"· [Predictions](../../../results/probes/{key}-predictions.npz)",
+        ]
+    if key in d["ablations"]["records"]:
+        sections.extend([
+            "## Fixed-weight interventions",
+            ablations.finding(key, d["ablations"]["records"][key]),
+            f"[Interpretation and controls](../../reviews/ablations.md) · "
+            f"[All validation contrasts](../../../results/ablations/{key}.json)",
+        ])
     sections += [
         "## Example outputs",
         t.table(
@@ -537,6 +551,8 @@ def review_evidence(d):
 def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
     files, matrix = config_tables(d)
+    ab = d["ablations"]
+    ablations.render(ab)
     c = d["controls"]
     update(REPORTS / "reviews/input-sensitivity.md", sensitivity.generated_sections(d))
     update(REPORTS / "reviews/precision.md", {
@@ -579,6 +595,12 @@ def render(d):
             extra += probes.interpretation(pc) + f" [Targets and controls]({prefix}probe-sensitivity.md)"
             if path.name == "README.md" and pc["records"]:
                 extra += "\n\n![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)"
+            extra += "\n\n### What happens if an added component is switched off?\n\n"
+            extra += ablations.summary(ab) + f" [All edits and checks]({prefix}ablations.md)"
+            if path.name == "progress.md":
+                extra += "\n\n" + ablations.schedule(d)
+            if path.name == "README.md" and ab["records"]:
+                extra += "\n\n![Changes in raw validation loss after removing or halving a contribution. Each panel has its own marked scale.](assets/figures/ablation.png)"
             update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
@@ -598,6 +620,7 @@ def render(d):
     update(
         REPORTS / "runs.md",
         {"matrix": matrix, "current": progress(d), "resources": t.resources(d, "../"),
+         "interventions": ablations.schedule(d),
          "follow-up": status + "\n\n" + controls.matrix(c) + "\n\n" + controls.progress(c)},
     )
     update(REPORTS / "progress.md", {"current": progress(d), "resources": t.resources(d, "../")})
@@ -622,6 +645,8 @@ def render(d):
     summary_text += " [All endpoints and replication assumptions](reviews/precision.md)"
     summary_text += "\n\n## Probe definitions\n\n" + probes.interpretation(pc)
     summary_text += " [Targets and controls](reviews/probe-sensitivity.md)"
+    summary_text += "\n\n## Fixed-weight interventions\n\n" + ablations.summary(ab)
+    summary_text += " [All validation contrasts](reviews/ablations.md)"
     write(REPORTS / "summary.md", summary_text)
     for key, r in d["runs"].items():
         experiment(d, key, r, files[r["id"]])
@@ -629,7 +654,7 @@ def render(d):
     log = [
         "# Experiment index",
         progress(d),
-        "Every linked local row has a selected checkpoint or an explicitly reused one. Inputs, objective, optimizer, budgets and status are in the [run matrix](../runs.md). All fitted models here use supervised cross-entropy, without a curriculum. The [metric guide](../standardized-methods-review.md) explains what each score measures.",
+        "Each test row has a selected checkpoint or an explicitly reused one. Inputs, objective, optimizer, budgets and status are in the [run matrix](../runs.md). The measured classifiers used supervised cross-entropy without a curriculum. The auxiliary regressions use penalized squared error. The [metric guide](../standardized-methods-review.md) explains what each score measures.",
         t.overview(d, "../../"),
         links(d),
         "[Stage 1 validation screens and M1](t1_stage1_screening/experiment.md) · [Learnings](learnings.md) · [Signed differences](../summary.md)",
@@ -681,5 +706,11 @@ def render(d):
     for r in c["records"]:
         learn.append(f"[Cell {r['cell']} conclusions]({r['run_id']}/learnings.md)")
     for file, parts in (("experiments", log), ("learnings", learn)):
+        parts += [
+            "## Auxiliary readouts",
+            probes.interpretation(pc) + " [All measurements and limitations](../reviews/probe-sensitivity.md)",
+            "## Fixed-weight interventions",
+            ablations.summary(ab) + " [Method and results](../reviews/ablations.md)",
+        ]
         parts.append(f"[Pre-audit {file} archive]({OLD}/reports/experiments/{file}.md)")
         write(EXPERIMENTS / f"{file}.md", "\n\n".join(parts))

@@ -17,6 +17,7 @@ from collider_ml.evaluation.probe_check import (
     design_matrices,
     scoring,
 )
+from collider_ml.evaluation.probe_permutations import PERMUTATIONS, SECOND_SEED, distribution
 
 from .data import RESULTS, ROOT, read
 from .tables import table
@@ -94,7 +95,55 @@ def checked_probes():
                 else:
                     np.testing.assert_allclose(stored[field], a, rtol=0, atol=1e-12)
         results[model] = data
-    return {"panels": panels, "records": results}
+    out = {"panels": panels, "records": results}
+    if (FOLDER/"randomization.json").exists():
+        out["randomization"] = checked_randomization(results)
+    return out
+
+
+def checked_randomization(records):
+    """Reconstruct the conditional reference summaries from every score vector."""
+    data = read("probes/randomization")
+    if (
+        (data["repeats"], data["seed"], data["first_seed"]) != (PERMUTATIONS, SECOND_SEED, SEED)
+        or tuple(records) != MODELS or set(data["runs"]) != set(MODELS)
+    ):
+        raise ValueError("Incomplete permutation plan")
+    arrays = load_arrays(FOLDER/"randomization.npz", data["draws_sha256"])
+    streams = {}
+    for model, record in records.items():
+        row = data["runs"][model]
+        if (
+            row["source_sha256"] != digest(FOLDER/f"{model}.json") or set(row["scores"]) != set(TARGETS)
+            or set(row["checks"]) != {"basic", "structure"}
+        ):
+            raise ValueError("Unverified permutation source")
+        for name, check in row["checks"].items():
+            earlier = record["scores"]["jet_mass" if name == "basic" else "tau32"]
+            errors = np.array([check[k] for k in ("first_error", "algebra_error", "score_error")])
+            h = check["orders_sha256"]
+            if (
+                not np.all((errors >= 0) & (errors <= 1e-8))
+                or streams.setdefault((record["task"], name), h) != h
+                or any(earlier[k] != check[k] for k in ("n_val", "n_test"))
+            ):
+                raise ValueError("Inconsistent rows or controls")
+        for k in TARGETS:
+            scores = arrays.pop(f"{model}-{k}")
+            control = record["scores"][k]["permuted"]["estimate"]
+            expected = distribution(scores, control)
+            if scores.shape != (PERMUTATIONS,) or set(row["scores"][k]) != set(expected):
+                raise ValueError("Missing or incomplete shuffle scores")
+            for name, value in expected.items():
+                np.testing.assert_allclose(row["scores"][k][name], value, atol=1e-12, rtol=0)
+    if arrays:
+        raise ValueError("Unexpected shuffle arrays")
+    return data
+
+
+def score_text(v):
+    """Preserve the sign of a very small coefficient or interval endpoint."""
+    return f"{v:.2e}" if 0 < abs(v) < .00005 else f"{v:.4f}"
 
 
 def shapes(info):
@@ -134,6 +183,16 @@ def interpretation(info):
             "predicting the test mean. The two definitions have different target variances. "
             "Recovering a property from features cannot establish that it drives classification."
         )
+    if info.get("randomization"):
+        row = info["randomization"]["runs"]["M2v3"]["scores"]["jet_mass"]
+        prior = info["records"]["M2v3"]["scores"]["jet_mass"]["permuted"]["estimate"]
+        text += (
+            f"\n\nFor mass the original shuffled M2v3 regression scored {score_text(prior)}. "
+            f"Of {PERMUTATIONS:,} new response permutations, {row['positive']:,} gave positive test R² "
+            f"and {row['at_least_first']:,} reached or exceeded that first shuffled value. "
+            "This conditional reference describes the effect of reassigning validation targets. "
+            "It cannot establish that the classification experiment is free of leakage."
+        )
     return text
 
 
@@ -152,7 +211,7 @@ def readouts(info):
 
     def estimate(v):
         a, b = v["ci95"]
-        return f"{v['estimate']:.4f} [{a:.4f}, {b:.4f}]"
+        return f"{score_text(v['estimate'])} [{score_text(a)}, {score_text(b)}]"
 
     for k, data in info["records"].items():
         content.extend([
@@ -168,4 +227,43 @@ def readouts(info):
                 *(estimate(row[mode]) for mode in MODES),
             ])
         content.append(table(["Target", "Kept val/test", "RidgeCV", "Penalty 1", "Retained", "Permuted", "Intercept"], rows))
+    if info.get("randomization"):
+        content.extend(randomization_tables(info))
     return "\n\n".join(content)
+
+
+def randomization_tables(info):
+    """Keep the original single shuffled fit visible alongside every new reference distribution."""
+    data = info["randomization"]
+    checks = [v for r in data["runs"].values() for v in r["checks"].values()]
+    out = [
+        "## Sensitivity to the shuffled regression targets",
+        "[Post hoc plan](readout-permutations-plan.md) · [Code](../../scripts/audit_readout_permutations.py) "
+        "· [All scores](../../results/probes/randomization.npz) · [Checks and counts](../../results/probes/randomization.json)",
+        f"After observing positive shuffled scores for M2v3 we fixed a new stream at seed {SECOND_SEED}. "
+        f"Each target has {PERMUTATIONS:,} new shuffles of its validation responses. We use the same "
+        "orders for each retained row set. Original uses the unshuffled responses. First is the earlier "
+        "single shuffle, excluded from the new draws. The range spans their 2.5th to 97.5th percentiles. "
+        "Positive and ≥ first give counts and fractions of new shuffles. These are descriptive. "
+        "They supply neither a test-jet confidence interval nor a permutation test of the classifier.",
+        "Maximum absolute discrepancies across all models and both prefix lengths were "
+        f"{max(v['first_error'] for v in checks):.3g} for the original shuffled predictions, "
+        f"{max(v['score_error'] for v in checks):.3g} for independent endpoint SVD scores and "
+        f"{max(v['algebra_error'] for v in checks):.3g} for the alternative R² identity.",
+    ]
+
+    def count(k):
+        return f"{k:,} ({k/PERMUTATIONS:.2%})"
+
+    for model, run in data["runs"].items():
+        rows = []
+        for name, v in run["scores"].items():
+            first = info["records"][model]["scores"][name]
+            rows.append([
+                name, score_text(first["fixed"]["estimate"]), score_text(first["permuted"]["estimate"]),
+                f"[{score_text(v['q025'])}, {score_text(v['q975'])}]", score_text(v["q50"]),
+                score_text(v["max"]), count(v["positive"]), count(v["at_least_first"]),
+            ])
+        out += [f"### Shuffled regressions for {model}",
+                table(["Target", "Original", "First", "Range", "Median", "Max", "Positive", "≥ first"], rows)]
+    return out

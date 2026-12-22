@@ -32,7 +32,7 @@
         <p>We compared a transformer that looks at particle pairs in a jet’s rest frame with a wider version of its parent network.</p>
         <p id="verdict"></p>
         <nav class="tabs" aria-label="Explore results">
-          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#inputs">Inputs</a><a href="#supplement">Audit</a>
+          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#inputs">Inputs</a><a id="ablationLink" href="#ablation" hidden>Ablations</a><a href="#supplement">Audit</a>
         </nav>
       </div>
       <a class="hero-jet" href="#events" aria-label="Inspect the highlighted test jet">
@@ -141,6 +141,20 @@
         <div id="inputPhysics"></div>
       </details>
       <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/input-sensitivity.md">Support, uncertainty and physical checks ↗</a>
+    </section>
+    <section class="card" id="ablation" hidden>
+      <div class="section-top">
+        <div><div class="eyebrow">Post hoc &nbsp; / &nbsp; retained validation jets</div><h2>Which additions affect the fitted decision?</h2></div>
+        <label>Fixed classifier<select id="ablationKey"></select></label>
+      </div>
+      <p>Keep the weights fixed and turn off one or more contributions. Pair is the extra attention bias. S→V adds a scalar term to a vector gate. V→S sends a quantity computed from vectors to the scalar output. Half retains half the contribution. The other edits remove the named terms.</p>
+      <div id="ablationPlot" aria-live="polite"></div>
+      <details>
+        <summary>Inspect changes in class, ranking and two validation examples</summary>
+        <div id="ablationTable"></div>
+      </details>
+      <p>These observations concern fixed models on validation data. Checkpoint selection already used validation. Turning off a pathway can create unusual internal states. A model trained without it could behave differently.</p>
+      <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/ablations.md">All interventions, interactions and control checks ↗</a>
     </section>
     <section class="card" id="supplement">
       <h2>Independent checks</h2>

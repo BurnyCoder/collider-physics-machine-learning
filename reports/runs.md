@@ -6,6 +6,12 @@
 
 This is an inventory of [configuration files](../configs/), not a queue. Only a link in the Evidence column denotes a frozen test record. Each such YAML mapping is checked against the complete configuration in the corresponding raw JSON during the [rebuild](../src/collider_ml/publication/reports.py). A separate [Stage 1 transcription](experiments/t1_stage1_screening/experiment.md) documents the short screens. A recipe alone proves neither execution nor feasibility.
 
+## Fixed classifiers on validation data
+
+<!-- BEGIN interventions -->
+The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 0 of 52 passes. Recorded pass time 0.0 min on local hardware. No retraining or cloud billing. Remaining classifiers include M2v3, M2v2, C1a, M4a. Budget roughly 3.2 h for those complete sets, using half the earlier [validation plus test replay time](../results/replay/) per pass. That proxy includes loading and diagnostics. Actual time can differ. The counter advances only after checking a complete classifier.
+<!-- END interventions -->
+
 ## Configured jobs
 
 Dropout, auxiliary AdamW settings, exact validation schedule, input caps and dataset options are in the linked YAML. AMP indicates automatic mixed precision was requested, not measured. Batch × accum. gives microbatch size and number of gradient accumulations. LR means initial target learning rate. Decay is the primary parameter group's weight decay. Selection uses validation AUC on these binary jobs.

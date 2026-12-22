@@ -8,3 +8,5 @@
 * All NPZ files contain numeric arrays. Load with `numpy.load(path, allow_pickle=False)`. Numerical equivalence is the criterion for replay across environments. SHA-256 digests identify the released files.
 
 Inputs adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) from [Kasieczka, Plehn, Thompson and Russel](https://doi.org/10.5281/zenodo.2603256) and [Komiske, Metodiev and Thaler](https://doi.org/10.5281/zenodo.3164691) ([Energy Flow Networks](https://arxiv.org/abs/1810.05165)). Derived here are kinematic targets, final representations and regression predictions. No event identifiers, raw constituent tables, optimizer states or trainable weights are included.
+
+For the [repeated-shuffle check](../../reports/reviews/readout-permutations-plan.md), `randomization.npz` contains one test R² vector per `{model}-{target}`, in draw order. The first historical shuffle is separate. `randomization.json` binds the contributing records and draw vectors and gives the score summaries and cross-checks. The [script](../../scripts/audit_readout_permutations.py) recomputes the draws from the existing feature and observable archives.

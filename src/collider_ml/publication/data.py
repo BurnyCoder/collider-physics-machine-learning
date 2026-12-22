@@ -76,6 +76,7 @@ def update(path: Path, sections: dict[str, str]):
 
 def load_study() -> dict:
     """Cross-check identities, panel bindings and contrasts, keeping raw files immutable."""
+    from .ablations import verified_ablations
     from .control_reports import verified_controls
     from .precision import verified_precision
     from .probes import checked_probes
@@ -190,6 +191,7 @@ def load_study() -> dict:
         "inputs": verified_inputs(splits, scores["runs"]),
         "precision": verified_precision(),
         "probe_check": checked_probes(),
+        "ablations": verified_ablations(),
         "controls": verified_controls(),
         "pairs": pairs,
         "splits": splits,

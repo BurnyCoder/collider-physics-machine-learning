@@ -75,6 +75,10 @@ Features were fit with validation-only standardization and ridge selection, then
 
 Relative error uses each logit, which can be close to zero. Absolute probability and log-odds differences are less sensitive to a common logit shift. A dash means the archive lacks the field. Fixed laboratory references change the physical relation to the beams. Repeated γ values reuse jets. [Implementation](../../../src/collider_ml/pipeline.py)
 
+## Comparison with fixed and permuted-target readouts
+
+[All definitions and intervals](../../reviews/probe-sensitivity.md#m2v2) · [Validation and test matrices](../../../results/probes/M2v2.npz) · [Predictions](../../../results/probes/M2v2-predictions.npz)
+
 ## Example outputs
 
 | Row | Target | Prediction | Raw P(class 1) | pT (GeV) | Mass (GeV) | N | Shown |

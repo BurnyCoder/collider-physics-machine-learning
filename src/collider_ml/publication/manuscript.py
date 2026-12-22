@@ -506,6 +506,47 @@ def probe_definitions(info):
     ])
 
 
+def fixed_interventions(records):
+    """Keep the original hypothesis comparisons separate from these direct changes."""
+    from .ablations import number
+
+    if not records:
+        return ""
+    rows = []
+    for key, record in records.items():
+        s = record["scores"]
+        metrics = s["states"]
+        rows.append([
+            key, f"{s['n']:,}", f"{metrics['intact']['nll']:.6f}",
+            *(number(metrics[k]["difference"]["estimate"]) for k in ("pair", "sv", "vs", "pair+sv+vs")),
+            f"{metrics['pair+sv+vs']['changed_decisions']:,}",
+        ])
+    tabular("intervention", "lrrrrrrr",
+            ["Model", "Jets", "Intact", "Pair", r"$S\to V$", r"$V\to S$", "Joint", "Flips"], rows)
+    return "\n\n".join([
+        r"\newpage" "\n" r"\section{Component removal in fixed classifiers}",
+        r"This \repo{reports/reviews/ablation-plan.md}{post hoc protocol} tests reliance in a trained "
+        r"network by intervening on its computation, as in \href{https://arxiv.org/abs/1905.10650}"
+        r"{inference-time masking}. We set the pair-bias gates, the projection from scalars "
+        r"to vector gates or the projection from inner products to scalars to zero in every block. "
+        r"We also evaluate the joint removals and halve each contribution separately.",
+        r"\results{intervention}{Raw validation log loss in nats (Intact) and its paired changes after "
+        r"removal. Joint removes all three. Flips counts changed decisions for that edit. "
+        r"C1a uses shuffled training labels. M4a is a separate QG fit.}{\scriptsize}",
+        r"\plot{ablation}{Validation jets after overlap exclusions. Each model has its own marked scale. "
+        r"Intervals use the within-class variance of paired differences.}{fixed}",
+        r"\textbf{Structural checks.} In the last block the global query has zero pair bias, "
+        r"and the scalar readout ignores the final vector update. Changing only those pair "
+        r"gates or replacing the final scalar-to-vector projection by a rectangular identity "
+        r"left both logits unchanged on every original validation row. We verified that the "
+        r"edits changed the parameters and restored them after each calculation.",
+        r"\textbf{Limits.} Validation was used for checkpoint selection. Removing a learned path "
+        r"can also create unusual hidden states. These changes do not estimate the effect of "
+        r"training an alternative architecture. See the \repo{reports/reviews/ablations.md}"
+        r"{full contrasts, nonadditivity checks and examples} for all conditions.",
+    ])
+
+
 def build_pdf():
     """Build from clean sources without stale auxiliary files or shell escape."""
     cache = ROOT / "tmp/pdfs"
@@ -554,6 +595,7 @@ def render(d, *, skip_pdf=False):
         replay.appendix(d), followup(d), control_verification(d["controls"]),
     ]))
     sections = [input_diagnostics(d), simulation_precision(d), probe_definitions(d["probe_check"])]
+    sections.append(fixed_interventions(d["ablations"]["records"]))
     write(GENERATED / "input_diagnostics.tex", "\n".join(filter(None, sections)))
     if not skip_pdf:
         build_pdf()
