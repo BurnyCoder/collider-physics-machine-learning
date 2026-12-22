@@ -107,9 +107,23 @@ def test_control_pipeline_keeps_all_states_and_rejects_relabelled_selection(tmp_
     model_root = env["CHECKPOINT_DIR"]
     metadata = model_root / complete["run_id"] / "record.json"
     metadata.write_text(json.dumps(complete))
+    deltas = {}
     result = audit.verify_cell(
-        complete, model_root.joinpath, training, panels, torch.device("cpu"), logger
+        complete, model_root.joinpath, training, panels, torch.device("cpu"), logger, deltas
     )
+    from collider_ml.publication.control_check import validate_cell
+
+    # The receipt must reconstruct all comparisons, including a zero-change case.
+    validate_cell(complete, result, deltas.copy(), raw["train"], out, steps)
+    assert len(deltas) == len(panels) * len(steps) * 2
+    changed = deepcopy(result)
+    changed["first"]["assigned"]["loss_error"] += 1
+    with pytest.raises(ValueError, match="first step"):
+        validate_cell(complete, changed, deltas.copy(), raw["train"], out, steps)
+    changed = deepcopy(result)
+    changed["panels"]["assessment"]["0"]["replay_sha256"] = "missing"
+    with pytest.raises(ValueError, match="replay"):
+        validate_cell(complete, changed, deltas.copy(), raw["train"], out, steps)
     assert result["first"]["assigned"]["matches"]
     assert result["first"]["status"] == "assigned only"
     assert result["max_mass_error_gev"] < 1e-8
@@ -119,7 +133,7 @@ def test_control_pipeline_keeps_all_states_and_rejects_relabelled_selection(tmp_
     (metadata.parent / "step-0.pt").write_bytes(b"wrong file")
     with pytest.raises(ValueError, match="digest mismatch"):
         audit.verify_cell(
-            complete, model_root.joinpath, training, panels, torch.device("cpu"), logger
+            complete, model_root.joinpath, training, panels, torch.device("cpu"), logger, {}
         )
     # A bad denominator can change the reference score without changing the saved logits.
     changed = deepcopy(complete)

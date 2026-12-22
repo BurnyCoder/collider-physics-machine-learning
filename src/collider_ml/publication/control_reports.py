@@ -19,7 +19,9 @@ LAST = str(STEPS[-1])
 
 def verified_controls():
     """Track actual status explicitly. A missing result never contributes an endpoint."""
-    data, _ = inputs()
+    from .control_check import verified_replay
+
+    data, raw = inputs()
     records, schedule = [], []
     baseline = yaml.safe_load((ROOT / "configs/t1_c1a_top.yaml").read_bytes())
     baseline.pop("evaluation")
@@ -47,6 +49,7 @@ def verified_controls():
         schedule.append(item)
     return {
         "inputs": data,
+        "replay": verified_replay(records, raw["train"], MODEL),
         "schedule": schedule,
         "records": records,
         "band": list(BAND),

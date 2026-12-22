@@ -17,7 +17,7 @@ from sklearn.metrics import roc_auc_score
 from torch.utils.data import DataLoader
 
 from collider_ml.data.datasets import CSRJetDataset, LengthSortedBatchSampler
-from collider_ml.evaluation.control_records import DIRECTORY, inputs, load_arrays
+from collider_ml.evaluation.control_records import DIRECTORY, inputs, load_arrays, save_arrays
 from collider_ml.evaluation.control_replay import compare_step, eager_step, prepare_batch
 from collider_ml.evaluation.controls import CELLS, SIZE, STEPS
 from collider_ml.evaluation.evidence import binary_scores, digest
@@ -114,10 +114,13 @@ def replay_panel(model, ds, reference, bs, collate, device):
     check = compare(reference, observed)
     for key, raw in (("saved_auc", reference), ("replayed_auc", observed)):
         check[key] = float(roc_auc_score(ds.labels, binary_scores(raw)))
-    return check
+    # Retain exact changed logits so a public reconstruction can verify every
+    # summary, including small changes below the investigation thresholds.
+    rows = np.flatnonzero((reference != observed).any(axis=1))
+    return check, rows, observed[rows]
 
 
-def verify_cell(r, source, train, panels, device, logger):
+def verify_cell(r, source, train, panels, device, logger, deltas):
     """Consume only verified tensor states. Subject all trained and untrained states to both checks."""
     run, cfg = r["run_id"], r["config"]
     if json.loads(source(f"{run}/record.json").read_bytes()) != r:
@@ -145,9 +148,12 @@ def verify_cell(r, source, train, panels, device, logger):
             summary["first"] = first_step(model, r, train, collate, device)
             logger.info("%s first-step comparisons %s", run, summary["first"])
         for key, (ds, _) in panels.items():
-            check = replay_panel(
+            check, rows, logits = replay_panel(
                 model, ds, cached[key][i], cfg["training"]["eval_batch_size"], collate, device
             )
+            prefix = f"{run}-{key}-{step}"
+            deltas[f"{prefix}-rows"] = rows
+            deltas[f"{prefix}-logits"] = logits
             summary["panels"][key][str(step)] = check
             logger.info(
                 "%s step %d %s, %d/%d exact, %d decisions changed, max probability error %.6g",
@@ -185,12 +191,16 @@ def main():
     def source(name):
         return Path(hf_hub_download(MODEL, name, revision=args.revision))
 
+    deltas = {}
     for r in records:
         started = perf_counter()
-        summary = verify_cell(r, source, train, panels, device, logger)
+        summary = verify_cell(r, source, train, panels, device, logger, deltas)
         summary["wall_seconds"] = round(perf_counter() - started, 2)
         result["runs"][r["run_id"]] = summary
         atomic_write_json(args.out / f"{r['run_id']}.json", summary)
+    delta_file = args.out / "replay.npz"
+    save_arrays(delta_file, **deltas)
+    result["deltas_sha256"] = digest(delta_file)
     atomic_write_json(args.out / "replay.json", result)
     logger.info("Saved all comparisons in %s", args.out)
 
