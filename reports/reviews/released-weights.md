@@ -2,7 +2,7 @@
 
 [Fixed protocol](validation-control-protocol.md) · [Code](../../scripts/audit_release.py) · [Source archives](../../results/frozen/README.md) · [All differences and boost arrays](../../results/replay/) · [Reproduction commands](../../docs/reproducibility.md#verify-the-weights-against-the-frozen-outputs)
 
-Replayed **5 of 8** archived evaluations from pinned parameters. Of 4,035,000 validation and test predictions, 4,035,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs.
+Replayed **7 of 8** archived evaluations from pinned parameters. Of 5,649,000 validation and test predictions, 5,649,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs.
 
 ## Logit and probability differences
 
@@ -20,6 +20,10 @@ Each row compares a complete split. The model received no labels or row numbers.
 | [M2v2](../../results/replay/M2v2.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [C2](../../results/replay/C2.json) | val | 403,000 | 403,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [C2](../../results/replay/C2.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [C1a](../../results/replay/C1a.json) | val | 403,000 | 403,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [C1a](../../results/replay/C1a.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [C1b](../../results/replay/C1b.json) | val | 403,000 | 403,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [C1b](../../results/replay/C1b.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 Flagged 0 outputs. Review the corresponding `inspect_rows` and saved replacements. Exact matching can verify a release against a recovered output. It cannot rule out undocumented runs, shared events or adaptive test use.
 
@@ -148,6 +152,7 @@ The first local validation jet is compared with the archived batched GPU calcula
 | B1 | 0 | 0.000022 | 2.71e-08 |
 | M2v2 | 0 | 0.000006 | 5.158e-08 |
 | C2 | 0 | 0.000000 | 3.775e-15 |
+| C1a | 0 | 0.501755 | 1.607e-08 |
 
 ## Resource observations
 
@@ -160,3 +165,5 @@ The wall time includes data preparation, CPU inference for card examples, verifi
 | B1 | 324.4 | 64 | True | 0.47 | 1.977 | 30.1 | 21.9 |
 | M2v2 | 513.5 | 64 | True | 0.992 | 4.381 | 27.4 | 21.22 |
 | C2 | 54.0 | 512 | False | 0.326 | 4.381 | 57.6 | 21.27 |
+| C1a | 421.9 | 64 | True | 0.764 | 2.922 | 24.5 | 21.45 |
+| C1b | 422.0 | 64 | True | 0.765 | 2.941 | 20.2 | 21.2 |

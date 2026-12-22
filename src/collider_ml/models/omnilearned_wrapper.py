@@ -1,24 +1,13 @@
-"""Track 2: Pretrained OmniLearned (PET2) wrappers, 4-fold Symmetry TTA, LoRA, and Equivariant Fusion.
+"""Proposed Track 2 variants of the upstream PET2 classifier.
 
-Global context:
-    Builds directly on official `ViniciusMikuni/OmniLearned` (`PET2`, `checkpoint.load_weights`,
-    `get_model_parameters`) to execute Track 2 preregistered experiments (`T2-B1`, `T2-M1..M4`):
-      1. Upstream PET2 components (`num_coord=2, K=10`, `attention_backend="sdpa"`
-         when `triton` is unavailable, plus pretrained `pid_embed` & `add_embed` on `QG_exp`/`JetClass`).
-      2. Exact 4-fold detector-plane reflection TTA (`(+-deta, +-dphi)` raw-logit averaging) on
-         Top Tagging and `QG_exp` — explicitly GUARDED against `jetclass` (Review Pass 1 M1).
-      3. Zero-gated Lorentz-equivariant residual adapter: `h + tanh(alpha) * P_out(h_equiv)`
-         where `alpha = 0` and `P_out` uses standard Xavier init (NO double-zero saddle point,
-         Review Pass 1 C9!) and runs ONCE per batch even under 4-fold TTA (Review Pass 2 M5).
-      4. BF16 rank-16 LoRA injection covering BOTH `Attention.in_proj_weight` (QKV) AND linear
-         projections for fine-tuning 423M `OmniLearned-l` inside 8 GB VRAM (Review Pass 2 M4).
-      5. Dual-Paradigm Fusion (`T2-M3`) combining frozen Track-1 `ExtendedLGATrSlim` features
-         and frozen Track-2 `OmniLearned` features via a gated fusion head vs. val-calibrated
-         logistic stacking.
+The frozen input weights, transfer coverage, schedules and data must be specified
+separately for a benchmark. Logit averaging is symmetric under sign changes of
+the two selected features. The detector and any unchanged side inputs need not
+respect those transformations. No Track 2 score or memory fit is inferred here.
 
-References:
-    - Bhimji, Harris, Mikuni, Nachman (2025/2026), OmniLearned, arXiv:2510.24066
-    - Hu et al. (2021), LoRA: Low-Rank Adaptation of Large Language Models, arXiv:2106.09685
+https://arxiv.org/abs/2510.24066
+https://github.com/ViniciusMikuni/OmniLearned/blob/25a02b94583206f1ee12add7c3f75027d45310e9/src/omnilearned/network.py
+https://arxiv.org/abs/2106.09685 and https://github.com/microsoft/LoRA/blob/main/loralib/layers.py
 """
 
 from __future__ import annotations
@@ -47,13 +36,15 @@ class LoRALinear(nn.Module):
 
     def __init__(self, base: nn.Linear, rank: int = 16, alpha: float = 16.0) -> None:
         super().__init__()
+        if rank <= 0:
+            raise ValueError("LoRA rank must be positive")
         self.base = base
         for p in self.base.parameters():
             p.requires_grad_(False)
         self.rank = rank
         self.scaling = alpha / float(rank)
-        self.lora_a = nn.Parameter(torch.empty(rank, base.in_features, dtype=base.weight.dtype))
-        self.lora_b = nn.Parameter(torch.zeros(base.out_features, rank, dtype=base.weight.dtype))
+        self.lora_a = nn.Parameter(base.weight.new_empty(rank, base.in_features))
+        self.lora_b = nn.Parameter(base.weight.new_zeros(base.out_features, rank))
         nn.init.kaiming_uniform_(self.lora_a, a=math.sqrt(5))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -65,7 +56,7 @@ class LoRALinear(nn.Module):
 class LoRAOmniAttention(nn.Module):
     """LoRA wrapper around `omnilearned.attention.Attention` adapting BOTH QKV `in_proj_weight` and `out_proj`.
 
-    Global context (Review Pass 2 M4):
+    Context for PET2:
         `omnilearned.attention.Attention` stores QKV weights as a raw `nn.Parameter`
         (`in_proj_weight`, shape `(3*D, D)`), so standard `nn.Linear` replacement misses all QKV
         projections. This wrapper freezes `in_proj_weight` and applies low-rank updates to Q, K, V
@@ -74,14 +65,15 @@ class LoRAOmniAttention(nn.Module):
 
     def __init__(self, base: OmniAttention, rank: int = 16, alpha: float = 16.0) -> None:
         super().__init__()
+        if rank <= 0:
+            raise ValueError("LoRA rank must be positive")
         self.base = base
         for p in self.base.parameters():
             p.requires_grad_(False)
         d = base.embed_dim
         self.scaling = alpha / float(rank)
-        dtype = base.in_proj_weight.dtype
-        self.qkv_lora_a = nn.Parameter(torch.empty(rank, d, dtype=dtype))
-        self.qkv_lora_b = nn.Parameter(torch.zeros(3 * d, rank, dtype=dtype))
+        self.qkv_lora_a = nn.Parameter(base.in_proj_weight.new_empty(rank, d))
+        self.qkv_lora_b = nn.Parameter(base.in_proj_weight.new_zeros(3 * d, rank))
         nn.init.kaiming_uniform_(self.qkv_lora_a, a=math.sqrt(5))
         # Also adapt `out_proj` via LoRALinear
         self.base.out_proj = LoRALinear(base.out_proj, rank=rank, alpha=alpha)
@@ -96,54 +88,21 @@ class LoRAOmniAttention(nn.Module):
         need_weights: bool = False,
         offsets: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, None]:
-        """Compute QKV with fused low-rank delta and run SDPA matching `omnilearned.attention.Attention`."""
-        packed = query.ndim == 2
-        eff_weight = self.base.in_proj_weight + (self.qkv_lora_b @ self.qkv_lora_a) * self.scaling
-        if query is key and key is value:
-            q, k, v = F.linear(query, eff_weight, self.base.in_proj_bias).chunk(3, -1)
-        else:
-            biases = (None,) * 3 if self.base.in_proj_bias is None else self.base.in_proj_bias.chunk(3)
-            q, k, v = [
-                F.linear(x, w, b)
-                for x, w, b in zip((query, key, value), eff_weight.chunk(3), biases, strict=False)
-            ]
-
-        if packed:
-            from omnilearned.packing import padded
-
-            q, k, v = [x.reshape(-1, self.base.num_heads, self.base.head_dim) for x in (q, k, v)]
-            q, mask = padded(q, offsets)
-            k, _ = padded(k, offsets)
-            v, _ = padded(v, offsets)
-            q, k, v = [x.transpose(1, 2) for x in (q, k, v)]
-            key_padding_mask = ~mask.squeeze(-1)
-        else:
-            q, k, v = [
-                x.reshape(x.shape[0], x.shape[1], self.base.num_heads, self.base.head_dim).transpose(1, 2)
-                for x in (q, k, v)
-            ]
-
-        if self.base.qk_scale is not None:
-            q = F.normalize(q, dim=-1) * self.base.qk_scale.reshape(1, -1, 1, 1).to(q.dtype)
-            k = F.normalize(k, dim=-1)
-        scale = 1.0 if self.base.qk_scale is not None else None
-
-        bias = attn_mask
-        if bias is not None:
-            if bias.ndim == 3:
-                bias = bias.reshape(q.shape[0], self.base.num_heads, q.shape[2], k.shape[2])
-            if bias.dtype == torch.bool:
-                bias = torch.zeros_like(bias, dtype=q.dtype).masked_fill(bias, -torch.inf)
-            bias = bias.to(q.dtype)
-        if key_padding_mask is not None:
-            valid = ~key_padding_mask[:, None, None, :]
-            bias = valid if bias is None else bias.masked_fill(~valid, -torch.inf)
-
-        out = F.scaled_dot_product_attention(q, k, v, attn_mask=bias, dropout_p=0.0, scale=scale)
-        out = out.transpose(1, 2).flatten(-2)
-        if packed:
-            out = out[mask.squeeze(-1)]
-        return self.base.out_proj(out), None
+        """Substitute only the adapted projection and leave backend dispatch and masking to PET2."""
+        # https://docs.pytorch.org/docs/stable/generated/torch.func.functional_call.html
+        # https://github.com/ViniciusMikuni/OmniLearned/blob/25a02b94583206f1ee12add7c3f75027d45310e9/src/omnilearned/attention.py
+        weight = self.base.in_proj_weight + (self.qkv_lora_b @ self.qkv_lora_a) * self.scaling
+        return torch.func.functional_call(
+            self.base,
+            {"in_proj_weight": weight},
+            (query, key, value),
+            {
+                "key_padding_mask": key_padding_mask,
+                "attn_mask": attn_mask,
+                "need_weights": need_weights,
+                "offsets": offsets,
+            },
+        )
 
 
 def apply_lora_to_pet2(pet: nn.Module, rank: int = 16, alpha: float = 16.0) -> int:
@@ -170,15 +129,15 @@ def _extract_omnilearned_pid_and_add(
 ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
     """Derive integer PID tokens (`0..8`, `0`=pad) and 4-dim track displacement features from `part_extra`.
 
-    Global context (Review Pass 2 C3):
-        Maps experimentally reconstructible species in `part_extra` into `OmniLearned`'s discrete
-        `pid_embed` vocabulary (0=pad, 1=ch_had-, 2=mu+, 3=e+, 4=e-, 5=mu-, 6=photon, 7=neu_had,
-        8=ch_had+, matching sorted collapsed PDG IDs `[-211, -13, -11, 11, 13, 22, 130, 211]` + 1)
-        and forwards `[tanh(d0), d0err, tanh(dz), dzerr]` on JetClass.
+    This local vocabulary reserves zero for padding, then numbers the sorted collapsed
+    PDG codes [-211, -13, -11, 11, 13, 22, 130, 211] from 1. Its compatibility with the
+    released PID embeddings still needs a source fixture before a PID transfer experiment.
     """
     extra = batch.get("part_extra")
     pmask = batch["part_mask"]
     if extra is None:
+        if use_add or use_pid:
+            raise ValueError("Missing particle information for requested PET2 embeddings")
         return None, None
 
     pid_out: torch.Tensor | None = None
@@ -204,8 +163,7 @@ def _extract_omnilearned_pid_and_add(
             is_el = extra[..., 4] > 0.5
             is_mu = extra[..., 5] > 0.5
         else:
-            is_ph = is_ch = is_nh = is_el = is_mu = torch.zeros_like(pmask)
-            q = torch.zeros_like(extra[..., 0])
+            raise ValueError("Unsupported PID representation for PET2")
 
         # Sorted PDG IDs [-211, -13, -11, 11, 13, 22, 130, 211] -> indices 1..8 (0 reserved for padding)
         pid = torch.where(is_ch & (q < 0), 1, pid)
@@ -218,7 +176,9 @@ def _extract_omnilearned_pid_and_add(
         pid = torch.where(is_ch & (q > 0), 8, pid)
         pid_out = torch.where(pmask, pid, torch.zeros_like(pid))
 
-    if use_add and ds.startswith("jetclass") and extra.shape[-1] >= 10:
+    if use_add:
+        if not ds.startswith("jetclass") or extra.shape[-1] < 10:
+            raise ValueError("Missing JetClass track inputs for PET2")
         add_out = extra[..., 6:10] * pmask.unsqueeze(-1).to(extra.dtype)
 
     return pid_out, add_out
@@ -227,11 +187,9 @@ def _extract_omnilearned_pid_and_add(
 class OmniLearnedHybrid(nn.Module):
     """Official `OmniLearned` (`PET2`) backbone with optional Symmetry TTA, Equivariant Adapter, & LoRA.
 
-    Global context:
-        Matches official `OmniLearned` pretrain/finetune hyperparameters (`num_coord=2, K=10`,
-        safe `sdpa` fallback without Triton, pretrained `pid_embed`/`add_embed`) and preserves
-        exact step-0 output identity when `use_equiv_adapter=True` via `tanh(alpha) * P_out(h_equiv)`
-        (`alpha=0`, `P_out` Xavier-initialized) with nonzero step-0 `dL/dalpha`.
+    Use the upstream size parameters and transfer loader. A zero scalar gate preserves
+    initial logits for finite inputs. A Xavier-initialized projection allows a gradient
+    through the gate, whose value depends on the activations and loss.
     """
 
     expects_batch_dict = True
@@ -259,9 +217,10 @@ class OmniLearnedHybrid(nn.Module):
         ds_low = dataset.lower()
         if use_tta and ds_low.startswith("jetclass"):
             raise ValueError(
-                "4-fold detector-plane reflection TTA is physically invalid on JetClass "
-                "(3.8 T B-field & signed impact parameters d0/dz; Review Pass 1 M1)."
+                "JetClass reflection augmentation requires a detector and signed-track transformation."
             )
+        if lora_rank < 0:
+            raise ValueError("LoRA rank must be nonnegative")
         self.size = size
         self.dataset = ds_low
         self.use_tta = use_tta
@@ -273,10 +232,10 @@ class OmniLearnedHybrid(nn.Module):
         self.base_dim = int(params["base_dim"])
         self.num_tokens = int(params["num_tokens"])
 
-        # Avoid Triton FlexAttention crash on Windows where `triton` is unavailable (Review Pass 2 C1)
+        # Avoid selecting a Triton attention kernel on installations without Triton.
         attn_backend = "auto" if importlib.util.find_spec("triton") is not None else "sdpa"
 
-        # Instantiate official OmniLearned PET2 with exact pretrain geometry (`num_coord=2, K=10`, C2)
+        # Construct PET2 with the explicit Top geometry used by this local recipe.
         self.pet = PET2(
             input_dim=4,  # (deta, dphi, log_pt, log_E) matching OmniLearned pretraining
             use_int=True,
@@ -301,7 +260,15 @@ class OmniLearnedHybrid(nn.Module):
             if not ckpt_file.exists():
                 raise FileNotFoundError(f"OmniLearned checkpoint not found: {ckpt_file}")
             ckpt = torch.load(ckpt_file, map_location="cpu", weights_only=True)
-            omni_ckpt.load_weights(self.pet, ckpt, fine_tune=True, checkpoint_path=ckpt_file)
+            # The upstream loader permits arbitrary partial transfer. Require our declared
+            # body and hidden classifier weights to avoid an accidental scratch baseline.
+            # https://github.com/ViniciusMikuni/OmniLearned/blob/25a02b94583206f1ee12add7c3f75027d45310e9/src/omnilearned/checkpoint.py
+            status = omni_ckpt.load_weights(self.pet, ckpt, fine_tune=True, checkpoint_path=ckpt_file)
+            allowed = {"classifier.out.weight", "classifier.out.bias"}
+            if set(status.missing_keys) != allowed or status.unexpected_keys:
+                raise ValueError(
+                    f"Incomplete PET2 transfer, missing {status.missing_keys}, unexpected {status.unexpected_keys}"
+                )
 
         if freeze_backbone:
             for p in self.pet.body.parameters():
@@ -312,7 +279,7 @@ class OmniLearnedHybrid(nn.Module):
                 p.requires_grad_(False)
             apply_lora_to_pet2(self.pet, rank=lora_rank, alpha=float(lora_rank))
 
-        # Optional zero-gated Lorentz-equivariant residual side-branch (Review Pass 1 C9 & Pass 6 C5: C2 defaults)
+        # Optional zero-gated scalar features from the Lorentz-equivariant side branch.
         cls_feat_dim = self.num_tokens * self.base_dim
         if use_equiv_adapter:
             self.equiv_branch = ExtendedLGATrSlim(
@@ -360,7 +327,7 @@ class OmniLearnedHybrid(nn.Module):
         return {"norm", "token", "cls_v_scales", "bias_gate", "adapter_alpha"}
 
     def _compute_equiv_delta(self, batch: dict[str, torch.Tensor], device_type: str) -> torch.Tensor | None:
-        """Compute O(1,3)-invariant equivariant residual ONCE per batch (shared across TTA views)."""
+        """Compute one scalar residual shared across the four detector views."""
         if not (self.use_equiv_adapter and self.equiv_branch is not None and self.adapter_proj is not None):
             return None
         with torch.amp.autocast(device_type=device_type, enabled=False):
@@ -434,8 +401,8 @@ class DualParadigmFusion(nn.Module):
 
     Global context (`T2-M3`):
         Fuses pre-logit representations `(h_t1, h_t2)` + raw logits `(z_t1, z_t2)` via a compact
-        residual gated MLP initialized at the optimal Track-2 identity (`gate = 0`, `proj` Xavier),
-        compared directly against a val-calibrated logistic stacking control.
+        residual gated MLP initialized at the Track-2 identity (`gate = 0`, `proj` Xavier).
+        Comparison with validation-calibrated logistic stacking is pending.
     """
 
     def __init__(self, dim_t1: int, dim_t2: int, num_classes: int = 2, hidden_dim: int = 256) -> None:
