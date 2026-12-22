@@ -138,7 +138,7 @@ def fit_temperature_scaling(val_logits: np.ndarray, val_targets: np.ndarray) -> 
 
     Global context (Review Pass 1 M4):
         NEVER pass test logits to this function; fit `T` on `val` and apply `test_logits / T`
-        when evaluating post-hoc calibration so calibration results have zero test leakage.
+        when evaluating post-hoc calibration. Separate input overlap must be audited.
     """
     logits_t = torch.tensor(val_logits, dtype=torch.float64)
     y_t = torch.tensor(val_targets, dtype=torch.long).view(-1)
