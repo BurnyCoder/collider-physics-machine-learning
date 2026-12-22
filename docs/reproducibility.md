@@ -295,3 +295,14 @@ uv run --frozen python scripts/audit_ablation.py --keys M2v3 --out tmp/validatio
 ```
 
 Repeat with each desired model key. To continue a partial model, repeat the inference command with both paths unchanged. Completed conditions are checked against the code, device, model, input order, intervention and saved digests before reuse. A partial condition restarts. Completed model records require a fresh output directory to rerun inference. Every archive contains the full FP32 logit matrix in original validation order for each condition. Read only `val_targets` and `val_keep` in the [matching archives](../results/frozen/README.md) to score retained jets. The intact and two structural control matrices must match the original unfiltered validation logits. If the check fails on another system, retain the work files and report the discrepancy. Do not select hardware based on edited results.
+
+## Repeated validation-target permutations
+
+After all the [probe matrices](../results/probes/README.md) are available, the following verifies the [additional control](../reports/reviews/readout-permutations-plan.md) on CPU. The first command computes a separate record. The second compares every score with the public arrays once they have been published. Use a new output directory to avoid mixing archives.
+
+```powershell
+uv run --frozen python scripts/audit_readout_permutations.py --out tmp/readout-shuffles
+uv run --frozen python scripts/audit_readout_permutations.py
+```
+
+The original, single shuffled predictions must agree with the archive before additional fits. The [calculation](../src/collider_ml/evaluation/probe_permutations.py) uses the centered validation design $X$. It solves $(X^\top X + I)A=X^\top$ once per row set and multiplies $A$ by each matrix of permuted, centered validation targets. This is ridge regression with penalty one. The validation target mean supplies the unpenalized intercept after centering. Each test prediction is evaluated both directly and by the expanded sum-of-squares identity in the plan.
