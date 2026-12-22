@@ -93,3 +93,22 @@ def test_metric_domains_and_unsupported_particle_codes():
     for pid in (15, 24, 321.5, np.nan):
         with pytest.raises(ValueError):
             map_pdgid_to_qg_exp(np.array([pid]))
+
+
+def test_independent_comparison_catches_a_plausible_but_wrong_momentum(tmp_path):
+    """Matching counts, balance and labels cannot detect a corrupted physical feature."""
+    from collider_ml.evaluation.jetclass import verify_conversion
+
+    src = make_archive(tmp_path)
+    dest = tmp_path / "out.h5"
+    layout = Layout("val", 1, 3, 2)
+    convert_archive(src, dest, layout, "example")
+    checks = verify_conversion(src, dest, files_per_class=1, rows=3, take=2)
+    assert checks["n_jets"] == 20
+    assert checks["n_particles"] == 30
+    assert checks["class_counts"] == dict.fromkeys(JETCLASS_CLASSES, 2)
+    with h5py.File(dest, "r+") as cache:
+        cache["p4"][0, 0] += 1
+    validate_cache(dest, layout, "example")
+    with pytest.raises(ValueError, match="part_energy"):
+        verify_conversion(src, dest, files_per_class=1, rows=3, take=2)
