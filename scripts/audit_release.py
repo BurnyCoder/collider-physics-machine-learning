@@ -25,6 +25,7 @@ from collider_ml.data.datasets import (
     LengthSortedBatchSampler,
     ThreadedPrefetchLoader,
 )
+from collider_ml.evaluation.control_records import save_arrays
 from collider_ml.evaluation.diagnostics import probe_targets, run_linear_probes
 from collider_ml.evaluation.evidence import digest, fingerprints
 from collider_ml.evaluation.reproduction import compare, ordered_outputs, replay_boosts
@@ -88,7 +89,7 @@ def sweep(key, model, ds, collate, device, original, arrays):
     return out
 
 
-def reproduce(key, archive, out, device):
+def reproduce(key, archive, out, device, feature_dir=None):
     """Audit one original row, preserving discrepancies instead of replacing its scores."""
     started = time.monotonic()
     run_id = COHORT[key][0]
@@ -196,6 +197,20 @@ def reproduce(key, archive, out, device):
                 v["delta_r2"] = v["r2"] - ref["r2"]
                 v["same_alpha"] = bool(np.isclose(v["best_alpha"], ref["best_alpha"]))
             report["probes"][field] = values
+    if feature_dir is not None and report["probes"]:
+        # This cohort has one design matrix per tagger. In the global-token models
+        # the two named readouts are aliases. Check both split arrays before sharing.
+        fields = {}
+        for split in ("val", "test"):
+            z = outputs[split]["probes"]
+            if "scalar_probes" in report["probes"]:
+                np.testing.assert_array_equal(outputs[split]["scalar_probes"], z)
+            if z.ndim != 2 or not np.isfinite(z).all() or len(z) != limit:
+                raise ValueError(f"Incorrect {key} probe matrix on {split}")
+            fields[split] = z
+        features = feature_dir / f"{key}.npz"
+        save_arrays(features, **fields)
+        report["feature_sha256"] = digest(features)
     if raw["boost_sweep"].get("joint_spurions"):
         report["boosts"] = sweep(key, model, ds, collate, device, raw["boost_sweep"], arrays)
     report["hardware"] = get_hardware_telemetry(device)
@@ -214,13 +229,18 @@ def main():
     p.add_argument("--keys", nargs="+", choices=list(COHORT), default=list(COHORT))
     p.add_argument("--out", type=Path, default=RESULTS / "replay")
     p.add_argument("--device", default="cuda", choices=("cpu", "cuda"))
+    p.add_argument("--feature-dir", type=Path, help="Also retain frozen probe matrices in a separate folder")
     args = p.parse_args()
+    if args.feature_dir is not None and (
+        args.out.resolve() == args.feature_dir.resolve() or args.out.resolve() == (RESULTS / "replay").resolve()
+    ):
+        p.error("Export to separate feature and report directories outside the original replay")
     args.out.mkdir(exist_ok=True, parents=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(message)s")
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     for key in args.keys:
-        reproduce(key, args.archive, args.out, torch.device(args.device))
+        reproduce(key, args.archive, args.out, torch.device(args.device), args.feature_dir)
 
 
 if __name__ == "__main__":
