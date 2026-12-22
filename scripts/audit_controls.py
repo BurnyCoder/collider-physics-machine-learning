@@ -177,6 +177,9 @@ def main():
     if len(records) != len(CELLS) or not all("assessment" in r for r in records):
         raise ValueError("Complete all registered cells before this verification")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    # Match the diagnostic run settings explicitly on both matrix multiplication backends.
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
     root = Path(env["DATA_DIR"]) / "top" / "csr"
     cap = records[0]["config"]["data"]["max_constituents"]
     train, panels = sealed_inputs(root, cap)
