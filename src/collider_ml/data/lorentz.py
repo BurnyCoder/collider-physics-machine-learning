@@ -49,13 +49,11 @@ def minkowski_norm_sq(v: torch.Tensor, keepdim: bool = False) -> torch.Tensor:
 
 
 def signed_log1p(x: torch.Tensor) -> torch.Tensor:
-    """Smooth odd dynamic-range compression sign(x) * log(1 + |x|).
-
-    Global context:
-        Compresses multi-decade Minkowski invariants (GeV^2 to TeV^2) while preserving
-        exact O(1,3) invariance, timelike/spacelike sign, and unit derivative at zero.
-    """
-    return torch.sign(x) * torch.log1p(x.abs())
+    """C¹ odd compression with derivative 1/(1+|x|), including at the origin."""
+    # Autograd through sign(x) * log1p(abs(x)) gives zero at zero. Select the
+    # identity there to implement the common limit of the two one-sided derivatives.
+    # https://docs.pytorch.org/docs/stable/notes/autograd.html#gradients-for-non-differentiable-functions
+    return torch.where(x == 0, x, torch.sign(x) * torch.log1p(x.abs()))
 
 
 def pure_boost_matrix(beta: torch.Tensor, eps: float = 1e-12) -> torch.Tensor:

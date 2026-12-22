@@ -55,6 +55,18 @@ def check_release(run, best, revision, api):
     return {"repo": repo, "revision": rev, "tensors": len(remote), "weights_sha256": digest(path)}
 
 
+def auxiliary_steps(checkpoint):
+    """Detect differing AdamW step counts within any Muon auxiliary parameter group."""
+    optimizer = checkpoint["optimizer_state"]
+    groups = []
+    for group in optimizer["param_groups"]:
+        if group.get("use_muon") is not False:
+            continue
+        steps = [int(optimizer["state"].get(i, {}).get("step", 0)) for i in group["params"]]
+        groups.append({"parameters": len(steps), "distinct_steps": sorted(set(steps))})
+    return groups
+
+
 def main():
     """Publish compact telemetry and checkpoint provenance for the original study only."""
     env = load_project_env()
@@ -87,6 +99,7 @@ def main():
             raise ValueError(f"Checkpoint selection disagrees with log for {run}")
         log = "\n".join(f.read_text(encoding="utf-8") for f in sorted(logs.glob(f"{run}_*.log")))
         row = {
+            "auxiliary_adamw": {"best": auxiliary_steps(best), "latest": auxiliary_steps(latest)},
             "validation": val,
             "best_step": winner["step"],
             "latest_step": latest["global_step"],
