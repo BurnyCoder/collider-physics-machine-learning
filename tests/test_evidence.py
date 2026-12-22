@@ -3,7 +3,12 @@
 import numpy as np
 import pytest
 
-from collider_ml.evaluation.evidence import exclusion_masks, fingerprints, independent_metrics
+from collider_ml.evaluation.evidence import (
+    bootstrap,
+    exclusion_masks,
+    fingerprints,
+    independent_metrics,
+)
 from collider_ml.evaluation.metrics import compute_binary_metrics
 
 
@@ -30,3 +35,15 @@ def test_independent_metrics_match_roc_with_interpolated_ties():
 def test_unexpected_predictions_fail_closed():
     with pytest.raises(ValueError):
         independent_metrics(np.array([1, 0]), np.array([1.0, np.nan]), 1.0)
+
+
+def test_weighted_bootstrap_matches_resorting_at_each_draw():
+    y = np.array([0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1])
+    z = np.array([2, 1, 1, 2, 0, 3, 0, -1, 3, 3, 1])
+    draws = bootstrap(y, z, 1.3, 20, 42)
+    rng = np.random.default_rng(42)
+    for i in range(20):
+        ids = np.concatenate([rng.choice(np.flatnonzero(y == k), (y == k).sum()) for k in (1, 0)])
+        expected = independent_metrics(y[ids], z[ids], 1.3)
+        for key in draws:
+            assert draws[key][i] == pytest.approx(expected[key])

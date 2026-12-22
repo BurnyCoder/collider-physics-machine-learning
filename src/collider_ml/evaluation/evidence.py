@@ -109,3 +109,52 @@ def independent_metrics(y: np.ndarray, z: np.ndarray, temperature: float) -> dic
         "nll_temp_scaled": float(np.logaddexp(0, loss_arg / temperature).mean()),
         "ece_temp_scaled": ece(temperature),
     }
+
+
+def bootstrap(y, z, temperature, repeats, seed=42):
+    """Stratified resampling using score groups and half credit for tied pairs.
+
+    Each call starts the same random stream. Identical event order and labels
+    therefore give paired replicates. No validation temperature is re-fitted.
+    """
+    z = binary_scores(z)
+    positive, negative = np.flatnonzero(y == 1), np.flatnonzero(y == 0)
+    n, m = len(positive), len(negative)
+    _, group = np.unique(-z, return_inverse=True)
+    size = int(group.max()) + 1
+    signed = np.where(y, -z, z)
+    fields = {
+        "accuracy": ((z >= 0) == y).astype(float),
+        "nll": np.logaddexp(0, signed),
+        "nll_temp_scaled": np.logaddexp(0, signed / temperature),
+    }
+    out = {k: np.empty(repeats) for k in (*fields, "roc_auc", "r30", "r50")}
+    rng = np.random.default_rng(seed)
+    for b in range(repeats):
+        ids = np.concatenate((rng.choice(positive, n), rng.choice(negative, m)))
+        weights = np.bincount(ids, minlength=n + m)
+        for k, values in fields.items():
+            out[k][b] = (weights * values).sum() / (n + m)
+        signal = np.bincount(group[ids[:n]], minlength=size)
+        background = np.bincount(group[ids[n:]], minlength=size)
+        tp = signal.cumsum()
+        fp = background.cumsum()
+        out["roc_auc"][b] = 1 - (signal * (fp - 0.5 * background)).sum() / (n * m)
+        for k, level in (("r30", 0.3), ("r50", 0.5)):
+            i = np.searchsorted(tp, n * level)
+            # Linearly interpolate within a tied score group, never across a plateau.
+            fp_eff = fp[i] - background[i] * ((tp[i] - n * level) / signal[i])
+            out[k][b] = m / max(0.5, fp_eff)
+    return out
+
+
+def interval(estimate, values):
+    """Keep the original statistic separate from the bootstrap mean."""
+    lo, hi = np.quantile(values, [0.025, 0.975])
+    return {
+        "estimate": float(estimate),
+        "mean": float(values.mean()),
+        "std": float(values.std(ddof=1)),
+        "ci95_low": float(lo),
+        "ci95_high": float(hi),
+    }
