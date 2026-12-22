@@ -250,7 +250,7 @@ def examples(data):
     title(
         fig,
         "From a jet to a prediction",
-        "Top test examples  ·  truth in blue (top) or orange (QCD)  ·  marker area scales with constituent transverse momentum",
+        f"Top test  ·  first {max(len(s['constituents']) for s in samples)} constituents at most  ·  blue for top, orange for QCD  ·  marker area proportional to transverse momentum",
     )
     fig.subplots_adjust(left=0.049, right=0.978, bottom=0.126, top=0.805, hspace=0.65, wspace=0.18)
     for i, (ax, sample) in enumerate(zip(axs.ravel(), samples, strict=True)):
