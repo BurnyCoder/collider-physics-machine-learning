@@ -32,6 +32,29 @@ def test_raw_nll_does_not_clip_confident_errors():
     assert got["nll_temp_scaled"] == pytest.approx(50)
 
 
+def test_seed_override_and_eval_checkpoint_are_unambiguous(tmp_path):
+    from collider_ml.pipeline import resolve_checkpoint, resolve_run_id
+
+    cfg = {"run_id": "toy_s42", "seed": 42}
+    assert resolve_run_id(cfg, {"seed": 101}) == "toy_s101"
+    assert resolve_run_id(cfg, {"seed": 101, "run_id": "different"}) == "different"
+    default, override = tmp_path / "best.pt", tmp_path / "manual.pt"
+    default.touch()
+    with pytest.raises(FileNotFoundError):
+        resolve_checkpoint(default, override)
+    override.touch()
+    assert resolve_checkpoint(default, override) == override
+
+
+def test_incomplete_or_repeated_row_mapping_is_rejected():
+    from collider_ml.evaluation.evidence import check_indices
+
+    for bad in ([0, 0, 2], [0, 1], [1, 0, 2]):
+        with pytest.raises(ValueError):
+            check_indices(np.array(bad), 3)
+    check_indices(np.arange(3), 3)
+
+
 def test_paired_contrast_cannot_silently_change_test_or_accept_invalid_p():
     with pytest.raises(ValueError):
         multi_seed_comparison([1, 2, 3], [0, 1, 2], paired=True)
