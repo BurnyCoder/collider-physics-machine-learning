@@ -5,6 +5,10 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
+
+from collider_ml.evaluation.evidence import independent_metrics
+
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "results"
 REPO = "https://github.com/BurnyCoder/collider-physics-machine-learning"
@@ -117,10 +121,27 @@ def load_study() -> dict:
         for metric, value in row["full"].items():
             if not math.isclose(value, raw["test_metrics"][metric], abs_tol=1e-10):
                 raise ValueError(f"Raw score disagrees with replay for {run_id} {metric}")
+        # Recompute the winning validation prefix from logits. A figure caption in
+        # the earlier release incorrectly used the short control's validation size.
+        prefix = None
+        if key != "C1b":
+            training = raw["config"]["training"]
+            prefix = training["eval_batch_size"] * training["max_val_batches"]
+            with np.load(RESULTS / f"frozen/{run_id}.npz", allow_pickle=False) as archive:
+                result = independent_metrics(
+                    archive["val_targets"][:prefix], archive["val_logits"][:prefix], 1.0
+                )
+            best = max(history["validation"], key=lambda event: event["val_roc_auc"])
+            if (
+                best["step"] != row["best_step"]
+                or abs(best["val_roc_auc"] - result["roc_auc"]) > 1e-6
+            ):
+                raise ValueError(f"Validation prefix disagrees with training log for {run_id}")
         # A feature-shuffled control reuses weights. Its old mass and train-exclusion
         # fields indexed the wrong jet. All public consumers use the aligned replay.
         runs[key] = {
             **row,
+            "prefix": prefix,
             "id": run_id,
             "label": label,
             "role": role,
