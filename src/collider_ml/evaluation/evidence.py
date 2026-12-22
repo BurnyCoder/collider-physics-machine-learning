@@ -43,17 +43,19 @@ def fingerprints(p4: np.ndarray, offsets: np.ndarray) -> tuple[np.ndarray, np.nd
     return exact, rounded
 
 
-def exclusion_masks(keys: list[np.ndarray]) -> tuple[list[np.ndarray], dict[str, int]]:
+def exclusion_masks(
+    keys: list[np.ndarray], splits: tuple[str, ...] = SPLITS
+) -> tuple[list[np.ndarray], dict[str, int]]:
     """Retain the first copy in train, then val, then test. Count right-side matches."""
     counts = {}
     keep = []
-    for i, (split, rows) in enumerate(zip(SPLITS, keys, strict=True)):
+    for i, (split, rows) in enumerate(zip(splits, keys, strict=True)):
         mask = np.zeros(len(rows), dtype=bool)
         mask[np.unique(rows, return_index=True)[1]] = True
         counts[f"{split}_repeats"] = int((~mask).sum())
         for earlier in range(i):
             match = np.isin(rows, keys[earlier])
-            counts[f"{SPLITS[earlier]}_{split}"] = int(match.sum())
+            counts[f"{splits[earlier]}_{split}"] = int(match.sum())
             mask &= ~match
         counts[f"{split}_retained"] = int(mask.sum())
         keep.append(mask)

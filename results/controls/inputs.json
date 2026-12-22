@@ -1,0 +1,11 @@
+{
+  "panel": {
+    "train": "93121d51587191c8864ab5766c4ca818979d3a029e01ebf0783027683a68e661",
+    "val": "ed9b16d7d29e7115653b34d4a1440b412c30f7713ced7fb2c13d371e8b35f586",
+    "selection": "a513e4b4fbc86575d9bf598acdaed8850c823b8e409ffe74fd695078b4929860"
+  },
+  "inputs_sha256": "26052015c9ff08dcbe5e2923fe9b4233af3385a56202bb7295c70dd20afffec0",
+  "size": 32000,
+  "selection_retained": 31615,
+  "assessment_last_index": 64418
+}

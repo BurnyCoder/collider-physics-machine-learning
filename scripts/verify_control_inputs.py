@@ -44,7 +44,7 @@ def verify():
 
     selection = CSRJetDataset.from_csr_h5(root / "csr" / "val.csr.h5", max_jets=SIZE)
     out["panel"]["selection"] = _panel_digest(selection)
-    keep = exclusion_masks(keys)[0][1]
+    keep = exclusion_masks(keys, splits=("train", "val"))[0][1]
     ids = assessment_indices(keep)
     frozen = RESULTS / "frozen" / "top.npz"
     if digest(frozen) != prior["panel_sha256"]:

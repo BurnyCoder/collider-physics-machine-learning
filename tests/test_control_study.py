@@ -91,3 +91,14 @@ def test_trace_checks_permutations_and_rejects_repeated_members():
         trace_statistics(labels, np.repeat(0, 16), perm, 1337, 16)
     with pytest.raises(ValueError):
         trace_statistics(labels, order[:-1], perm, 1337, 16)
+
+
+def test_validation_exclusion_never_requires_another_split():
+    from collider_ml.evaluation.evidence import exclusion_masks
+
+    keys = [np.array([11, 12, 12]), np.array([3, 11, 2, 3])]
+    mask, stats = exclusion_masks(keys, splits=("train", "val"))
+    np.testing.assert_array_equal(mask[1], [True, False, True, False])
+    assert stats["train_val"] == 1
+    with pytest.raises(ValueError):
+        exclusion_masks(keys)
