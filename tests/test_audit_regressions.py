@@ -125,3 +125,118 @@ def test_dashboard_run_id_security_allowlist() -> None:
         assert resp.status_code in (400, 404), f"Unexpected status {resp.status_code} for bad run_id={bad_id}"
         if "/" not in bad_id:
             assert resp.status_code == 400
+
+
+def test_atomic_write_json_sanitizes_nan_strict_rfc8259(tmp_path) -> None:
+    """Review Pass 6 C1: `atomic_write_json` must convert NaN/Inf to null (never emit bare NaN)."""
+    import json
+
+    from collider_ml.evaluation.diagnostics import compute_mass_sculpting_audit
+    from collider_ml.utils import atomic_write_json
+
+    # Simulate QG_exp with masses strictly < 100 GeV audited on a Top [140, 210] GeV window
+    y = np.array([0, 1] * 50, dtype=np.int64)
+    logits = np.stack([-y.astype(np.float64), y.astype(np.float64)], axis=-1)
+    masses = np.linspace(15.0, 65.0, 100)
+    audit = compute_mass_sculpting_audit(y, logits, masses, mass_window=(140.0, 210.0), jsd_range=(0.0, 140.0))
+    assert audit["mass_window_r50"] is None
+    assert audit["mass_window_r30"] is None
+
+    out = tmp_path / "strict.json"
+    atomic_write_json(out, {"bad_nan": float("nan"), "bad_inf": float("inf"), "audit": audit})
+    raw_text = out.read_text(encoding="utf-8")
+    assert "NaN" not in raw_text and "Infinity" not in raw_text
+    parsed = json.loads(raw_text)
+    assert parsed["bad_nan"] is None and parsed["bad_inf"] is None
+
+
+def test_static_pauc_loss_parity_and_cuda_graph_safety() -> None:
+    """Review Pass 6 C3: static-shape `SmoothPartialAUCLoss` matches exact top-q reference & stays graph-safe."""
+    import math
+
+    from collider_ml.models.coupled_slim import ExtendedLGATrSlim
+    from collider_ml.training.cuda_graphs import model_supports_cuda_graphs
+    from collider_ml.training.losses import CompositeJetLoss, SmoothPartialAUCLoss
+
+    loss_fn = SmoothPartialAUCLoss(top_q=0.10, tau=0.5, margin=1.0)
+    torch.manual_seed(7)
+    logits = torch.randn(32, 2, requires_grad=True)
+    y = torch.tensor([0, 1] * 16, dtype=torch.long)  # Exact balanced 16 pos / 16 neg
+    got = loss_fn(logits, y)
+    got.backward()
+    assert torch.isfinite(got) and logits.grad is not None and torch.isfinite(logits.grad).all()
+
+    # Exact reference on balanced batch (`k_hard = ceil(0.10 * 16) = 2`)
+    s = (logits[:, 1] - logits[:, 0]).detach()
+    k_hard = max(1, int(math.ceil(0.10 * 16)))
+    hard_negs, _ = torch.topk(s[y == 0], k=k_hard, largest=True)
+    ref = torch.nn.functional.softplus((1.0 - (s[y == 1].unsqueeze(0) - hard_negs.unsqueeze(1))) / 0.5).mean() * 0.5
+    assert abs(float(got.item()) - float(ref.item())) < 1e-6
+
+    # Single-class edge batch must yield exact finite zero and finite zero gradients
+    lg_single = torch.randn(16, 2, requires_grad=True)
+    z_loss = loss_fn(lg_single, torch.zeros(16, dtype=torch.long))
+    z_loss.backward()
+    assert float(z_loss.item()) == 0.0 and torch.isfinite(lg_single.grad).all()
+
+    # CUDA graph eligibility now True for CompositeJetLoss(pauc_weight=0.1)
+    model = ExtendedLGATrSlim(in_s_channels=4, out_channels=2, num_blocks=1, hidden_v_channels=4, hidden_s_channels=8, num_heads=2, use_class_attn=False)
+    comp = CompositeJetLoss(num_classes=2, pauc_weight=0.1)
+    assert model_supports_cuda_graphs(model, comp) is True
+
+
+def test_lhc_pair_bias_smooth_floors_eliminates_collinear_cliff() -> None:
+    """Review Pass 6 C4: `PairwiseAttentionBiasEncoder(mode='lhc_part', smooth_floors=True)` must apply smooth floors."""
+    from collider_ml.models.lund_bias import compute_lhc_detector_pair_features
+
+    # Two collinear massless constituents (deta=dphi=0 -> m_ij^2=0, delta=0)
+    p4 = torch.tensor([[[50.0, 50.0, 0.0, 0.0], [50.0, 50.0, 0.0, 0.0], [30.0, 20.0, 15.0, 16.583124]]], dtype=torch.float32)
+    mask = torch.ones(1, 3, dtype=torch.bool)
+    f_hard, _ = compute_lhc_detector_pair_features(p4, mask, smooth_floors=False)
+    f_smooth, _ = compute_lhc_detector_pair_features(p4, mask, smooth_floors=True)
+    # Hard clamp sends ln(m^2) -> ln(1e-10) = -23.026; smooth floor holds ln(1 + 0) = 0.0
+    assert abs(float(f_hard[0, 0, 1, 0]) - (-23.02585)) < 1e-3
+    assert abs(float(f_smooth[0, 0, 1, 0])) < 1e-4
+    assert torch.isfinite(f_smooth).all()
+
+
+def test_omnilearned_equiv_adapter_uses_stage1_c2_defaults() -> None:
+    """Review Pass 6 C5: `OmniLearnedHybrid` equiv_branch defaults to Stage-1-validated C2 (no PerGradeNorm/ClassAttn, smooth Lund)."""
+    model = OmniLearnedHybrid(
+        size="small",
+        num_classes=2,
+        dataset="top",
+        pretrained_path=None,
+        use_equiv_adapter=True,
+        equiv_blocks=1,
+        activation_checkpointing=False,
+    )
+    assert model.equiv_branch is not None
+    assert model.equiv_branch.use_class_attn is False
+    assert model.equiv_branch.pair_encoder is not None
+    assert model.equiv_branch.pair_encoder.smooth_floors is True
+    assert model.adapter_proj is not None
+    assert model.adapter_proj.in_features == 48
+
+
+def test_csr_dataset_top_pt_truncation_preserves_hardest_particles() -> None:
+    """Review Pass 6 M5: Unsorted jets with N > max_constituents must keep top-pT constituents."""
+    from collider_ml.data.datasets import CSRJetDataset
+
+    # Create 1 jet with 6 particles where the highest-pT particle sits at index 5 (beyond max_constituents=3)
+    pts = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 100.0], dtype=np.float32)
+    p4 = np.stack([pts, pts, np.zeros_like(pts), np.zeros_like(pts)], axis=-1)
+    extra = np.arange(6, dtype=np.float32)[:, None]
+    ds = CSRJetDataset(
+        offsets=np.array([0, 6], dtype=np.int64),
+        p4_flat=p4,
+        labels=np.array([1], dtype=np.int64),
+        extra_flat=extra,
+        max_constituents=3,
+    )
+    sample = ds[0]
+    assert sample.p4.shape == (3, 4)
+    assert np.allclose(sample.p4[:, 1], [100.0, 5.0, 4.0])
+    assert sample.extra_scalars is not None and np.allclose(sample.extra_scalars[:, 0], [5.0, 4.0, 3.0])
+    assert np.allclose(ds.get_p4_slice(0)[:, 1], [100.0, 5.0, 4.0])
+

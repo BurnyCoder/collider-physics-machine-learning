@@ -612,11 +612,24 @@ def evaluate_and_diagnose_phase(
         else {}
     )
 
-    # 4. Three-part QCD mass-sculpting audit (for binary Top/QG)
+    # 4. Three-part QCD mass-sculpting audit (dataset-aware mass window & JSD range; Review Pass 6 C1)
+    ds_name_eval = str(cfg.get("dataset", "top")).lower()
     mass_audit: dict[str, Any] = {}
     if num_classes == 2 and bool(ecfg.get("run_mass_audit", True)):
         test_masses = _extract_jet_mass_array(data_bundle["test_ds"])
-        mass_audit = compute_mass_sculpting_audit(test_out["targets"], test_out["logits"], test_masses)
+        if ds_name_eval == "qg_exp":
+            mw: tuple[float, float] = (25.0, 55.0)
+            jsd_r: tuple[float, float] = (0.0, 140.0)
+        else:
+            mw = (140.0, 210.0)
+            jsd_r = (0.0, 300.0)
+        mass_audit = compute_mass_sculpting_audit(
+            test_out["targets"],
+            test_out["logits"],
+            test_masses,
+            mass_window=mw,
+            jsd_range=jsd_r,
+        )
 
     # 5. Final-layer Ridge linear probes on BOTH full pooled AND pure scalar `h_s` (Review Pass 2 M9)
     probe_results: dict[str, Any] = {}
@@ -637,10 +650,15 @@ def evaluate_and_diagnose_phase(
                 m_arr[i, :k] = True
             return p4_arr, m_arr
 
+        jet_r0 = 0.4 if ds_name_eval == "qg_exp" else 0.8
         vp4, vm = _ds_to_padded_np(val_ds, max_probe)
         tp4, tm = _ds_to_padded_np(test_ds, max_probe)
-        val_obs = compute_jet_observables(vp4, vm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe))
-        test_obs = compute_jet_observables(tp4, tm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe))
+        val_obs = compute_jet_observables(
+            vp4, vm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe), r0=jet_r0
+        )
+        test_obs = compute_jet_observables(
+            tp4, tm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe), r0=jet_r0
+        )
         probe_results = run_linear_probes(val_out["features"], val_obs, test_out["features"], test_obs)
         if "scalar_features" in val_out and "scalar_features" in test_out:
             probe_results_scalar = run_linear_probes(

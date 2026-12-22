@@ -154,7 +154,8 @@ def _make_short_name(run_id: str, full_name: str) -> str:
         "t1_m4a_qg_exp_muon_reg_s42": "T1-M4a: C2+RegMuon QG_exp",
         "t1_b5a_qg_exp_muon_reg_s42": "T1-B5a: LGATrSlim QG_exp",
         "t2_m1_top_omni_s_equiv_s42": "T2-M1: Omni-s+Equiv+TTA",
-        "t2_b1_top_omni_s_s42": "T2-B1: Omni-s f.t.+TTA",
+        "t2_b1_top_omni_s_s42": "T2-B1: Omni-s f.t. (No TTA)",
+        "t2_b1_top_omni_s_tta_s42": "T2-B1: Omni-s f.t.+TTA",
         "pub_lgatr_slim_top": "L-GATr-slim (Pub, 2.0M)",
         "pub_omnilearned_s_top": "OmniLearned-s (Pub, 3M)",
         "pub_omnilearned_m_top": "OmniLearned-m (Pub, 58M)",
@@ -420,6 +421,48 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
                     f"\\newcommand{{\\BestTOneVsPfnWinRThirtyRatio}}{{{r30_ratio:.1f}}}",
                 ]
             )
+    if best_t1 is not None:
+        bs_j = best_t1.get("boost_sweep", {}).get("joint_spurions", {})
+        g15, g50 = bs_j.get("gamma_1.5", {}), bs_j.get("gamma_5.0", {})
+        if g50:
+            macros.extend(
+                [
+                    f"\\newcommand{{\\BestTOneBoostProbMeanOneFive}}{{{_fmt_num(g15.get('abs_prob_err_mean'), 6)}}}",
+                    f"\\newcommand{{\\BestTOneBoostProbMeanFive}}{{{_fmt_num(g50.get('abs_prob_err_mean'), 6)}}}",
+                    f"\\newcommand{{\\BestTOneBoostProbMaxFive}}{{{_fmt_num(g50.get('abs_prob_err_max'), 5)}}}",
+                    f"\\newcommand{{\\BestTOneBoostLogitMaxFive}}{{{_fmt_num(g50.get('abs_log_odds_err_max'), 3)}}}",
+                    f"\\newcommand{{\\BestTOneBoostRelOneFive}}{{{_fmt_num(g15.get('rel_logit_err_mean'), 5)}}}",
+                    f"\\newcommand{{\\BestTOneBoostRelFive}}{{{_fmt_num(g50.get('rel_logit_err_mean'), 5)}}}",
+                ]
+            )
+    paired_path = RESULTS_DIR / "_paired_comparisons.json"
+    if paired_path.exists():
+        try:
+            paired_raw = json.loads(paired_path.read_text(encoding="utf-8")).get("pairs", {})
+        except json.JSONDecodeError:
+            paired_raw = {}
+        prefix_map = {
+            "t1_m2v3_vs_t1_b2_muon_reg": "PairMThreeVsBTwo",
+            "t1_m2v3_vs_t1_b1_muon_reg": "PairMThreeVsBOne",
+            "t1_m2v3_vs_t1_m2v2": "PairMThreeVsMTwo",
+        }
+        for pkey, pfx in prefix_map.items():
+            pd = paired_raw.get(pkey, {}).get("paired_diff_a_minus_b", {})
+            if not pd:
+                continue
+            for mkey, mpfx, dig in (("roc_auc", "AUC", 5), ("accuracy", "Acc", 5), ("r50", "RFifty", 1), ("r30", "RThirty", 1)):
+                st = pd.get(mkey, {})
+                if "mean" not in st:
+                    continue
+                z_val = st["mean"] / st["std"] if st.get("std", 0.0) > 0 else 0.0
+                macros.extend(
+                    [
+                        f"\\newcommand{{\\{pfx}{mpfx}Mean}}{{{st['mean']:+.{dig}f}}}",
+                        f"\\newcommand{{\\{pfx}{mpfx}CI}}{{[{st['ci95_low']:+.{dig}f}, {st['ci95_high']:+.{dig}f}]}}",
+                        f"\\newcommand{{\\{pfx}{mpfx}Z}}{{{z_val:.1f}}}",
+                        f"\\newcommand{{\\{pfx}{mpfx}P}}{{{st['p_gt_zero']:.4f}}}",
+                    ]
+                )
     (PAPER_GEN_DIR / "metrics_macros.tex").write_text("\n".join(macros) + "\n", encoding="utf-8")
 
     def _build_table(rows: list[dict[str, Any]], caption: str, label: str) -> str:
@@ -449,8 +492,13 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
         lines.extend(["\\bottomrule", "\\end{tabular}%", "}", "\\end{table}"])
         return "\n".join(lines) + "\n"
 
-    t1_main = [r for r in runs if r["track"] == "track1" and r["category"] in ("main", "baseline", "control")]
-    t1_abl = [r for r in runs if r["track"] == "track1" and r["category"] == "ablation"]
+    t1_main = [
+        r
+        for r in runs
+        if r["track"] == "track1" and r["dataset"] == "top" and r["category"] in ("main", "baseline", "control")
+    ]
+    t1_qg = [r for r in runs if r["dataset"] == "qg_exp"]
+    t1_abl = [r for r in runs if r["track"] == "track1" and r["dataset"] == "top" and r["category"] == "ablation"]
     t2_runs = [r for r in runs if r["track"] == "track2"]
 
     (PAPER_GEN_DIR / "table_main.tex").write_text(
@@ -464,8 +512,16 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
         ),
         encoding="utf-8",
     )
+    (PAPER_GEN_DIR / "table_qg.tex").write_text(
+        _build_table(
+            t1_qg + [p for p in PUBLISHED_REFS if p["dataset"] == "qg_exp"],
+            "Out-of-task Quark--Gluon (\\texttt{QG\\_exp}, 5-class detector PID) local runs and published references.",
+            "tab:qg_exp",
+        ),
+        encoding="utf-8",
+    )
     (PAPER_GEN_DIR / "table_ablations.tex").write_text(
-        _build_table(t1_abl, "Track 1 causal ablations isolating each architectural extension.", "tab:ablations"),
+        _build_table(t1_abl, "Track 1 causal ablations isolating each architectural extension on Top Tagging.", "tab:ablations"),
         encoding="utf-8",
     )
     (PAPER_GEN_DIR / "table_track2.tex").write_text(
@@ -473,26 +529,26 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
         encoding="utf-8",
     )
 
-    # Diagnostics table (mass sculpting + top linear probe R^2 + peak VRAM)
+    # Diagnostics table (dataset-aware mass sculpting + top linear probe R^2 + peak VRAM; Review Pass 6 C2)
     diag_lines = [
         "\\begin{table}[t]",
         "\\centering",
         "\\small",
-        "\\caption{Mass-sculpting audit (QCD DCorr, $\\varepsilon_S=0.50$ JSD, $[140,210]$ GeV windowed $R_{50}$), linear probe $R^2(m_J)$, and peak VRAM.}",
+        "\\caption{Mass-sculpting audit (QCD/background DCorr, $\\varepsilon_S=0.50$ JSD, core-window $R_{50}$: $[140,210]$\\,GeV on Top and $[25,55]$\\,GeV on \\texttt{QG\\_exp}), linear probe $R^2(m_J)$, and peak VRAM.}",
         "\\label{tab:diagnostics}",
         "\\resizebox{\\linewidth}{!}{%",
-        "\\begin{tabular}{lrrrrr}",
+        "\\begin{tabular}{llrrrrr}",
         "\\toprule",
-        "Run & QCD DCorr & JSD$_{\\varepsilon=0.5}$ & Win $R_{50}$ & Probe $R^2(m_J)$ & Peak VRAM (GiB) \\\\",
+        "Run & Dataset & QCD DCorr & JSD$_{\\varepsilon=0.5}$ & Win $R_{50}$ & Probe $R^2(m_J)$ & Peak VRAM (GiB) \\\\",
         "\\midrule",
     ]
     if not runs:
-        diag_lines.append("\\multicolumn{6}{c}{\\emph{Pending completed evaluations.}} \\\\")
+        diag_lines.append("\\multicolumn{7}{c}{\\emph{Pending completed evaluations.}} \\\\")
     for r in runs:
         probe_m = r.get("linear_probes", {}).get("jet_mass", {}).get("r2")
         disp = r.get("short_name") or r["name"]
         diag_lines.append(
-            f"{_tex_escape(disp)} & {_fmt_num(r.get('qcd_dcorr'), 4)} & "
+            f"{_tex_escape(disp)} & {_tex_escape(r['dataset'])} & {_fmt_num(r.get('qcd_dcorr'), 4)} & "
             f"{_fmt_num(r.get('qcd_jsd_eps50'), 4)} & {_fmt_num(r.get('mass_window_r50'), 1)} & "
             f"{_fmt_num(probe_m, 4)} & {_fmt_num(r.get('vram_peak_gb'), 2)} \\\\"
         )
@@ -579,7 +635,7 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
     ax.text(0.5, 0.875, "Two-Track Open Research: Explicit O(1,3) L-GATr-slim Extensions vs. 1B-Jet Pretrained OmniLearned Hybrids", ha="center", va="center", fontsize=12.5, color="#38bdf8")
 
     _draw_box(ax, 0.04, 0.47, 0.28, 0.34, "1. What Was Broken?", "• L-GATr-slim severs v<->s MLP coupling\n• No log-scale Lund pairwise bias\n• Irrep LR mismatch (arXiv:2609.08381)\n• Pretrained OmniLearned lacks symmetry", "#13223e", "#38bdf8", 13, 9.8)
-    _draw_box(ax, 0.36, 0.47, 0.28, 0.34, "2. Verified vs. Falsified (Stage-1)", "+ CoupledSlimGLU (+14.6% zero-init)\n+ FP64 Rest-Frame Lund Bias\n+ Split-Block FP32 Muon (3.6x faster)\n- Falsified (early): PerGradeNorm,\n  end-only CaiT ClassAttn (aux=none)", "#1e1b4b", "#a78bfa", 12.5, 9.5)
+    _draw_box(ax, 0.36, 0.47, 0.28, 0.34, "2. Verified vs. Falsified (Stage-1)", "+ CoupledSlimGLU (+14.5% zero-init)\n+ Smooth FP64 Rest-Frame Lund Bias\n+ Split-Block FP32 Muon (3.6x faster)\n- Falsified (early): PerGradeNorm,\n  end-only CaiT ClassAttn (aux=none)", "#1e1b4b", "#a78bfa", 12.5, 9.5)
 
     t1_txt = (
         f"Best Track 1 ({best_t1['short_name']}):\n"
@@ -619,7 +675,7 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
 
     # 3 Poster columns
     _draw_box(ax, 0.025, 0.48, 0.30, 0.36, "1. Motivation & Bottlenecks", "SURF (arXiv:2511.15779): 1.77x-2.72x R50 headroom.\n\n• L-GATr-slim severs v<->s MLP coupling\n• Missing log-scale pairwise Lund bias\n• Irrep LR mismatch (arXiv:2609.08381)\n• OmniLearned lacks jet-plane & O(1,3) symmetry", "#1e293b", "#0284c7", 12, 9.5)
-    _draw_box(ax, 0.025, 0.06, 0.30, 0.38, "2. Track 1: Extended L-GATr-slim", "Promoted Flagship C2 (2.33M FP32, <=2.3 GiB):\n+ Joint SlimRMSNorm + 12-block GlobalToken\n+ Compact CoupledSlimGLU (+14.6% zero-init)\n+ FP64-boosted Rest-Frame Lund Bias\n+ Batched Split-Block FP32 Muon\n- Early-screened OUT: PerGradeNorm, end-only CaiT", "#0f172a", "#38bdf8", 12, 9.3)
+    _draw_box(ax, 0.025, 0.06, 0.30, 0.38, "2. Track 1: Extended L-GATr-slim", "Promoted Flagship C2 (2.33M FP32, <=2.3 GiB):\n+ Joint SlimRMSNorm + 12-block GlobalToken\n+ Compact CoupledSlimGLU (+14.5% zero-init)\n+ Smooth FP64 Rest-Frame Lund Bias\n+ Batched Split-Block FP32 Muon\n- Early-screened OUT: PerGradeNorm, end-only CaiT", "#0f172a", "#38bdf8", 12, 9.3)
 
     _draw_box(ax, 0.35, 0.48, 0.30, 0.36, "3. Track 2: OmniLearned Hybrids", "Official 1B-Jet NERSC Checkpoints (s/m/l):\n• Exact 4-Fold (+-deta, +-dphi) Symmetry TTA\n  (Top & QG_exp; strictly blocked on JetClass)\n• Zero-Gated (alpha=0, Xavier out) Equiv Adapter\n• BF16 Rank-16 LoRA (QKV + MLP) on 423M model\n• Dual-Paradigm Fusion vs. Logistic Stacking", "#1e1b4b", "#7c3aed", 12, 9.5)
     _draw_box(ax, 0.35, 0.06, 0.30, 0.38, "4. Verification & Diagnostics", "• Machine-precision FP64 O(1,3) (< 1e-7)\n• Val-only checkpointing & temperature scaling\n• Paired stratified bootstrap 95% CIs (B=2000)\n• Dedup 399k test audit (-4,727 Zenodo dups)\n• Linear substructure probes (m_J, N, tau_1..3)\n• QCD Mass-Sculpting: DCorr, JSD, Win R50", "#111827", "#10b981", 12, 9.5)
@@ -652,7 +708,13 @@ def generate_leaderboard_and_samples(runs: list[dict[str, Any]]) -> None:
         names = [r.get("short_name", r["name"]) for r in combined]
         y_pos = np.arange(len(names))
         colors = [
-            "#0284c7" if r["track"] == "track1" else ("#7c3aed" if r["track"] == "track2" else "#64748b")
+            (
+                "#0284c7"
+                if r.get("category") == "main"
+                else "#38bdf8"
+            )
+            if r["track"] == "track1"
+            else ("#7c3aed" if r["track"] == "track2" else "#64748b")
             for r in combined
         ]
         r30s = [float(r["r30"]) for r in combined]
@@ -676,14 +738,15 @@ def generate_leaderboard_and_samples(runs: list[dict[str, Any]]) -> None:
         ax2.set_xlim(left=0)
         ax2.grid(axis="x", linestyle="--", alpha=0.4)
 
-        # Explicit uncertainty distinction legend (Review Pass 3 M1: avoid comparing bootstrap std vs multi-seed std silently)
+        # Explicit uncertainty & role distinction legend (Review Pass 3 M1 / Pass 6 m4)
         legend_handles = [
-            patches.Patch(color="#0284c7", label="Track 1 Local (1-seed bootstrap std, B=2000)"),
+            patches.Patch(color="#0284c7", label="Track 1 Main (1-seed bootstrap std, B=2000)"),
+            patches.Patch(color="#38bdf8", label="Track 1 Baseline/Control (1-seed bootstrap std)"),
             patches.Patch(color="#7c3aed", label="Track 2 Local (1-seed bootstrap std, B=2000)"),
             patches.Patch(color="#64748b", label="Published Reference (multi-seed std)"),
         ]
-        fig.legend(handles=legend_handles, loc="lower center", ncol=3, frameon=False, fontsize=8.5)
-        fig.subplots_adjust(bottom=0.18)
+        fig.legend(handles=legend_handles, loc="lower center", ncol=2, frameon=False, fontsize=8.5)
+        fig.subplots_adjust(bottom=0.22)
 
     fig.tight_layout(rect=(0.0, 0.07, 1.0, 1.0))
     for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):

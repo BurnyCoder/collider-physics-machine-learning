@@ -31,13 +31,15 @@ DEFAULT_EVAL_BUCKETS: tuple[int, ...] = (32, 48, 64, 80, 96, 112, 136)
 
 
 def model_supports_cuda_graphs(model: nn.Module, loss_fn: CompositeJetLoss | None = None) -> bool:
-    """Return True iff `model` (and optional `loss_fn`) has static tensor shapes safe for CUDA Graphs."""
+    """Return True iff `model` (and optional `loss_fn`) has static tensor shapes safe for CUDA Graphs.
+
+    Note (Review Pass 6 C3): `SmoothPartialAUCLoss` is now 100% static-shape (`torch.where` + `torch.topk`),
+    so `loss_fn.pauc_weight > 0` captures cleanly inside bucketed CUDA Graphs.
+    """
+    _ = loss_fn
     if getattr(model, "expects_batch_dict", False):
         return False
     if not getattr(model, "supports_cuda_graphs", True):
-        return False
-    if loss_fn is not None and loss_fn.pauc_weight > 0.0:
-        # SmoothPartialAUCLoss indexes `scores[y == 1]` with data-dependent dynamic shape
         return False
     return True
 
@@ -94,7 +96,8 @@ def _make_dummy_static_inputs(
         "is_spurion": is_spurion,
     }
     if include_labels:
-        bufs["labels"] = torch.zeros(batch_size, device=device, dtype=torch.long)
+        # Alternating 0/1 labels ensure balanced positive & negative pairs during PartialAUC graph warmup/capture
+        bufs["labels"] = torch.arange(batch_size, device=device, dtype=torch.long) % 2
     return bufs
 
 

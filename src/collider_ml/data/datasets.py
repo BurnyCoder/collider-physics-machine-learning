@@ -216,14 +216,37 @@ class CSRJetDataset(Dataset):
             raw_lengths = raw_lengths[self.feature_perm]
         return np.minimum(raw_lengths, self.max_constituents).astype(np.int32)
 
+    @staticmethod
+    def _top_pt_slice(
+        p4: np.ndarray,
+        extra: np.ndarray | None,
+        max_k: int,
+    ) -> tuple[np.ndarray, np.ndarray | None]:
+        """Keep the `max_k` highest-pT constituents when a jet exceeds `max_constituents` (Review Pass 6 M5).
+
+        Global context:
+            `QG_exp` constituents are unsorted by pT; naive prefix slicing `[s : s + 128]` could
+            arbitrarily drop leading high-pT particles on the ~0.004% of jets with N > 128. Zero
+            overhead when `len(p4) <= max_k`.
+        """
+        if len(p4) <= max_k:
+            return p4, extra
+        pt2 = p4[:, 1] * p4[:, 1] + p4[:, 2] * p4[:, 2]
+        top_idx = np.argpartition(-pt2, max_k)[:max_k]
+        top_idx = top_idx[np.argsort(-pt2[top_idx], kind="mergesort")]
+        return p4[top_idx], (None if extra is None else extra[top_idx])
+
     def get_p4_slice(self, idx: int) -> np.ndarray:
-        """Read constituent 4-momenta for jet `idx` from RAM or lazy HDF5 (respecting `feature_perm`)."""
+        """Read constituent 4-momenta for jet `idx` from RAM or lazy HDF5 (respecting `feature_perm` & top-pT cap)."""
         feat_idx = int(self.feature_perm[idx]) if self.feature_perm is not None else idx
         s = int(self.offsets[feat_idx])
-        e = min(int(self.offsets[feat_idx + 1]), s + self.max_constituents)
+        raw_e = int(self.offsets[feat_idx + 1])
         if self.p4_flat is not None:
-            return self.p4_flat[s:e]
-        return np.asarray(self._ensure_h5()["p4"][s:e], dtype=np.float32)
+            p4 = self.p4_flat[s:raw_e]
+        else:
+            p4 = np.asarray(self._ensure_h5()["p4"][s:raw_e], dtype=np.float32)
+        p4_cap, _ = self._top_pt_slice(p4, None, self.max_constituents)
+        return p4_cap
 
     def __len__(self) -> int:
         return self.n_jets
@@ -231,14 +254,15 @@ class CSRJetDataset(Dataset):
     def __getitem__(self, idx: int) -> JetSample:
         feat_idx = int(self.feature_perm[idx]) if self.feature_perm is not None else idx
         s = int(self.offsets[feat_idx])
-        e = min(int(self.offsets[feat_idx + 1]), s + self.max_constituents)
+        raw_e = int(self.offsets[feat_idx + 1])
         if self.p4_flat is not None:
-            p4 = self.p4_flat[s:e]
-            extra = None if self.extra_flat is None else self.extra_flat[s:e]
+            p4 = self.p4_flat[s:raw_e]
+            extra = None if self.extra_flat is None else self.extra_flat[s:raw_e]
         else:
             hf = self._ensure_h5()
-            p4 = np.asarray(hf["p4"][s:e], dtype=np.float32)
-            extra = np.asarray(hf["extra_scalars"][s:e], dtype=np.float32) if self._has_extra else None
+            p4 = np.asarray(hf["p4"][s:raw_e], dtype=np.float32)
+            extra = np.asarray(hf["extra_scalars"][s:raw_e], dtype=np.float32) if self._has_extra else None
+        p4, extra = self._top_pt_slice(p4, extra, self.max_constituents)
         return JetSample(p4=p4, extra_scalars=extra, label=int(self.labels[idx]), index=idx)
 
 

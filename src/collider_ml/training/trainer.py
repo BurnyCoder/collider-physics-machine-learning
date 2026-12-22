@@ -480,29 +480,34 @@ def train_model(
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
 
+    # Pure CE loss for mid-training validation so length-sorted val batches never contaminate val_loss with pAUC (Review Pass 6 C3)
+    val_loss_fn = CompositeJetLoss(num_classes=cfg.num_classes, pauc_weight=0.0)
+
     # Optional shared-pool bucketed CUDA Graphs (3x-8.6x faster in strict IEEE FP32 on Windows WDDM)
     train_graph_runner: BucketedCUDAGraphTrainRunner | None = None
     eval_graph_runner: BucketedCUDAGraphEvalRunner | None = None
-    if cfg.use_cuda_graphs and device.type == "cuda" and model_supports_cuda_graphs(model, loss_fn):
-        train_graph_runner = BucketedCUDAGraphTrainRunner(
-            model=model,
-            loss_fn=loss_fn,
-            batch_size=cfg.batch_size,
-            grad_accum_steps=cfg.grad_accum_steps,
-            in_s_channels=cfg.in_s_channels,
-            device=device,
-            use_amp=cfg.use_amp,
-            amp_dtype=amp_dtype,
-            logger=logger,
-        )
-        eval_graph_runner = BucketedCUDAGraphEvalRunner(
-            model=model,
-            batch_size=cfg.eval_batch_size,
-            in_s_channels=cfg.in_s_channels,
-            device=device,
-            use_amp=cfg.use_amp,
-            amp_dtype=amp_dtype,
-        )
+    if cfg.use_cuda_graphs and device.type == "cuda":
+        if model_supports_cuda_graphs(model, loss_fn):
+            train_graph_runner = BucketedCUDAGraphTrainRunner(
+                model=model,
+                loss_fn=loss_fn,
+                batch_size=cfg.batch_size,
+                grad_accum_steps=cfg.grad_accum_steps,
+                in_s_channels=cfg.in_s_channels,
+                device=device,
+                use_amp=cfg.use_amp,
+                amp_dtype=amp_dtype,
+                logger=logger,
+            )
+        if model_supports_cuda_graphs(model):
+            eval_graph_runner = BucketedCUDAGraphEvalRunner(
+                model=model,
+                batch_size=cfg.eval_batch_size,
+                in_s_channels=cfg.in_s_channels,
+                device=device,
+                use_amp=cfg.use_amp,
+                amp_dtype=amp_dtype,
+            )
 
     n_params = sum(p.numel() for p in model.parameters())
     n_trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
@@ -609,7 +614,7 @@ def train_model(
                 val_out = evaluate_loader(
                     model=model,
                     loader=val_loader,
-                    loss_fn=loss_fn,
+                    loss_fn=val_loss_fn,
                     device=device,
                     num_classes=cfg.num_classes,
                     use_amp=cfg.use_amp,

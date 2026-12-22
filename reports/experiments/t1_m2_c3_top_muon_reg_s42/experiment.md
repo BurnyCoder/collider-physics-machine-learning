@@ -8,7 +8,7 @@
 
 ## 1. Methodology & Training Dynamics
 - **Dataset**: Official Zenodo `2603256` Top Tagging Reference Dataset (`1,211,000` train / `403,000` val / `404,000` test, MD5-verified CSR, pure raw 4-momenta `auxiliary_scalars=none`, 3 fixed beam+time spurions, `units=20.0`, `max_constituents=128`).
-- **Model**: `ExtendedLGATrSlim` (`num_blocks=12, hidden_v=32, hidden_s=96, num_heads=8, mlp_ratio=4, dropout_prob=0.05, use_per_grade_norm=false, use_coupled_glu=true, use_pair_bias=true, pair_bias_mode=lund_rest, pair_smooth_floors=true, pair_hidden_dim=32, use_class_attn=false`), **`2,327,284` total parameters** (`2,310,900` trainable; `+14.63%` vs. verbatim `L-GATr-slim`).
+- **Model**: `ExtendedLGATrSlim` (`num_blocks=12, hidden_v=32, hidden_s=96, num_heads=8, mlp_ratio=4, dropout_prob=0.05, use_per_grade_norm=false, use_coupled_glu=true, use_pair_bias=true, pair_bias_mode=lund_rest, pair_smooth_floors=true, pair_hidden_dim=32, use_class_attn=false`), **`2,327,284` total parameters** (`2,310,900` marked trainable; `2,306,804` effective active weights after `4,096` zero-grad final-block `v_pre` rows; `+14.61%` total vs. verbatim `L-GATr-slim`).
 - **Training & Precision**: Strict IEEE FP32 (`allow_tf32=False`, `use_amp=False`), shared-pool bucketed CUDA Graphs (verified fresh Philox dropout masks on every replay), `WithinMacroBatchLengthSampler(B_micro=32×4=128)`, shape-batched FP32 `SplitBlockMuon(lr=5e-4, wd=0.15, adamw_lr=3e-4, adamw_wd=0.01, warmup=1000, max_steps=100000, min_lr_ratio=0.01)`.
 - **Zero Overfitting & Clean Atomic Resume**: Resumed seamlessly from atomic `latest.pt` at `step 80,000` after a server restart; total non-overlapping training wall-clock time was **`23,662.05 s` (`6.57 hours`)**, `vram_peak = 2.314 GiB`, **`\$0.00` cloud cost**. Unlike `T1-M2v2` (which peaked at step 75k and degraded through step 100k), `T1-M2v3` climbed steadily all the way into the final cosine basin:
   - `step 75k` (64k val): `loss=0.14989 | acc=0.9390 | AUC=0.98596 | R50=437.6 | R30=1853.5`
@@ -27,7 +27,7 @@
 | **$R_{50}$** | **`573.6`** | `[516.4, 639.0]` | **`575.0`** | **`+84.4`** `[+40.3, +129.3]` ($P>0 = 1.000$; point diff `+85.9`) |
 | **$R_{30}$** | **`2347.8`** | `[1941.5, 2969.3]` | **`2375.4`** | `+370.2` `[-32.2, +823.7]` ($P>0 = 0.967$; point diff `+348.7`) |
 | **Test NLL (raw / val-$T$ `T=1.1268`)** | `0.14286` / **`0.14189`** | — | `0.14285` / **`0.14187`** | `-0.00323` val-$T$ NLL |
-| **ECE (raw / val-$T$)** | `0.00759` / **`0.00143`** | — | `0.00763` / `0.00149` | `-0.00112` calibrated ECE |
+| **ECE (raw / val-$T$)** | `0.00759` / **`0.00143`** | — | `0.00763` / `0.00149` | `-0.00111` calibrated ECE |
 
 - **Zero Duplicate Leakage Sensitivity**: Excluding all `4,727` (`1.1700%`) official Zenodo train–test duplicates left AUC identical (`0.98730 → 0.98730`) and *slightly improved* tail rejections (`R50: 573.6 → 575.0`, `R30: 2347.8 → 2375.4`) and calibrated NLL (`0.14189 → 0.14187`), confirming zero duplicate memorization.
 

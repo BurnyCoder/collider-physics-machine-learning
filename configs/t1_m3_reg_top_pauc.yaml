@@ -43,9 +43,9 @@ loss:
   pauc_margin: 1.0
 
 training:
-  batch_size: 32
+  batch_size: 64
   eval_batch_size: 64
-  grad_accum_steps: 4
+  grad_accum_steps: 2
   grad_clip_norm: 1.0
   max_steps: 100000
   warmup_steps: 1000

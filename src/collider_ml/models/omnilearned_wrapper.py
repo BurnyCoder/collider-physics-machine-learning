@@ -251,6 +251,9 @@ class OmniLearnedHybrid(nn.Module):
         use_pid: bool | None = None,
         use_add: bool | None = None,
         activation_checkpointing: bool = True,
+        equiv_use_per_grade_norm: bool = False,
+        equiv_use_class_attn: bool = False,
+        equiv_smooth_floors: bool = True,
     ) -> None:
         super().__init__()
         ds_low = dataset.lower()
@@ -309,7 +312,7 @@ class OmniLearnedHybrid(nn.Module):
                 p.requires_grad_(False)
             apply_lora_to_pet2(self.pet, rank=lora_rank, alpha=float(lora_rank))
 
-        # Optional zero-gated Lorentz-equivariant residual side-branch (Review Pass 1 C9)
+        # Optional zero-gated Lorentz-equivariant residual side-branch (Review Pass 1 C9 & Pass 6 C5: C2 defaults)
         cls_feat_dim = self.num_tokens * self.base_dim
         if use_equiv_adapter:
             self.equiv_branch = ExtendedLGATrSlim(
@@ -320,10 +323,11 @@ class OmniLearnedHybrid(nn.Module):
                 hidden_s_channels=48,
                 num_heads=4,
                 mlp_ratio=2,
-                use_per_grade_norm=True,
+                use_per_grade_norm=equiv_use_per_grade_norm,
                 use_coupled_glu=True,
                 use_pair_bias=True,
-                use_class_attn=True,
+                pair_smooth_floors=equiv_smooth_floors,
+                use_class_attn=equiv_use_class_attn,
                 num_cls_blocks=1,
                 num_cls_tokens=2,
                 checkpoint_blocks=activation_checkpointing,
@@ -335,7 +339,10 @@ class OmniLearnedHybrid(nn.Module):
             if self.equiv_branch.head_norm is not None:
                 for p in self.equiv_branch.head_norm.parameters():
                     p.requires_grad_(False)
-            equiv_feat_dim = 2 * (48 + 16)
+            if self.equiv_branch.linear_out is not None:
+                for p in self.equiv_branch.linear_out.parameters():
+                    p.requires_grad_(False)
+            equiv_feat_dim = 2 * (48 + 16) if equiv_use_class_attn else 48
             # Standard Xavier init (NOT zero!) paired with scalar gate alpha=0 avoids double-zero saddle
             self.adapter_norm = nn.LayerNorm(equiv_feat_dim)
             self.adapter_proj = nn.Linear(equiv_feat_dim, cls_feat_dim)

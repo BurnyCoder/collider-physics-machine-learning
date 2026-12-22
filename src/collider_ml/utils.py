@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import random
 import sys
@@ -131,24 +132,36 @@ def get_hardware_telemetry(device: torch.device | str = "cuda") -> dict[str, Any
     return stats
 
 
+def _sanitize_json(obj: Any) -> Any:
+    """Recursively convert non-finite floats (NaN/Inf) to `None` for strict RFC-8259 JSON (Review Pass 6 C1)."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
+
 def atomic_write_json(path: Path | str, payload: dict[str, Any]) -> None:
-    """Write JSON atomically via a temporary sibling file so crashes never corrupt results.
+    """Write strict RFC-8259 JSON atomically via a temporary sibling file so crashes never corrupt results.
 
     Global context:
-        All raw experiment outputs in `results/` use atomic writes because `regenerate_all.py`
-        treats those JSON files as the single source of truth for paper tables and plots.
+        All raw experiment outputs in `results/` use atomic writes with `allow_nan=False` so
+        neither `site/index.html` (`JSON.parse`) nor FastAPI's live dashboard can ever crash
+        on non-finite float values (`NaN`/`Infinity`).
     """
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(target.suffix + ".tmp")
     with tmp.open("w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2, sort_keys=False)
+        json.dump(_sanitize_json(payload), f, indent=2, sort_keys=False, allow_nan=False)
     # Atomic POSIX/Windows rename replaces target only after complete flush
     tmp.replace(target)
 
 
 def append_jsonl(path: Path | str, record: dict[str, Any]) -> None:
-    """Append one JSON record as a single line for real-time dashboard streaming.
+    """Append one strict RFC-8259 JSON record as a single line for real-time dashboard streaming.
 
     Global context:
         The FastAPI live dashboard tails `logs/<run_id>_metrics.jsonl` to plot loss, AUC,
@@ -157,5 +170,5 @@ def append_jsonl(path: Path | str, record: dict[str, Any]) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record) + "\n")
+        f.write(json.dumps(_sanitize_json(record), allow_nan=False) + "\n")
         f.flush()

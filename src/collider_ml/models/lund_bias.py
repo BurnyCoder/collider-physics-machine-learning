@@ -162,6 +162,7 @@ def compute_lhc_detector_pair_features(
     fourmomenta: torch.Tensor,
     valid_particle_mask: torch.Tensor,
     eps: float = 1e-5,
+    smooth_floors: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute ParT's 4 detector-frame pairwise features (ln Delta, ln k_T, ln z, ln m^2) + pair E/E_J.
 
@@ -169,6 +170,9 @@ def compute_lhc_detector_pair_features(
         Used ONLY in causal ablation `T1-A4` (`LHC-Bias` vs. `O(1,3)-Lund`) to test whether
         exact O(1,3) rest-frame invariants beat standard LHC detector-frame pairwise biases
         (following ParT arXiv:2202.03772 Eq. 3, using rapidity y and periodic dphi wrapping).
+        When `smooth_floors=True` (Review Pass 6 C4), applies the exact same hadron-scale smooth
+        floors (`ln(1 + m^2)` and `1e-3` angular/kT/z/fE floors) as `compute_rest_frame_lund_features`
+        so `T1-A4-Reg` isolates detector-frame vs. rest-frame geometry cleanly without a hard-clamp confounder.
     """
     b, n, _ = fourmomenta.shape
     device = fourmomenta.device
@@ -186,18 +190,27 @@ def compute_lhc_detector_pair_features(
     # Pairwise rapidity difference and periodic-wrapped azimuthal difference in [-pi, pi]
     dy = rap.unsqueeze(2) - rap.unsqueeze(1)
     dphi = torch.remainder(phi.unsqueeze(2) - phi.unsqueeze(1) + torch.pi, 2.0 * torch.pi) - torch.pi
-    delta = torch.sqrt((dy * dy + dphi * dphi).clamp(min=eps * eps))
+    delta_raw = torch.sqrt((dy * dy + dphi * dphi).clamp(min=0.0))
 
     pt_min = torch.minimum(pt.unsqueeze(2), pt.unsqueeze(1))
     pt_sum = (pt.unsqueeze(2) + pt.unsqueeze(1)).clamp(min=eps)
-    kt = (pt_min * delta).clamp(min=eps)
-    z = (pt_min / pt_sum).clamp(min=eps)
-
     p_sum = p64_masked.unsqueeze(2) + p64_masked.unsqueeze(1)
-    m2 = minkowski_norm_sq(p_sum).clamp(min=eps * eps)
-
+    m2_raw = minkowski_norm_sq(p_sum).clamp(min=0.0)
     jet_e = (p64_masked[..., 0].sum(dim=1)).clamp(min=eps)
-    fe = ((e.unsqueeze(2) + e.unsqueeze(1)) / jet_e[:, None, None]).clamp(min=eps)
+    fe_raw = ((e.unsqueeze(2) + e.unsqueeze(1)) / jet_e[:, None, None]).clamp(min=0.0)
+
+    if smooth_floors:
+        m2 = m2_raw + 1.0
+        delta = delta_raw + 1e-3
+        kt = pt_min * delta_raw + 1e-3
+        z = (pt_min / pt_sum) + 1e-3
+        fe = fe_raw + 1e-3
+    else:
+        m2 = m2_raw.clamp(min=eps * eps)
+        delta = delta_raw.clamp(min=eps)
+        kt = (pt_min * delta).clamp(min=eps)
+        z = (pt_min / pt_sum).clamp(min=eps)
+        fe = fe_raw.clamp(min=eps)
 
     feats = torch.stack([torch.log(m2), torch.log(delta), torch.log(kt), torch.log(z), torch.log(fe)], dim=-1)
     off_diag = ~torch.eye(n, device=device, dtype=torch.bool).unsqueeze(0)
@@ -271,7 +284,9 @@ class PairwiseAttentionBiasEncoder(nn.Module):
                     fourmomenta, valid_particle_mask, smooth_floors=self.smooth_floors
                 )
             else:
-                feats, pair_mask = compute_lhc_detector_pair_features(fourmomenta, valid_particle_mask)
+                feats, pair_mask = compute_lhc_detector_pair_features(
+                    fourmomenta, valid_particle_mask, smooth_floors=self.smooth_floors
+                )
 
         # Checkpoint the O(B * N^2 * 32) intermediate activations during training for 8 GB VRAM safety
         if self.checkpoint_mlp and self.training and torch.is_grad_enabled():

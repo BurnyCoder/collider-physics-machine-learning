@@ -91,9 +91,13 @@ def compute_jet_observables(
     valid_mask: np.ndarray,
     compute_nsubjettiness: bool = True,
     max_jets_nsub: int | None = None,
+    r0: float = 0.8,
 ) -> dict[str, np.ndarray]:
     """Compute jet-level physical observables from constituent 4-momenta `(N_jets, N_part, 4)`.
 
+    Local explanation:
+        Uses anti-kT clustering radius `r0` (`0.8` for Top Tagging / JetClass; `0.4` for QG_exp)
+        in the N-subjettiness denominator `sum_i p_{T,i} * r0`.
     Returns dict with `jet_mass`, `jet_pt`, `jet_eta`, `multiplicity`, and optionally
     `tau1`, `tau2`, `tau3`, `tau21`, `tau32`.
     """
@@ -130,7 +134,7 @@ def compute_jet_observables(
             p_abs = np.sqrt(np.maximum(pi[:, 1] ** 2 + pi[:, 2] ** 2 + pi[:, 3] ** 2, 1e-12))
             eta_i = 0.5 * np.log(np.clip(p_abs + pi[:, 3], 1e-9, None) / np.clip(p_abs - pi[:, 3], 1e-9, None))
             phi_i = np.arctan2(pi[:, 2], pi[:, 1])
-            tau1[i], tau2[i], tau3[i] = _compute_tau_n_single_jet(pt_i, eta_i, phi_i)
+            tau1[i], tau2[i], tau3[i] = _compute_tau_n_single_jet(pt_i, eta_i, phi_i, r0=r0)
         out["tau1"] = tau1
         out["tau2"] = tau2
         out["tau3"] = tau3
@@ -232,17 +236,19 @@ def compute_mass_sculpting_audit(
     y_true: np.ndarray,
     logits: np.ndarray,
     jet_mass: np.ndarray,
-    mass_window: tuple[float, float] = (140.0, 210.0),
+    mass_window: tuple[float, float] | None = (140.0, 210.0),
     jsd_bins: int = 20,
     jsd_range: tuple[float, float] = (0.0, 300.0),
 ) -> dict[str, Any]:
-    """Run the preregistered three-part QCD mass-sculpting & decorrelation audit (Review Pass 1 C5).
+    """Run the preregistered three-part QCD mass-sculpting & decorrelation audit (Review Pass 1 C5 / Pass 6 C1).
 
     Local explanation:
-        1. `qcd_dcorr`: Unbiased U-centered Distance Correlation between classifier score and QCD jet mass.
-        2. `qcd_jsd_eps50`: Base-2 Jensen-Shannon Divergence (`[0, 1]`) between QCD jets passing
-           the `eps_S = 0.50` signal cut and inclusive QCD jets across 20 mass bins on `[0, 300]` GeV.
-        3. `windowed_r50` / `windowed_r30`: Background rejection restricted strictly to `m_J in [140, 210]` GeV.
+        1. `qcd_dcorr`: Unbiased U-centered Distance Correlation between classifier score and background jet mass.
+        2. `qcd_jsd_eps50`: Base-2 Jensen-Shannon Divergence (`[0, 1]`) between background jets passing
+           the `eps_S = 0.50` signal cut and inclusive background jets across `jsd_bins` over `jsd_range`.
+        3. `mass_window_r50` / `mass_window_r30`: Background rejection restricted strictly to `mass_window`
+           (`[140, 210]` GeV for Top; `[25, 55]` GeV core IQR band for QG_exp), returning `None` (never bare
+           JSON `NaN`) when fewer than 21 jets or only one class falls inside the window.
     """
     y = np.asarray(y_true, dtype=np.int64).reshape(-1)
     probs = logits_to_probs_np(logits)
@@ -253,14 +259,14 @@ def compute_mass_sculpting_audit(
     sig_mask = y == 1
     if not np.any(qcd_mask) or not np.any(sig_mask):
         return {
-            "qcd_dcorr": float("nan"),
-            "qcd_dcorr_se": float("nan"),
-            "qcd_jsd_eps50": float("nan"),
+            "qcd_dcorr": None,
+            "qcd_dcorr_se": None,
+            "qcd_jsd_eps50": None,
             "qcd_pass_count_eps50": 0,
-            "mass_window_gev": list(mass_window),
+            "mass_window_gev": list(mass_window) if mass_window is not None else None,
             "mass_window_n_jets": 0,
-            "mass_window_r50": float("nan"),
-            "mass_window_r30": float("nan"),
+            "mass_window_r50": None,
+            "mass_window_r30": None,
         }
     dcorr_res = unbiased_distance_correlation(score[qcd_mask], mass[qcd_mask])
 
@@ -270,25 +276,32 @@ def compute_mass_sculpting_audit(
     hist_all, _ = np.histogram(mass[qcd_mask], bins=jsd_bins, range=jsd_range)
     hist_pass, _ = np.histogram(mass[qcd_pass], bins=jsd_bins, range=jsd_range)
     if int(np.sum(hist_pass)) == 0 or int(np.sum(hist_all)) == 0:
-        jsd_eps50 = float("nan")
+        jsd_eps50: float | None = None
     else:
         p_all = (hist_all.astype(np.float64) + 1e-12) / float(np.sum(hist_all))
         p_pass = (hist_pass.astype(np.float64) + 1e-12) / float(np.sum(hist_pass))
         # scipy.spatial.distance.jensenshannon returns sqrt(JSD); square it for standard JSD in [0, 1]
         jsd_eps50 = float(jensenshannon(p_pass, p_all, base=2.0) ** 2)
 
-    # Mass-windowed discrimination inside the top-quark mass window [140, 210] GeV
-    in_win = (mass >= mass_window[0]) & (mass <= mass_window[1])
-    r50_win = background_rejection_at_tpr(y[in_win], score[in_win], 0.50) if np.sum(in_win) > 20 else float("nan")
-    r30_win = background_rejection_at_tpr(y[in_win], score[in_win], 0.30) if np.sum(in_win) > 20 else float("nan")
+    # Mass-windowed discrimination inside the dataset-appropriate core mass band
+    if mass_window is not None:
+        in_win = (mass >= mass_window[0]) & (mass <= mass_window[1])
+        n_win = int(np.sum(in_win))
+        has_both = n_win > 20 and np.any(y[in_win] == 0) and np.any(y[in_win] == 1)
+        r50_win: float | None = background_rejection_at_tpr(y[in_win], score[in_win], 0.50) if has_both else None
+        r30_win: float | None = background_rejection_at_tpr(y[in_win], score[in_win], 0.30) if has_both else None
+    else:
+        n_win = 0
+        r50_win = None
+        r30_win = None
 
     return {
         "qcd_dcorr": dcorr_res["dcorr"],
         "qcd_dcorr_se": dcorr_res["dcorr_se"],
         "qcd_jsd_eps50": jsd_eps50,
         "qcd_pass_count_eps50": int(np.sum(qcd_pass)),
-        "mass_window_gev": list(mass_window),
-        "mass_window_n_jets": int(np.sum(in_win)),
+        "mass_window_gev": list(mass_window) if mass_window is not None else None,
+        "mass_window_n_jets": n_win,
         "mass_window_r50": r50_win,
         "mass_window_r30": r30_win,
     }

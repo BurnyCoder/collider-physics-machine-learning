@@ -62,23 +62,41 @@ class SmoothPartialAUCLoss(nn.Module):
         self.margin = margin
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-        """Compute top-q hard-negative pairwise softplus Partial-AUC loss."""
+        """Compute static-shape, CUDA-Graph-safe top-q hard-negative pairwise softplus Partial-AUC loss.
+
+        Global context (Review Pass 6 C3):
+            Replaces dynamic boolean indexing (`scores[y == 1]`, `scores[y == 0]`) with fixed-shape
+            `torch.where` + `torch.topk` over `k_hard = max(1, ceil(top_q * B / 2))` so `T1-M3`
+            captures cleanly inside shared-pool IEEE FP32 CUDA Graphs (~5x faster on Windows WDDM).
+            For balanced batches (`|N| == B/2`), `k_hard` matches `ceil(top_q * |N|)` identically;
+            if a batch contains fewer than `k_hard` negatives or zero positives, invalid pairs are
+            masked out cleanly before `softplus` (differentiable zero, no NaN/Inf gradients).
+            Note: the outer `* self.tau` scale gives exact margin-unit hinge asymptote `max(0, m - (s_i - s_j))`
+            as `tau -> 0`, documented explicitly alongside `preregistration.md` §3.5.
+        """
         scores = logits_to_binary_score(logits).float()
         y = targets.long().view(-1)
-        pos_scores = scores[y == 1]
-        neg_scores = scores[y == 0]
+        is_pos = y == 1
+        is_neg = y == 0
 
-        # Guard edge batches containing only one class (differentiable zero)
-        if pos_scores.numel() == 0 or neg_scores.numel() == 0:
+        b = int(scores.shape[0])
+        if b == 0:
             return scores.sum() * 0.0
+        k_hard = max(1, min(b, int(math.ceil(self.top_q * (b * 0.5)))))
 
-        # Select the top-q hardest (highest-scoring) QCD background jets in the batch
-        k_hard = max(1, min(neg_scores.numel(), int(math.ceil(self.top_q * neg_scores.numel()))))
-        hard_negs, _ = torch.topk(neg_scores, k=k_hard, largest=True)
+        # Mask non-background entries to a large negative sentinel so topk selects strictly real negatives first
+        sentinel = torch.full_like(scores, -1.0e9)
+        neg_masked = torch.where(is_neg, scores, sentinel)
+        hard_negs, hard_idx = torch.topk(neg_masked, k=k_hard, largest=True)
+        hard_is_neg = is_neg[hard_idx]  # (k_hard,)
 
-        # Pairwise margin violation `(k_hard, N_pos)`: large whenever hard negative approaches positive
-        violation = (self.margin - (pos_scores.unsqueeze(0) - hard_negs.unsqueeze(1))) / self.tau
-        return F.softplus(violation).mean() * self.tau
+        # Mask invalid `(hard_neg, pos)` pairs BEFORE softplus so `-1e9` sentinel never affects backward grads
+        pair_valid = hard_is_neg.unsqueeze(1) & is_pos.unsqueeze(0)  # (k_hard, B)
+        raw_violation = (self.margin - (scores.unsqueeze(0) - hard_negs.unsqueeze(1))) / self.tau
+        safe_violation = torch.where(pair_valid, raw_violation, torch.zeros_like(raw_violation))
+        loss_mat = torch.where(pair_valid, F.softplus(safe_violation), torch.zeros_like(safe_violation))
+        denom = pair_valid.to(scores.dtype).sum().clamp(min=1.0)
+        return (loss_mat.sum() / denom) * self.tau
 
 
 class CompositeJetLoss(nn.Module):
