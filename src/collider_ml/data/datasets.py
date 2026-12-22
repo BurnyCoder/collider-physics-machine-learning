@@ -38,10 +38,10 @@ QG_EXP_PID_CLASSES = 5  # [photon, charged_hadron, neutral_hadron, electron, muo
 
 
 def map_pdgid_to_qg_exp(pdgid: np.ndarray) -> np.ndarray:
-    """Map PDG IDs strictly to experimentally reconstructible `QG_exp` (5-class one-hot + charge).
+    """Group simulated PDG codes into five indicators and charge for the local QG sample.
 
     Global context (Review Pass 1 / Preregistration §2.2):
-        Never leaks MC-truth neutral hadron sub-identities (K0L vs neutron) into `QG_exp`.
+        The indicator combines K0L and neutrons. See https://arxiv.org/pdf/2202.03772 Table 2.
         Output shape: `(..., 6)` = `[is_photon, is_charged_hadron, is_neutral_hadron,
         is_electron, is_muon, charge]`.
     """
@@ -269,12 +269,11 @@ def build_synthetic_top_dataset(
     min_constituents: int = 16,
     massive_constituents: bool = False,
 ) -> CSRJetDataset:
-    """Generate a physically realistic synthetic 3-prong Top vs. 1-prong QCD CSR dataset.
+    """Generate a toy three-prong versus one-prong dataset for software tests.
 
     Global context:
         Used for fast TDD (`tests/`), equivariance checks, and smoke pipeline runs before
-        downloading multi-gigabyte real datasets. Signal jets have 3 hard subjets summing to
-        ~173 GeV mass at pT ~ 600 GeV; background jets have 1 hard prong + soft radiation.
+        downloading benchmark datasets. No detector, shower or physical decay simulation.
     """
     rng = np.random.default_rng(seed)
     labels = np.zeros(n_jets, dtype=np.int64)
@@ -387,10 +386,10 @@ class JetCollator:
     """Dynamic batch-local collator producing unified tensors for Track 1 and Track 2 models.
 
     Global context:
-        Pads every batch only to `N_max = max_b len(jet_b)` (plus 3 spurions if enabled) instead
-        of static `200`, cutting attention FLOPs and VRAM by ~4-7x while keeping zero padding leakage.
+        Pad to a multiple of the requested alignment, accounting for optional reference
+        tokens. The attention mask separates valid keys from padding.
         Supports:
-          - `auxiliary_scalars="none"` (default Track 1, exact raw-input O(1,3), Review Pass 1 C6)
+          - `auxiliary_scalars="none"` (no additional detector kinematics)
           - `auxiliary_scalars="all"` (Tier-2 ablation `T1-A6` only)
           - `include_detector_features=True` (for ParT `T1-B4`, PFN `T1-C2`, and Track 2 `OmniLearned`)
     """
@@ -493,17 +492,14 @@ class JetCollator:
 
 
 class WithinMacroBatchLengthSampler(Sampler[list[int]]):
-    """Exact IID macro-batch sampler that length-sorts micro-batches INSIDE each accumulation step.
+    """Shuffle without replacement and length-sort within each optimizer batch.
 
     Global context:
-        Naive cross-step length bucketing biases Top vs. QCD class proportions per optimizer step
-        (because Top mean N=54.8 > QCD mean N=43.3, inflating batch sig_frac std from 0.062 to 0.224).
-        Instead, this sampler draws a 100% IID random macro-batch of size `micro_batch_size *
-        grad_accum_steps`, sorts ONLY those jets by constituent count `N_i`, and splits them into
-        `grad_accum_steps` tightly padded micro-batches. For any per-jet additive loss (CE without
-        BatchNorm), the accumulated macro-batch gradient is mathematically identical (modulo FP32
-        addition order) to unbucketed IID training while cutting O(N^2) padding FLOPs by 2.1x-2.6x
-        and peak VRAM by ~45%. Uses `torch.randperm` so checkpoint RNG capture/restore stays exact.
+        Jet length correlates with the class label (results/_split_audit.json).
+        Permute without replacement and sort only within one optimizer batch to retain
+        its membership. This preserves a deterministic per-jet additive loss in exact
+        arithmetic for equally sized microbatches. Dropout, batch statistics, pairwise
+        losses and floating-point reduction order can change the realized gradient.
     """
 
     def __init__(
@@ -536,7 +532,7 @@ class WithinMacroBatchLengthSampler(Sampler[list[int]]):
 
         for start in range(0, limit, self.macro_batch_size):
             macro = perm[start : start + self.macro_batch_size]
-            # Stable sort by constituent count ONLY inside this IID macro-batch
+            # Preserve all members of this optimizer batch.
             order = np.argsort(self.lengths[macro], kind="stable")
             sorted_macro = macro[order]
             for k in range(self.grad_accum_steps):
@@ -554,9 +550,8 @@ class LengthSortedBatchSampler(Sampler[list[int]]):
     """Deterministic length-sorted batch sampler over canonical indices `[0, max_items)` for fast eval.
 
     Global context:
-        Sorts jets by constituent count ONLY within the unbiased canonical prefix `[0, max_items)`
-        so evaluation cuts O(N^2) padding FLOPs by ~3.34x while visiting the exact same unbiased
-        jet subset. `evaluate_loader` restores canonical dataset index order via `argsort(indices)`.
+        Sorting within the requested prefix preserves its membership. Prefixes need
+        not represent the population. `evaluate_loader` restores canonical index order.
     """
 
     def __init__(self, lengths: np.ndarray, batch_size: int, max_items: int | None = None) -> None:

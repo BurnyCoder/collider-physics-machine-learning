@@ -1,13 +1,13 @@
-"""Exact Minkowski spacetime algebra, Lorentz transformations, and jet-plane symmetries.
+"""Minkowski algebra, numerical Lorentz transformations and coordinate reflections.
 
 Global context:
-    Provides exact O(1,3) / SO+(1,3) operations under the particle-physics metric signature
+    Uses the particle-physics metric signature
     g = diag(+1, -1, -1, -1) matching `heidelberg-hepml/lgatr` and `heidelberg-hepml/lloca`.
     Used across:
-      1. Exact FP64 jet-rest-frame canonicalization inside `lund_bias.py`.
-      2. Machine-precision O(1,3) equivariance unit tests (`tests/test_equivariance.py`).
+      1. FP64 jet-rest-frame boost of a future timelike momentum in `lund_bias.py`.
+      2. Finite numerical checks (`tests/test_equivariance.py`).
       3. Counterfactual Lorentz-boost stress tests (gamma in {1, 1.5, 2, 3, 5}).
-      4. Track-2 exact pp detector-plane reflection TTA ((+-deta, +-dphi)).
+      4. Proposed Track-2 sign-flip averaging of relative angular coordinates.
 
 References:
     - Spinner et al. (2024), L-GATr, arXiv:2405.14806 / arXiv:2411.00446
@@ -49,17 +49,15 @@ def minkowski_norm_sq(v: torch.Tensor, keepdim: bool = False) -> torch.Tensor:
 
 
 def signed_log1p(x: torch.Tensor) -> torch.Tensor:
-    """Smooth odd dynamic-range compression sign(x) * log(1 + |x|).
-
-    Global context:
-        Compresses multi-decade Minkowski invariants (GeV^2 to TeV^2) while preserving
-        exact O(1,3) invariance, timelike/spacelike sign, and unit derivative at zero.
-    """
-    return torch.sign(x) * torch.log1p(x.abs())
+    """C¹ odd compression with derivative 1/(1+|x|), including at the origin."""
+    # Autograd through sign(x) * log1p(abs(x)) gives zero at zero. Select the
+    # identity there to implement the common limit of the two one-sided derivatives.
+    # https://docs.pytorch.org/docs/stable/notes/autograd.html#gradients-for-non-differentiable-functions
+    return torch.where(x == 0, x, torch.sign(x) * torch.log1p(x.abs()))
 
 
 def pure_boost_matrix(beta: torch.Tensor, eps: float = 1e-12) -> torch.Tensor:
-    """Construct exact Lorentz boost matrix B(beta) mapping lab frame -> frame moving at velocity beta.
+    """Construct a boost from the lab to a frame moving at subluminal velocity beta.
 
     Local explanation:
         Implements standard active/passive pure boost matrix (cf. LLoCa arXiv:2508.14898 Eq. 22):

@@ -1,5 +1,35 @@
 {
   "t1_b1_top_muon_reg_s42": {
+    "auxiliary_adamw": {
+      "best": [
+        {
+          "parameters": 3,
+          "distinct_steps": [
+            95000
+          ]
+        },
+        {
+          "parameters": 85,
+          "distinct_steps": [
+            95000
+          ]
+        }
+      ],
+      "latest": [
+        {
+          "parameters": 3,
+          "distinct_steps": [
+            100000
+          ]
+        },
+        {
+          "parameters": 85,
+          "distinct_steps": [
+            100000
+          ]
+        }
+      ]
+    },
     "validation": [
       {
         "step": 5000,
@@ -2706,6 +2736,36 @@
     }
   },
   "t1_b2_c2_matched_muon_reg_s42": {
+    "auxiliary_adamw": {
+      "best": [
+        {
+          "parameters": 3,
+          "distinct_steps": [
+            100000
+          ]
+        },
+        {
+          "parameters": 85,
+          "distinct_steps": [
+            100000
+          ]
+        }
+      ],
+      "latest": [
+        {
+          "parameters": 3,
+          "distinct_steps": [
+            100000
+          ]
+        },
+        {
+          "parameters": 85,
+          "distinct_steps": [
+            100000
+          ]
+        }
+      ]
+    },
     "validation": [
       {
         "step": 5000,
@@ -5412,6 +5472,36 @@
     }
   },
   "t1_b5a_qg_exp_muon_reg_s42": {
+    "auxiliary_adamw": {
+      "best": [
+        {
+          "parameters": 3,
+          "distinct_steps": [
+            35000
+          ]
+        },
+        {
+          "parameters": 85,
+          "distinct_steps": [
+            35000
+          ]
+        }
+      ],
+      "latest": [
+        {
+          "parameters": 3,
+          "distinct_steps": [
+            40000
+          ]
+        },
+        {
+          "parameters": 85,
+          "distinct_steps": [
+            40000
+          ]
+        }
+      ]
+    },
     "validation": [
       {
         "step": 5000,
@@ -6569,6 +6659,36 @@
     ]
   },
   "t1_c1a_top_shuffled_s42": {
+    "auxiliary_adamw": {
+      "best": [
+        {
+          "parameters": 6,
+          "distinct_steps": [
+            2000
+          ]
+        },
+        {
+          "parameters": 107,
+          "distinct_steps": [
+            2000
+          ]
+        }
+      ],
+      "latest": [
+        {
+          "parameters": 6,
+          "distinct_steps": [
+            2000
+          ]
+        },
+        {
+          "parameters": 107,
+          "distinct_steps": [
+            2000
+          ]
+        }
+      ]
+    },
     "validation": [
       {
         "step": 1000,
@@ -6713,6 +6833,10 @@
     }
   },
   "t1_c2_top_pfn_s42": {
+    "auxiliary_adamw": {
+      "best": [],
+      "latest": []
+    },
     "validation": [
       {
         "step": 3000,
@@ -7429,6 +7553,10 @@
     }
   },
   "t1_m1_top_s42": {
+    "auxiliary_adamw": {
+      "best": [],
+      "latest": []
+    },
     "validation": [
       {
         "step": 2500,
@@ -10222,6 +10350,36 @@
     ]
   },
   "t1_m2_c2_top_muon_s42": {
+    "auxiliary_adamw": {
+      "best": [
+        {
+          "parameters": 6,
+          "distinct_steps": [
+            75000
+          ]
+        },
+        {
+          "parameters": 107,
+          "distinct_steps": [
+            75000
+          ]
+        }
+      ],
+      "latest": [
+        {
+          "parameters": 6,
+          "distinct_steps": [
+            100000
+          ]
+        },
+        {
+          "parameters": 107,
+          "distinct_steps": [
+            100000
+          ]
+        }
+      ]
+    },
     "validation": [
       {
         "step": 5000,
@@ -13074,6 +13232,36 @@
     }
   },
   "t1_m2_c3_top_muon_reg_s42": {
+    "auxiliary_adamw": {
+      "best": [
+        {
+          "parameters": 6,
+          "distinct_steps": [
+            100000
+          ]
+        },
+        {
+          "parameters": 107,
+          "distinct_steps": [
+            100000
+          ]
+        }
+      ],
+      "latest": [
+        {
+          "parameters": 6,
+          "distinct_steps": [
+            100000
+          ]
+        },
+        {
+          "parameters": 107,
+          "distinct_steps": [
+            100000
+          ]
+        }
+      ]
+    },
     "validation": [
       {
         "step": 5000,
@@ -15782,6 +15970,36 @@
     }
   },
   "t1_m4a_qg_exp_muon_reg_s42": {
+    "auxiliary_adamw": {
+      "best": [
+        {
+          "parameters": 6,
+          "distinct_steps": [
+            90000
+          ]
+        },
+        {
+          "parameters": 107,
+          "distinct_steps": [
+            90000
+          ]
+        }
+      ],
+      "latest": [
+        {
+          "parameters": 6,
+          "distinct_steps": [
+            100000
+          ]
+        },
+        {
+          "parameters": 107,
+          "distinct_steps": [
+            100000
+          ]
+        }
+      ]
+    },
     "validation": [
       {
         "step": 5000,

@@ -1,4 +1,4 @@
-"""Shared-pool bucketed CUDA Graph runners eliminating Windows WDDM kernel-launch overhead.
+"""Shared-pool bucketed CUDA Graph runners to reduce CUDA kernel-launch overhead.
 
 Global context:
     Capture fixed sequence lengths to reduce launch overhead. Use only serial
@@ -100,11 +100,11 @@ def _make_dummy_static_inputs(
 
 
 class BucketedCUDAGraphTrainRunner:
-    """Shared-pool bucketed CUDA Graph runner for exact IEEE FP32 forward + backward micro-batches.
+    """Shared-pool CUDA Graphs for forward and backward microbatches.
 
     Local explanation:
         Maintains one `torch.cuda.CUDAGraph` per bucket length `N_b in buckets`, all sharing
-        one `graph_pool_handle()` so peak VRAM equals only the single largest bucket (~2.8 GiB).
+        one `graph_pool_handle()`. Measure allocation and reservation separately.
         Each replay runs `forward -> scaled_loss = loss / grad_accum -> scaled_loss.backward()`,
         accumulating directly into fixed `p.grad` tensors (`set_to_none=False`).
     """

@@ -1,12 +1,12 @@
 """Irrep-block-aware optimizers (Split-Block FP32 Muon, BlockNorm-AdamW, Lion, AdamW).
 
 Global context:
-    Implements the exact findings of arXiv:2609.08381 ("Equivariance Breaks the Learning Rate")
-    and Keller Jordan's Muon optimizer, addressing Review Pass 1 C7:
+    A local variant motivated by https://arxiv.org/abs/2609.08381 and
+    https://github.com/KellerJordan/Muon. It is not a replication of either study.
       1. Fused QKV (`attention.linear_in`) and GLU (`mlp.linear_up`) projections concatenate
          independent linear maps along `dim=0`. We split them into their true constituent
          blocks (`3` for QKV, `3` for `weight_v` in GLU, `2` for `weight_s` in GLU) BEFORE
-         applying Newton-Schulz orthogonalization or spectral/RMS block normalization.
+         applying the Newton-Schulz polynomial or spectral block normalization.
       2. Newton-Schulz runs strictly in FP32 with aspect scaling `sqrt(max(1, m / n))`
          (Keller Jordan 2024 standard Muon rectangular scaling; cf. Moonlight arXiv:2502.16982
          Eq. 2 uses a different `0.2 * sqrt(max(m, n))` rule). This does not guarantee
@@ -66,8 +66,8 @@ def zeropower_via_newtonschulz5_fp32(grad: torch.Tensor, steps: int = 5, eps: fl
         Computes `U V^T` approximation of the SVD `G = U S V^T` using Keller Jordan's quintic
         coefficients `(a=3.4445, b=-4.7750, c=2.0315)`, then rescales by `sqrt(max(1, m/n))`
         (Keller Jordan 2024 Muon rectangular scaling; cf. Moonlight arXiv:2502.16982 Eq. 2
-        `0.2 * sqrt(max(m, n))`) so rectangular blocks of differing aspect ratios (`C_v=32` vs
-        `C_s=96`) maintain balanced update norms. Runs in FP32 (NOT bf16) for Lorentz precision.
+        `0.2 * sqrt(max(m, n))`). This variant uses FP32 and does not guarantee
+        equal update norms. Compare https://docs.pytorch.org/docs/stable/generated/torch.optim.Muon.html.
     """
     if grad.ndim != 2:
         raise ValueError(f"Expected 2D matrix for Newton-Schulz, got shape {tuple(grad.shape)}")
@@ -116,10 +116,9 @@ class SplitBlockMuon(Optimizer):
     """Split-block FP32 Muon optimizer for hidden 2D irrep matrices + decoupled AdamW for others.
 
     Global context:
-        Directly implements the preregistered Irrep-Block Muon optimizer (`T1-M2`), splitting
-        fused QKV and GLU parameter tensors into independent logical blocks before FP32
-        Newton-Schulz orthogonalization so vector and scalar irreps never contaminate each
-        other's singular spectrum and preserve exact O(1,3) equivariance.
+        Split fused QKV and GLU projections into logical blocks before applying the
+        polynomial. Scalar and vector projections already have separate weights.
+        The architecture constrains the symmetry, not this update rule.
     """
 
     def __init__(
@@ -226,7 +225,7 @@ class SplitBlockMuon(Optimizer):
                 grads_a: list[torch.Tensor] = []
                 exp_avgs: list[torch.Tensor] = []
                 exp_avg_sqs: list[torch.Tensor] = []
-                step_t = 0
+                steps: list[int] = []
                 for p in group["params"]:
                     if p.grad is None:
                         continue
@@ -236,7 +235,7 @@ class SplitBlockMuon(Optimizer):
                         state["exp_avg"] = torch.zeros_like(p.grad)
                         state["exp_avg_sq"] = torch.zeros_like(p.grad)
                     state["step"] += 1
-                    step_t = int(state["step"])
+                    steps.append(int(state["step"]))
                     params_a.append(p)
                     grads_a.append(p.grad)
                     exp_avgs.append(state["exp_avg"])
@@ -248,14 +247,21 @@ class SplitBlockMuon(Optimizer):
                 torch._foreach_add_(exp_avgs, grads_a, alpha=1.0 - beta1)
                 torch._foreach_mul_(exp_avg_sqs, beta2)
                 torch._foreach_addcmul_(exp_avg_sqs, grads_a, grads_a, value=1.0 - beta2)
-                bc1 = 1.0 - beta1**step_t
-                bc2 = 1.0 - beta2**step_t
+                # Each state advances only when its gradient exists. Keep the dense
+                # fast path, with scalar lists for conditionally used parameters.
+                # https://github.com/pytorch/pytorch/blob/main/torch/optim/adam.py
+                if steps.count(steps[0]) == len(steps):
+                    bc2_sqrt = math.sqrt(1.0 - beta2**steps[0])
+                    correction = -lr / (1.0 - beta1**steps[0])
+                else:
+                    bc2_sqrt = [math.sqrt(1.0 - beta2**s) for s in steps]
+                    correction = [-lr / (1.0 - beta1**s) for s in steps]
                 denoms = torch._foreach_sqrt(exp_avg_sqs)
-                torch._foreach_div_(denoms, math.sqrt(bc2))
+                torch._foreach_div_(denoms, bc2_sqrt)
                 torch._foreach_add_(denoms, eps)
                 if wd != 0.0:
                     torch._foreach_mul_(params_a, 1.0 - lr * wd)
-                torch._foreach_addcdiv_(params_a, exp_avgs, denoms, value=-lr / bc1)
+                torch._foreach_addcdiv_(params_a, exp_avgs, denoms, correction)
         return loss
 
 

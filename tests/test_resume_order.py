@@ -1,0 +1,118 @@
+"""Compare uninterrupted training to a simulated crash between validation checkpoints."""
+
+import logging
+
+import pytest
+import torch
+from torch import nn
+from torch.utils.data import DataLoader
+
+from collider_ml.data.datasets import (
+    JetCollator,
+    ThreadedPrefetchLoader,
+    WithinMacroBatchLengthSampler,
+    build_synthetic_top_dataset,
+)
+from collider_ml.pipeline import training_identity
+from collider_ml.training import trainer
+from collider_ml.training.losses import CompositeJetLoss
+
+
+class SmallClassifier(nn.Module):
+    """Expose the actual training row order and exercise stochastic gradients."""
+
+    expects_batch_dict = True
+
+    def __init__(self):
+        super().__init__()
+        self.head = nn.Sequential(nn.Dropout(0.35), nn.Linear(4, 2))
+        self.seen = []
+
+    def forward(self, batch, return_features=False):
+        if self.training:
+            self.seen += batch["indices"].tolist()
+        x = batch["fourmomenta"].sum(1) / 600
+        return self.head(x)
+
+
+def fit(directory, mode, run_id):
+    """Train past an epoch boundary. Always use the same total cosine horizon."""
+    torch.manual_seed(14)
+    ds = build_synthetic_top_dataset(n_jets=32, seed=18)
+    val = DataLoader(
+        build_synthetic_top_dataset(n_jets=12, seed=5), batch_size=6, collate_fn=JetCollator()
+    )
+    if mode == "shuffle":
+        loader = DataLoader(ds, batch_size=4, shuffle=True, collate_fn=JetCollator())
+    else:
+        loader = DataLoader(
+            ds,
+            batch_sampler=WithinMacroBatchLengthSampler(ds.jet_lengths(), 4, 2),
+            collate_fn=JetCollator(),
+        )
+        if mode == "prefetch":
+            loader = ThreadedPrefetchLoader(loader, prefetch_count=2)
+    model = SmallClassifier()
+    cfg = trainer.TrainConfig(
+        run_id=run_id,
+        max_steps=6,
+        warmup_steps=1,
+        batch_size=4,
+        grad_accum_steps=2,
+        val_interval_steps=2,
+        log_interval_steps=1,
+        device="cpu",
+        checkpoint_dir=str(directory / "weights"),
+        logs_dir=str(directory / "logs"),
+    )
+    trainer.train_model(
+        model,
+        loader,
+        val,
+        torch.optim.AdamW(model.parameters()),
+        CompositeJetLoss(),
+        cfg,
+        logging.getLogger("resume-test"),
+    )
+    return model
+
+
+@pytest.mark.parametrize(
+    ("mode", "at"), [("prefetch", 2), ("shuffle", 2), ("length", 2), ("prefetch", 4)]
+)
+def test_crash_replays_identical_examples_and_parameters(tmp_path, monkeypatch, mode, at):
+    """Crash mid-epoch or at a boundary, including the gap between the two file writes."""
+    original = fit(tmp_path, mode, "reference")
+    save = trainer._save_checkpoint_atomic
+
+    def interrupt(path, payload):
+        save(path, payload)
+        if path.name == "latest.pt" and payload["global_step"] == at:
+            raise OSError("simulated crash")
+
+    with monkeypatch.context() as override:
+        override.setattr(trainer, "_save_checkpoint_atomic", interrupt)
+        with pytest.raises(OSError, match="simulated crash"):
+            fit(tmp_path, mode, "split")
+    again = fit(tmp_path, mode, "split")
+    assert original.seen[8 * at :] == again.seen
+    torch.testing.assert_close(original.state_dict(), again.state_dict(), atol=0, rtol=0)
+
+    def state(name, leaf):
+        return torch.load(tmp_path / "weights" / name / leaf, weights_only=False)
+
+    for leaf in ("best.pt", "latest.pt"):
+        expected, actual = state("reference", leaf), state("split", leaf)
+        for field in ("global_step", "best_step", "epoch", "model_state", "optimizer_state"):
+            torch.testing.assert_close(expected[field], actual[field], atol=0, rtol=0)
+
+
+def test_training_identity_changes_with_data_and_hyperparameters():
+    """Even a matching row count and class balance cannot identify a training stream."""
+    data = {"train_ds": build_synthetic_top_dataset(32), "val_ds": build_synthetic_top_dataset(12)}
+    settings = {"seed": 42, "model": {"dropout_prob": 0.1}}
+    original = training_identity(settings, data)
+    assert original != training_identity({**settings, "seed": 19}, data)
+    assert original != training_identity({**settings, "model": {"dropout_prob": 0.2}}, data)
+    data["train_ds"].p4_flat[1, 0] += 1
+    assert original != training_identity(settings, data)

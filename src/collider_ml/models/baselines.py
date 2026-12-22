@@ -33,7 +33,7 @@ from torch_geometric.utils import to_dense_batch
 
 
 class UpstreamLGATrSlimWrapper(nn.Module):
-    """Verbatim wrapper around official `lgatr.nets.slim.LGATrSlim` (`T1-B1` and wider `T1-B2`).
+    """Local wrapper around upstream `lgatr.nets.slim.LGATrSlim` (B1 and wider B2).
 
     Global context:
         Prepends 1 zero-vector global token with scalar flag `1.0`, scales physical constituents
@@ -117,7 +117,7 @@ class UpstreamLGATrSlimWrapper(nn.Module):
 
 
 class UpstreamLLoCaWrapper(nn.Module):
-    """Verbatim wrapper around `lloca` (`LearnedPDFrames` + `LLoCaTransformer`, `T1-B3`).
+    """Local wrapper around `lloca` (`LearnedPDFrames` + `LLoCaTransformer`, `T1-B3`).
 
     Global context:
         Uses `lloca.framesnet.equi_frames.LearnedPDFrames` with `MLPVectors` to predict
@@ -281,7 +281,7 @@ class UpstreamParTWrapper(nn.Module):
         batch: dict[str, torch.Tensor],
         return_features: bool = False,
     ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
-        """Run verbatim ParT on detector-frame constituent features `(B, N, F)` and `(px, py, pz, E)`."""
+        """Run the local ParT wrapper on detector features and four-momenta."""
         det_part = batch["det_part"]  # (B, N, 7)
         if "part_extra" in batch:
             x_in = torch.cat([det_part, batch["part_extra"]], dim=-1)
@@ -312,7 +312,7 @@ class PFNBaseline(nn.Module):
 
     Global context:
         Permutation-invariant per-particle MLP `Phi` + masked sum pooling + jet-level MLP `F`.
-        Trains in under 3 minutes on RTX 5070 to establish the classic non-attention lower bound.
+        This is a separate baseline. See results/t1_c2_top_pfn_s42.json for actual timing.
     Ref: Komiske, Metodiev, Thaler (2019), arXiv:1810.05165.
     """
 
