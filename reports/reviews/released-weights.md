@@ -2,7 +2,7 @@
 
 [Fixed protocol](validation-control-protocol.md) · [Code](../../scripts/audit_release.py) · [Source archives](../../results/frozen/README.md) · [All differences and boost arrays](../../results/replay/) · [Reproduction commands](../../docs/reproducibility.md#verify-the-weights-against-the-frozen-outputs)
 
-Replayed **3 of 8** archived evaluations from pinned parameters. Of 2,421,000 validation and test predictions, 2,421,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs.
+Replayed **5 of 8** archived evaluations from pinned parameters. Of 4,035,000 validation and test predictions, 4,035,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs.
 
 ## Logit and probability differences
 
@@ -16,6 +16,10 @@ Each row compares a complete split. The model received no labels or row numbers.
 | [B2](../../results/replay/B2.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [B1](../../results/replay/B1.json) | val | 403,000 | 403,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [B1](../../results/replay/B1.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [M2v2](../../results/replay/M2v2.json) | val | 403,000 | 403,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [M2v2](../../results/replay/M2v2.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [C2](../../results/replay/C2.json) | val | 403,000 | 403,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [C2](../../results/replay/C2.json) | test | 404,000 | 404,000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 Flagged 0 outputs. Review the corresponding `inspect_rows` and saved replacements. Exact matching can verify a release against a recovered output. It cannot rule out undocumented runs, shared events or adaptive test use.
 
@@ -34,10 +38,20 @@ Each γ column counts decisions that differ from the unboosted prediction on the
 | B1 | Joint FP32 | 1024 | 0 | 0 | 0 | 0 | 0 | 0 | 0.5682 | 0.01389 | 0 |
 | B1 | Fixed lab FP32 | 1024 | 0 | 41 | 59 | 96 | 188 | 243 | 978 | 0.983 | 0 |
 | B1 | Joint FP64 | 1024 | 0 | 0 | 0 | 0 | 0 | 0 | 1.826e-09 | 4.598e-11 | 0 |
+| M2v2 | Joint FP32 | 1024 | 0 | 0 | 0 | 2 | 2 | 3 | 21.6 | 0.176 | 0 |
+| M2v2 | Fixed lab FP32 | 1024 | 0 | 54 | 89 | 127 | 199 | 262 | 282 | 0.9798 | 0 |
+| M2v2 | Joint FP64 | 1024 | 0 | 0 | 0 | 0 | 0 | 0 | 6.572e-06 | 7.902e-08 | 0 |
+
+**Joint FP32 decision changes.** Original zero-based test indices below. Opposing changes can cancel in accuracy. The historical hard-floor and smooth-floor runs also differ in regularization, optimizer schedule and training history. This comparison cannot isolate smoothing.
+
+| Model | γ | Became correct | Became incorrect | Boosted accuracy | Identity accuracy |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| M2v2 | 3.0 | — | 61, 607 | 0.957031 | 0.958984 |
+| M2v2 | 5.0 | 642 | 61 | 0.958984 | 0.958984 |
 
 ## Linear readouts
 
-Recomputed 54 readouts using the same validation prefix and linear model. The largest absolute difference in test R² was 3.6637e-15. 0 ridge penalties differed. The [method limits](../standardized-methods-review.md) apply even when replay agrees. The predictions can depend on rounding in feature extraction and linear algebra.
+Recomputed 81 readouts using the same validation prefix and linear model. The largest absolute difference in test R² was 3.1419e-14. 0 ridge penalties differed. The [method limits](../standardized-methods-review.md) apply even when replay agrees. The predictions can depend on rounding in feature extraction and linear algebra.
 
 | Key | Readout | Target | Validation n | Test n | Old α | New α | Old R² | New R² | ΔR² |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -95,6 +109,33 @@ Recomputed 54 readouts using the same validation prefix and linear model. The la
 | B1 | scalar | tau3 | 2000 | 2000 | 0.1 | 0.1 | 0.845394 | 0.845394 | +0 |
 | B1 | scalar | tau21 | 2000 | 2000 | 0.31623 | 0.31623 | 0.587733 | 0.587733 | +0 |
 | B1 | scalar | tau32 | 2000 | 2000 | 0.31623 | 0.31623 | 0.618429 | 0.618429 | +0 |
+| M2v2 | pooled | jet_mass | 10000 | 10000 | 0.1 | 0.1 | 0.921372 | 0.921372 | -2.6645e-15 |
+| M2v2 | pooled | jet_pt | 10000 | 10000 | 3.1623 | 3.1623 | 0.056571 | 0.056571 | +0 |
+| M2v2 | pooled | jet_eta | 10000 | 10000 | 31.623 | 31.623 | 0.001577 | 0.001577 | -2.2204e-16 |
+| M2v2 | pooled | multiplicity | 10000 | 10000 | 0.31623 | 0.31623 | 0.805553 | 0.805553 | -9.992e-16 |
+| M2v2 | pooled | tau1 | 2000 | 2000 | 0.1 | 0.1 | 0.902351 | 0.902351 | +0 |
+| M2v2 | pooled | tau2 | 2000 | 2000 | 1 | 1 | 0.821393 | 0.821393 | +0 |
+| M2v2 | pooled | tau3 | 2000 | 2000 | 1 | 1 | 0.713761 | 0.713761 | +0 |
+| M2v2 | pooled | tau21 | 2000 | 2000 | 1 | 1 | 0.387388 | 0.387388 | +0 |
+| M2v2 | pooled | tau32 | 2000 | 2000 | 10 | 10 | 0.545755 | 0.545755 | +0 |
+| M2v2 | scalar | jet_mass | 10000 | 10000 | 0.1 | 0.1 | 0.921372 | 0.921372 | -2.6645e-15 |
+| M2v2 | scalar | jet_pt | 10000 | 10000 | 3.1623 | 3.1623 | 0.056571 | 0.056571 | +0 |
+| M2v2 | scalar | jet_eta | 10000 | 10000 | 31.623 | 31.623 | 0.001577 | 0.001577 | -2.2204e-16 |
+| M2v2 | scalar | multiplicity | 10000 | 10000 | 0.31623 | 0.31623 | 0.805553 | 0.805553 | -9.992e-16 |
+| M2v2 | scalar | tau1 | 2000 | 2000 | 0.1 | 0.1 | 0.902351 | 0.902351 | +0 |
+| M2v2 | scalar | tau2 | 2000 | 2000 | 1 | 1 | 0.821393 | 0.821393 | +0 |
+| M2v2 | scalar | tau3 | 2000 | 2000 | 1 | 1 | 0.713761 | 0.713761 | +0 |
+| M2v2 | scalar | tau21 | 2000 | 2000 | 1 | 1 | 0.387388 | 0.387388 | +0 |
+| M2v2 | scalar | tau32 | 2000 | 2000 | 10 | 10 | 0.545755 | 0.545755 | +0 |
+| C2 | pooled | jet_mass | 10000 | 10000 | 0.031623 | 0.031623 | 0.968466 | 0.968466 | +2.82e-14 |
+| C2 | pooled | jet_pt | 10000 | 10000 | 0.31623 | 0.31623 | 0.070752 | 0.070752 | -2.4425e-15 |
+| C2 | pooled | jet_eta | 10000 | 10000 | 10000 | 10000 | 0.000293 | 0.000293 | +0 |
+| C2 | pooled | multiplicity | 10000 | 10000 | 0.031623 | 0.031623 | 0.892535 | 0.892535 | -2.82e-14 |
+| C2 | pooled | tau1 | 2000 | 2000 | 0.1 | 0.1 | 0.970643 | 0.970643 | +1.3323e-15 |
+| C2 | pooled | tau2 | 2000 | 2000 | 0.1 | 0.1 | 0.798432 | 0.798432 | +3.1419e-14 |
+| C2 | pooled | tau3 | 2000 | 2000 | 0.31623 | 0.31623 | 0.727649 | 0.727649 | -1.7319e-14 |
+| C2 | pooled | tau21 | 2000 | 2000 | 0.31623 | 0.31623 | 0.347640 | 0.347640 | +2.6312e-14 |
+| C2 | pooled | tau32 | 2000 | 2000 | 0.31623 | 0.31623 | 0.408299 | 0.408299 | -7.5495e-15 |
 
 ## Card examples on CPU
 
@@ -105,6 +146,8 @@ The first local validation jet is compared with the archived batched GPU calcula
 | M2v3 | 0 | 0.000023 | 4.255e-08 |
 | B2 | 0 | 0.000033 | 8.774e-09 |
 | B1 | 0 | 0.000022 | 2.71e-08 |
+| M2v2 | 0 | 0.000006 | 5.158e-08 |
+| C2 | 0 | 0.000000 | 3.775e-15 |
 
 ## Resource observations
 
@@ -115,3 +158,5 @@ The wall time includes data preparation, CPU inference for card examples, verifi
 | M2v3 | 563.9 | 64 | True | 0.805 | 3.93 | 23.3 | 21.27 |
 | B2 | 331.0 | 64 | True | 0.42 | 1.867 | 26.5 | 21.95 |
 | B1 | 324.4 | 64 | True | 0.47 | 1.977 | 30.1 | 21.9 |
+| M2v2 | 513.5 | 64 | True | 0.992 | 4.381 | 27.4 | 21.22 |
+| C2 | 54.0 | 512 | False | 0.326 | 4.381 | 57.6 | 21.27 |

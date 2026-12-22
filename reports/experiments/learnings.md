@@ -42,4 +42,12 @@ The all-extension prototype changed accumulation settings across restarts. Its v
 
 The slim QG baseline remains paused. Its partial validation history cannot substitute for a matched test score against M4a.
 
+## Follow-up with shuffled training labels
+
+Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
+
+B has no recorded outcome. No inference about recurrence is available.
+
+[Analysis and limitations](../reviews/validation-controls.md)
+
 [Pre-audit learnings archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/learnings.md)

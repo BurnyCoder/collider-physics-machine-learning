@@ -32,7 +32,7 @@
         <p>We compared a transformer that looks at particle pairs in a jet’s rest frame with a wider version of its parent network.</p>
         <p id="verdict"></p>
         <nav class="tabs" aria-label="Explore results">
-          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a>
+          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#supplement">Audit</a>
         </nav>
       </div>
       <a class="hero-jet" href="#events" aria-label="Inspect the highlighted test jet">
@@ -120,6 +120,16 @@
       <h2>Independent checks</h2>
       <p>The <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/946b0fb/reports/reviews/validation-control-protocol.md">follow-up protocol</a> separates reproduction of the existing scores from new validation-only controls. These checks do not change the original test comparisons.</p>
       <div id="audit-results"></div>
+      <div id="label-study">
+        <div class="section-top">
+          <div><div class="eyebrow">Follow-up &nbsp; / &nbsp; validation only</div><h2>What happens with shuffled targets?</h2></div>
+          <label>Training seed / permutation seed<select id="controlCell"></select></label>
+        </div>
+        <p id="controlStatus"></p>
+        <div id="controlOverview"></div>
+        <div id="controlDetail" aria-live="polite"></div>
+        <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/validation-controls.md">All states, selection contrasts and limitations ↗</a>
+      </div>
     </section>
   </div>
 </main>

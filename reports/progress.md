@@ -1,7 +1,7 @@
 # Study status
 
 <!-- BEGIN current -->
-**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 <!-- END current -->
 
 The original training queue remains on hold. M2v3 has better observed ranking and lower log loss than B1 and B2. Neither rejection comparison on the full sample resolves a benefit at both operating points. M4a has no finished local QG comparator. C1a fails the registered control criterion, and Top has split overlap. [All scores and intervals](summary.md) · [Independent review](reviews/independent-review.md)
@@ -37,7 +37,11 @@ The interrupted M1 and B5a states are local training checkpoints. Published weig
 The source checks, score replay and publication corrections are separate from the historical experiments. The audit’s [analysis plan](reviews/independent-protocol.md) specifies how it treats the existing results. Further study requires disjoint development and evaluation groups, replicated training, fixed comparisons and a prespecified stopping rule. No reliable completion time follows from the historical schedule. There is no scheduled wait.
 
 <!-- BEGIN supplement -->
-Replayed **3 of 8** archived evaluations from pinned parameters. Of 2,421,000 validation and test predictions, 2,421,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. The largest absolute probability change under a joint FP32 boost was 0.1008 (B2). For the same model the FP64 maximum was 1.955e-10. Stable class labels can hide probability drift. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reviews/released-weights.md) · [Follow-up protocol](reviews/validation-control-protocol.md)
+Replayed **5 of 8** archived evaluations from pinned parameters. Of 4,035,000 validation and test predictions, 4,035,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. M2v2 changed class on 3 distinct jets under joint FP32 boosts. The largest absolute probability change under a joint FP32 boost was 0.176 (M2v2). For the same model the FP64 maximum was 7.902e-08. Stable accuracy can hide both probability drift and offsetting class changes. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reviews/released-weights.md) · [Follow-up protocol](reviews/validation-control-protocol.md)
+
+Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision. [Validation control study](reviews/validation-controls.md)
+
+Assessment time is unmeasured. The runs are local and serial. No cloud instance is scheduled.
 <!-- END supplement -->
 
 [Historical progress and estimates](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/progress.md) · [Outstanding scientific questions](plan.md)

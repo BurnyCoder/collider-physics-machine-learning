@@ -650,6 +650,115 @@ def poster(data):
     save(fig, "neurips_poster")
 
 
+def validation_controls(c):
+    """Show conditional uncertainty, direction and loss scale without picking a winner."""
+    import math
+
+    from .control_reports import BAND, LAST, finished
+
+    if not finished(c):
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(13.2, 6.7), gridspec_kw={"width_ratios": [1.32, 1]})
+    title(
+        fig,
+        "Do random training targets force chance ranking?",
+        "Top validation panel B  /  rows outside checkpoint selection  /  bars show 95% jet intervals at fixed weights",
+    )
+    fig.subplots_adjust(left=0.185, right=0.966, bottom=0.181, top=0.762, wspace=0.14)
+    steps = c["steps"]
+    by_id = {r["cell"]: r for r in finished(c)}
+    items = c["schedule"]
+    handles = []
+    for color, shape, label in zip(
+        (SLATE, VIOLET, TEAL),
+        ("o", "s", "D"),
+        ("Before training", f"{steps[1]:,} steps", f"{steps[-1]:,} steps"),
+        strict=True,
+    ):
+        handles.append(Line2D([], [], marker=shape, color=color, label=label, markersize=6))
+    for j, ax in enumerate(axes):
+        ax.set_ylim(len(items) - 0.43, -0.57)
+        ax.tick_params(length=0, pad=7, labelsize=10)
+        ax.set_yticks(
+            range(len(items)),
+            [f"{i['cell']}     {i['seed']:>2}   /   {i['perm']}" for i in items] if not j else [],
+        )
+        ax.set_title(
+            ("ROC AUC" if not j else "Log loss minus ln 2   /   nats per jet"),
+            loc="left",
+            fontsize=12,
+            pad=8,
+        )
+        ax.set_axisbelow(True)
+        ax.grid(axis="x", color=LINE, linewidth=0.85)
+        if not j:
+            ax.axvspan(*BAND, color="#e2ecf6", lw=0)
+        ax.axvline(0 if j else 0.5, color=SLATE, lw=1, linestyle=(0, (4, 3)), zorder=1)
+        for k, item in enumerate(items):
+            if k:
+                ax.axhline(k - 0.5, lw=0.7, color=LINE, zorder=-1)
+            r = by_id.get(item["cell"])
+            if not r:
+                ax.text(
+                    0.02,
+                    k,
+                    "Pending",
+                    transform=ax.get_yaxis_transform(),
+                    va="center",
+                    color=SLATE,
+                    fontsize=9,
+                )
+                continue
+            for z, (step, off) in enumerate(zip(steps, (-0.245, 0, 0.245), strict=True)):
+                ci = r["assessment"][str(step)]["bootstrap"]["nll" if j else "roc_auc"]
+                x, lo, hi = [
+                    ci[f] - (math.log(2) if j else 0) for f in ("estimate", "ci95_low", "ci95_high")
+                ]
+                handle = handles[z]
+                ax.plot(
+                    [lo, hi], [k + off] * 2, color=handle.get_color(), lw=2, solid_capstyle="round"
+                )
+                ax.plot(
+                    x,
+                    k + off,
+                    marker=handle.get_marker(),
+                    ms=5,
+                    color=handle.get_color(),
+                    mec="white",
+                    mew=0.45,
+                )
+        if j:
+            ax.xaxis.set_major_locator(MaxNLocator(5))
+            ax.ticklabel_format(axis="x", useOffset=False, style="plain")
+            ax.margins(x=0.12)
+        else:
+            ax.set_xlim(0, 1)
+    fig.text(0.063, 0.779, "Cell    Seed / Perm.", color=SLATE, fontsize=10)
+    fig.legend(
+        handles=handles,
+        loc="lower left",
+        bbox_to_anchor=(0.175, 0.795),
+        ncol=3,
+        frameon=False,
+        fontsize=10,
+    )
+    fig.text(
+        0.045,
+        0.073,
+        f"Left shading marks the original {BAND[0]:.2f}–{BAND[1]:.2f} band. On the right, zero is constant P(top) = 0.5. More negative means lower loss.",
+        fontsize=10,
+        color=SLATE,
+    )
+    fig.text(
+        0.045,
+        0.034,
+        f"Cells vary training seed or label permutation. Cell 1 is shared. The primary endpoint is step {int(LAST):,}, regardless of which state panel A selected.",
+        fontsize=10,
+        color=SLATE,
+    )
+    save(fig, "validation_controls")
+
+
 def render(data):
     """Generate all scientific graphics. The dashboard screenshot is a captured UI record."""
     with plt.rc_context(
@@ -673,3 +782,4 @@ def render(data):
         architecture(data)
         summary(data)
         poster(data)
+        validation_controls(data["controls"])

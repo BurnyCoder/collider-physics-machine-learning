@@ -1,0 +1,162 @@
+{
+  "run_id": "t1_c2_top_pfn_s42",
+  "release": {
+    "repo": "BurnyCoder/collider-ml-t1-c2-top-pfn-s42",
+    "revision": "cb707907d1e31e4cc036a5a3d4e39721d23a2ea5",
+    "tensors": 14,
+    "weights_sha256": "e2935d2d36517e491489d849f5c24691c1a15003675ec5dff46fffb1068ef85b"
+  },
+  "original_file_sha256": "a531f8e2aca73dd9b1c29e4149321c58edb1d88ecef037048bc83d8faa93bd11",
+  "system": "Windows-11-10.0.26300-SP0",
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "numpy": "2.5.5",
+  "sklearn": "1.10.0",
+  "device": "cuda",
+  "batch_size": 512,
+  "graph_enabled": false,
+  "probes": {
+    "probes": {
+      "jet_mass": {
+        "r2": 0.9684660425643037,
+        "best_alpha": 0.03162277660168379,
+        "n_val": 10000,
+        "n_test": 10000,
+        "delta_r2": 2.8199664825478976e-14,
+        "same_alpha": true
+      },
+      "jet_pt": {
+        "r2": 0.07075158462636288,
+        "best_alpha": 0.31622776601683794,
+        "n_val": 10000,
+        "n_test": 10000,
+        "delta_r2": -2.4424906541753444e-15,
+        "same_alpha": true
+      },
+      "jet_eta": {
+        "r2": 0.00029345839688366127,
+        "best_alpha": 10000.0,
+        "n_val": 10000,
+        "n_test": 10000,
+        "delta_r2": 0.0,
+        "same_alpha": true
+      },
+      "multiplicity": {
+        "r2": 0.8925346493938765,
+        "best_alpha": 0.03162277660168379,
+        "n_val": 10000,
+        "n_test": 10000,
+        "delta_r2": -2.8199664825478976e-14,
+        "same_alpha": true
+      },
+      "tau1": {
+        "r2": 0.9706431863306211,
+        "best_alpha": 0.1,
+        "n_val": 2000,
+        "n_test": 2000,
+        "delta_r2": 1.3322676295501878e-15,
+        "same_alpha": true
+      },
+      "tau2": {
+        "r2": 0.7984315858521601,
+        "best_alpha": 0.1,
+        "n_val": 2000,
+        "n_test": 2000,
+        "delta_r2": 3.141931159689193e-14,
+        "same_alpha": true
+      },
+      "tau3": {
+        "r2": 0.7276494138543734,
+        "best_alpha": 0.31622776601683794,
+        "n_val": 2000,
+        "n_test": 2000,
+        "delta_r2": -1.7319479184152442e-14,
+        "same_alpha": true
+      },
+      "tau21": {
+        "r2": 0.34764026940248616,
+        "best_alpha": 0.31622776601683794,
+        "n_val": 2000,
+        "n_test": 2000,
+        "delta_r2": 2.631228568361621e-14,
+        "same_alpha": true
+      },
+      "tau32": {
+        "r2": 0.408298749144946,
+        "best_alpha": 0.31622776601683794,
+        "n_val": 2000,
+        "n_test": 2000,
+        "delta_r2": -7.549516567451064e-15,
+        "same_alpha": true
+      }
+    }
+  },
+  "boosts": {},
+  "val": {
+    "n": 403000,
+    "same_rows": 403000,
+    "replay_sha256": "c1600227b93851f651ec33863d1e9b1759e54ccefc0d5c33840732e10196c87a",
+    "logits": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "log_odds": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "probability": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "changed_decisions": 0,
+    "inspect_rows": [],
+    "panel_sha256": "ed9b16d7d29e7115653b34d4a1440b412c30f7713ced7fb2c13d371e8b35f586"
+  },
+  "cpu_example": {
+    "target": 0,
+    "probabilities": [
+      1.0,
+      3.859436167462545e-15
+    ],
+    "max_probability_error": 3.774758283725532e-15
+  },
+  "test": {
+    "n": 404000,
+    "same_rows": 404000,
+    "replay_sha256": "7db7c677929f270d6a56629ddd07fd7be3adfcdcf7fbb9656c3ffc3e569a198c",
+    "logits": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "log_odds": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "probability": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "changed_decisions": 0,
+    "inspect_rows": [],
+    "panel_sha256": "2a6ed9cea08a846dbf58cace8c98875ecdefdcd1744ebd24ff8633e0723fb9cc"
+  },
+  "hardware": {
+    "timestamp": "2026-12-22T19:54:39",
+    "cpu_percent": 57.6,
+    "ram_used_gb": 21.27,
+    "ram_total_gb": 31.31,
+    "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "vram_allocated_gb": 0.259,
+    "vram_reserved_gb": 4.381,
+    "vram_peak_gb": 0.326,
+    "vram_total_gb": 7.933
+  },
+  "elapsed_sec": 54.030999999988126,
+  "arrays_sha256": "99c0a401b140126a7d4da400949cd425bce9cc730a439b994f731b77b7c03607"
+}

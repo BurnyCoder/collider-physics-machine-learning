@@ -243,6 +243,7 @@ def details(d):
             "## Boosted inputs",
             "Each γ column counts decisions that differ from the unboosted prediction on the same jet. Any flip counts distinct jets across those columns. Errors are maxima over the entire sweep. Relative logit errors can be large near a zero denominator. Invalid frames count jets with nonpositive or effectively null total four-momentum at the worst setting. Fixed references change the relation to the laboratory. Only the joint rows probe intended numerical invariance. These are deterministic prefixes, with no augmentation of the number of independent jets.",
             boosts(records),
+            cancellations(records),
             "## Linear readouts",
             f"Recomputed {stats['readouts']} readouts using the same validation prefix and linear model. "
             f"The largest absolute difference in test R² was {stats['max_probe']:.5g}. "
@@ -314,14 +315,67 @@ def findings(d, prefix):
 
 def numerics(sweeps):
     """Report decision stability and continuous drift on different scales."""
+
     def peak(key, name):
         return max(v["abs_prob_err_max"] for v in sweeps[key][name]["gammas"].values())
 
     who = max(sweeps, key=lambda k: peak(k, "joint_spurions"))
-    return (
+    changed = [
+        f"{k} changed class on {v['joint_spurions']['any_flips']} distinct jets under joint FP32 boosts. "
+        for k, v in sweeps.items()
+        if v["joint_spurions"]["any_flips"]
+    ]
+    return "".join(changed) + (
         f"The largest absolute probability change under a joint FP32 boost was "
         f"{peak(who, 'joint_spurions'):.4g} ({who}). For the same model the FP64 maximum "
-        f"was {peak(who, 'joint_double'):.4g}. Stable class labels can hide probability drift."
+        f"was {peak(who, 'joint_double'):.4g}. Stable accuracy can hide both probability drift and offsetting class changes."
+    )
+
+
+def cancellations(records):
+    """Directly count changes toward and away from the correct class on the same jet."""
+    rows = []
+    for key, record in records.items():
+        if not record["boosts"]:
+            continue
+        meta = record["boosts"]["joint_spurions"]
+        with np.load(FOLDER / f"{key}.npz") as data:
+            scores = data["joint_spurions"]
+        with np.load(RESULTS / f"frozen/{record['run_id']}.npz") as archive:
+            y = archive["test_targets"][: len(scores[0])]
+        called = scores[:, :, 1] >= scores[:, :, 0]
+        for gamma, value in zip(meta["gammas"], called, strict=True):
+            ids = np.flatnonzero(value != called[0])
+            if not len(ids):
+                continue
+            won = value[ids] == y[ids]
+            rows.append(
+                [
+                    key,
+                    gamma.split("_")[1],
+                    ", ".join(map(str, ids[won])) or "—",
+                    ", ".join(map(str, ids[~won])) or "—",
+                    f"{(value == y).mean():.6f}",
+                    f"{(called[0] == y).mean():.6f}",
+                ]
+            )
+    if not rows:
+        return "There were no joint FP32 decision changes in the completed sweeps."
+    return (
+        "**Joint FP32 decision changes.** Original zero-based test indices below. Opposing changes can cancel in accuracy. "
+        "The historical hard-floor and smooth-floor runs also differ in regularization, optimizer schedule and training history. "
+        "This comparison cannot isolate smoothing.\n\n"
+        + table(
+            [
+                "Model",
+                "γ",
+                "Became correct",
+                "Became incorrect",
+                "Boosted accuracy",
+                "Identity accuracy",
+            ],
+            rows,
+        )
     )
 
 

@@ -4,6 +4,7 @@ import math
 
 import yaml
 
+from . import control_reports as controls
 from . import replay
 from . import tables as t
 from .data import DATASETS, HUB, OLD, PAUSED, ROOT, read, update, write
@@ -61,7 +62,7 @@ def progress(d):
     releases = sum(r["weights"] is not None for r in rows.values())
     return (
         f"**{len(rows)} test evaluations** ({top} Top, {len(rows) - top} QG), **{releases} released checkpoints**, "
-        f"and **{len(PAUSED)} paused fits**. C1b reuses a model. The observed training seed is "
+        f"and **{len(PAUSED)} paused fits**. C1b reuses a model. The observed benchmark training seed is "
         f"{rows['M2v3']['seed']}. No registered multi-seed test is complete. The original queue is paused."
     )
 
@@ -525,13 +526,25 @@ def review_evidence(d):
 def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
     files, matrix = config_tables(d)
+    c = d["controls"]
+    status = controls.summary(c)
+    detail = status + "\n\n" + controls.interpretation(c)
+    section = "## Follow-up with shuffled training labels"
+    thumb = ""
+    if controls.finished(c):
+        thumb = "\n\n![AUC at three states on validation jets outside checkpoint selection. Intervals condition on the trained models.](assets/figures/validation_controls.png)"
     if d["replay"]:
         for path, prefix in (
             (ROOT / "README.md", "reports/reviews/"),
             (REPORTS / "progress.md", "reviews/"),
             (REPORTS / "reviews/independent-review.md", ""),
         ):
-            update(path, {"supplement": replay.findings(d, prefix)})
+            extra = (detail if not prefix else status) + f" [Validation control study]({prefix}validation-controls.md)"
+            if path.name == "README.md":
+                extra += thumb
+            if path.name == "progress.md":
+                extra += "\n\n" + controls.progress(c)
+            update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
         ROOT / "README.md",
@@ -549,7 +562,8 @@ def render(d):
     )
     update(
         REPORTS / "runs.md",
-        {"matrix": matrix, "current": progress(d), "resources": t.resources(d, "../")},
+        {"matrix": matrix, "current": progress(d), "resources": t.resources(d, "../"),
+         "follow-up": status + "\n\n" + controls.matrix(c) + "\n\n" + controls.progress(c)},
     )
     update(REPORTS / "progress.md", {"current": progress(d), "resources": t.resources(d, "../")})
     update(ROOT / "docs/datasets.md", {"counts": t.splits(d)})
@@ -567,6 +581,7 @@ def render(d):
     summary_text = summary(d)
     if d["replay"]:
         summary_text += "\n## Verification from the released models\n\n" + replay.findings(d, "reviews/")
+    summary_text += f"\n\n{section}\n\n{detail}\n\n[Protocol, scores and uncertainty](reviews/validation-controls.md)"
     write(REPORTS / "summary.md", summary_text)
     for key, r in d["runs"].items():
         experiment(d, key, r, files[r["id"]])
@@ -621,6 +636,10 @@ def render(d):
             folder / "learnings.md",
             f"# {key} · incomplete evidence\n\n{item}\n\n[Record](experiment.md) · [Plan](../../plan.md)",
         )
+    log.extend([section, status, controls.matrix(c, "../"), "[Design, evidence and interpretation](../reviews/validation-controls.md)"])
+    learn.extend([section, detail, "[Analysis and limitations](../reviews/validation-controls.md)"])
+    for r in c["records"]:
+        learn.append(f"[Cell {r['cell']} conclusions]({r['run_id']}/learnings.md)")
     for file, parts in (("experiments", log), ("learnings", learn)):
         parts.append(f"[Pre-audit {file} archive]({OLD}/reports/experiments/{file}.md)")
         write(EXPERIMENTS / f"{file}.md", "\n\n".join(parts))

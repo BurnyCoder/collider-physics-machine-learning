@@ -1,6 +1,6 @@
 # Results and verification
 
-**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
 [Review](reviews/independent-review.md) · [Score replay](../results/_score_audit.json) · [Inputs](../results/_split_audit.json) · [Training and releases](../results/_provenance.json) · [Methods](standardized-methods-review.md)
 
@@ -82,4 +82,12 @@ The maximum absolute discrepancy across independently recomputed full validation
 
 ## Verification from the released models
 
-Replayed **3 of 8** archived evaluations from pinned parameters. Of 2,421,000 validation and test predictions, 2,421,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. The largest absolute probability change under a joint FP32 boost was 0.1008 (B2). For the same model the FP64 maximum was 1.955e-10. Stable class labels can hide probability drift. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reviews/released-weights.md) · [Follow-up protocol](reviews/validation-control-protocol.md)
+Replayed **5 of 8** archived evaluations from pinned parameters. Of 4,035,000 validation and test predictions, 4,035,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. M2v2 changed class on 3 distinct jets under joint FP32 boosts. The largest absolute probability change under a joint FP32 boost was 0.176 (M2v2). For the same model the FP64 maximum was 7.902e-08. Stable accuracy can hide both probability drift and offsetting class changes. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reviews/released-weights.md) · [Follow-up protocol](reviews/validation-control-protocol.md)
+
+## Follow-up with shuffled training labels
+
+Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
+
+B has no recorded outcome. No inference about recurrence is available.
+
+[Protocol, scores and uncertainty](reviews/validation-controls.md)

@@ -57,7 +57,9 @@ C2 is the local [Particle Flow Network](https://arxiv.org/abs/1810.05165) (PFN) 
 - **Selection and uncertainty.** Later recipes followed earlier test reports. The [registered stage-two tests](reports/preregistration.md) require independent fits that were never completed. The [review](reports/reviews/independent-review.md) evaluates each prediction separately, including the control failure and the limits on causal attribution.
 
 <!-- BEGIN supplement -->
-Replayed **3 of 8** archived evaluations from pinned parameters. Of 2,421,000 validation and test predictions, 2,421,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. The largest absolute probability change under a joint FP32 boost was 0.1008 (B2). For the same model the FP64 maximum was 1.955e-10. Stable class labels can hide probability drift. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reports/reviews/released-weights.md) · [Follow-up protocol](reports/reviews/validation-control-protocol.md)
+Replayed **5 of 8** archived evaluations from pinned parameters. Of 4,035,000 validation and test predictions, 4,035,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. M2v2 changed class on 3 distinct jets under joint FP32 boosts. The largest absolute probability change under a joint FP32 boost was 0.176 (M2v2). For the same model the FP64 maximum was 7.902e-08. Stable accuracy can hide both probability drift and offsetting class changes. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reports/reviews/released-weights.md) · [Follow-up protocol](reports/reviews/validation-control-protocol.md)
+
+Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision. [Validation control study](reports/reviews/validation-controls.md)
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics
@@ -180,7 +182,7 @@ Stars are retained from source model names. Each paper uses its own training, ev
 ## Runs and resources
 
 <!-- BEGIN progress -->
-**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
 | Fit | Best | Saved | Last log | Resumes | Hours | GPU alloc. | GPU reserved | CPU % | RAM |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

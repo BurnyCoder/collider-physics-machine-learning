@@ -1,7 +1,7 @@
 # Run matrix and resource record
 
 <!-- BEGIN current -->
-**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 <!-- END current -->
 
 This is an inventory of [configuration files](../configs/), not a queue. Only a link in the Evidence column denotes a frozen test record. Each such YAML mapping is checked against the complete configuration in the corresponding raw JSON during the [rebuild](../src/collider_ml/publication/reports.py). A separate [Stage 1 transcription](experiments/t1_stage1_screening/experiment.md) documents the short screens. A recipe alone proves neither execution nor feasibility.
@@ -67,6 +67,28 @@ The M2v2 schedule was stopped before the configured horizon. C1a used the smooth
 <!-- END resources -->
 
 See the [training history](../results/_provenance.json) and [model-by-model details](experiments/experiments.md). Peak allocation covers logged process peaks, including the earlier settings of M1. A paused run's last log can be beyond the last recoverable state. Resume skips neither the partial epoch deterministically nor reconstructs its exact minibatch order. There is no live estimate for a paused queue.
+
+## Post hoc training controls
+
+These are separate validation-only trajectories. [Design, hardware and measured intervals](reviews/validation-controls.md) · [Commands](../docs/reproducibility.md#reproduce-the-shuffled-training-label-diagnostic)
+
+<!-- BEGIN follow-up -->
+Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
+
+| Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 42 | 1337 | Planned | — | — | — | — |
+| 2 | 42 | 1338 | Planned | — | — | — | — |
+| 3 | 42 | 1339 | Planned | — | — | — | — |
+| 4 | 42 | 1340 | Planned | — | — | — | — |
+| 5 | 42 | 1341 | Planned | — | — | — | — |
+| 6 | 0 | 1337 | Planned | — | — | — | — |
+| 7 | 1 | 1337 | Planned | — | — | — | — |
+| 8 | 2 | 1337 | Planned | — | — | — | — |
+| 9 | 3 | 1337 | Planned | — | — | — | — |
+
+Assessment time is unmeasured. The runs are local and serial. No cloud instance is scheduled.
+<!-- END follow-up -->
 
 ## Planned comparisons beyond individual recipes
 

@@ -1,6 +1,6 @@
 # Experiment index
 
-**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
 Every linked local row has a selected checkpoint or an explicitly reused one. Inputs, objective, optimizer, budgets and status are in the [run matrix](../runs.md). All fitted models here use supervised cross-entropy, without a curriculum. The [metric guide](../standardized-methods-review.md) explains what each score measures.
 
@@ -58,5 +58,23 @@ Latest checkpoint 50,000, last log step 50,200, best logged validation AUC 0.982
 ## [B5a · paused](t1_b5a_qg_exp_muon_reg_s42/experiment.md)
 
 Latest checkpoint 40,000, last log step 42,600, best logged validation AUC 0.910177 at step 35,000. No frozen test result. Progress after the latest saved checkpoint is not resumable from the logs.
+
+## Follow-up with shuffled training labels
+
+Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
+
+| Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 42 | 1337 | Planned | — | — | — | — |
+| 2 | 42 | 1338 | Planned | — | — | — | — |
+| 3 | 42 | 1339 | Planned | — | — | — | — |
+| 4 | 42 | 1340 | Planned | — | — | — | — |
+| 5 | 42 | 1341 | Planned | — | — | — | — |
+| 6 | 0 | 1337 | Planned | — | — | — | — |
+| 7 | 1 | 1337 | Planned | — | — | — | — |
+| 8 | 2 | 1337 | Planned | — | — | — | — |
+| 9 | 3 | 1337 | Planned | — | — | — | — |
+
+[Design, evidence and interpretation](../reviews/validation-controls.md)
 
 [Pre-audit experiments archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/experiments.md)
