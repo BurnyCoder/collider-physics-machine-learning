@@ -658,13 +658,13 @@ def validation_controls(c):
 
     if not finished(c):
         return
-    fig, axes = plt.subplots(1, 2, figsize=(13.2, 6.7), gridspec_kw={"width_ratios": [1.32, 1]})
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 6.7), gridspec_kw={"width_ratios": [1.3, 0.92, 1]})
     title(
         fig,
         "Do random training targets force chance ranking?",
         "Top validation panel B  /  rows outside checkpoint selection  /  bars show 95% jet intervals at fixed weights",
     )
-    fig.subplots_adjust(left=0.185, right=0.966, bottom=0.181, top=0.762, wspace=0.14)
+    fig.subplots_adjust(left=0.158, right=0.962, bottom=0.181, top=0.762, wspace=0.18)
     steps = c["steps"]
     by_id = {r["cell"]: r for r in finished(c)}
     items = c["schedule"]
@@ -684,7 +684,7 @@ def validation_controls(c):
             [f"{i['cell']}     {i['seed']:>2}   /   {i['perm']}" for i in items] if not j else [],
         )
         ax.set_title(
-            ("ROC AUC" if not j else "Log loss minus ln 2   /   nats per jet"),
+            ("ROC AUC", "Δ log loss  /  nats", "Fitted only  /  10⁻³ nats")[j],
             loc="left",
             fontsize=12,
             pad=8,
@@ -710,14 +710,17 @@ def validation_controls(c):
                 )
                 continue
             for z, (step, off) in enumerate(zip(steps, (-0.245, 0, 0.245), strict=True)):
+                # The rightmost panel magnifies the two fitted losses. Preserve the full scale beside it.
+                if j == 2 and not z:
+                    continue
                 ci = r["assessment"][str(step)]["bootstrap"]["nll" if j else "roc_auc"]
                 x, lo, hi = [
-                    ci[f] - (math.log(2) if j else 0) for f in ("estimate", "ci95_low", "ci95_high")
+                    (ci[f] - (math.log(2) if j else 0)) * (1000 if j == 2 else 1)
+                    for f in ("estimate", "ci95_low", "ci95_high")
                 ]
+                if j == 0 and step == r["selection"]["selected"]:
+                    ax.plot(x, k + off, "o", ms=10, mfc="none", mec=INK, mew=1)
                 handle = handles[z]
-                ax.plot(
-                    [lo, hi], [k + off] * 2, color=handle.get_color(), lw=2, solid_capstyle="round"
-                )
                 ax.plot(
                     x,
                     k + off,
@@ -727,25 +730,30 @@ def validation_controls(c):
                     mec="white",
                     mew=0.45,
                 )
+                # Draw the interval over the estimate so narrow bars are not hidden by its marker.
+                ax.plot([lo, hi], [k + off] * 2, color=INK, lw=0.9, solid_capstyle="butt")
+                ax.plot([lo, hi], [k + off] * 2, "|", color=INK, ms=3.0, mew=0.65)
         if j:
-            ax.xaxis.set_major_locator(MaxNLocator(5))
+            ax.xaxis.set_major_locator(MaxNLocator(4))
             ax.ticklabel_format(axis="x", useOffset=False, style="plain")
             ax.margins(x=0.12)
         else:
             ax.set_xlim(0, 1)
-    fig.text(0.063, 0.779, "Cell    Seed / Perm.", color=SLATE, fontsize=10)
+    fig.text(0.035, 0.779, "Cell   Seed / Perm.", color=SLATE, fontsize=10)
+    handles.append(Line2D([], [], marker="o", mfc="none", mec=INK, ls="none",
+                          label="Selected on panel A", markersize=9))
     fig.legend(
         handles=handles,
         loc="lower left",
         bbox_to_anchor=(0.175, 0.795),
-        ncol=3,
+        ncol=4,
         frameon=False,
         fontsize=10,
     )
     fig.text(
         0.045,
         0.073,
-        f"Left shading marks the original {BAND[0]:.2f}–{BAND[1]:.2f} band. On the right, zero is constant P(top) = 0.5. More negative means lower loss.",
+        f"Shading marks the original {BAND[0]:.2f}–{BAND[1]:.2f} band. Δ log loss subtracts ln 2 per jet. Negative favors the model. Right panel magnifies the fitted losses.",
         fontsize=10,
         color=SLATE,
     )

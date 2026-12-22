@@ -373,14 +373,54 @@ def interpretation(c):
         r["selection"]["selected"] != r["selection"]["filtered_selected"] for r in scored
     )
     return (
-        f"At the fixed endpoint, {sum(m['roc_auc'] < BAND[0] for m in eps)} AUCs were below the band and "
-        f"{sum(m['roc_auc'] > BAND[1] for m in eps)} were above it. Relative to predicting one half, "
+        f"Of {len(eps)} fixed endpoints, {sum(m['roc_auc'] < BAND[0] for m in eps)} fell below the AUC band and "
+        f"{sum(m['roc_auc'] > BAND[1] for m in eps)} above it. Relative to predicting one half, "
         f"log loss changed by {min(ds):+.6f} to {max(ds):+.6f} nats per jet. "
         f"Log-odds SD ranged from {min(sd):.6f} to {max(sd):.6f}. "
         f"Excluding overlaps and repeats from A switched {clean_switches}/{len(scored)} checkpoint decisions. "
         "Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank "
         "correlation establishes a causal mechanism or proves leakage absent."
     )
+
+
+def reference_losses(done):
+    """Separate the fixed half-probability benchmark from a descriptive in-panel optimum."""
+    counts = {r["assessment_positive"] for r in done}
+    if len(counts) != 1 or not 0 < min(counts) < SIZE:
+        raise ValueError("The fixed B panel must have the same two class counts in every fit")
+    n = counts.pop()
+    p = n / SIZE
+    h = -p * np.log(p) - (1 - p) * np.log1p(-p)
+    loss = p * (1 - p)
+    first, rows = endpoint(done[0]), []
+    for r in done:
+        e = endpoint(r)
+        rows.append([
+            r["cell"], f"{e['roc_auc']:.6f}", f"{e['class_one_fraction']:.6f}",
+            f"{e['delta_nll_half']:+.7f}", f"{e['nll'] - h:+.7f}",
+            f"{e['brier'] - 0.25:+.7f}", f"{e['brier'] - loss:+.7f}",
+        ])
+    return "\n\n".join([
+        "### Why can a ranking below chance have lower log loss?",
+        f"This is a **post hoc arithmetic check**. Panel B contains {n:,} positives among {SIZE:,} jets. "
+        f"The fraction $q={n}/{SIZE}={p:.7f}$ minimizes empirical loss among constant predictions on B. "
+        "For a constant probability $p$, the mean log loss is $-q\\log p-(1-q)\\log(1-p)$ "
+        "and the Brier score is $q(1-q)+(p-q)^2$. Substituting $p=q$ gives "
+        f"{h:.7f} nats and {loss:.7f}. This reference uses B labels and is unavailable for "
+        "prediction on unseen data. It entered neither training nor checkpoint selection. "
+        "[Proper scoring rules](https://doi.org/10.1198/016214506000001437)",
+        f"For example, the shared first fit at step {int(LAST):,} has AUC {first['roc_auc']:.6f}, "
+        f"mean log loss {first['nll']:.7f} and predicts class one for "
+        f"{first['class_one_fraction']:.2%} of jets. Changing the reference alters the size or "
+        "sign of the score difference. Predicting one class for every jet fixes accuracy in a bootstrap "
+        "that holds class counts fixed, even when the probabilities and ranks vary.",
+        "All differences below subtract the indicated constant from the fixed endpoint on B. "
+        "Lower loss is better. The positive prediction fraction uses the zero log-odds threshold.",
+        table([
+            "Cell", "AUC", "Predicted positive", "ΔNLL vs ½", "ΔNLL vs q",
+            "ΔBrier vs ½", "ΔBrier vs q",
+        ], rows),
+    ])
 
 
 def report(d):
@@ -423,6 +463,7 @@ def report(d):
                 "![Conditional B intervals, initialization and fixed follow-up endpoints](../../assets/figures/validation_controls.png)",
                 f"Intervals use {REPEATS:,} stratified paired percentile resamples of B jets. The distinct central reference range uses {REPEATS:,} uniform label permutations on each fixed score vector, retaining class counts and sharing permutations across states. Neither quantifies variation over training runs. Correlations are Spearman coefficients against capped jet mass and against the same initialization’s scores. No p-values, adjusted significance tests or population-level claim are made. [Definitions and sources](../standardized-methods-review.md) · [Implementation](../../src/collider_ml/evaluation/controls.py)",
                 measure_rows(done),
+                reference_losses(done),
             ]
         )
     if records:
