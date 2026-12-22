@@ -27,6 +27,8 @@ build/
 *.tar.gz
 *.npz
 !results/frozen/*.npz
+!results/replay/*.npz
+!results/controls/*.npz
 /tmp/
 /data/
 /checkpoints/

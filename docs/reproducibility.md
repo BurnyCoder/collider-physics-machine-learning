@@ -83,6 +83,16 @@ uv run --frozen python scripts/upload_hf.py --verify-cards
 
 For maintainers, [the uploader](../scripts/upload_hf.py) separates `--cards-only` from `--run-id ... --checkpoint .../best.pt --result ...json`. The latter is for a trusted new binary run with its prediction archive beside the checkpoint. It checks row order, metric agreement, examples, the selection step and file digests. It refuses to overwrite an existing model repository. Never supply an untrusted full training checkpoint. The old records predate these digests and remain available through their pinned releases. [Atomic commits](https://huggingface.co/docs/huggingface_hub/package_reference/hf_api#huggingface_hub.HfApi.create_commit) · [Card format](https://huggingface.co/docs/hub/model-cards)
 
+## Verify the weights against the frozen outputs
+
+The [follow-up protocol](../reports/reviews/validation-control-protocol.md) specifies a separate check of already released predictions. It requires the public weights, the source-verified validation and test caches, and substantial computation. It does not choose a checkpoint or recompute a test leaderboard. [Replay script](../scripts/audit_release.py) · [Errors and boost calculations](../src/collider_ml/evaluation/reproduction.py)
+
+```powershell
+uv run --frozen python scripts/audit_release.py --out tmp/replayed-weights
+```
+
+By default this uses CUDA with TF32 disabled and the original evaluation batch size for each run. The same code supports `--device cpu`, which changes numerical kernels and disables graph replay. To select a subset use `--keys M2v3 B2`. For offline use supply `--archive PATH` containing the verified Hub files in subfolders named by original run ID. The script compares the two raw logits before any temperature scaling, withholding row IDs and labels from the classifier. For each split the saved `*_rows` array indexes every changed pair, with the replacement values in `*_logits`. Unchanged rows are recoverable from the original arrays. Boost stacks, where applicable, use the order in the protocol, an event axis and the two logits. JSON also contains readout results, numerical differences, execution context and hashes. The FP64 sweep promotes the inputs and checkpoint tensors. It cannot restore information already lost to rounding.
+
 ## Reading the training monitor
 
 Run `uv run --frozen uvicorn collider_ml.dashboard.server:app --host 127.0.0.1 --port 8765` and open [the local view](http://127.0.0.1:8765). A clean checkout has no live logs. Start a smoke test in another terminal to populate the view or point `LOGS_DIR` at existing run files. Keep this server local. Its [API](../src/collider_ml/dashboard/server.py) exposes log tails and results. The [public explorer](https://burnycoder.github.io/collider-physics-machine-learning/) instead reads a generated snapshot.

@@ -309,6 +309,18 @@ def compute_mass_sculpting_audit(
     }
 
 
+def probe_targets(ds, limit: int, r0: float) -> dict[str, np.ndarray]:
+    """Pad only the same canonical rows that contribute frozen representations."""
+    slices = [ds.get_p4_slice(i) for i in range(min(len(ds), limit))]
+    width = max((len(a) for a in slices), default=1)
+    p4 = np.zeros((len(slices), width, 4), dtype=np.float32)
+    mask = np.zeros((len(slices), width), dtype=bool)
+    for i, particles in enumerate(slices):
+        p4[i, :len(particles)] = particles
+        mask[i, :len(particles)] = True
+    return compute_jet_observables(p4, mask, max_jets_nsub=min(2000, limit), r0=r0)
+
+
 def run_linear_probes(
     val_features: np.ndarray,
     val_observables: dict[str, np.ndarray],

@@ -46,8 +46,8 @@ from collider_ml.data.download import (
 )
 from collider_ml.data.lorentz import apply_lorentz_transform, random_lorentz_transform
 from collider_ml.evaluation.diagnostics import (
-    compute_jet_observables,
     compute_mass_sculpting_audit,
+    probe_targets,
     run_linear_probes,
 )
 from collider_ml.evaluation.evidence import check_indices, digest
@@ -688,27 +688,9 @@ def evaluate_and_diagnose_phase(
         val_ds: CSRJetDataset = data_bundle["val_ds"]
         test_ds: CSRJetDataset = data_bundle["test_ds"]
 
-        def _ds_to_padded_np(ds: CSRJetDataset, limit: int) -> tuple[np.ndarray, np.ndarray]:
-            n_j = min(len(ds), limit)
-            slices = [ds.get_p4_slice(i) for i in range(n_j)]
-            max_p = max((len(a) for a in slices), default=1)
-            p4_arr = np.zeros((n_j, max_p, 4), dtype=np.float32)
-            m_arr = np.zeros((n_j, max_p), dtype=bool)
-            for i, arr in enumerate(slices):
-                k = len(arr)
-                p4_arr[i, :k] = arr
-                m_arr[i, :k] = True
-            return p4_arr, m_arr
-
         jet_r0 = 0.4 if ds_name_eval == "qg_exp" else 0.8
-        vp4, vm = _ds_to_padded_np(val_ds, max_probe)
-        tp4, tm = _ds_to_padded_np(test_ds, max_probe)
-        val_obs = compute_jet_observables(
-            vp4, vm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe), r0=jet_r0
-        )
-        test_obs = compute_jet_observables(
-            tp4, tm, compute_nsubjettiness=True, max_jets_nsub=min(2000, max_probe), r0=jet_r0
-        )
+        val_obs = probe_targets(val_ds, max_probe, jet_r0)
+        test_obs = probe_targets(test_ds, max_probe, jet_r0)
         probe_results = run_linear_probes(val_out["features"], val_obs, test_out["features"], test_obs)
         if "scalar_features" in val_out and "scalar_features" in test_out:
             probe_results_scalar = run_linear_probes(
