@@ -16,6 +16,7 @@ Global context:
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import re
 from pathlib import Path
@@ -116,6 +117,17 @@ def load_yaml_config(path: str | Path) -> dict[str, Any]:
     if not isinstance(cfg, dict):
         raise ValueError(f"Expected mapping in YAML config {path}")
     return cfg
+
+
+def training_identity(cfg: dict, data: dict) -> str:
+    """Bind a new real training trajectory to the recipe and ordered train/val inputs."""
+    settings = {key: cfg.get(key) for key in ("dataset", "seed", "data", "model", "optimizer", "loss", "training")}
+    material = {
+        "settings": settings,
+        "train": _panel_digest(data["train_ds"]),
+        "val": _panel_digest(data["val_ds"]),
+    }
+    return hashlib.sha256(json.dumps(material, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
 def prepare_data_phase(
@@ -817,6 +829,8 @@ def run_experiment(
 
     if not eval_only:
         # Phase 3: Train with atomic resumability & live telemetry
+        if cfg.get("eval_checkpoint") or cfg["data"].get("shuffle_test_features"):
+            raise ValueError("Use scripts/evaluate.py for a frozen checkpoint or test feature permutation.")
         optimizer = build_optimizer(
             model,
             name=str(ocfg.get("name", "lion")),
@@ -841,6 +855,7 @@ def run_experiment(
         default_cg = (dev_str == "cuda") and torch.cuda.is_available() and (float(lcfg.get("pauc_weight", 0.0)) <= 0.0)
         train_cfg = TrainConfig(
             run_id=run_id,
+            recipe_sha256=training_identity(cfg, data_bundle) if cfg["dataset"] != "synthetic_top" else None,
             num_classes=int(data_bundle["num_classes"]),
             batch_size=bs_train,
             eval_batch_size=bs_eval,
