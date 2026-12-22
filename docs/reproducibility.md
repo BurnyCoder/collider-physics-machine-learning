@@ -1,50 +1,100 @@
-# Reproducibility & Verification Guide
+# Reproducing the study
 
-## Environment Setup
+## Choose a question first
+
+* **Do the paper and explorer agree with the archived evidence?** Rebuild the publication.
+* **Do the reported differences follow from the logits?** Replay the scores and uncertainty.
+* **Were those the right rows?** Reconstruct the public data and overlap masks.
+* **Can the training be repeated?** Run a new replication with a distinct ID. Older optimizer states, original RNG positions, local logs and screening histories have different availability. See [provenance](../results/README.md) and [the review](../reports/reviews/independent-review.md).
+
+## Environment
+
+Use PowerShell from a checkout. [uv](https://docs.astral.sh/uv/) creates a project-local virtual environment. Set absolute storage paths in `.env` before data preparation or running a model. Keep credentials outside Git. Existing shell variables override the file. The paper requires `pdflatex` and `bibtex` on PATH.
+
 ```powershell
 git clone https://github.com/BurnyCoder/collider-physics-machine-learning.git
-cd collider-physics-machine-learning
-Copy-Item .env.example .env  # edit DATA_DIR / CHECKPOINT_DIR as desired
-uv sync
+Set-Location collider-physics-machine-learning
+git rev-parse HEAD
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+uv sync --frozen
+uv run --frozen python -VV
+uv run --frozen python -m torch.utils.collect_env
 ```
 
-## Automated Test Suite
+[Project metadata](../pyproject.toml) and the [lock](../uv.lock) specify Python 3.12, PyTorch 2.11.0 with the CUDA 12.8 wheel index, lgatr and lloca 2.0.0, pytorch-optimizer 4.1.1, [OmniLearned at 25a02b9](https://github.com/ViniciusMikuni/OmniLearned/tree/25a02b94583206f1ee12add7c3f75027d45310e9), NumPy 2.5.5, SciPy 1.18.1 and scikit-learn 1.10.0. These are replication pins. A lock file alone cannot prove the versions active during every past run. CPU replay still needs compatible Python wheels. Full training used a local NVIDIA laptop GPU. [PyTorch reproducibility](https://docs.pytorch.org/docs/stable/notes/randomness.html) limits comparisons across devices and versions.
+
+## Rebuild tables, plots, reports, cards and paper
+
 ```powershell
-uv run pytest tests/ -v
-uv run ruff check src/ tests/ scripts/
+uv run --frozen python scripts/regenerate_all.py
+uv run --frozen python -m http.server 8080 --bind 127.0.0.1 --directory site
 ```
 
-## Training, Evaluation & Single-Command Artifact Regeneration
+Open [localhost](http://127.0.0.1:8080/) or [the public explorer](https://burnycoder.github.io/collider-physics-machine-learning/). Use `--skip-pdf` if TeX is unavailable. The [publication code](../src/collider_ml/publication/) reads the repository's [results directory](../results/), checks the frozen evidence, formats the same rows for the README, reports, [paper](../reports/paper.pdf) and static site, and renders the scientific plots. It performs no training, data preparation, model evaluation or network publication. Screenshots are captures. Literature rows cite their original sources and historical screening entries retain their evidence labels. The historical [preregistration](../reports/preregistration.md) and raw result files remain records of what was written at the time. Rebuilds can differ in font rendering, TeX versions and binary metadata.
+
+## Recalculate metrics on CPU
+
 ```powershell
-# Smoke run (CPU/GPU, <60s)
-uv run python scripts/train.py --config configs/smoke_track1.yaml
-
-# Full Track-1 regularized flagship `T1-M2v3` (Top Tagging, resumable across OS restarts, FP32)
-uv run python scripts/train.py --config configs/t1_m2_c3_top_muon_reg.yaml
-
-# Out-of-task Quark-Gluon flagship `T1-M4a` (QG_exp 5-class PID, zero retuning, FP32)
-uv run python scripts/train.py --config configs/t1_m4a_qg_exp.yaml
-
-# Resume paused matched QG_exp verbatim baseline `T1-B5a` (checkpointed at step 40k on D:\AI)
-uv run python scripts/train.py --config configs/t1_b5a_qg_exp.yaml
-
-# Evaluate frozen checkpoint on held-out test split + diagnostics
-uv run python scripts/evaluate.py --config configs/t1_m2_c3_top_muon_reg.yaml --checkpoint <path/to/best.pt>
-
-# Recompute exact paired stratified bootstraps (`results/_paired_comparisons.json`)
-uv run python scripts/compute_paired_bootstraps.py
-
-# Regenerate ALL paper tables, README tables, figures, and site JSON from results/
-uv run python scripts/regenerate_all.py
+uv run --frozen python scripts/audit_scores.py
+uv run --frozen python scripts/regenerate_all.py
+git diff --stat
 ```
 
-## Published Interactive Explorer & Model Checkpoints
-- **GitHub Pages Explorer**: https://burnycoder.github.io/collider-physics-machine-learning/
-- **Hugging Face Collection (7 Models Live)**: https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb
-- **Compiled Paper PDF**: [reports/paper.pdf](../reports/paper.pdf)
+[Independent score replay](../scripts/audit_scores.py) uses the [frozen arrays](../results/frozen/README.md) included in Git. It checks validation and test scores, permutation alignment, mass diagnostics and examples, refits temperatures, and recomputes paired intervals for the complete and filtered panels. It writes [the score audit](../results/_score_audit.json). The original raw rows stay intact. Run at the repository root with the documented environment. Compare floating-point numbers at the precision reported, particularly optimizer fits. This step takes minutes on a laptop.
 
-## Live Monitoring Dashboard
+For a separate check of the pipeline bootstrap, use a scratch destination. The historical comparison file includes bootstrap means and a positive-draw fraction. Use the observed differences from the score audit for effect estimates. The fraction is not a p-value.
+
 ```powershell
-uv run python -m collider_ml.dashboard.server --port 8765
+$replay = Join-Path (Get-Location) ("tmp/replay-" + [guid]::NewGuid())
+New-Item $replay -ItemType Directory | Out-Null
+Copy-Item results/*.json -Destination $replay
+Copy-Item results/frozen -Recurse -Destination $replay
+$previous = $env:RESULTS_DIR
+try {
+    $env:RESULTS_DIR = $replay
+    uv run --frozen python scripts/compute_paired_bootstraps.py
+} finally {
+    $env:RESULTS_DIR = $previous
+}
 ```
-Open `http://127.0.0.1:8765` to view live loss, AUC, $R_{50}$, $R_{30}$, GPU VRAM/utilization, and real-time jet predictions.
+
+## Rebuild split evidence from Zenodo
+
+The [dataset guide](datasets.md) explains the class labels, local file split, conversion and fingerprint limitations. The following retrieves the public data under `DATA_DIR` if missing. Allow space for both raw data and compressed sparse row (CSR) arrays. A CSR index gives the range of particles for each jet. Run in a separate clean checkout when comparing against the archived masks, since the split audit writes masks and a new audit summary there.
+
+```powershell
+uv run --frozen python -c "from collider_ml.utils import load_project_env; from collider_ml.data.download import prepare_top_dataset, prepare_qg_exp_dataset; path=load_project_env()['DATA_DIR']; prepare_top_dataset(path); prepare_qg_exp_dataset(path)"
+uv run --frozen python scripts/audit_splits.py
+uv run --frozen python scripts/audit_scores.py
+```
+
+The [independent reader](../scripts/audit_splits.py) requires connectivity to Zenodo for the release checksums even with a populated cache. It verifies all raw files and compares the converted momenta, labels and particle features before computing overlap. See [split evidence](../results/_split_audit.json). Do not treat checksums as proof of statistically independent events.
+
+## Training, evaluation and restart
+
+```powershell
+uv run --frozen pytest -q
+uv run --frozen ruff check src tests scripts
+uv run --frozen python scripts/train.py --config configs/smoke_track1.yaml --run-id local_smoke
+```
+
+The suite includes synthetic training. The smoke configuration is a software check. Its scores have no benchmark interpretation. [Run recipes](../reports/runs.md) link the completed, paused and planned cells. For example, the following are separate new fits with automatic validation selection and subsequent test evaluation. A run can take hours. Reserve unseen evaluation data before using results to design another model.
+
+```powershell
+uv run --frozen python scripts/train.py --config configs/t1_m2_c3_top_muon_reg.yaml --run-id replication_m2v3_s42
+uv run --frozen python scripts/train.py --config configs/t1_m4a_qg_exp.yaml --run-id replication_m4a_s42
+```
+
+[The pipeline](../src/collider_ml/pipeline.py) reads YAML, prepares data, builds the network and optimizer, applies a warm-up and cosine schedule, checkpoints on validation ROC AUC, restores the selected model, fits temperature on validation, and evaluates on test. `CHECKPOINT_DIR/<run-id>` contains training state and optional prediction archives. `RESULTS_DIR/<run-id>.json` records metrics, configuration and examples. `LOGS_DIR` receives logs and telemetry. Use a fresh ID for a different recipe or seed. A real result already on disk blocks a second write. For a trusted full training checkpoint **without an existing evaluation**, use the matching configuration and run ID with `scripts/evaluate.py --config ... --run-id ... --checkpoint .../best.pt`. A plain Hub state dictionary requires the model builder and `load_state_dict`, as shown on the [model cards](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb). Never load untrusted pickled training state.
+
+Repeat a training command after interruption to continue from `latest.pt`. `--no-resume` starts fresh and can replace training state, so use a new ID. New checkpoints store a recipe and ordered-data identity, RNG state and iterator position. [Restart tests](../tests/test_resume_order.py) exercise CPU dropout, batch order and recovery. No exact GPU replay is assumed. Historical checkpoints lack some of these fields. M1 changed accumulation across training segments and M2v2 resumed with an older sampler path. Their original trajectories cannot be recreated from a seed alone. Leave paused runs untouched when reproducing the paper.
+
+## Provenance and monitoring
+
+[Audit provenance](../scripts/audit_provenance.py) compares the original local best/latest checkpoints and training telemetry with [pinned Hub revisions](../results/_provenance.json). It requires the original training machine's trusted local state, not included in the repository. The public record includes selected validation events, sampled losses, restart steps and file hashes. It lacks raw per-batch history, most screening outputs and proof of original archive creation time. The [frozen manifest](../results/frozen/manifest.json) binds the recovered arrays at review time.
+
+```powershell
+uv run --frozen uvicorn collider_ml.dashboard.server:app --host 127.0.0.1 --port 8765
+```
+
+Open the [local monitor](http://127.0.0.1:8765/) from the training machine. It reads logs in a separate process. A checkout without logs cannot show live model activity. Allocated and reserved memory come from PyTorch. CPU utilization and RAM samples are system-wide. See [telemetry definitions](../src/collider_ml/utils.py) and [the run ledger](../reports/progress.md).
