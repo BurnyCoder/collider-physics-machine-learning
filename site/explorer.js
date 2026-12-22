@@ -142,8 +142,8 @@ function benchmarks() {
 }
 
 // Equal angular scales, a common domain for a dataset, and circle area proportional to pT.
-function jet(s, kind) {
-  const edge = Math.max(1,...runs[kind].samples.flatMap(x=>x.constituents.map(v=>Math.max(Math.abs(v.deta),Math.abs(v.dphi)))));
+function jet(s, kind, panel=runs[kind].samples) {
+  const edge = Math.max(1,...panel.flatMap(x=>x.constituents.map(v=>Math.max(Math.abs(v.deta),Math.abs(v.dphi)))));
   const extent = Math.ceil(10*edge)/10;
   const scale = 134/extent, cx=189, cy=166;
   const circles = [...s.constituents].sort((a,b)=>b.pt-a.pt).map(v=>
@@ -291,6 +291,57 @@ function curves() {
       [k,count(e.step),fmt(e.val_loss,5),pct(e.val_accuracy),fmt(e.val_roc_auc,6),fmt(e.val_r50,2),fmt(e.val_r30,2)])),"Validation checkpoints");
 }
 
+// A changes checkpoint choice. The primary panel B estimate always uses the last step.
+function controls() {
+  const c=data.controls;
+  if (!c) { $("label-study").hidden=true; return; }
+  const {schedule,records,steps,inputs}=c;
+  const done=records.filter(r=>r.assessment);
+  $("controlCell").innerHTML=options(schedule.map(i=>[i.cell,`${i.cell} · ${i.seed} / ${i.perm} · ${i.status}`]));
+  $("controlStatus").textContent=`${records.length} of ${schedule.length} fits frozen · ${done.length} assessed. A chooses between the trained states. B measures every state on ${count(inputs.size)} different validation jets after removing repeated inputs and training matches. The groups share cell 1. The original C1a failure stands.`;
+  if (done.length) {
+    const marks=done.map(r=>{
+      const last=r.assessment[steps.at(-1)].bootstrap.roc_auc;
+      return interval(`Cell ${r.cell} · ${r.config.seed} / ${r.config.data.control_seed}`,
+        `${fmt(last.estimate)} [${fmt(last.ci95_low)}, ${fmt(last.ci95_high)}]`,
+        last.estimate,last.ci95_low,last.ci95_high,0,1,colors.M2v3);
+    }).join("");
+    $("controlOverview").innerHTML=`<h3>Final B AUC · ${count(steps.at(-1))} steps</h3>
+      <p>Scale 0 to 1 with a midpoint at 0.5. Intervals resample jets at fixed weights. Values outside ${c.band.join("–")} can go in either direction.</p>${marks}`;
+  }
+  $("controlCell").onchange=controlDetail;
+  controlDetail();
+}
+
+function controlDetail() {
+  const {steps,records}=data.controls;
+  const r=records.find(d=>d.cell===Number($("controlCell").value));
+  if (!r) {
+    $("controlDetail").innerHTML=noData("This cell is in the fixed schedule. No fitted states have been published for it yet.");
+    return;
+  }
+  const a=r.selection,b=r.assessment;
+  const rows=steps.map(s=>{
+    const m=b?.[s], ref=m?.permuted_auc.range95;
+    return [count(s),fmt(a.states[s].roc_auc,6),fmt(a.states[s].filtered_auc,6),fmt(m?.roc_auc,6),
+      fmt(m?.nll,6),fmt(m?.brier,6),fmt(m?.log_odds_sd,6),
+      ref?`[${fmt(ref[0])}, ${fmt(ref[1])}]`:"—"];
+  });
+  const ex=r.assessment_examples||r.selection_examples;
+  const diff=b?.selected_minus_final;
+  const sample=ex[0][0];
+  const label=b?"B":"A";
+  $("controlDetail").innerHTML=`<p><b>Cell ${r.cell}</b> · A chose step ${count(a.selected)}. Filtered A chose ${count(a.filtered_selected)}.
+    ${b?`Selected minus final B AUC was ${signed(diff.estimate,6)} [${fmt(diff.ci95_low,6)}, ${fmt(diff.ci95_high,6)}].`:"B assessment is pending."}</p>
+    ${table(["Step","A AUC","Filtered A","B AUC","B loss","B Brier","B log-odds SD","Label reference"],rows,"Negative control by training step")}
+    <p>The reference is the central 95% of AUCs after randomly reassigning B labels to fixed scores. Loss is raw negative log likelihood in nats. Small scores can still order jets.</p>
+    <div class="two-col"><div class="jet">${jet(sample,null,ex[0])}</div><div>
+    <h3>First ${label} jet · #${count(sample.index)}</h3>
+    <p>True class ${esc(sample.true_name)} · ${fmt(sample.jet_mass,2)} GeV · ${count(sample.constituents.length)} of ${count(sample.multiplicity)} particles shown. Area follows transverse momentum.</p>
+    ${table(["Step","P(top)","Decision"],steps.map(s=>[count(s),fmt(ex[s][0].probabilities[1],5),esc(ex[s][0].pred_name)]),"Control example probabilities")}
+    <p>${link(root+"reports/experiments/"+encodeURIComponent(r.run_id)+"/experiment.md","Per-run evidence ↗")}</p></div></div>`;
+}
+
 function render() {
   const m = runs.M2v3;
   $("verdict").textContent = `Ranking improved and log loss fell for these fitted models. Rejection is uncertain. One training seed, repeated inputs and a failed label-shuffle control (AUC ${fmt(runs.C1a.full.roc_auc,6)} outside 0.49–0.51) limit the claim.`;
@@ -301,7 +352,7 @@ function render() {
   $("screen").innerHTML = `<p>Early screens were validation-only. Individual raw histories are missing for most of them. ${link(root+"reports/experiments/t1_stage1_screening/experiment.md","View all ablations and learning rates ↗")}</p>`;
   $("content").hidden = false;
   $("status").hidden = true;
-  paired(); benchmarks(); events(); diagnostics(); audit(); curves();
+  paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves();
   $("baseline").onchange = paired;
   for (const id of ["dataset","source","panel","metric"]) $(id).onchange = benchmarks;
   for (const id of ["frame","diagnostic"]) $(id).onchange = diagnostics;

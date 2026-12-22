@@ -1,5 +1,5 @@
 \paragraph{Replay from pinned weights.}
-Replaying 3 archived evaluations produced 2,421,000 validation and test predictions, counting repeated uses of an input. Both logits matched exactly on 2,421,000 rows. There were 0 class changes. The largest absolute difference in raw probability was 0. Across 54 readouts the largest absolute difference in test $R^2$ was 3.664e-15. The \repo{reports/reviews/released-weights.md}{complete replay report} includes the per-model diagnostics and \repo{results/replay/}{raw transformation arrays}.
+Replaying 5 archived evaluations produced 4,035,000 validation and test predictions, counting repeated uses of an input. Both logits matched exactly on 4,035,000 rows. There were 0 class changes. The largest absolute difference in raw probability was 0. Across 81 readouts the largest absolute difference in test $R^2$ was 3.142e-14. The \repo{reports/reviews/released-weights.md}{complete replay report} includes the per-model diagnostics and \repo{results/replay/}{raw transformation arrays}.
 \begin{center}\small
 \begin{tabular}{lrrrrr}\toprule
  & \multicolumn{3}{c}{Distinct jets with a flip} & \multicolumn{2}{c}{Max joint relative error}\\
@@ -7,6 +7,13 @@ Model & Joint FP32 & Fixed FP32 & Joint FP64 & FP32 & FP64\\\midrule
 M2v3 & 0 & 166 & 0 & 0.176 & 7.78e-10 \\
 B2 & 0 & 228 & 0 & 12.2 & 1.28e-07 \\
 B1 & 0 & 243 & 0 & 0.568 & 1.83e-09 \\
+M2v2 & 3 & 262 & 0 & 21.6 & 6.57e-06 \\
 \bottomrule\end{tabular}\end{center}
 Each sweep uses the same 1,024 jets within its task. A flip changes the binary choice at any sampled boost relative to the identity. Fixed references change the physical input. The FP64 replay promotes the stored tensors and uses joint transformations. No finite sweep can prove exact equivariance.
-The largest absolute probability change under a joint FP32 boost was 0.1008 (B2). For the same model the FP64 maximum was 1.955e-10. Stable class labels can hide probability drift.
+M2v2 changed class on 3 distinct jets under joint FP32 boosts. The largest absolute probability change under a joint FP32 boost was 0.176 (M2v2). For the same model the FP64 maximum was 7.902e-08. Stable accuracy can hide both probability drift and offsetting class changes.
+\newpage
+\section{Validation-only training controls}
+Panel A contains the first 32,000 original validation jets. Its filtered sensitivity keeps 31,615. Panel B consists of the next 32,000 eligible jets through original zero-based index 64,418. A rounded four-momentum match with training or any earlier validation row disqualifies a jet from B. Underlying events could still be shared. This is a new analysis of an existing development split.
+The \repo{reports/reviews/validation-controls.md}{complete analysis} includes the protocol, inputs, trajectory logs, conditional randomization reference, filtered selection and examples. These are additional controls motivated by the original C1a failure. No new test-set outcome enters this appendix.
+
+Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.

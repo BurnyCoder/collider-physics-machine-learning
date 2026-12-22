@@ -76,6 +76,7 @@ def update(path: Path, sections: dict[str, str]):
 
 def load_study() -> dict:
     """Cross-check identities, panel bindings and contrasts, keeping raw files immutable."""
+    from .control_reports import verified_controls
     from .replay import verified_replays
 
     meta, scores = read("frozen/manifest"), read("_score_audit")
@@ -183,6 +184,7 @@ def load_study() -> dict:
     return {
         "runs": runs,
         "replay": verified_replays(runs),
+        "controls": verified_controls(),
         "pairs": pairs,
         "splits": splits,
         "seed": scores["seed"],

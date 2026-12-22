@@ -245,6 +245,65 @@ def appendix(d):
     )
 
 
+def followup(d):
+    """Report the common cell once, and distinguish B intervals from training effects."""
+    from .control_reports import LAST, cohort, design, finished, interpretation, summary
+
+    c = d["controls"]
+    done = finished(c)
+    steps = c["steps"]
+    rows = []
+    for r in c["records"]:
+        i = r["cell"]
+        s, p = cohort(r)
+        a = r["selection"]
+        points = ["--"] * 4
+        if "assessment" in r:
+            b = r["assessment"]
+            score = b[LAST]["bootstrap"]["roc_auc"]
+            points = [
+                f"{b['0']['roc_auc']:.4f}",
+                f"{b[str(steps[1])]['roc_auc']:.4f}",
+                f"{score['estimate']:.4f} [{score['ci95_low']:.4f}, {score['ci95_high']:.4f}]",
+                f"{b['selected_minus_final']['estimate']:+.4f}",
+            ]
+        rows.append([str(i), str(s), str(p), str(a["selected"]), *points])
+    parts = [
+        r"\newpage",
+        r"\section{Validation-only training controls}",
+        design(c),
+        r"The \repo{reports/reviews/validation-controls.md}{complete analysis} includes the protocol, inputs, "
+        r"trajectory logs, conditional randomization reference, filtered selection and examples. "
+        r"These are additional controls motivated by the original C1a failure. "
+        r"No new test-set outcome enters this appendix.",
+        "",
+        summary(c),
+    ]
+    if rows:
+        tabular("controls", "rrrrrrrr",
+            ["Cell", "Seed", "Perm.", "A step", "B start", f"B {steps[1]}",
+             f"B {steps[2]} [95\\% CI]", r"$\Delta$"], rows)
+        parts.extend([
+            r"\results{controls}{Top validation AUC at fixed steps. Seed controls initialization and order, "
+            r"Perm.\ controls the training targets. A step is chosen on the original validation prefix. "
+            r"$\Delta$ is selected minus final AUC on B. Missing entries await assessment.}{\scriptsize}",
+            "",
+        ])
+    if done:
+        parts.extend([
+            r"\plot{validation_controls}{Comparison to constant half-probabilities. Intervals use paired, "
+            r"class-stratified jet resampling, conditional on the fitted states. Training variability "
+            r"and selection uncertainty lie outside these intervals.}{controlsplot}",
+            interpretation(c),
+            "",
+            r"\textbf{Limits.} This design has two slices sharing a common cell. The same jets enter all "
+            r"comparisons. No complete factorial design or simultaneous significance test is implied. "
+            r"A negative-control result on B cannot validate the original architecture hypotheses.",
+        ])
+    return "\n".join(parts)
+
+
+
 def build_pdf():
     """Build from clean sources without stale auxiliary files or shell escape."""
     cache = ROOT / "tmp/pdfs"
@@ -289,6 +348,6 @@ def render(d, *, skip_pdf=False):
     metrics(d)
     performance(d)
     appendix(d)
-    write(GENERATED / "supplement.tex", replay.appendix(d))
+    write(GENERATED / "supplement.tex", replay.appendix(d) + "\n" + followup(d))
     if not skip_pdf:
         build_pdf()
