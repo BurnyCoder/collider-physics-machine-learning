@@ -6,11 +6,11 @@
 
 ## Findings
 
-Validation-only controls have 8 of 9 fits frozen and 8 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 5/8 fits. Among these, selection raised B AUC in 5, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 9 of 9 fits frozen and 8 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 5/8 fits. Among these, selection raised B AUC in 5, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
 At the fixed endpoint, 4 AUCs were below the band and 4 were above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/8 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
-At the median completed time per stage, about 10 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
+At the median completed time per stage, about 1 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
 
 ## Fixed design
 
@@ -30,7 +30,7 @@ Evaluate the initialization but disallow its selection. The higher AUC on A at 1
 | [6](../experiments/validation_c1a_s0_p1337/experiment.md) | 0 | 1337 | Assessed | 1000 | 519.4 | 76.5 | 0.353346 [0.347300, 0.359528] |
 | [7](../experiments/validation_c1a_s1_p1337/experiment.md) | 1 | 1337 | Assessed | 1000 | 515.0 | 76.8 | 0.581017 [0.574480, 0.587124] |
 | [8](../experiments/validation_c1a_s2_p1337/experiment.md) | 2 | 1337 | Assessed | 1000 | 515.1 | 76.9 | 0.316607 [0.310785, 0.322543] |
-| 9 | 3 | 1337 | Planned | — | — | — | — |
+| [9](../experiments/validation_c1a_s3_p1337/experiment.md) | 3 | 1337 | Fit frozen | 1000 | 513.3 | — | — |
 
 ## Did the labels change as intended?
 
@@ -54,6 +54,8 @@ Each training batch is checked against an independently indexed permutation befo
 | 7 | consumed | 256,000 | 128,278 | 128,108 | 0.500031 | +0.000061 |
 | 8 | full | 1,211,000 | 605,477 | 605,477 | 0.499736 | -0.000528 |
 | 8 | consumed | 256,000 | 128,138 | 128,081 | 0.499715 | -0.000571 |
+| 9 | full | 1,211,000 | 605,477 | 605,477 | 0.499736 | -0.000528 |
+| 9 | consumed | 256,000 | 128,012 | 127,634 | 0.500742 | +0.001485 |
 
 ## Did validation selection matter?
 
@@ -67,6 +69,7 @@ Each training batch is checked against an independently indexed permutation befo
 | 6 | 0.302830 | 0.602347 | 0.356830 | 1000 | 1000 | 0.600950 | +0.247603 [0.236719, 0.258210] |
 | 7 | 0.678035 | 0.584614 | 0.573185 | 1000 | 1000 | 0.590770 | +0.009753 [0.008219, 0.011272] |
 | 8 | 0.704411 | 0.612332 | 0.318532 | 1000 | 1000 | 0.607960 | +0.291353 [0.282676, 0.300751] |
+| 9 | 0.339312 | 0.672145 | 0.414921 | 1000 | 1000 | — | — |
 
 Filtered choice reapplies the same decision to retained A rows. The selected-minus-final interval holds the original A decision fixed and resamples B jointly. Reusing the final state gives exactly zero difference by construction.
 
@@ -84,6 +87,7 @@ The historical initialization screen reports 1,024 validation jets with unknown 
 | 6 | 0 | 0.28191 | 0.00987 | 0.28191 | 0.00987 |
 | 7 | 1 | 0.69442 | 0.01500 | 0.69443 | 0.01500 |
 | 8 | 2 | 0.72352 | 0.00491 | 0.72351 | 0.00491 |
+| 9 | 3 | 0.32627 | 0.01335 | 0.32627 | 0.01335 |
 
 For the shared cell, original and repeated panel A AUCs compare at step 1,000 from 0.373171 to 0.264519 and step 2,000 from 0.574382 to 0.426375. The rerun uses the corrected training source. No original row trace or untrained state is available to identify a cause of any difference.
 
@@ -161,6 +165,7 @@ Local NVIDIA GeForce RTX 5070 Laptop GPU. No cloud cost. Fit wall time includes 
 | 6 | 0 | 484.5 | 2.24 | 4.51 | 25.66 | 25.1 | 0.657 |
 | 7 | 0 | 482.5 | 2.24 | 4.51 | 24.08 | 25.7 | 0.657 |
 | 8 | 0 | 485.9 | 2.24 | 4.51 | 24.27 | 32.7 | 0.657 |
+| 9 | 0 | 482.0 | 2.24 | 4.51 | 24.60 | 36.4 | — |
 
 [Tensor states and examples](https://huggingface.co/BurnyCoder/collider-ml-validation-controls) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
