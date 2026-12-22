@@ -28,6 +28,8 @@ Across 404,000 Top test jets, M2v3 scored **94.295%** accuracy and **0.987298** 
 | B2 | full | -0.003089 [-0.003481, -0.002686] | +0.000578 [0.000506, 0.000648] | +42.27 [0.00, 84.35] | +53.36 [-335.91, 506.96] |
 | B2 | filtered | -0.003050 [-0.003439, -0.002643] | +0.000569 [0.000495, 0.000640] | +41.50 [2.62, 83.75] | +83.38 [-315.84, 556.64] |
 
+**How much does the simulation matter?** With 100,000 paired draws per panel, the M2v3 minus B2 R50 interval is [+3.01, +84.67] on the full sample and [+1.47, +84.06] after filtering. In independent batches of 2,000 draws, the respective lower bounds were positive in 47/50 and 39/50 batches. This measures simulation variability on fixed scores. It cannot resolve uncertainty from the original split, training or adaptive selection. R30 against B2 and both rejection intervals against B1 still span zero. [Endpoint precision](precision.md)
+
 At the main full-sample operating points, approximately 352 and 86 background jets survive out of 201,914. For example, R50 = 201,914 / 352 = 573.62. A change of one surviving background jet at R30, holding the cut calculation fixed, would move the ratio from 2347.84 to 2320.85. The actual bootstrap recalculates the signal-efficiency cut in every draw.
 <!-- END contrasts -->
 
@@ -123,5 +125,15 @@ Replayed **8 of 8** archived evaluations from pinned parameters. Of 6,049,000 va
 
 Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
-At the fixed endpoint, 5 AUCs were below the band and 4 were above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent. [Validation control study](validation-controls.md)
+Of 9 fixed endpoints, 5 fell below the AUC band and 4 above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent. [Validation control study](validation-controls.md)
+
+### Ranking at similar mass and particle count
+
+On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273. Comparing signal and background within the same 10 GeV mass and five-particle count bins gives 0.9314 for M2v3 and 0.9280 for B2. The paired difference is 0.003389 [0.002743, 0.004036] (approximate conditional 95% interval). The required class support leaves 57,280/198,384 background and 193,283/198,525 signal jets. This post hoc comparison changes the population and leaves finer variation within bins. It cannot isolate a mechanism. [Methods and all strata](input-sensitivity.md)
+
+Of 4,018,000 jets across the six splits, 20 triggered the identity fallback and 0 of those had any off-diagonal pair. Stored constituents frequently have slightly negative squared mass. On the first 1,024 Top test jets, the FP32 logged pair-mass feature differs from the direct four-vector calculation by up to 20.18 log units with the hard floor and 0.05654 with the smooth offset, each relative to its own regularized reference. This check measures features. Its effect on AUC is unknown.
+
+### Which jet properties can a linear model read out?
+
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 0 of 6 taggers. [Targets and controls](probe-sensitivity.md)
 <!-- END supplement -->

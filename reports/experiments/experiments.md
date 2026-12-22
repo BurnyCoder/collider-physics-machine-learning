@@ -37,7 +37,7 @@ Provide a fast set-based comparison using a per-particle network, masked sum and
 
 ## [M2v3 · Coupled GLU + smooth pair bias](t1_m2_c3_top_muon_reg_s42/experiment.md)
 
-Compare a joint vector–scalar GLU and smooth rest-frame pair bias with two regularized slim baselines. The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. Against both, the full-sample intervals for both rejection measures include zero. Combined changes, post hoc selection and one seed limit attribution.
+Compare a joint vector–scalar GLU and smooth rest-frame pair bias with two regularized slim baselines. The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. In the original paired analysis the full-sample intervals for both rejection measures against either control include zero. With more draws the R50 bounds against B2 are positive on both panels. R30 and both rejection comparisons with B1 remain inconclusive. Combined changes, post hoc selection and one seed limit attribution.
 
 ## [B1 · L-GATr-slim](t1_b1_top_muon_reg_s42/experiment.md)
 

@@ -36,7 +36,7 @@ Accuracy differences are proportions. Lower NLL and higher values for the other 
 
 For example, the observed M2v3–B2 AUC difference is 0.98729771 − 0.98671977 = 0.00057793. For each paired draw we recomputed both AUCs and subtracted. The empirical 2.5% and 97.5% quantiles are 0.00050591 and 0.00064838. Zero lies outside this interval. That addresses finite test samples at fixed weights. A training-seed test would require independent fits.
 
-At the full M2v3 R50 and R30 operating points, about 352 and 86 of 201,914 background jets survive. For instance, 201,914 / 352 = 573.62 at 50% signal efficiency. R30 is sensitive to very few events. Both full-sample rejection intervals against B2 include zero. The filtered R50 interval excludes zero. Its sign is fragile across sample policies. Against M2v2 the R50 difference is positive in both analyses, but changes to floors, dropout, decay and horizon occurred together. Its R30 interval excludes zero only after filtering.
+At the full M2v3 R50 and R30 operating points, about 352 and 86 of 201,914 background jets survive. For instance, 201,914 / 352 = 573.62 at 50% signal efficiency. R30 is sensitive to very few events. In the original 2,000 draws both full-sample rejection intervals against B2 include zero. The filtered R50 interval excludes zero. See the [new simulation](reviews/precision.md) for the numerical uncertainty of those endpoints. Against M2v2 the R50 difference is positive in both analyses, but changes to floors, dropout, decay and horizon occurred together. Its R30 interval excludes zero only after filtering.
 
 ## Source and split checks
 
@@ -88,6 +88,18 @@ Replayed **8 of 8** archived evaluations from pinned parameters. Of 6,049,000 va
 
 Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
-At the fixed endpoint, 5 AUCs were below the band and 4 were above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
+Of 9 fixed endpoints, 5 fell below the AUC band and 4 above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
 [Protocol, scores and uncertainty](reviews/validation-controls.md)
+
+## Input checks
+
+On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273. Comparing signal and background within the same 10 GeV mass and five-particle count bins gives 0.9314 for M2v3 and 0.9280 for B2. The paired difference is 0.003389 [0.002743, 0.004036] (approximate conditional 95% interval). The required class support leaves 57,280/198,384 background and 193,283/198,525 signal jets. This post hoc comparison changes the population and leaves finer variation within bins. It cannot isolate a mechanism. [Methods and all strata](reviews/input-sensitivity.md)
+
+## Bootstrap precision
+
+With 100,000 paired draws per panel, the M2v3 minus B2 R50 interval is [+3.01, +84.67] on the full sample and [+1.47, +84.06] after filtering. In independent batches of 2,000 draws, the respective lower bounds were positive in 47/50 and 39/50 batches. This measures simulation variability on fixed scores. It cannot resolve uncertainty from the original split, training or adaptive selection. [All endpoints and replication assumptions](reviews/precision.md)
+
+## Probe definitions
+
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 0 of 6 taggers. [Targets and controls](reviews/probe-sensitivity.md)

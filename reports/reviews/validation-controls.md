@@ -8,7 +8,7 @@
 
 Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
-At the fixed endpoint, 5 AUCs were below the band and 4 were above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
+Of 9 fixed endpoints, 5 fell below the AUC band and 4 above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
 The follow-up matrix is complete. There are no scheduled fits or waits.
 
@@ -156,6 +156,26 @@ Intervals use 2,000 stratified paired percentile resamples of B jets. The distin
 | 9 | 0 | 0.492937 [0.492937, 0.492937] | 0.0000 | 0.013107 | -0.5694 | +1.0000 |
 | 9 | 1000 | 0.492937 [0.492937, 0.492937] | 0.0000 | 0.002219 | +0.5479 | -0.9302 |
 | 9 | 2000 | 0.430969 [0.425719, 0.436251] | 0.4900 | 0.002146 | -0.3503 | +0.6968 |
+
+### Why can a ranking below chance have lower log loss?
+
+This is a **post hoc arithmetic check**. Panel B contains 16,226 positives among 32,000 jets. The fraction $q=16226/32000=0.5070625$ minimizes empirical loss among constant predictions on B. For a constant probability $p$, the mean log loss is $-q\log p-(1-q)\log(1-p)$ and the Brier score is $q(1-q)+(p-q)^2$. Substituting $p=q$ gives 0.6930474 nats and 0.2499501. This reference uses B labels and is unavailable for prediction on unseen data. It entered neither training nor checkpoint selection. [Proper scoring rules](https://doi.org/10.1198/016214506000001437)
+
+For example, the shared first fit at step 2,000 has AUC 0.432102, mean log loss 0.6931263 and predicts class one for 100.00% of jets. Changing the reference alters the size or sign of the score difference. Predicting one class for every jet fixes accuracy in a bootstrap that holds class counts fixed, even when the probabilities and ranks vary.
+
+All differences below subtract the indicated constant from the fixed endpoint on B. Lower loss is better. The positive prediction fraction uses the zero log-odds threshold.
+
+| Cell | AUC | Predicted positive | ΔNLL vs ½ | ΔNLL vs q | ΔBrier vs ½ | ΔBrier vs q |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.432102 | 1.000000 | -0.0000209 | +0.0000788 | -0.0000105 | +0.0000394 |
+| 2 | 0.648589 | 0.442250 | -0.0002801 | -0.0001804 | -0.0001401 | -0.0000902 |
+| 3 | 0.648858 | 0.999875 | -0.0002718 | -0.0001721 | -0.0001359 | -0.0000860 |
+| 4 | 0.612589 | 1.000000 | -0.0002487 | -0.0001489 | -0.0001243 | -0.0000745 |
+| 5 | 0.421187 | 1.000000 | +0.0000239 | +0.0001237 | +0.0000120 | +0.0000619 |
+| 6 | 0.353346 | 0.477812 | +0.0003225 | +0.0004223 | +0.0001613 | +0.0002111 |
+| 7 | 0.581017 | 0.815875 | -0.0002305 | -0.0001307 | -0.0001152 | -0.0000654 |
+| 8 | 0.316607 | 0.000000 | +0.0003245 | +0.0004242 | +0.0001622 | +0.0002121 |
+| 9 | 0.407009 | 0.490031 | +0.0001990 | +0.0002988 | +0.0000995 | +0.0001494 |
 
 ## Resource observations
 

@@ -69,7 +69,7 @@ def progress(d):
     )
 
 
-def headline(d):
+def headline(d, prefix="reports/reviews/"):
     """State the paired estimand and its conditional interpretation beside the results."""
     r, b = d["runs"]["M2v3"], d["runs"]["B2"]
     return (
@@ -82,7 +82,7 @@ def headline(d):
     ) + t.paired(d, compact=True) + (
         f"\n\n**How much does the simulation matter?** {precision.headline(d)} "
         "R30 against B2 and both rejection intervals against B1 still span zero. "
-        "[Endpoint precision](reports/reviews/precision.md)"
+        f"[Endpoint precision]({prefix}precision.md)"
     )
 
 
@@ -512,7 +512,7 @@ def review_evidence(d):
             f"The [input audit](../../results/_split_audit.json) verifies "
             f"{sum(len(s['source_md5']) for s in d['splits'].values())} raw benchmark files."
         ),
-        "contrasts": headline(d) + (
+        "contrasts": headline(d, "") + (
             f"\n\nAt the main full-sample operating points, approximately {n50:,} and {n30:,} background jets "
             f"survive out of {n:,}. For example, R50 = {n:,} / {n50:,} = {n/n50:.2f}. "
             f"A change of one surviving background jet at R30, holding the cut calculation fixed, "
@@ -572,7 +572,7 @@ def render(d):
                     extra += "\n\n![Pooled and within-bin AUC with common support and conditional intervals](assets/figures/conditional_auc.png)"
                 else:
                     extra += "\n\n" + sensitivity.physical_text(d)
-            if path.name != "README.md":
+            if path.name == "progress.md":
                 extra += "\n\n### How stable are the rejection intervals?\n\n" + precision.headline(d)
                 extra += f" [All endpoints and replication assumptions]({prefix}precision.md)"
             extra += "\n\n### Which jet properties can a linear model read out?\n\n"

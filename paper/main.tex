@@ -200,12 +200,12 @@ For a fixed prefix of 1,024 test jets, the \repo{src/collider_ml/pipeline.py}{sw
 \newpage
 \subsection{What can be read from the hidden state?}
 
-A ridge regression recovers mass with test $R^2=\MassProbe{}$ from the final M2v3 scalar token \citep{agarwal2026whatdo}. We fit a standardizer and ridge regression on up to \ProbeN{} validation jets and score the same-sized test prefix. Internal leave-one-out selection over 15 penalties from $10^{-3}$ to $10^4$ follows scaling. Scaling precedes the internal split and uses the longer validation prefix even for the short targets. This limits interpretation of penalty selection. The test prefix includes \ProbeOverlap{} jets removed by the stricter filter.
+A ridge regression recovers mass with test $R^2=\MassProbe{}$ from the final M2v3 scalar token. This local variant of \citet{agarwal2026whatdo} selects the penalty instead of fixing it at one. We fit a standardizer and ridge regression on up to \ProbeN{} validation jets and score the same-sized test prefix. Internal leave-one-out selection over 15 penalties from $10^{-3}$ to $10^4$ follows scaling. Scaling precedes the internal split and uses the longer validation prefix even for the short targets. This limits interpretation of penalty selection. The test prefix includes \ProbeOverlap{} jets removed by the stricter filter.
 
 We estimate N-subjettiness \citep{thaler2011nsubjettiness} on the first \ShortProbeN{} jets using
 \begin{equation}
  \tau_N=\frac{\sum_i p_{Ti}\min_{k\leq N}\Delta R_{ik}}{R_0\sum_i p_{Ti}}.
-\end{equation} Greedy seeds and five transverse-momentum-weighted clustering updates determine axes in pseudorapidity and centered azimuth. These are not reference FastJet axes. The \repo{reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md}{probe table} includes multiplicity, momentum, pseudorapidity and substructure. Decodability alone does not demonstrate causal use \citep{hewitt2019probes}. The global scalar and pooled readouts can coincide.
+\end{equation} Greedy seeds and five transverse-momentum-weighted clustering updates determine axes in pseudorapidity and centered azimuth. A \repo{reports/reviews/probe-sensitivity.md}{definition check} compares exclusive $k_t$ axes in FastJet contrib with these local axes. The \repo{reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md}{probe table} includes multiplicity, momentum, pseudorapidity and substructure. Decodability alone does not demonstrate causal use \citep{hewitt2019probes}. The global scalar and pooled readouts can coincide.
 
 \section{Discussion and limitations}
 

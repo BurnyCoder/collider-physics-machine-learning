@@ -6,7 +6,7 @@
 
 Compare a joint vector–scalar GLU and smooth rest-frame pair bias with two regularized slim baselines.
 
-The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. Against both, the full-sample intervals for both rejection measures include zero. Combined changes, post hoc selection and one seed limit attribution. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
+The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. In the original paired analysis the full-sample intervals for both rejection measures against either control include zero. With more draws the R50 bounds against B2 are positive on both panels. R30 and both rejection comparisons with B1 remain inconclusive. Combined changes, post hoc selection and one seed limit attribution. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
 
 ## Implementation
 

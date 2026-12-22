@@ -275,10 +275,8 @@ def followup(d):
         r"\newpage",
         r"\section{Validation-only training controls}",
         design(c),
-        r"The \repo{reports/reviews/validation-controls.md}{complete analysis} includes the protocol, inputs, "
-        r"trajectory logs, conditional randomization reference, filtered selection and examples. "
-        r"These are additional controls motivated by the original C1a failure. "
-        r"No new test-set outcome enters this appendix.",
+        r"The \repo{reports/reviews/validation-controls.md}{full analysis} gives the protocol, "
+        r"selection checks, label-randomization reference and examples.",
         "",
         summary(c),
     ]
@@ -289,7 +287,7 @@ def followup(d):
         parts.extend([
             r"\results{controls}{Top validation AUC at fixed steps. Seed controls initialization and order, "
             r"Perm.\ controls the training targets. A step is chosen on the original validation prefix. "
-            r"$\Delta$ is selected minus final AUC on B. Missing entries await assessment.}{\scriptsize}",
+            r"$\Delta$ is selected minus final AUC on B.}{\scriptsize}",
             "",
         ])
     if done:
@@ -299,9 +297,8 @@ def followup(d):
             r"and selection uncertainty lie outside these intervals.}{controlsplot}",
             interpretation(c),
             "",
-            r"\textbf{Limits.} This design has two slices sharing a common cell. The same jets enter all "
-            r"comparisons. No complete factorial design or simultaneous significance test is implied. "
-            r"A negative-control result on B cannot validate the original architecture hypotheses.",
+            r"The same jets enter all comparisons. The design is not fully factorial and cannot "
+            r"validate the original architecture hypotheses.",
         ])
     return "\n".join(parts)
 
