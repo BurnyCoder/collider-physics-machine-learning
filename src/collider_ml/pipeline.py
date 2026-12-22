@@ -447,9 +447,12 @@ def run_lorentz_boost_sweep(
             p_cur = 1.0 / (1.0 + np.exp(-np.clip(z_cur, -60.0, 60.0)))
             p_ref = 1.0 / (1.0 + np.exp(-np.clip(z_ref, -60.0, 60.0)))
             abs_p = np.abs(p_cur - p_ref)
+            flips = int(np.sum((z_cur >= 0.0) != (z_ref >= 0.0)))
             m = compute_binary_metrics(y_np, l_np)
             entry.update(
                 {
+                    "n_jets": int(len(y_np)),
+                    "decision_flips": flips,
                     "abs_log_odds_err_mean": float(np.mean(abs_z)),
                     "abs_log_odds_err_p99": float(np.percentile(abs_z, 99.0)),
                     "abs_log_odds_err_max": float(np.max(abs_z)),
