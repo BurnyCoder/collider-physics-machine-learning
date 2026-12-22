@@ -196,14 +196,36 @@ function diagnostics() {
     Object.entries(p).map(([k,v])=>interval(esc(names[k]||k),fmt(v.r2)+" · n "+count(v.n_test),v.r2,null,null,lower,1,"#205096")).join("")+
       `<div class="axis">Test R² · ${fmt(lower,2)} to 1</div><p>Validation-fitted ridge regression. Higher values indicate better linear reconstruction. They cannot establish how the model uses that information. The τ observables use approximate axes.</p>` :
     noData("No archived linear probes for this run.");
-  const boosts = r.boost[$("frame").value] || {};
+  const mode = $("frame").value;
+  const repeated = data.replay?.[id]?.boosts?.[mode];
+  const boosts = repeated?.gammas || r.boost[mode] || {};
   $("frame").disabled = !Object.keys(r.boost).length;
   $("boost").innerHTML = Object.keys(boosts).length ?
-    table(["γ","Mean rel.","Max rel.","Mean |Δp|","Max |Δp|"],
-      Object.entries(boosts).map(([g,b])=>[esc(g.replace("gamma_","")),fmt(b.rel_logit_err_mean,6),
-        fmt(b.rel_logit_err_max,6),fmt(b.abs_prob_err_mean,6),fmt(b.abs_prob_err_max,6)]),"Boost errors") +
-      "<p>Original test prefix. Relative logit errors divide by the absolute original logit plus 10⁻⁸. Small logits inflate this ratio. Δp is the change in positive probability. Only the joint transformation probes the stated symmetry. The archived tables omit decision flips.</p>" :
-    noData("No archived boost sweep for this run.");
+    table(["γ","Mean rel.","Max rel.","Mean |Δp|","Max |Δp|","Flips"],
+      Object.entries(boosts).map(([g,b])=>[esc(g.replace("gamma_","")),small(b.rel_logit_err_mean),
+        small(b.rel_logit_err_max),small(b.abs_prob_err_mean),small(b.abs_prob_err_max),count(b.decision_flips)]),"Boost errors") +
+      (repeated ? `<p>${count(repeated.any_flips)} of ${count(repeated.n)} jets changed class at least once. Figures use ${mode==="joint_double" ? "double precision with promoted inputs and weights" : "single precision"} in the ${link(root+"reports/reviews/released-weights.md","weight replay")}.</p>` : "<p>Original test prefix. Counts of changed decisions were absent from the archived tables.</p>") +
+      "<p>Relative logit errors divide by the absolute original logit plus 10⁻⁸. Small logits inflate this ratio. Δp is the change in positive probability. Only the joint transformation probes the stated symmetry.</p>" :
+    noData(mode === "joint_double" && Object.keys(r.boost).length ? "No double-precision replay available." : "No archived boost sweep for this run.");
+}
+
+function small(value) {
+  return !isNum(value) ? "—" : value === 0 ? "0" : Math.abs(value) < 0.0001 ? value.toExponential(2) : fmt(value,6);
+}
+
+function audit() {
+  const replays = Object.entries(data.replay || {});
+  if (!replays.length) return;
+  const rows = replays.flatMap(([k,r])=>["val","test"].map(split=>{
+    const v=r[split];
+    return [link(root+"results/replay/"+k+".json",k),split==="val" ? "Validation" : "Test",count(v.n),count(v.same_rows),
+      count(v.changed_decisions),small(v.probability.max),count(v.inspect_rows.length)];
+  }));
+  $("audit-results").innerHTML = `<h3>Can released weights reproduce the archived outputs?</h3>
+    <p>Each model receives the original input jets without class labels or row numbers. Exact means both logits matched. Flagged rows changed class or moved by more than 0.0001 in probability. The same jets can occur in several rows.</p>
+    ${table(["Run","Split","Jets","Exact","Class changes","Max |Δp|","Flagged"],rows,"Replay against original saved predictions")}
+    <p>${link(root+"reports/reviews/released-weights.md","All readouts, hardware and boost checks ↗")} ·
+    ${link("https://huggingface.co/datasets/BurnyCoder/collider-ml-reproduction","Reproduction data ↗")}</p>`;
 }
 
 // Use every logged point and break lines on step rollback. Do not extrapolate paused runs.
@@ -279,7 +301,7 @@ function render() {
   $("screen").innerHTML = `<p>Early screens were validation-only. Individual raw histories are missing for most of them. ${link(root+"reports/experiments/t1_stage1_screening/experiment.md","View all ablations and learning rates ↗")}</p>`;
   $("content").hidden = false;
   $("status").hidden = true;
-  paired(); benchmarks(); events(); diagnostics(); curves();
+  paired(); benchmarks(); events(); diagnostics(); audit(); curves();
   $("baseline").onchange = paired;
   for (const id of ["dataset","source","panel","metric"]) $(id).onchange = benchmarks;
   for (const id of ["frame","diagnostic"]) $(id).onchange = diagnostics;
