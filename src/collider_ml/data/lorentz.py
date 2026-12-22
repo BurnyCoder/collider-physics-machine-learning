@@ -10,9 +10,9 @@ Global context:
       4. Proposed Track-2 sign-flip averaging of relative angular coordinates.
 
 References:
-    - Spinner et al. (2024), L-GATr, arXiv:2405.14806 / arXiv:2411.00446
-    - Favaro et al. (2025/2026), LLoCa, arXiv:2508.14898 Eqs. (22)-(25)
-    - Bahl et al. (2026), arXiv:2611.05463 App. B Eq. (54)
+    - https://pdg.lbl.gov/2026/reviews/rpp2026-rev-kinematics.pdf §49.1
+    - https://arxiv.org/abs/2405.14806 and https://arxiv.org/abs/2411.00446
+    - https://arxiv.org/abs/2508.14898 §2.4 and https://arxiv.org/abs/2611.05463 App. B
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ def pure_boost_matrix(beta: torch.Tensor, eps: float = 1e-12) -> torch.Tensor:
     """Construct a boost from the lab to a frame moving at subluminal velocity beta.
 
     Local explanation:
-        Implements standard active/passive pure boost matrix (cf. LLoCa arXiv:2508.14898 Eq. 22):
+        The PDG frame convention gives this pure boost for a future timelike momentum
             B = [[gamma, -gamma*beta^T],
                  [-gamma*beta, I_3 + (gamma - 1) * (beta beta^T) / |beta|^2]]
         Applying B to a 4-vector P = (E, vec(P)) with beta = vec(P) / E sends P -> (M, 0, 0, 0).
@@ -70,19 +70,24 @@ def pure_boost_matrix(beta: torch.Tensor, eps: float = 1e-12) -> torch.Tensor:
     beta : torch.Tensor
         3-velocity tensor of shape `(..., 3)` with `|beta| < 1`.
     eps : float
-        Numerical stabilizer preventing 0/0 when `|beta| -> 0`.
+        Minimum accepted value of `1 - |beta|^2` for a finite numerical check.
 
     Returns
     -------
     torch.Tensor
         Lorentz boost matrices of shape `(..., 4, 4)` satisfying `B^T g B = g`.
     """
-    # Compute |beta|^2 clamped strictly below 1 for physical timelike boosts
-    beta_sq = (beta * beta).sum(dim=-1).clamp(max=1.0 - eps)
-    # Lorentz factor gamma = 1 / sqrt(1 - beta^2)
-    gamma = torch.rsqrt((1.0 - beta_sq).clamp(min=eps))
-    # Use Taylor-exact form gamma^2 / (gamma + 1) = (gamma - 1) / beta^2 to avoid 0/0 as beta -> 0!
-    # Algebraic identity: (gamma - 1)/beta^2 = (gamma - 1)/(1 - 1/gamma^2) = gamma^2 / (gamma + 1)
+    if beta.shape[-1:] != (3,) or not beta.is_floating_point() or not 0 < eps < 1:
+        raise ValueError("Expected floating-point three-velocity and a tolerance in (0,1)")
+    if not bool(torch.all(1.0 - beta.square().sum(dim=-1) >= eps)):
+        raise ValueError("Boost velocity must be finite and subluminal with the specified margin")
+    return _subluminal_boost(beta)
+
+
+def _subluminal_boost(beta: torch.Tensor) -> torch.Tensor:
+    """Use a checked or bounded velocity without a GPU-to-host predicate inside the network."""
+    gamma = torch.rsqrt(1.0 - (beta * beta).sum(dim=-1))
+    # gamma^2 / (gamma + 1) = (gamma - 1) / |beta|^2 also has a finite limit at zero.
     coeff = (gamma * gamma) / (gamma + 1.0)
 
     # Assemble 4x4 boost matrix cleanly in the input dtype (typically float64)
@@ -106,7 +111,7 @@ def rest_frame_boost_matrix(jet_p4: torch.Tensor, eps_mass: float = 1e-5) -> tor
         totals have no rest frame and receive the identity fallback.
     """
     p64 = jet_p4.to(torch.float64)
-    # Clamp energy away from zero for pathological empty jets; guard timelike condition |P|^2 > eps
+    # The rest-frame construction needs positive energy and a positive squared mass.
     m2 = minkowski_norm_sq(p64)
     valid = (p64[..., 0] > eps_mass) & (m2 > eps_mass * eps_mass)
     # Safe velocity beta = vec(P) / E (zero velocity -> identity boost for degenerate jets)
@@ -116,7 +121,7 @@ def rest_frame_boost_matrix(jet_p4: torch.Tensor, eps_mass: float = 1e-5) -> tor
     beta_norm = beta.norm(dim=-1, keepdim=True)
     max_beta = 1.0 - 1e-11
     beta = torch.where(beta_norm > max_beta, beta * (max_beta / beta_norm.clamp(min=1e-12)), beta)
-    return pure_boost_matrix(beta)
+    return _subluminal_boost(beta)
 
 
 def random_rotation_matrix(
@@ -134,7 +139,7 @@ def random_rotation_matrix(
     """
     z = torch.randn(*batch_shape, 3, 3, device=device, dtype=dtype, generator=generator)
     q, r = torch.linalg.qr(z)
-    # Enforce canonical positive diagonal on R to achieve exact Haar uniformity
+    # Choose QR signs as in https://arxiv.org/abs/math-ph/0609050.
     diag_sign = torch.sign(torch.diagonal(r, dim1=-2, dim2=-1))
     diag_sign = torch.where(diag_sign == 0, torch.ones_like(diag_sign), diag_sign)
     q = q * diag_sign.unsqueeze(-2)
@@ -165,6 +170,10 @@ def random_lorentz_transform(
         Used for automated equivariance tests (`tests/test_equivariance.py`) and counterfactual
         boost sweeps at fixed Lorentz factors gamma in {1.0, 1.5, 2.0, 3.0, 5.0}.
     """
+    if gamma is None and not 0 <= max_beta < 1:
+        raise ValueError("Expected max_beta in [0,1)")
+    if gamma is not None and not math.isfinite(gamma):
+        raise ValueError("Expected finite gamma")
     # Sample uniform unit boost directions on S^2
     direction = torch.randn(*batch_shape, 3, device=device, dtype=dtype, generator=generator)
     direction = direction / direction.norm(dim=-1, keepdim=True).clamp(min=1e-12)
@@ -208,11 +217,12 @@ def build_beam_time_spurions(
     """Construct standard collider symmetry-breaking reference 4-vectors (spurions).
 
     Global context:
-        Matches `heidelberg-hepml/tagger-quantization` & `arXiv:2611.05463` App. B Eq. (55):
-        two lightlike beams n_+ = (1, 0, 0, +1), n_- = (1, 0, 0, -1) and lab time t = (1, 0, 0, 0).
-        Holding these fixed with distinct scalar type tags for n_+ and n_- preserves exact O(2)_z
-        transverse rotational/reflection symmetry (while distinct tags allow signed eta decoding via
-        <p, n_+- >_M); transforming them jointly with constituent 4-momenta preserves exact O(1,3).
+        Use two lightlike beams n_± = (1, 0, 0, ±1) and lab time t = (1, 0, 0, 0).
+        Unlike the interchangeable beam directions discussed in
+        https://arxiv.org/abs/2611.05463 App. B, our scalar type tags distinguish the
+        beams. Their common pointwise stabilizer in O(1,3) acts as O(2) in the transverse
+        plane. A joint transformation also moves the reference vectors. The rest-frame
+        features require future timelike totals. See docs/architecture.md.
     """
     vecs = []
     if include_beams:
