@@ -95,6 +95,34 @@ uv run --frozen python scripts/audit_release.py --out tmp/replayed-weights
 
 By default this uses CUDA with TF32 disabled and the original evaluation batch size for each run. The same code supports `--device cpu`, which changes numerical kernels and disables graph replay. To select a subset use `--keys M2v3 B2`. For offline use supply `--archive PATH` containing the verified Hub files in subfolders named by original run ID. The script compares the two raw logits before any temperature scaling, withholding row IDs and labels from the classifier. For each split the saved `*_rows` array indexes every changed pair, with the replacement values in `*_logits`. Unchanged rows are recoverable from the original arrays. Boost stacks, where applicable, use the order in the protocol, an event axis and the two logits. JSON also contains readout results, numerical differences, execution context and hashes. The FP64 sweep promotes the inputs and checkpoint tensors. It cannot restore information already lost to rounding.
 
+## Reproduce the shuffled training label diagnostic
+
+The [fixed design](../reports/reviews/validation-control-protocol.md) specifies each seed pair and stopping point. [Array definitions](../results/controls/README.md) describe the ordering, exclusions and score conventions. Use the independent analysis once the corresponding records have been released. This command checks the row assignment, selection, individual examples, point estimates, randomizations and conditional intervals. It runs on CPU and requires no original jet files. Add `--cell 1` to check one record.
+
+```powershell
+uv run --frozen python scripts/validation_control.py --recompute
+```
+
+For a fresh replication, obtain the Top training and validation files and their CSR conversions as described above. Verify them against the public checksums and the frozen input definitions. This step reads only training and validation data. The command checks any existing input archive rather than replacing it with a different one.
+
+```powershell
+uv run --frozen python scripts/verify_control_inputs.py
+```
+
+Use separate storage to preserve historical optimizer state. The following PowerShell example runs the first cell of the [schedule](../reports/reviews/validation-control-protocol.md). Repeat in order for the remaining cells, in the same directories. Before assessing a cell, preserve its selection record and weight hashes. The assessment command refuses to overwrite an existing outcome. Repeating an interrupted fit resumes its local checkpoint under the same settings. Only load trusted local optimizer state.
+
+```powershell
+$env:CHECKPOINT_DIR = "$PWD/tmp/replication/weights"
+$env:LOGS_DIR = "$PWD/tmp/replication/logs"
+$run = 1
+uv run --frozen python scripts/validation_control.py --fit --cell $run --out tmp/replication/results
+uv run --frozen python scripts/validation_control.py --assess --cell $run --out tmp/replication/results
+uv run --frozen python scripts/validation_control.py --recompute --cell $run --out tmp/replication/results
+```
+
+The [fit and assessment paths](../src/collider_ml/training/control_fit.py) use CUDA, FP32, disabled TF32, the C1a recipe, verified row order and fixed random seeds. No benchmark evaluation is invoked. The original training source and the corrected derivative differ. A recorded seed alone cannot ensure identical floating-point execution. [PyTorch reproducibility](https://docs.pytorch.org/docs/stable/notes/randomness.html) · [Synthetic pipeline test](../tests/test_control_pipeline.py) · [CPU analysis](../src/collider_ml/evaluation/controls.py)
+
+
 ## Reading the training monitor
 
 Run `uv run --frozen uvicorn collider_ml.dashboard.server:app --host 127.0.0.1 --port 8765` and open [the local view](http://127.0.0.1:8765). A clean checkout has no live logs. Start a smoke test in another terminal to populate the view or point `LOGS_DIR` at existing run files. Keep this server local. Its [API](../src/collider_ml/dashboard/server.py) exposes log tails and results. The [public explorer](https://burnycoder.github.io/collider-physics-machine-learning/) instead reads a generated snapshot.
