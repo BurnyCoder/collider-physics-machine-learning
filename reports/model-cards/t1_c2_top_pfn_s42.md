@@ -1,0 +1,73 @@
+---
+license: mit
+tags:
+  - collider-physics
+  - high-energy-physics
+  - jet-tagging
+  - pytorch
+---
+
+# C2 · Local PFN
+
+**Baseline** in a simulation study by Libor “Burny” Burian, Hypercurious Lab.
+[Track 1](https://github.com/BurnyCoder/collider-physics-machine-learning) · [Paper](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/paper.pdf) · [Collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) · [Interactive results](https://burnycoder.github.io/collider-physics-machine-learning/)
+
+Provide a fast set-based comparison using a per-particle network, masked sum and jet-level network on detector features.
+
+[Top Tagging Reference Dataset](https://zenodo.org/records/2603256). QCD = 0, hadronic top = 1. Inputs derive from constituent four-momenta. At most 128 particles per jet. [Inputs and split definitions](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/datasets.md) · [Model details](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md)
+
+## Training and limitations
+
+Per-particle widths [100, 100, 128] and readout widths [100, 100, 100]. 57,130 parameters, 57,130 trainable. FP32 cross-entropy training with seed 42, AdamW at 0.001, decay 0.0001. Microbatch 256 × 1 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 30,000 steps. Validate every 3,000 steps on the first 102,400 validation jets. The highest logged validation AUC selected step 30,000. The last saved step is 30,000. The selected checkpoint scored 0.970768 AUC on full validation. Recorded training time 695.44 s, peak allocation 0.099 GiB.
+
+Its lower scores are informative about this local implementation. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN. These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md)
+
+## Test results
+
+Of 404,000 test jets, 4,727 match training inputs. “Exclude train” drops those rows. “Filtered” additionally excludes matches to validation and later test copies, leaving 396,909 jets. Matching uses unordered momenta rounded to 0.0001 GeV. Filtering cannot reverse the original training and checkpoint selection.
+
+| Metric | Full | Full 95% CI | Exclude train | Filtered | Filtered 95% CI |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy | 0.916978 | [0.916126, 0.917819] | 0.916979 | 0.916951 | — |
+| AUC | 0.971725 | [0.971265, 0.972182] | 0.971725 | 0.971697 | — |
+| NLL | 0.204104 | [0.202506, 0.205789] | 0.204081 | 0.204172 | — |
+| NLL(T) | 0.204073 | [0.202504, 0.205724] | 0.204051 | 0.204140 | — |
+| R50 | 94.80 | [90.83, 99.12] | 94.61 | 94.51 | — |
+| R30 | 302.72 | [280.83, 327.78] | 301.87 | 301.50 | — |
+| Brier | 0.061356 | — | 0.061343 | 0.061376 | — |
+| ECE | 0.001463 | — | 0.001421 | 0.001437 | — |
+| T | 1.029018 | — | 1.029018 | 1.028477 | — |
+| ECE(T) | 0.001336 | — | 0.001371 | 0.001306 | — |
+
+Accuracy is a fraction. AUC measures ranking. R50 and R30 are inverse background efficiencies at 50% and 30% signal efficiency. Higher values favor these four metrics. Lower negative log likelihood (NLL in nats), Brier loss and binned calibration error (ECE) are better. T is a temperature fitted on validation and refitted on filtered validation for the filtered column. A dash means unavailable. Percentile intervals use 2,000 class-stratified jet resamples with fixed model and temperature. They omit training, selection and calibration uncertainty.
+
+Background mass and raw signal probability have estimated distance correlation 0.79754 ± 0.00177 (block jackknife standard error). The background is QCD jets. [Definitions](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/standardized-methods-review.md) · [Scores](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_c2_top_pfn_s42.json) · [Replay](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/_score_audit.json) · [Experiment](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/experiments/t1_c2_top_pfn_s42/experiment.md)
+
+## Archived examples
+
+These are illustrative predictions with simulation labels, rounded before storage. [Particle inputs and outputs](https://huggingface.co/BurnyCoder/collider-ml-t1-c2-top-pfn-s42/blob/cb707907d1e31e4cc036a5a3d4e39721d23a2ea5/example_outputs.json)
+
+| Test row | True class | Predicted | P(class 1) | Mass (GeV) | pT (GeV) | Particles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | QCD | QCD | 0.00020 | 73.59 | 604.31 | 17 |
+| 30 | Top | Top | 0.99055 | 165.97 | 551.76 | 38 |
+| 1 | QCD | QCD | 0.00931 | 113.15 | 564.02 | 61 |
+| 31 | Top | Top | 0.98560 | 179.94 | 636.02 | 45 |
+| 2 | QCD | QCD | 0.00003 | 71.6 | 646.01 | 45 |
+| 32 | Top | Top | 0.99734 | 175.64 | 646.02 | 51 |
+| 3 | QCD | QCD | 0.33353 | 150.7 | 577.56 | 74 |
+| 33 | Top | Top | 0.99753 | 170.22 | 566.76 | 41 |
+
+## Loading verified weights
+
+Follow [setup and dataset preparation](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/reproducibility.md) in the repository checkout. With the validation cache present, run the following in the project environment. The helper verifies the model digest, loads it on CPU and reports raw probabilities on a validation jet.
+
+```python
+from collider_ml.release import validation_example
+
+print(validation_example("C2"))
+```
+
+[Weights and configuration](https://huggingface.co/BurnyCoder/collider-ml-t1-c2-top-pfn-s42/tree/cb707907d1e31e4cc036a5a3d4e39721d23a2ea5) · [Loader](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/src/collider_ml/release.py) · [Checkpoint evidence](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/_provenance.json)
+
+Run `t1_c2_top_pfn_s42` · Weight file SHA-256 `e2935d2d36517e491489d849f5c24691c1a15003675ec5dff46fffb1068ef85b`

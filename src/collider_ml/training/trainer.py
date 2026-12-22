@@ -150,7 +150,11 @@ def extract_sample_jet_predictions(
             pred_prob = p_sig if pred_label == 1 else (1.0 - p_sig)
             prob_vec = [1.0 - p_sig, p_sig]
         else:
-            pred_label = int(np.argmax(probs[i]))
+            # Binary accuracy assigns exactly equal logits to class one. Plain
+            # argmax would display a contradictory example for a tied score.
+            pred_label = (
+                int(probs[i, 1] >= 0.5) if probs.shape[1] == 2 else int(np.argmax(probs[i]))
+            )
             pred_prob = float(probs[i, pred_label])
             prob_vec = [float(x) for x in probs[i]]
 

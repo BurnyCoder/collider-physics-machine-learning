@@ -70,6 +70,19 @@ uv run --frozen python scripts/audit_scores.py
 
 The [independent reader](../scripts/audit_splits.py) requires connectivity to Zenodo for the release checksums even with a populated cache. It verifies all raw files and compares the converted momenta, labels and particle features before computing overlap. See [split evidence](../results/_split_audit.json). Do not treat checksums as proof of statistically independent events.
 
+## Reuse the released models
+
+The [card manifest](../reports/model-cards/manifest.json) maps the [collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) to immutable weight revisions. After the cache preparation above, try a validation jet or check the live cards without uploading anything.
+
+```powershell
+uv run --frozen python -c "from collider_ml.release import validation_example; print(validation_example('M2v3'))"
+uv run --frozen python scripts/upload_hf.py --verify-cards
+```
+
+[The loader](../src/collider_ml/release.py) supports M2v3, B2, B1, M2v2, M4a, C2 and C1a. Use `load_release('B2')` for the model and configuration without reading any jet data. C1b used M2v2 on reordered inputs. The validation example is a CPU forward pass and may differ numerically from batched GPU inference. Weight-only files omit optimizer and random number generator state. See [Hub downloads](https://huggingface.co/docs/huggingface_hub/guides/download) and [PyTorch serialization](https://docs.pytorch.org/docs/stable/notes/serialization.html).
+
+For maintainers, [the uploader](../scripts/upload_hf.py) separates `--cards-only` from `--run-id ... --checkpoint .../best.pt --result ...json`. The latter is for a trusted new binary run with its prediction archive beside the checkpoint. It checks row order, metric agreement, examples, the selection step and file digests. It refuses to overwrite an existing model repository. Never supply an untrusted full training checkpoint. The old records predate these digests and remain available through their pinned releases. [Atomic commits](https://huggingface.co/docs/huggingface_hub/package_reference/hf_api#huggingface_hub.HfApi.create_commit) · [Card format](https://huggingface.co/docs/hub/model-cards)
+
 ## Training, evaluation and restart
 
 ```powershell

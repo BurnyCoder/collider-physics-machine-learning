@@ -4,7 +4,7 @@ import argparse
 import json
 import logging
 
-from collider_ml.publication import figures, manuscript, reports
+from collider_ml.publication import cards, figures, manuscript, reports
 from collider_ml.publication.data import ROOT, load_study, write
 
 
@@ -19,6 +19,7 @@ def main():
     logging.info("Checking frozen panels, selected checkpoints, recipes and contrasts")
     study = load_study()
     reports.render(study)
+    cards.render(study)
     # Encoding rejects missing numeric data represented as JavaScript NaN or Infinity.
     write(ROOT / "site/data.json", json.dumps(study, ensure_ascii=False, allow_nan=False, indent=2))
     logging.info("Rendering measured curves, paired comparisons, examples and diagrams")
