@@ -144,8 +144,17 @@ def _make_short_name(run_id: str, full_name: str) -> str:
         "t1_b1_top_muon_reg_s42": "T1-B1: LGATrSlim+RegMuon (2.03M)",
         "t1_b2_c2_matched_muon_s42": "T1-B2: Matched Slim+Muon (2.34M)",
         "t1_b2_c2_matched_muon_reg_s42": "T1-B2: Matched Slim+RegMuon (2.34M)",
+        "t1_a1_reg_no_coupled_glu_s42": "T1-A1: -CoupledGLU (RegMuon)",
+        "t1_a3_reg_no_lund_bias_s42": "T1-A3: -LundBias (RegMuon)",
+        "t1_a4_reg_lhc_bias_s42": "T1-A4: LHC-Bias (RegMuon)",
+        "t1_m3_reg_top_pauc_s42": "T1-M3: C2+RegMuon+pAUC (2.33M)",
+        "t1_b1_top_s42": "T1-B1: LGATrSlim+Lion (2.03M)",
+        "t1_b3_top_lloca_s42": "T1-B3: LLoCa-Transf (1.6M)",
+        "t1_b4_top_part_s42": "T1-B4: ParT Baseline (2.14M)",
         "t1_m4a_qg_exp_muon_reg_s42": "T1-M4a: C2+RegMuon QG_exp",
         "t1_b5a_qg_exp_muon_reg_s42": "T1-B5a: LGATrSlim QG_exp",
+        "t2_m1_top_omni_s_equiv_s42": "T2-M1: Omni-s+Equiv+TTA",
+        "t2_b1_top_omni_s_s42": "T2-B1: Omni-s f.t.+TTA",
         "pub_lgatr_slim_top": "L-GATr-slim (Pub, 2.0M)",
         "pub_omnilearned_s_top": "OmniLearned-s (Pub, 3M)",
         "pub_omnilearned_m_top": "OmniLearned-m (Pub, 58M)",
@@ -344,6 +353,24 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
                 f"\\newcommand{{\\TBOneRegWinRFifty}}{{{_fmt_num(b1reg.get('mass_window_r50'), 1)}}}",
                 f"\\newcommand{{\\TBOneRegWinRThirty}}{{{_fmt_num(b1reg.get('mass_window_r30'), 1)}}}",
                 f"\\newcommand{{\\TBOneRegDCorr}}{{{_fmt_num(b1reg.get('qcd_dcorr'), 4)}}}",
+            ]
+        )
+    b2reg = by_id.get("t1_b2_c2_matched_muon_reg_s42")
+    if b2reg is not None:
+        macros.extend(
+            [
+                f"\\newcommand{{\\TBTwoRegAccPct}}{{{_fmt_num((b2reg.get('accuracy') or 0.0) * 100.0, 2)}\\%}}",
+                f"\\newcommand{{\\TBTwoRegAUC}}{{{_fmt_num(b2reg.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\TBTwoRegRFifty}}{{{_fmt_num(b2reg.get('r50'), 1)}}}",
+                f"\\newcommand{{\\TBTwoRegRThirty}}{{{_fmt_num(b2reg.get('r30'), 1)}}}",
+                f"\\newcommand{{\\TBTwoRegNLLCal}}{{{_fmt_num(b2reg.get('nll_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\TBTwoRegECECal}}{{{_fmt_num(b2reg.get('ece_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\TBTwoRegDedupAUC}}{{{_fmt_num(b2reg.get('test_metrics_dedup', {}).get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\TBTwoRegDedupRFifty}}{{{_fmt_num(b2reg.get('test_metrics_dedup', {}).get('r50'), 1)}}}",
+                f"\\newcommand{{\\TBTwoRegDedupRThirty}}{{{_fmt_num(b2reg.get('test_metrics_dedup', {}).get('r30'), 1)}}}",
+                f"\\newcommand{{\\TBTwoRegWinRFifty}}{{{_fmt_num(b2reg.get('mass_window_r50'), 1)}}}",
+                f"\\newcommand{{\\TBTwoRegWinRThirty}}{{{_fmt_num(b2reg.get('mass_window_r30'), 1)}}}",
+                f"\\newcommand{{\\TBTwoRegDCorr}}{{{_fmt_num(b2reg.get('qcd_dcorr'), 4)}}}",
             ]
         )
     c1b = by_id.get("t1_c1b_top_featshuffle_s42")

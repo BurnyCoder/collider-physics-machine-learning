@@ -1,7 +1,7 @@
 # Experimental Results Summary (Auto-Generated)
 
-- **Generated**: `2026-12-21T23:07:10` via `scripts/regenerate_all.py`
-- **Completed Local Runs**: `6`
+- **Generated**: `2026-12-22T04:03:37` via `scripts/regenerate_all.py`
+- **Completed Local Runs**: `7`
 - **Single Source of Truth**: `results/*.json` (zero hand-typed metrics)
 
 ## Combined Benchmark Table
@@ -9,6 +9,7 @@
 | Run / Model | Track | Dataset | Params (M) | Acc | ROC AUC | R50 | R30 | ECE (cal) | QCD DCorr | Peak VRAM |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | T1-B1-Muon-Reg: Verbatim L-GATr-slim 2.03M (Reg-Muon) | track1 | top | 2.03 | 0.9418 | 0.98682 | 537.0 | 2148.0 | 0.0012 | 0.6723 | 1.68 |
+| T1-B2-Muon-Reg: Param-Matched Wider L-GATr-slim 2.34M (Reg-Muon) | track1 | top | 2.34 | 0.9417 | 0.98672 | 531.4 | 2294.5 | 0.0014 | 0.6757 | 1.73 |
 | T1-C1a: Shuffled-Label Control (C2+Muon) | track1 | top | 2.33 | 0.5435 | 0.57431 | 2.5 | 4.5 | 0.0048 | 0.0757 | 2.23 |
 | T1-C1b: Eval Feature-Shuffle Control (T1-M2v2) | track1 | top | 2.33 | 0.4989 | 0.49857 | 2.0 | 3.3 | 0.4409 | 0.0000 | --- |
 | T1-C2: PFN Deep Sets Baseline | track1 | top | 0.06 | 0.9170 | 0.97173 | 94.8 | 302.7 | 0.0013 | 0.7975 | 0.10 |
