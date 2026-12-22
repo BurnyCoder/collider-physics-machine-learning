@@ -56,3 +56,37 @@ def test_bootstrap_coefficient_of_determination_matches_direct_sampling():
         score_intervals(y * 0, pred, repeats=35)
     with pytest.raises(ValueError):
         score_intervals(y, pred[:-1], repeats=35)
+
+
+def test_full_pipeline_retains_targets_and_ignores_test_truth_during_fit(monkeypatch):
+    """Test a change to held-out truth separately from a change to a predictor."""
+    from collider_ml.evaluation import probe_check as pc
+    from collider_ml.evaluation.diagnostics import run_linear_probes
+
+    monkeypatch.setattr(pc, "PREFIX", 64)
+    monkeypatch.setattr(pc, "SUBSTRUCTURE", 32)
+    rng = np.random.default_rng(42)
+    obs, masks, design = {}, {}, {}
+    for split in ("val", "test"):
+        masks[split+"_keep"] = np.arange(64) % 4 != 0
+        design[split] = rng.normal(size=(64, 3))
+        for k in pc.TARGETS:
+            obs[f"x-{split}-{k}"] = rng.normal(size=64 if k in pc.BASIC else 32)
+
+    def verify():
+        a, b = [{k: obs[f"x-{s}-{k}"] for k in pc.BASIC + pc.TAUS} for s in ("val", "test")]
+        ref = run_linear_probes(design["val"], a, design["test"], b)
+        p, _ = pc.predictions(design, "x", obs, masks, ref)
+        return p, pc.scoring("x", obs, masks, p)
+
+    predictions, scores = verify()
+    assert set(scores) == set(pc.TARGETS)
+    assert scores["tau32"]["n_test"] == 24
+    assert scores["multiplicity"]["n_val"] == 48
+    obs["x-test-tau32"] *= 2
+    new, changed = verify()
+    assert scores["tau32"] != changed["tau32"]
+    assert scores["kt_tau32"] == changed["kt_tau32"]
+    assert len(new) == len(predictions)
+    for k in predictions:
+        np.testing.assert_array_equal(new[k], predictions[k])

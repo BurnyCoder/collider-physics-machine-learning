@@ -96,3 +96,75 @@ def score_intervals(y, pred, repeats=REPEATS):
             raise ValueError("R² is undefined for a constant resampled target")
         group[:] = 1 - errors / denominator
     return np.quantile(draws, (0.025, 0.975), axis=0).T
+
+
+def design_matrices(features):
+    """Promote exported float32 design matrices before all computations, including standardization."""
+    x, z = (np.asarray(features[k], dtype=np.float64) for k in ("val", "test"))
+    if (
+        x.ndim != 2 or x.shape != z.shape or len(x) != PREFIX or x.shape[1] == 0
+        or not np.isfinite(x).all() or not np.isfinite(z).all()
+    ):
+        raise ValueError("Malformed frozen design matrices")
+    return x, z
+
+
+def predictions(features, task, obs, masks, verified):
+    """Fit on validation rows only. A scaler and coefficients cannot see any test targets."""
+    from .diagnostics import run_linear_probes
+
+    x, z = design_matrices(features)
+    val, test = [
+        {k: obs[f"{task}-{split}-{k}"] for k in TARGETS} for split in ("val", "test")
+    ]
+    # Reproduce all historical unfiltered R² values before the changed readout.
+    old = BASIC + TAUS
+    check = run_linear_probes(x, {k: val[k] for k in old}, z, {k: test[k] for k in old})
+    for k in old:
+        item, expected = check[k], verified[k]
+        if (
+            abs(item["r2"] - expected["r2"]) > 1e-8
+            or item["best_alpha"] != expected["best_alpha"]
+        ):
+            raise ValueError(f"{k} original probe no longer matches")
+    result = {}
+    keep = masks["val_keep"][:PREFIX]
+    for k in TARGETS:
+        n = PREFIX if k in BASIC else SUBSTRUCTURE
+        if val[k].shape != (n,) or test[k].shape != (n,):
+            raise ValueError(f"Inconsistent source length for {k}")
+        if k in old:
+            result[f"{k}-full"] = original_scale(x, z, val[k], n)
+        for key, value in fixed_fits(x, z, val[k], keep, masks["test_keep"][:n]).items():
+            result[f"{k}-{key}"] = value
+    return result, check
+
+
+def scoring(task, obs, masks, values, resample=True):
+    """Recalculate all estimates from the test predictions. Intervals use common indices by length."""
+    from sklearn.metrics import r2_score
+
+    by_size, result = {}, {}
+    for k in TARGETS:
+        y = obs[f"{task}-test-{k}"]
+        n = len(y)
+        retained = masks["test_keep"][:n]
+        truth = y[retained]
+        row = {
+            "n_val": int(masks["val_keep"][:n].sum()),
+            "n_test": len(truth),
+        }
+        if k in BASIC + TAUS:
+            row["full"] = float(r2_score(y, values[f"{k}-full"], force_finite=False))
+        for mode in ("fixed", "permuted", "constant"):
+            prediction = values[f"{k}-{mode}"]
+            row[mode] = {"estimate": float(r2_score(truth, prediction, force_finite=False))}
+            by_size.setdefault(n, []).append((truth, prediction, row[mode]))
+        result[k] = row
+    if resample:
+        for cols in by_size.values():
+            y, pred, cells = zip(*cols, strict=True)
+            bounds = score_intervals(np.column_stack(y), np.column_stack(pred))
+            for cell, interval in zip(cells, bounds, strict=True):
+                cell["ci95"] = interval.tolist()
+    return result
