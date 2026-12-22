@@ -10,6 +10,8 @@ On simulated jets, do explicit interactions between scalar and vector channels a
 2. [Short validation screens](experiments/t1_stage1_screening/experiment.md) led to an extended slim model with a global token, joint normalization and a local Muon variant. M1 paused. Later regularization, offsets and schedule changes produced M2v3 after test results were already visible. The [full history](https://github.com/BurnyCoder/collider-physics-machine-learning/commits/main/) and [frozen measurements](summary.md) do not establish adaptive independence.
 3. [Independent reanalysis](reviews/independent-protocol.md) reuses the saved predictions. It corrects score-to-row mapping, separates full and filtered test panels and identifies which hypotheses lack a valid comparison. The [review](reviews/independent-review.md) takes precedence over earlier interpretations. [Pre-audit plan](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/plan.md)
 
+4. [Follow-up verification](reviews/validation-control-protocol.md) checks released weights against the archived outputs, including precision and linear probe diagnostics. A separate validation-only experiment investigates the shuffled-label failure. The [original run queue](runs.md) stays paused.
+
 ## Before new confirmatory training
 
 - Group equal jets, and related generator events where identifiable, before splitting. Hold back an independent, blinded sample. Preserve canonical results as a separate benchmark. Freeze preprocessing, seed list, tuning budgets, checkpoint rule, resource accounting and all stopping rules.

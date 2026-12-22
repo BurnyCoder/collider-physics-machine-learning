@@ -85,6 +85,8 @@ For maintainers, [the uploader](../scripts/upload_hf.py) separates `--cards-only
 
 ## Verify the weights against the frozen outputs
 
+The [Hub mirror](https://huggingface.co/datasets/BurnyCoder/collider-ml-reproduction) contains the study under `study/` and a scores CSV derived from the [score replay](../results/_score_audit.json). The [mirror script](../scripts/publish_study.py) verifies the files against the public GitHub revision with `uv run --frozen python scripts/publish_study.py` from an up-to-date main checkout. Maintainers can add `--publish` to mirror committed research files. No local logs, unpublished working files or training state enter that snapshot. See [dataset configuration](https://huggingface.co/docs/hub/datasets-manual-configuration).
+
 The [follow-up protocol](../reports/reviews/validation-control-protocol.md) specifies a separate check of already released predictions. It requires the public weights, the source-verified validation and test caches, and substantial computation. It does not choose a checkpoint or recompute a test leaderboard. [Replay script](../scripts/audit_release.py) · [Errors and boost calculations](../src/collider_ml/evaluation/reproduction.py)
 
 ```powershell
