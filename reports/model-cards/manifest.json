@@ -1,0 +1,37 @@
+{
+  "BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42": {
+    "run": "t1_m2_c3_top_muon_reg_s42",
+    "weight_revision": "50ff716245c74afaee910b6bd6b7e32c40c1f047",
+    "card_sha256": "3535b83a2cb953ddcad3cf8a616635d37f375e188fc1de582aba72b7787f5af3"
+  },
+  "BurnyCoder/collider-ml-t1-b2-c2-matched-muon-reg-s42": {
+    "run": "t1_b2_c2_matched_muon_reg_s42",
+    "weight_revision": "3810de194d132b58a37f799d64377641f49beaf6",
+    "card_sha256": "1e7ec2810785886823076d30c04e1b70acbb798318967be3a3e2a3a4896602ad"
+  },
+  "BurnyCoder/collider-ml-t1-b1-top-muon-reg-s42": {
+    "run": "t1_b1_top_muon_reg_s42",
+    "weight_revision": "308bff6176b1acc65cdbfee279e0fc8e586afe42",
+    "card_sha256": "514b5ce76a563abc6a0d71d7e91540a0175093297be0dd4b3b6cef9ad8c33868"
+  },
+  "BurnyCoder/collider-ml-t1-m2-c2-top-muon-s42": {
+    "run": "t1_m2_c2_top_muon_s42",
+    "weight_revision": "8c0e563245f4757484773d0bf89c790bd84458be",
+    "card_sha256": "c89802d607c839b84803e3c10283fb81fc6581f479a692db8f7017b149117d6a"
+  },
+  "BurnyCoder/collider-ml-t1-c2-top-pfn-s42": {
+    "run": "t1_c2_top_pfn_s42",
+    "weight_revision": "cb707907d1e31e4cc036a5a3d4e39721d23a2ea5",
+    "card_sha256": "5340616c4b2b5e2bab2a8ec21429b87f27795702359d1415ed558a27d1823973"
+  },
+  "BurnyCoder/collider-ml-t1-c1a-top-shuffled-s42": {
+    "run": "t1_c1a_top_shuffled_s42",
+    "weight_revision": "c583a60c0ce4c74ab37a8d12d21ae510fca43e9e",
+    "card_sha256": "dca0a976661dbf872a207cd7cd376e2d89b7cede52055c42832a7e52aeed574e"
+  },
+  "BurnyCoder/collider-ml-t1-m4a-qg-exp-muon-reg-s42": {
+    "run": "t1_m4a_qg_exp_muon_reg_s42",
+    "weight_revision": "bb44f756683371bc8a7bd8c8006e7dfe4fba1bd8",
+    "card_sha256": "e51196a3a327d7e6c2c7054dac90ee658f4acf745561fa78efe87ae1b06719c4"
+  }
+}
