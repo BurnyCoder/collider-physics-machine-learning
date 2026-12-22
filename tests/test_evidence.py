@@ -12,6 +12,15 @@ from collider_ml.evaluation.evidence import (
 from collider_ml.evaluation.metrics import compute_binary_metrics
 
 
+def test_score_json_matches_repository_bytes_after_rebuild(tmp_path):
+    """Hashes should agree after checkout and recomputation, including on Windows."""
+    from collider_ml.utils import atomic_write_json
+
+    path = tmp_path / "measurement.json"
+    atomic_write_json(path, {"auc": 0.5, "invalid": float("inf")})
+    assert path.read_bytes() == b'{\n  "auc": 0.5,\n  "invalid": null\n}'
+
+
 def test_unordered_rounding_conflicts_and_first_occurrence():
     p = np.array([[1.0, 0.1, 0.0, 0.0], [1.01, 0.0, -0.0, 0.0]])
     a = fingerprints(p, np.array([0, 2]))

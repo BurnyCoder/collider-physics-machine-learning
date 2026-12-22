@@ -1,10 +1,9 @@
 """Shared configuration, deterministic seeding, timestamped logging, and hardware telemetry.
 
 Global context:
-    Every training, evaluation, and diagnostic phase in `collider_ml` routes through these
-    helpers so that paths come from `.env`, logs stream simultaneously to terminal and
-    timestamped files under `logs/`, and hardware telemetry (RTX 5070 VRAM, RAM, CPU) is
-    recorded consistently across all 46 planned runs.
+    The training and evaluation pipelines use these helpers for environment overrides,
+    terminal and file logging and selected resource counters. See reports/runs.md for
+    the actual runs and missing measurements.
 """
 
 from __future__ import annotations
@@ -135,7 +134,7 @@ def get_hardware_telemetry(device: torch.device | str = "cuda") -> dict[str, Any
 
 
 def _sanitize_json(obj: Any) -> Any:
-    """Recursively convert non-finite floats (NaN/Inf) to `None` for strict RFC-8259 JSON (Review Pass 6 C1)."""
+    """Replace non-finite floats with null. See https://www.rfc-editor.org/rfc/rfc8259#section-6."""
     if isinstance(obj, float):
         return obj if math.isfinite(obj) else None
     if isinstance(obj, dict):
@@ -146,19 +145,19 @@ def _sanitize_json(obj: Any) -> Any:
 
 
 def atomic_write_json(path: Path | str, payload: dict[str, Any]) -> None:
-    """Write strict RFC-8259 JSON atomically via a temporary sibling file so crashes never corrupt results.
+    """Write strict JSON to a sibling file before replacing this run's result.
 
-    Global context:
-        All raw experiment outputs in `results/` use atomic writes with `allow_nan=False` so
-        neither `site/index.html` (`JSON.parse`) nor FastAPI's live dashboard can ever crash
-        on non-finite float values (`NaN`/`Infinity`).
+    Use one writer per path. Closing before replacement protects the previous
+    document if serialization fails. It cannot guarantee durability on power loss.
+    LF line endings match .gitattributes even when Windows is the writer.
+    https://docs.python.org/3/library/functions.html#open
     """
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(target.suffix + ".tmp")
-    with tmp.open("w", encoding="utf-8") as f:
+    with tmp.open("w", encoding="utf-8", newline="\n") as f:
         json.dump(_sanitize_json(payload), f, indent=2, sort_keys=False, allow_nan=False)
-    # Atomic POSIX/Windows rename replaces target only after complete flush
+    # https://docs.python.org/3/library/pathlib.html#pathlib.Path.replace
     tmp.replace(target)
 
 
