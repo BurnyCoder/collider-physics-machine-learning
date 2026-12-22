@@ -78,19 +78,26 @@ def summary(c):
     first, perm = CELLS[0]
     target = [r for r in done if cohort(r)[0] == first]
     training = [r for r in done if cohort(r)[1] == perm]
+    unit = "assessment" if len(done) == 1 else "assessments"
     lines = [
-        f"Validation-only controls have {len(c['records'])} of {len(CELLS)} fits frozen and {len(done)} assessments complete."
+        f"Validation-only controls have {len(c['records'])} of {len(CELLS)} fits frozen and {len(done)} {unit} complete."
     ]
     if not done:
         lines.append(
             "The fixed endpoint is pending. This follow-up cannot change the original test decision."
         )
         return " ".join(lines)
+    if len(done) == 1:
+        score = endpoint(done[0])["roc_auc"]
+        relation = "outside" if outside(score) else "inside"
+        lines.append(
+            f"The first final AUC on B was {score:.4f}, {relation} [{BAND[0]}, {BAND[1]}]."
+        )
     for group, label in (
         (target, f"training seed {first}"),
         (training, f"permutation seed {perm}"),
     ):
-        if group:
+        if len(group) > 1:
             scores = [endpoint(r)["roc_auc"] for r in group]
             count = sum(map(outside, scores))
             lines.append(

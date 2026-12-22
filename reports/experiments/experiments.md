@@ -61,19 +61,19 @@ Latest checkpoint 40,000, last log step 42,600, best logged validation AUC 0.910
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
+Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
 | Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 42 | 1337 | Planned | — | — | — | — |
-| 2 | 42 | 1338 | Planned | — | — | — | — |
-| 3 | 42 | 1339 | Planned | — | — | — | — |
-| 4 | 42 | 1340 | Planned | — | — | — | — |
-| 5 | 42 | 1341 | Planned | — | — | — | — |
-| 6 | 0 | 1337 | Planned | — | — | — | — |
-| 7 | 1 | 1337 | Planned | — | — | — | — |
-| 8 | 2 | 1337 | Planned | — | — | — | — |
-| 9 | 3 | 1337 | Planned | — | — | — | — |
+| [1](../experiments/validation_c1a_s42_p1337/experiment.md) | 42 | 1337 | Assessed | 2000 | 534.0 | 76.8 | 0.432102 [0.425744, 0.438387] |
+| [2](../experiments/validation_c1a_s42_p1338/experiment.md) | 42 | 1338 | Assessed | 2000 | 531.8 | 76.7 | 0.648589 [0.643193, 0.654495] |
+| [3](../experiments/validation_c1a_s42_p1339/experiment.md) | 42 | 1339 | Assessed | 2000 | 526.7 | 85.4 | 0.648858 [0.642870, 0.654951] |
+| [4](../experiments/validation_c1a_s42_p1340/experiment.md) | 42 | 1340 | Assessed | 1000 | 525.9 | 85.6 | 0.612589 [0.606109, 0.619088] |
+| [5](../experiments/validation_c1a_s42_p1341/experiment.md) | 42 | 1341 | Assessed | 1000 | 544.5 | 90.1 | 0.421187 [0.414973, 0.427285] |
+| [6](../experiments/validation_c1a_s0_p1337/experiment.md) | 0 | 1337 | Assessed | 1000 | 519.4 | 76.5 | 0.353346 [0.347300, 0.359528] |
+| [7](../experiments/validation_c1a_s1_p1337/experiment.md) | 1 | 1337 | Assessed | 1000 | 515.0 | 76.8 | 0.581017 [0.574480, 0.587124] |
+| [8](../experiments/validation_c1a_s2_p1337/experiment.md) | 2 | 1337 | Assessed | 1000 | 515.1 | 76.9 | 0.316607 [0.310785, 0.322543] |
+| [9](../experiments/validation_c1a_s3_p1337/experiment.md) | 3 | 1337 | Assessed | 1000 | 513.3 | 77.1 | 0.407009 [0.400872, 0.412908] |
 
 [Design, evidence and interpretation](../reviews/validation-controls.md)
 
