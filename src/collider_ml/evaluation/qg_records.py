@@ -4,12 +4,33 @@ import json
 from pathlib import Path
 
 import numpy as np
+from scipy.special import expit
 
 from collider_ml.publication.data import RESULTS
 
 from .control_records import load_arrays
-from .evidence import digest, independent_metrics
+from .evidence import binary_scores, digest, independent_metrics
 from .qg_followup import DIRECTORY, PREFIX, STEPS, check_epochs, choose_winner, configuration
+
+
+def check_examples(examples, labels, logits, panel=None):
+    """Validate the deterministic class-interleaved examples and all selected predictions."""
+    ids = np.column_stack([np.flatnonzero(labels == c)[:4] for c in (0, 1)]).ravel()
+    if len(examples) != 8 or not np.array_equal([r["index"] for r in examples], ids):
+        raise ValueError("Unexpected example selection")
+    for row, i, z in zip(examples, ids, binary_scores(logits[ids]), strict=True):
+        p = expit(np.array([-z, z]))
+        if (
+            row["true_label"] != labels[i] or row["pred_label"] != int(z >= 0)
+            or not np.allclose(row["probabilities"], p, rtol=0, atol=5.1e-6)
+            or not np.isclose(row["pred_prob"], p.max(), rtol=0, atol=5.1e-6)
+        ):
+            raise ValueError("Example label or prediction differs from its logit row")
+        if panel is not None and (
+            row["multiplicity"] != min(panel["test_length"][i], 128)
+            or not np.isclose(row["jet_mass"], panel["test_mass"][i], rtol=0, atol=.006)
+        ):
+            raise ValueError("Example kinematics differ from the input panel")
 
 
 def reconcile(logs, size, steps, values, states, best_step, selected):
@@ -70,6 +91,7 @@ def verify_fit(directory: Path = DIRECTORY):
         if not np.isfinite([row[k] for k in ("loss_total", "loss_ce", "grad_norm", "lr")]).all():
             raise ValueError("Nonfinite training log")
     reconcile(val_log, PREFIX, STEPS, aucs, fit["states"], choice, fit["selected_state"])
+    check_examples(fit["samples"], labels, sample["logits"][STEPS.index(choice)])
     for row, logits in zip(val_log, sample["logits"], strict=True):
         v = independent_metrics(labels, logits, 1.)
         for metric, digits in (("accuracy", 5), ("r50", 2), ("r30", 2), ("ece_raw", 5)):

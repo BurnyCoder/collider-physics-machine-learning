@@ -82,7 +82,7 @@ def choose_winner(labels, states, steps):
     return steps[int(np.argmax(scores))], scores
 
 
-def pair_scores(labels, main, baseline, main_temperature, baseline_temperature, *, repeats=2000):
+def pair_scores(labels, main, baseline, main_temperature, baseline_temperature, *, repeats=2000, stored=None):
     """M4a minus the unfused slim baseline at the same jet indices and class counts."""
     if main.shape != baseline.shape or main.shape != (len(labels), 2) or repeats < 2:
         raise ValueError("Both models must have two logits on the same panel")
@@ -93,9 +93,17 @@ def pair_scores(labels, main, baseline, main_temperature, baseline_temperature, 
     changes = np.logaddexp(0., signed*a) - np.logaddexp(0., signed*b)
     loss = paired_loss(changes, labels)
     # Identical generator, seed, label vector and draw order pair the resamples.
-    x = bootstrap(labels, a, main_temperature, repeats, 42)
-    y = bootstrap(labels, b, baseline_temperature, repeats, 42)
-    draws = {k: x[k] - y[k] for k in x}
+    if stored is None:
+        x = bootstrap(labels, a, main_temperature, repeats, 42)
+        y = bootstrap(labels, b, baseline_temperature, repeats, 42)
+        draws = {k: x[k] - y[k] for k in x}
+    else:
+        draws = stored
+    expected = {"nll", "nll_temp_scaled", "accuracy", "roc_auc", "r30", "r50"}
+    if set(draws) != expected or any(
+        values.shape != (repeats,) or not np.isfinite(values).all() for values in draws.values()
+    ):
+        raise ValueError("Invalid or incomplete paired draws")
     paired = {k: interval(left[k] - right[k], draws[k]) for k in draws}
     if abs(loss["estimate"] - paired["nll"]["estimate"]) > 1e-12:
         raise ValueError("Unpaired mean in analytic check")
