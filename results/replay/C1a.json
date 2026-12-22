@@ -1,0 +1,87 @@
+{
+  "run_id": "t1_c1a_top_shuffled_s42",
+  "release": {
+    "repo": "BurnyCoder/collider-ml-t1-c1a-top-shuffled-s42",
+    "revision": "c583a60c0ce4c74ab37a8d12d21ae510fca43e9e",
+    "tensors": 234,
+    "weights_sha256": "c8572576861cbc679d148297c70c341589fe1c65d67f29c90fa10b101d2564aa"
+  },
+  "original_file_sha256": "51ad79cfb5baefc189e58ff45ecd3f36364ce7da582598c84299069cd2127f7c",
+  "system": "Windows-11-10.0.26300-SP0",
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "numpy": "2.5.5",
+  "sklearn": "1.10.0",
+  "device": "cuda",
+  "batch_size": 64,
+  "graph_enabled": true,
+  "probes": {},
+  "boosts": {},
+  "val": {
+    "n": 403000,
+    "same_rows": 403000,
+    "replay_sha256": "7efe9f1a95e3f101c3665e905bd429f457442eef7447debd1a80b11c7f248211",
+    "logits": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "log_odds": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "probability": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "changed_decisions": 0,
+    "inspect_rows": [],
+    "panel_sha256": "ed9b16d7d29e7115653b34d4a1440b412c30f7713ced7fb2c13d371e8b35f586"
+  },
+  "cpu_example": {
+    "target": 0,
+    "probabilities": [
+      0.4982447326183319,
+      0.5017552971839905
+    ],
+    "max_probability_error": 1.6072259800825606e-08
+  },
+  "test": {
+    "n": 404000,
+    "same_rows": 404000,
+    "replay_sha256": "f9b88e84089d0b3f205b75a3146191a92f26d18fa285b175c8b556054cd4c86c",
+    "logits": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "log_odds": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "probability": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "changed_decisions": 0,
+    "inspect_rows": [],
+    "panel_sha256": "2a6ed9cea08a846dbf58cace8c98875ecdefdcd1744ebd24ff8633e0723fb9cc"
+  },
+  "hardware": {
+    "timestamp": "2026-12-22T20:01:41",
+    "cpu_percent": 24.5,
+    "ram_used_gb": 21.45,
+    "ram_total_gb": 31.31,
+    "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "vram_allocated_gb": 0.304,
+    "vram_reserved_gb": 2.922,
+    "vram_peak_gb": 0.764,
+    "vram_total_gb": 7.933
+  },
+  "elapsed_sec": 421.9059999999881,
+  "arrays_sha256": "99c0a401b140126a7d4da400949cd425bce9cc730a439b994f731b77b7c03607"
+}

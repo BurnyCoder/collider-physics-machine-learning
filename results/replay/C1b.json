@@ -1,0 +1,79 @@
+{
+  "run_id": "t1_c1b_top_featshuffle_s42",
+  "release": {
+    "repo": "BurnyCoder/collider-ml-t1-m2-c2-top-muon-s42",
+    "revision": "8c0e563245f4757484773d0bf89c790bd84458be",
+    "tensors": 234,
+    "weights_sha256": "1fe7dc76c02973e30a4e309694576412207f10225904c98b5b3937630a1168e7"
+  },
+  "original_file_sha256": "262e61e3a8d2718c3760081a09bb0a763a9e9f3e52e05f6f86b6d92c52deee71",
+  "system": "Windows-11-10.0.26300-SP0",
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "numpy": "2.5.5",
+  "sklearn": "1.10.0",
+  "device": "cuda",
+  "batch_size": 64,
+  "graph_enabled": true,
+  "probes": {},
+  "boosts": {},
+  "val": {
+    "n": 403000,
+    "same_rows": 403000,
+    "replay_sha256": "7bc235ea02473971e8dca0d7b1f886b0f0b802080e8497c84cb579ebdfea04fb",
+    "logits": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "log_odds": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "probability": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "changed_decisions": 0,
+    "inspect_rows": [],
+    "panel_sha256": "ed9b16d7d29e7115653b34d4a1440b412c30f7713ced7fb2c13d371e8b35f586"
+  },
+  "test": {
+    "n": 404000,
+    "same_rows": 404000,
+    "replay_sha256": "4eb50529d3565584ce219f9bf4064a3273be9d1407d8acd72210996357e8bfa4",
+    "logits": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "log_odds": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "probability": {
+      "mean": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "changed_decisions": 0,
+    "inspect_rows": [],
+    "panel_sha256": "80f0aa34e385b8ae3126e78f1deb2a3c540c7f6169e2992f6b1454315a7ab5e3"
+  },
+  "hardware": {
+    "timestamp": "2026-12-22T20:08:43",
+    "cpu_percent": 20.2,
+    "ram_used_gb": 21.2,
+    "ram_total_gb": 31.31,
+    "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "vram_allocated_gb": 0.304,
+    "vram_reserved_gb": 2.941,
+    "vram_peak_gb": 0.765,
+    "vram_total_gb": 7.933
+  },
+  "elapsed_sec": 421.9690000000119,
+  "arrays_sha256": "99c0a401b140126a7d4da400949cd425bce9cc730a439b994f731b77b7c03607"
+}
