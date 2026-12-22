@@ -44,7 +44,7 @@ The slim QG baseline remains paused. Its partial validation history cannot subst
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 4 of 9 fits frozen and 4 assessments complete. At training seed 42, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6489). A selected the earlier state in 1/4 fits. Among these, selection raised B AUC in 1, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 5 of 9 fits frozen and 4 assessments complete. At training seed 42, 4/4 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6489). A selected the earlier state in 1/4 fits. Among these, selection raised B AUC in 1, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
 At the fixed endpoint, 1 AUCs were below the band and 3 were above it. Relative to predicting one half, log loss changed by -0.000280 to -0.000021 nats per jet. Log-odds SD ranged from 0.000282 to 0.002201. Excluding overlaps and repeats from A switched 0/4 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
@@ -57,5 +57,7 @@ At the fixed endpoint, 1 AUCs were below the band and 3 were above it. Relative 
 [Cell 3 conclusions](validation_c1a_s42_p1339/learnings.md)
 
 [Cell 4 conclusions](validation_c1a_s42_p1340/learnings.md)
+
+[Cell 5 conclusions](validation_c1a_s42_p1341/learnings.md)
 
 [Pre-audit learnings archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/learnings.md)
