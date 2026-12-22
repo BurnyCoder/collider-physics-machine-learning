@@ -101,11 +101,11 @@ def pure_boost_matrix(beta: torch.Tensor, eps: float = 1e-12) -> torch.Tensor:
 
 
 def rest_frame_boost_matrix(jet_p4: torch.Tensor, eps_mass: float = 1e-5) -> torch.Tensor:
-    """Compute exact FP64 Lorentz boost matrix taking a jet 4-momentum P to its rest frame.
+    """Compute the FP64 rest boost for a future-timelike jet, subject to the speed cap.
 
     Global context:
-        Used in `LorentzLundBias` to compute exact rest-frame opening angles theta_ij^* via
-        `atan2(|p_i^* x p_j^*|, p_i^* . p_j^*)` without FP32 collinear cancellation.
+        The pair encoder uses chordal distance in this frame. Null or unphysical
+        totals have no rest frame and receive the identity fallback.
     """
     p64 = jet_p4.to(torch.float64)
     # Clamp energy away from zero for pathological empty jets; guard timelike condition |P|^2 > eps
@@ -229,14 +229,12 @@ def build_beam_time_spurions(
 
 
 def detector_plane_reflection_views(x: torch.Tensor) -> list[torch.Tensor]:
-    """Generate the 4 exact pp jet-plane reflection views (+-deta, +-dphi) for Track-2 TTA.
+    """Generate four coordinate reflections (+-deta, +-dphi) for proposed Track-2 TTA.
 
     Global context:
-        In OmniLearned input format `x = (deta, dphi, log_pt, log_E, ...)`, flipping
-        `deta -> -deta` (global z -> -z reflection leaving E = pt*cosh(eta) invariant) and
-        `dphi -> -dphi` are exact symmetries of unpolarized Top Tagging and particle-level QG.
-        WARNING: Must NOT be applied to JetClass where 3.8 T B-field and signed d0/dz break
-        naive coordinate reflections (per Review Pass 1 M1).
+        The average over this finite group is invariant to these input sign changes.
+        This does not imply a detector or event distribution symmetry. JetClass is
+        excluded because its signed track features require a separate prescription.
     """
     views = []
     for s_eta in (1.0, -1.0):

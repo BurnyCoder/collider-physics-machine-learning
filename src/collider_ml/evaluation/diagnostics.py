@@ -1,14 +1,13 @@
 """Physical interpretability diagnostics, mass-sculpting audit, linear probes, and boost tests.
 
 Global context:
-    Implements the mechanistic and physics-grounded diagnostics preregistered in
-    `reports/preregistration.md` §5.3 & Review Pass 1 C5:
+    Implements local variants of diagnostics in `reports/preregistration.md` §§2–3:
       1. Jet kinematic observables (`m_J`, `p_T`, `eta`, multiplicity `N`, and N-subjettiness
          `tau_1, tau_2, tau_3, tau_21, tau_32` per Thaler & Van Tilburg 2011, arXiv:1011.2268).
       2. Final-layer `h_s` Ridge linear probes (`arXiv:2606.21790` Table 3) fitted on `val`
          and evaluated on `test` to measure physical substructure encoding.
       3. Three-part QCD mass-sculpting audit:
-           - Unbiased U-centered Distance Correlation `DCorr(s, m_J)` (Szekely & Rizzo 2014)
+           - Block estimate of distance correlation from U-centered covariance terms
              computed over QCD background jets.
            - `eps_S = 0.50` Jensen-Shannon Divergence `JSD` on 20 bins over `[0, 300]` GeV.
            - Mass-windowed (`m_J in [140, 210]` GeV) `R_50` and `R_30`.
@@ -38,8 +37,8 @@ def _compute_tau_n_single_jet(pt: np.ndarray, eta: np.ndarray, phi: np.ndarray, 
     """Compute approximate 1-, 2-, and 3-subjettiness (`tau_1, tau_2, tau_3`) for one jet.
 
     Local explanation:
-        Finds 1, 2, and 3 subjet axes via pT-weighted spherical k-means seeded by the highest-pT
-        well-separated constituents (one-pass WTA-style seeding + 5 Lloyd refinement iterations),
+        Finds 1, 2, and 3 axes via local pT-weighted k-means in eta and centered phi
+        (greedy pT times separation seeding, then 5 Lloyd refinement iterations),
         then evaluates `tau_N = sum_i p_{T,i} min_k DeltaR(i, k) / (sum_i p_{T,i} * R0)`.
     Ref: Thaler & Van Tilburg (2011), arXiv:1011.2268 Eq. (1).
     """
@@ -150,7 +149,10 @@ def unbiased_distance_correlation(
     max_blocks: int = 25,
     seed: int = 42,
 ) -> dict[str, float]:
-    """Compute unbiased U-centered Distance Correlation `DCorr(x, y)` (Szekely & Rizzo 2014).
+    """Estimate distance correlation from unbiased squared covariance terms.
+
+    The historical function name refers to U-centering. The clipped ratio and
+    square root are nonlinear and do not inherit unbiasedness.
 
     Global context:
         Measures nonlinear statistical dependence between classifier score `s` and QCD jet mass
@@ -197,7 +199,7 @@ def unbiased_distance_correlation(
         xx_list.append(float(np.sum(A * A) / denom_u))
         yy_list.append(float(np.sum(B * B) / denom_u))
 
-    # Average unbiased U-statistics FIRST before taking sqrt to eliminate Jensen bias (Review Pass 2 M10)
+    # Pool squared covariance estimates before taking a clipped square root.
     xy_arr = np.asarray(xy_list, dtype=np.float64)
     xx_arr = np.asarray(xx_list, dtype=np.float64)
     yy_arr = np.asarray(yy_list, dtype=np.float64)
@@ -243,11 +245,11 @@ def compute_mass_sculpting_audit(
     """Run the preregistered three-part QCD mass-sculpting & decorrelation audit (Review Pass 1 C5 / Pass 6 C1).
 
     Local explanation:
-        1. `qcd_dcorr`: Unbiased U-centered Distance Correlation between classifier score and background jet mass.
+        1. `qcd_dcorr`: Block estimate of dependence between raw signal probability and background mass.
         2. `qcd_jsd_eps50`: Base-2 Jensen-Shannon Divergence (`[0, 1]`) between background jets passing
            the `eps_S = 0.50` signal cut and inclusive background jets across `jsd_bins` over `jsd_range`.
         3. `mass_window_r50` / `mass_window_r30`: Background rejection restricted strictly to `mass_window`
-           (`[140, 210]` GeV for Top; `[25, 55]` GeV core IQR band for QG_exp), returning `None` (never bare
+           (`[140, 210]` GeV for Top, exploratory `[25, 55]` GeV for QG_exp), returning `None` (never bare
            JSON `NaN`) when fewer than 21 jets or only one class falls inside the window.
     """
     y = np.asarray(y_true, dtype=np.int64).reshape(-1)
@@ -316,7 +318,7 @@ def run_linear_probes(
     """Fit Ridge linear probes on frozen `val` `h_s` embeddings and score `R^2` on `test` observables.
 
     Global context:
-        Directly replicates Agarwal, Khare, Kumar (2026, arXiv:2606.21790 Table 3) to test
+        Inspired by Agarwal, Khare, Kumar (2026, arXiv:2606.21790 Table 3), with local axes and subsets, to test
         whether coupled vector-scalar MLPs and rest-frame Lund biases raise final-layer scalar
         encoding of `m_J`, `N`, `tau_1/2/3`, `tau_21`, `tau_32`, and `eta`.
     """

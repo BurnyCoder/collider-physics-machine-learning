@@ -67,6 +67,8 @@ def list_runs() -> dict[str, Any]:
 @app.get("/api/runs/{run_id}")
 def get_run_state(run_id: str, max_points: int = 2000, log_lines: int = 80) -> dict[str, Any]:
     """Return time-series metrics, latest sample jet predictions, and live log tail for `run_id`."""
+    if not 2 <= max_points <= 100_000 or not 1 <= log_lines <= 10_000:
+        raise HTTPException(status_code=400, detail="Invalid telemetry limits")
     # Strict allowlist blocks path traversal, Windows drive letters, and glob wildcards (M12)
     if not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
         raise HTTPException(status_code=400, detail="Invalid run_id")

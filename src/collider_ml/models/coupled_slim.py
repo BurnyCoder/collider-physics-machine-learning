@@ -1,15 +1,14 @@
-"""Surgical, O(1,3)-equivariant extensions to `lgatr.nets.slim.LGATrSlim`.
+"""Vector and scalar extensions to `lgatr.nets.slim.LGATrSlim`.
 
 Global context:
     Reuses `heidelberg-hepml/lgatr` primitives (`SlimLinear`, `SlimRMSNorm`, `SlimDropout`,
     `SlimCrossAttention`) verbatim wherever unchanged, and introduces four cleanly toggleable,
     preregistered architectural mechanisms grounded in full-text 2025-2026 literature:
       1. Per-grade `RMSNorm` on block pre-norms ONLY (`epsilon_v=1.0`, `epsilon_s=1e-2`),
-         keeping joint `SlimRMSNorm` inside QKV attention to prevent lightlike Block-0 explosion
-         (arXiv:2611.05463 Eq. 31 + Review Pass 1 C1).
-      2. Compact bidirectional coupled vector-scalar MLP (`CoupledSlimMLP`, +14.5% params,
-         zero-initialized `W_{s->v}` and `W_{v->s}`) fixing the severed scalar-vector exchange
-         diagnosed in arXiv:2512.17011 §2.5 and arXiv:2606.21790 Table 3.
+         keeping joint `SlimRMSNorm` inside QKV attention.
+      2. Bidirectional coupled vector-scalar MLP (`CoupledSlimMLP`, zero-initialized
+         `W_{s->v}` and `W_{v->s}`). The upstream attention already mixes streams
+         via shared attention weights. See https://github.com/heidelberg-hepml/lgatr.
       3. Additive pairwise attention bias injection inside `SlimSelfAttention` with per-block
          learnable head gates initialized to `1.0` (`PairwiseAttentionBiasEncoder`).
       4. Multi-token CaiT equivariant class-attention pooling (`K=4` distinct learnable class
@@ -441,7 +440,7 @@ class ExtendedLGATrSlim(nn.Module):
 
     Global context:
         Setting `use_per_grade_norm=False, use_coupled_glu=False, use_pair_bias=False,
-        use_class_attn=False, use_local_knn=False` reduces to the exact `LGATrSlim` topology.
+        use_class_attn=False` yields the slim topology tested in tests/test_scientific_contract.py.
         All extensions can be toggled independently for causal ablations `T1-A1..A6`.
     """
 
@@ -583,7 +582,7 @@ class ExtendedLGATrSlim(nn.Module):
         device, dtype = fourmomenta.device, fourmomenta.dtype
         valid_particles = mask & (~is_spurion)
 
-        # Compute exact O(1,3)-invariant pairwise attention bias from physical unscaled 4-momenta
+        # Both pair modes consume unscaled GeV momenta. Only one uses the jet rest frame.
         attn_bias: torch.Tensor | None = None
         if self.pair_encoder is not None:
             attn_bias = self.pair_encoder(fourmomenta, valid_particles)

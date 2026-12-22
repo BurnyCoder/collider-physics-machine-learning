@@ -3,7 +3,7 @@
 Global context:
     Builds directly on official `ViniciusMikuni/OmniLearned` (`PET2`, `checkpoint.load_weights`,
     `get_model_parameters`) to execute Track 2 preregistered experiments (`T2-B1`, `T2-M1..M4`):
-      1. Exact upstream pretrain architecture match (`num_coord=2, K=10`, `attention_backend="sdpa"`
+      1. Upstream PET2 components (`num_coord=2, K=10`, `attention_backend="sdpa"`
          when `triton` is unavailable, plus pretrained `pid_embed` & `add_embed` on `QG_exp`/`JetClass`).
       2. Exact 4-fold detector-plane reflection TTA (`(+-deta, +-dphi)` raw-logit averaging) on
          Top Tagging and `QG_exp` — explicitly GUARDED against `jetclass` (Review Pass 1 M1).
@@ -300,7 +300,7 @@ class OmniLearnedHybrid(nn.Module):
             ckpt_file = Path(pretrained_path)
             if not ckpt_file.exists():
                 raise FileNotFoundError(f"OmniLearned checkpoint not found: {ckpt_file}")
-            ckpt = torch.load(ckpt_file, map_location="cpu", weights_only=False)
+            ckpt = torch.load(ckpt_file, map_location="cpu", weights_only=True)
             omni_ckpt.load_weights(self.pet, ckpt, fine_tune=True, checkpoint_path=ckpt_file)
 
         if freeze_backbone:
