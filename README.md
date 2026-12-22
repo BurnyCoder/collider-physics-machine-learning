@@ -75,7 +75,11 @@ On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273
 
 ### Which jet properties can a linear model read out?
 
-On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 0 of 6 taggers. [Targets and controls](reports/reviews/probe-sensitivity.md)
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 1 of 6 taggers.
+
+After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification. [Targets and controls](reports/reviews/probe-sensitivity.md)
+
+![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics
