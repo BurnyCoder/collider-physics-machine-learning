@@ -42,7 +42,7 @@ Dropout, auxiliary AdamW settings, exact validation schedule, input caps and dat
 | [`t1_m3_top_pauc`](../configs/t1_m3_top_pauc.yaml) | Deferred | top | extended_lgatr_slim | coupling, per-grade, class attention, lund_rest, 96 scalars, tail loss | 42 | lion 3e-05 / 2 | 64 × 2 | 200000 | FP32 |
 | [`t1_m4a_qg_exp`](../configs/t1_m4a_qg_exp.yaml) | [M4a](experiments/t1_m4a_qg_exp_muon_reg_s42/experiment.md) | qg_exp | extended_lgatr_slim | coupling, offsets, lund_rest, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
 | [`t2_b1_top_omni_s`](../configs/t2_b1_top_omni_s.yaml) | Deferred | top | omnilearned | — | 42 | lion 5e-05 / 0 | 32 × 4 | 60000 | AMP |
-| [`t2_b1_top_omni_s_tta`](../configs/t2_b1_top_omni_s_tta.yaml) | Deferred | top | omnilearned | TTA | 42 | lion 5e-05 / 0 | 32 × 4 | 60000 | AMP |
+| [`t2_b1_top_omni_s_tta`](../configs/t2_b1_top_omni_s_tta.yaml) | Deferred, reuse [t2_b1_top_omni_s](../configs/t2_b1_top_omni_s.yaml) | top | omnilearned | TTA | 42 | reuse | — | — | AMP |
 | [`t2_m1_top_omni_s_equiv`](../configs/t2_m1_top_omni_s_equiv.yaml) | Deferred | top | omnilearned | TTA, adapter | 42 | lion 5e-05 / 0 | 32 × 4 | 60000 | AMP |
 <!-- END matrix -->
 
