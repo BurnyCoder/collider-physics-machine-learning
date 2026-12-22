@@ -44,9 +44,9 @@ The slim QG baseline remains paused. Its partial validation history cannot subst
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 7 of 9 fits frozen and 6 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 2/2 final AUCs on B fell outside [0.49, 0.51] (range 0.3533 to 0.4321). A selected the earlier state in 3/6 fits. Among these, selection raised B AUC in 3, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 7 of 9 fits frozen and 7 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 3/3 final AUCs on B fell outside [0.49, 0.51] (range 0.3533 to 0.5810). A selected the earlier state in 4/7 fits. Among these, selection raised B AUC in 4, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
-At the fixed endpoint, 3 AUCs were below the band and 3 were above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000323 nats per jet. Log-odds SD ranged from 0.000282 to 0.002347. Excluding overlaps and repeats from A switched 0/6 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
+At the fixed endpoint, 3 AUCs were below the band and 4 were above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000323 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/7 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
 [Analysis and limitations](../reviews/validation-controls.md)
 
