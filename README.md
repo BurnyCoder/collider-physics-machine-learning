@@ -1,7 +1,7 @@
 # Collider Physics Machine Learning: Two-Track Hillclimbing of SoTA Jet Taggers
 
 > **Project Status (2026-12-22 — Session Wrapped Up Cleanly: Infrastructure/TDD/Reviews 100% [50/50 Tests, 7 Independent Reviews], 8/34 Tier-1 Core Runs [23.5%] / 8/46 Full Matrix [17.4%] + 15 Stage-1 Probes Completed, 7 Models Live on Hugging Face, Interactive Explorer Deployed to GitHub Pages)**:
-> - **Interactive Web Explorer (GitHub Pages)**: [https://burnycoder.github.io/collider-physics-machine-learning/](https://burnycoder.github.io/collider-physics-machine-learning/) · **Hugging Face Collection (7 Models Live)**: [BurnyCoder/collider-physics-ml-hillclimbing](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
+> - **Interactive Web Explorer (GitHub Pages)**: [https://burnycoder.github.io/collider-physics-machine-learning/](https://burnycoder.github.io/collider-physics-machine-learning/) · **Compiled Paper PDF**: [reports/paper.pdf](reports/paper.pdf) · **Hugging Face Collection (7 Models Live)**: [BurnyCoder/collider-physics-ml-hillclimbing](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 > - **Top Tagging Flagship (`T1-M2v3`, pure raw 4-momenta `aux=none`, 2.33M params, 10.5 epochs, `6.57 h` train, `2.31 GiB` VRAM, `\$0` cloud cost)**: Official 404,000-jet Top Tagging test **`Acc = 94.30% [94.22%, 94.37%]`**, **`ROC AUC = 0.98730 [0.98704, 0.98756]`**, **`R50 = 573.6 [516.4, 639.0]`**, **`R30 = 2347.8 [1941.5, 2969.3]`**, val-$T$-scaled **`NLL = 0.14189` / `ECE = 0.00143`**, with **ZERO duplicate memorization (`399,273` dedup test: `AUC = 0.98730, R50 = 575.0, R30 = 2375.4`)** and **`0 / 1,024` decision flips** across Lorentz boosts $\gamma \in \{1.0, 1.5, 2.0, 3.0, 5.0\}$.
 > - **Out-of-Task Quark–Gluon Generalization (`T1-M4a` on `QG_exp`, 5-class detector PID, `2.33M`, zero retuning, `5.89 h`, `2.30 GiB` VRAM)**: Official 200,000-jet test **`Acc = 84.30% [84.15%, 84.46%]`**, **`ROC AUC = 0.91453 [0.91331, 0.91574]`**, **`R50 = 41.9 [40.2, 43.8]`**, **`R30 = 105.2 [98.2, 112.2]`**, cal `ECE = 0.00310`, **`0 / 1,024` boost flips** ($\gamma \in [1, 5]$) — higher point estimates than published from-scratch **`ParT_exp`** (`84.0% / 0.9121 / 41.3 / 101.2`) across all four metrics on seed 42 (exceeding `ParT_exp` outside the 95% test bootstrap CI on Acc and AUC while overlapping on $R_{50}$ and $R_{30}$, alongside published from-scratch `PET v2-s` `0.9137` and `IAFormer` `0.9172`).
 > - **Scalar-Width Capacity Confounder Strongly Ruled Out on Seed 42 (`T1-M2v3` vs. `T1-B1-Muon-Reg` `2.03M` & Param-Matched `T1-B2-Muon-Reg` `2.34M`, identical `Reg-Muon wd=0.15, dropout=0.05, 100k, aux=none`; 5-seed `T1-S1` deferred)**: Widening unmodified upstream `L-GATr-slim` from `2.03M → 2.34M` (`+0.51%` *larger* than `T1-M2v3`) produced **ZERO gain** (`94.18% / 0.98682 / R50=537.0 → 94.17% / 0.98672 / R50=531.4`). Against param-matched `T1-B2-Muon-Reg`, our `CoupledSlimGLU + RestFrameLundBias` delivered paired test-bootstrap gains ($B=2000$, single seed 42): **`ΔAUC = +0.00058 [+0.00051, +0.00065]` (test-bootstrap $z=15.7, P=1.000$)**, **`ΔAcc = +0.127%` ($z=6.4, P=1.000$)**, **`ΔR50 = +42.7 [0.0, +84.3]` ($z=2.01, P=0.9745$; point diff `+42.3`)**, **`-0.00308` calibrated NLL**, **lower QCD mass sculpting (`DCorr 0.6644 vs. 0.6757`)**, and **`+18.6%` higher windowed `[140, 210]` GeV $R_{30}$ (`474.5 vs. 400.0`)** *(note: `T1-M2v3` uses `+43.2%` more wall-clock per 100k steps, `6.57 h` vs. `4.59 h`, due to $O(BN^2)$ Lund bias; `B1/B2` use zero-shot `Reg-Muon` hyperparameters)*.
@@ -26,6 +26,10 @@ This repository tests **six preregistered, falsifiable hypotheses** across two t
 ## Highlight Results: What Worked & What Didn't (Positive & Negative Findings)
 
 ![Top Tagging Background Rejection Leaderboard (R30 and R50)](assets/figures/leaderboard_comparison.png)
+
+![Validation Loss and QG_exp ROC AUC Learning Curves](assets/figures/training_curves.png)
+
+![Out-of-Task Quark-Gluon (QG_exp) Background Rejection Leaderboard](assets/figures/qg_exp_comparison.png)
 
 ### Side-by-Side Comparison on Official 404,000 Top Tagging Test Jets
 
@@ -166,9 +170,9 @@ Every jet is a snapshot of dozens of flying particles. Heavy particles like top 
 
 ### In Plain ML Terms
 We directly reuse upstream `lgatr`, `lloca`, `tagging-guide`, and `OmniLearned` codebases and test six preregistered hypotheses ([reports/preregistration.md](reports/preregistration.md)):
-1. **Compact bidirectional vector–scalar coupling (+14.5% params, zero-initialized) + per-grade block `RMSNorm`** (preserving joint QKV norm for massless lightlike stability, isolated by ablation `T1-A2`).
-2. **Exact FP64 $O(1,3)$-invariant rest-frame Lund-inspired pairwise attention bias** (~17 MB bias tensor + checkpointed 32-ch pair MLP at $B=32, N=128$; `W_out=0, gamma_l=1`) plus optional local kNN geometric edges.
-3. **Multi-token CaiT equivariant class-attention pooling** ($K=4$ distinct class tokens attending to `[class_tokens, particles]` via `SlimCrossAttention`).
+1. **Compact bidirectional vector–scalar coupling (+14.5% params, zero-initialized, promoted in `C2`)** alongside **per-grade block `RMSNorm`** *(Stage-1 falsified under raw `aux=none`; joint `SlimRMSNorm` retained in `T1-M2v3`/`T1-M4a`)*.
+2. **Exact FP64 $O(1,3)$-invariant rest-frame Lund-inspired pairwise attention bias** (~17 MB bias tensor + checkpointed 32-ch pair MLP at $B=32, N=128$; `W_out=0, gamma_l=1`, smooth hadron-scale floors in `T1-M2v3`/`T1-M4a`) plus optional local kNN geometric edges.
+3. **Multi-token CaiT equivariant class-attention pooling** ($K=4$ distinct class tokens via `SlimCrossAttention`; *end-only replacement of the 12-block global token was Stage-1 falsified under raw `aux=none`; 12-block global token retained*).
 4. **Split-block `Muon` and Spectral/RMS block-normalized `AdamW`** ([arXiv:2609.08381](https://arxiv.org/abs/2609.08381)) splitting fused QKV/GLU matrices per irrep sub-block to fix the step-size mismatch between vector matrices ($W_v \otimes I_4$) and scalar matrices ($W_s \otimes I_1$).
 5. **Tail-rejection calibration objective** (composite CE + smooth top-$q$ partial-AUC surrogate audited for raw & temperature-scaled ECE, QCD DCorr, and mass-windowed rejection).
 6. **Pretrained `OmniLearned` 4-fold $(\pm\Delta\eta, \pm\Delta\phi)$ logit-averaging TTA (Top & `QG_exp`) and zero-init gated equivariant residual adaptation / dual-paradigm fusion** controlled against val-calibrated logistic stacking.

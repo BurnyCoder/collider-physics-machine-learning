@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T14:16:05",
+  "generated_at": "2026-12-22T14:26:34",
   "runs": [
     {
       "run_id": "t1_b1_top_muon_reg_s42",
@@ -14545,6 +14545,776 @@
       "source": "https://arxiv.org/abs/2202.03772"
     }
   ],
+  "paired_comparisons": {
+    "n_bootstrap": 2000,
+    "seed": 42,
+    "pairs": {
+      "t1_m2v3_vs_t1_b2_muon_reg": {
+        "run_a": "t1_m2_c3_top_muon_reg_s42",
+        "run_b": "t1_b2_c2_matched_muon_reg_s42",
+        "paired_diff_a_minus_b": {
+          "r30": {
+            "mean": 72.43223388493328,
+            "std": 210.49806771334576,
+            "ci95_low": -335.9128553523925,
+            "ci95_high": 506.9600687787732,
+            "p_gt_zero": 0.6065
+          },
+          "r50": {
+            "mean": 42.71045541752358,
+            "std": 21.27934263642188,
+            "ci95_low": 0.0,
+            "ci95_high": 84.34640615685633,
+            "p_gt_zero": 0.9745
+          },
+          "roc_auc": {
+            "mean": 0.000578720429491379,
+            "std": 3.6792044449856816e-05,
+            "ci95_low": 0.000505909226526946,
+            "ci95_high": 0.0006483757384786514,
+            "p_gt_zero": 1.0
+          },
+          "accuracy": {
+            "mean": 0.0012699467821782186,
+            "std": 0.00019844216625558822,
+            "ci95_low": 0.0008688118811881473,
+            "ci95_high": 0.0016609529702969496,
+            "p_gt_zero": 1.0
+          }
+        }
+      },
+      "t1_m2v3_vs_t1_b1_muon_reg": {
+        "run_a": "t1_m2_c3_top_muon_reg_s42",
+        "run_b": "t1_b1_top_muon_reg_s42",
+        "paired_diff_a_minus_b": {
+          "r30": {
+            "mean": 229.6173625268558,
+            "std": 210.25449767659367,
+            "ci95_low": -165.4705650618207,
+            "ci95_high": 665.654400257847,
+            "p_gt_zero": 0.8565
+          },
+          "r50": {
+            "mean": 35.46447992968165,
+            "std": 23.15911026530901,
+            "ci95_low": -10.469678293858479,
+            "ci95_high": 81.39684080625261,
+            "p_gt_zero": 0.9395
+          },
+          "roc_auc": {
+            "mean": 0.00048102919079481523,
+            "std": 3.5897340647642085e-05,
+            "ci95_low": 0.0004089775196623291,
+            "ci95_high": 0.000553277384375117,
+            "p_gt_zero": 1.0
+          },
+          "accuracy": {
+            "mean": 0.0011807103960396043,
+            "std": 0.0002019732818141233,
+            "ci95_low": 0.0007944306930692784,
+            "ci95_high": 0.001599071782178271,
+            "p_gt_zero": 1.0
+          }
+        }
+      },
+      "t1_m2v3_vs_t1_m2v2": {
+        "run_a": "t1_m2_c3_top_muon_reg_s42",
+        "run_b": "t1_m2_c2_top_muon_s42",
+        "paired_diff_a_minus_b": {
+          "r30": {
+            "mean": 370.1687239008333,
+            "std": 212.58625498379186,
+            "ci95_low": -32.23106820031605,
+            "ci95_high": 823.718510963794,
+            "p_gt_zero": 0.967
+          },
+          "r50": {
+            "mean": 84.36056807112577,
+            "std": 23.032853842060543,
+            "ci95_low": 40.27943927441834,
+            "ci95_high": 129.31554933251385,
+            "p_gt_zero": 1.0
+          },
+          "roc_auc": {
+            "mean": 0.0005550014915214393,
+            "std": 3.971616462823756e-05,
+            "ci95_low": 0.00047580090233860506,
+            "ci95_high": 0.0006359549110630663,
+            "p_gt_zero": 1.0
+          },
+          "accuracy": {
+            "mean": 0.000982710396039605,
+            "std": 0.00019905229327988214,
+            "ci95_low": 0.0005965346534654275,
+            "ci95_high": 0.0013836633663366626,
+            "p_gt_zero": 1.0
+          }
+        }
+      }
+    }
+  },
+  "training_curves": {
+    "t1_m2_c3_top_muon_reg_s42": [
+      {
+        "step": 5000,
+        "val_loss": 0.16582,
+        "val_roc_auc": 0.982351,
+        "val_r50": 267.03
+      },
+      {
+        "step": 10000,
+        "val_loss": 0.17068,
+        "val_roc_auc": 0.981545,
+        "val_r50": 238.71
+      },
+      {
+        "step": 15000,
+        "val_loss": 0.15923,
+        "val_roc_auc": 0.983817,
+        "val_r50": 297.26
+      },
+      {
+        "step": 20000,
+        "val_loss": 0.16035,
+        "val_roc_auc": 0.9842,
+        "val_r50": 328.23
+      },
+      {
+        "step": 25000,
+        "val_loss": 0.15728,
+        "val_roc_auc": 0.984696,
+        "val_r50": 346.26
+      },
+      {
+        "step": 30000,
+        "val_loss": 0.15828,
+        "val_roc_auc": 0.984334,
+        "val_r50": 335.21
+      },
+      {
+        "step": 35000,
+        "val_loss": 0.15393,
+        "val_roc_auc": 0.984821,
+        "val_r50": 358.07
+      },
+      {
+        "step": 40000,
+        "val_loss": 0.15313,
+        "val_roc_auc": 0.985203,
+        "val_r50": 379.64
+      },
+      {
+        "step": 45000,
+        "val_loss": 0.16078,
+        "val_roc_auc": 0.984776,
+        "val_r50": 375.12
+      },
+      {
+        "step": 50000,
+        "val_loss": 0.15326,
+        "val_roc_auc": 0.985252,
+        "val_r50": 379.64
+      },
+      {
+        "step": 55000,
+        "val_loss": 0.15466,
+        "val_roc_auc": 0.985393,
+        "val_r50": 389.01
+      },
+      {
+        "step": 60000,
+        "val_loss": 0.15503,
+        "val_roc_auc": 0.985017,
+        "val_r50": 324.85
+      },
+      {
+        "step": 65000,
+        "val_loss": 0.15112,
+        "val_roc_auc": 0.985668,
+        "val_r50": 425.81
+      },
+      {
+        "step": 70000,
+        "val_loss": 0.15032,
+        "val_roc_auc": 0.985826,
+        "val_r50": 431.64
+      },
+      {
+        "step": 75000,
+        "val_loss": 0.14989,
+        "val_roc_auc": 0.985956,
+        "val_r50": 437.64
+      },
+      {
+        "step": 80000,
+        "val_loss": 0.15088,
+        "val_roc_auc": 0.985901,
+        "val_r50": 389.01
+      },
+      {
+        "step": 85000,
+        "val_loss": 0.15004,
+        "val_roc_auc": 0.986246,
+        "val_r50": 425.81
+      },
+      {
+        "step": 90000,
+        "val_loss": 0.14936,
+        "val_roc_auc": 0.986247,
+        "val_r50": 414.61
+      },
+      {
+        "step": 95000,
+        "val_loss": 0.14735,
+        "val_roc_auc": 0.986329,
+        "val_r50": 420.13
+      },
+      {
+        "step": 100000,
+        "val_loss": 0.14769,
+        "val_roc_auc": 0.986337,
+        "val_r50": 431.64
+      }
+    ],
+    "t1_b1_top_muon_reg_s42": [
+      {
+        "step": 5000,
+        "val_loss": 0.1741,
+        "val_roc_auc": 0.981186,
+        "val_r50": 260.41
+      },
+      {
+        "step": 10000,
+        "val_loss": 0.16881,
+        "val_roc_auc": 0.982189,
+        "val_r50": 276.4
+      },
+      {
+        "step": 15000,
+        "val_loss": 0.16644,
+        "val_roc_auc": 0.982886,
+        "val_r50": 302.98
+      },
+      {
+        "step": 20000,
+        "val_loss": 0.16322,
+        "val_roc_auc": 0.982901,
+        "val_r50": 291.76
+      },
+      {
+        "step": 25000,
+        "val_loss": 0.16008,
+        "val_roc_auc": 0.983656,
+        "val_r50": 305.92
+      },
+      {
+        "step": 30000,
+        "val_loss": 0.16109,
+        "val_roc_auc": 0.983855,
+        "val_r50": 318.28
+      },
+      {
+        "step": 35000,
+        "val_loss": 0.16104,
+        "val_roc_auc": 0.984025,
+        "val_r50": 302.98
+      },
+      {
+        "step": 40000,
+        "val_loss": 0.16035,
+        "val_roc_auc": 0.983645,
+        "val_r50": 324.85
+      },
+      {
+        "step": 45000,
+        "val_loss": 0.15916,
+        "val_roc_auc": 0.983959,
+        "val_r50": 291.76
+      },
+      {
+        "step": 50000,
+        "val_loss": 0.15931,
+        "val_roc_auc": 0.983919,
+        "val_r50": 281.34
+      },
+      {
+        "step": 55000,
+        "val_loss": 0.15692,
+        "val_roc_auc": 0.984734,
+        "val_r50": 366.4
+      },
+      {
+        "step": 60000,
+        "val_loss": 0.15529,
+        "val_roc_auc": 0.984834,
+        "val_r50": 342.5
+      },
+      {
+        "step": 65000,
+        "val_loss": 0.15391,
+        "val_roc_auc": 0.985137,
+        "val_r50": 384.27
+      },
+      {
+        "step": 70000,
+        "val_loss": 0.15317,
+        "val_roc_auc": 0.985142,
+        "val_r50": 370.71
+      },
+      {
+        "step": 75000,
+        "val_loss": 0.15264,
+        "val_roc_auc": 0.985391,
+        "val_r50": 379.64
+      },
+      {
+        "step": 80000,
+        "val_loss": 0.15124,
+        "val_roc_auc": 0.985654,
+        "val_r50": 403.97
+      },
+      {
+        "step": 85000,
+        "val_loss": 0.14978,
+        "val_roc_auc": 0.985825,
+        "val_r50": 431.64
+      },
+      {
+        "step": 90000,
+        "val_loss": 0.1503,
+        "val_roc_auc": 0.985879,
+        "val_r50": 437.64
+      },
+      {
+        "step": 95000,
+        "val_loss": 0.14989,
+        "val_roc_auc": 0.985937,
+        "val_r50": 431.64
+      },
+      {
+        "step": 100000,
+        "val_loss": 0.15032,
+        "val_roc_auc": 0.985916,
+        "val_r50": 431.64
+      }
+    ],
+    "t1_b2_c2_matched_muon_reg_s42": [
+      {
+        "step": 5000,
+        "val_loss": 0.1748,
+        "val_roc_auc": 0.980849,
+        "val_r50": 223.48
+      },
+      {
+        "step": 10000,
+        "val_loss": 0.16844,
+        "val_roc_auc": 0.981856,
+        "val_r50": 252.08
+      },
+      {
+        "step": 15000,
+        "val_loss": 0.16782,
+        "val_roc_auc": 0.982145,
+        "val_r50": 271.64
+      },
+      {
+        "step": 20000,
+        "val_loss": 0.16928,
+        "val_roc_auc": 0.983114,
+        "val_r50": 305.92
+      },
+      {
+        "step": 25000,
+        "val_loss": 0.1643,
+        "val_roc_auc": 0.983233,
+        "val_r50": 315.1
+      },
+      {
+        "step": 30000,
+        "val_loss": 0.16248,
+        "val_roc_auc": 0.983195,
+        "val_r50": 289.08
+      },
+      {
+        "step": 35000,
+        "val_loss": 0.16107,
+        "val_roc_auc": 0.983378,
+        "val_r50": 286.45
+      },
+      {
+        "step": 40000,
+        "val_loss": 0.16112,
+        "val_roc_auc": 0.983886,
+        "val_r50": 362.18
+      },
+      {
+        "step": 45000,
+        "val_loss": 0.15956,
+        "val_roc_auc": 0.983841,
+        "val_r50": 331.68
+      },
+      {
+        "step": 50000,
+        "val_loss": 0.15755,
+        "val_roc_auc": 0.984397,
+        "val_r50": 324.85
+      },
+      {
+        "step": 55000,
+        "val_loss": 0.15568,
+        "val_roc_auc": 0.984523,
+        "val_r50": 328.23
+      },
+      {
+        "step": 60000,
+        "val_loss": 0.15404,
+        "val_roc_auc": 0.985019,
+        "val_r50": 362.18
+      },
+      {
+        "step": 65000,
+        "val_loss": 0.15428,
+        "val_roc_auc": 0.984929,
+        "val_r50": 342.5
+      },
+      {
+        "step": 70000,
+        "val_loss": 0.15359,
+        "val_roc_auc": 0.9851,
+        "val_r50": 331.68
+      },
+      {
+        "step": 75000,
+        "val_loss": 0.152,
+        "val_roc_auc": 0.985414,
+        "val_r50": 393.88
+      },
+      {
+        "step": 80000,
+        "val_loss": 0.15367,
+        "val_roc_auc": 0.985542,
+        "val_r50": 354.04
+      },
+      {
+        "step": 85000,
+        "val_loss": 0.15047,
+        "val_roc_auc": 0.985748,
+        "val_r50": 389.01
+      },
+      {
+        "step": 90000,
+        "val_loss": 0.15042,
+        "val_roc_auc": 0.985765,
+        "val_r50": 393.88
+      },
+      {
+        "step": 95000,
+        "val_loss": 0.15067,
+        "val_roc_auc": 0.985831,
+        "val_r50": 414.61
+      },
+      {
+        "step": 100000,
+        "val_loss": 0.15035,
+        "val_roc_auc": 0.985839,
+        "val_r50": 393.88
+      }
+    ],
+    "t1_m2_c2_top_muon_s42": [
+      {
+        "step": 5000,
+        "val_loss": 0.16135,
+        "val_roc_auc": 0.983149,
+        "val_r50": 248.11
+      },
+      {
+        "step": 10000,
+        "val_loss": 0.16147,
+        "val_roc_auc": 0.98357,
+        "val_r50": 291.76
+      },
+      {
+        "step": 15000,
+        "val_loss": 0.15587,
+        "val_roc_auc": 0.984588,
+        "val_r50": 331.68
+      },
+      {
+        "step": 20000,
+        "val_loss": 0.15967,
+        "val_roc_auc": 0.984976,
+        "val_r50": 389.01
+      },
+      {
+        "step": 25000,
+        "val_loss": 0.15323,
+        "val_roc_auc": 0.985261,
+        "val_r50": 366.4
+      },
+      {
+        "step": 30000,
+        "val_loss": 0.15223,
+        "val_roc_auc": 0.98531,
+        "val_r50": 403.97
+      },
+      {
+        "step": 35000,
+        "val_loss": 0.15371,
+        "val_roc_auc": 0.985191,
+        "val_r50": 370.71
+      },
+      {
+        "step": 40000,
+        "val_loss": 0.15128,
+        "val_roc_auc": 0.985474,
+        "val_r50": 389.01
+      },
+      {
+        "step": 45000,
+        "val_loss": 0.15057,
+        "val_roc_auc": 0.985839,
+        "val_r50": 450.14
+      },
+      {
+        "step": 50000,
+        "val_loss": 0.15534,
+        "val_roc_auc": 0.98554,
+        "val_r50": 389.01
+      },
+      {
+        "step": 55000,
+        "val_loss": 0.14951,
+        "val_roc_auc": 0.985808,
+        "val_r50": 414.61
+      },
+      {
+        "step": 60000,
+        "val_loss": 0.15225,
+        "val_roc_auc": 0.985725,
+        "val_r50": 403.97
+      },
+      {
+        "step": 65000,
+        "val_loss": 0.15285,
+        "val_roc_auc": 0.985117,
+        "val_r50": 350.11
+      },
+      {
+        "step": 70000,
+        "val_loss": 0.1493,
+        "val_roc_auc": 0.985879,
+        "val_r50": 437.64
+      },
+      {
+        "step": 75000,
+        "val_loss": 0.15131,
+        "val_roc_auc": 0.985927,
+        "val_r50": 450.14
+      },
+      {
+        "step": 80000,
+        "val_loss": 0.15243,
+        "val_roc_auc": 0.9853,
+        "val_r50": 350.11
+      },
+      {
+        "step": 85000,
+        "val_loss": 0.15202,
+        "val_roc_auc": 0.98549,
+        "val_r50": 384.27
+      },
+      {
+        "step": 90000,
+        "val_loss": 0.15535,
+        "val_roc_auc": 0.985036,
+        "val_r50": 370.71
+      },
+      {
+        "step": 95000,
+        "val_loss": 0.1548,
+        "val_roc_auc": 0.985284,
+        "val_r50": 393.88
+      },
+      {
+        "step": 100000,
+        "val_loss": 0.16459,
+        "val_roc_auc": 0.984289,
+        "val_r50": 342.5
+      }
+    ],
+    "t1_m4a_qg_exp_muon_reg_s42": [
+      {
+        "step": 5000,
+        "val_loss": 0.39119,
+        "val_roc_auc": 0.904779,
+        "val_r50": 36.3
+      },
+      {
+        "step": 10000,
+        "val_loss": 0.38947,
+        "val_roc_auc": 0.905614,
+        "val_r50": 36.01
+      },
+      {
+        "step": 15000,
+        "val_loss": 0.38676,
+        "val_roc_auc": 0.90672,
+        "val_r50": 36.97
+      },
+      {
+        "step": 20000,
+        "val_loss": 0.38681,
+        "val_roc_auc": 0.908118,
+        "val_r50": 38.16
+      },
+      {
+        "step": 25000,
+        "val_loss": 0.38708,
+        "val_roc_auc": 0.909111,
+        "val_r50": 37.93
+      },
+      {
+        "step": 30000,
+        "val_loss": 0.38437,
+        "val_roc_auc": 0.909316,
+        "val_r50": 37.58
+      },
+      {
+        "step": 35000,
+        "val_loss": 0.37984,
+        "val_roc_auc": 0.910031,
+        "val_r50": 38.62
+      },
+      {
+        "step": 40000,
+        "val_loss": 0.37954,
+        "val_roc_auc": 0.910091,
+        "val_r50": 37.98
+      },
+      {
+        "step": 45000,
+        "val_loss": 0.37911,
+        "val_roc_auc": 0.910457,
+        "val_r50": 38.81
+      },
+      {
+        "step": 50000,
+        "val_loss": 0.37937,
+        "val_roc_auc": 0.910497,
+        "val_r50": 38.85
+      },
+      {
+        "step": 55000,
+        "val_loss": 0.37745,
+        "val_roc_auc": 0.910941,
+        "val_r50": 39.09
+      },
+      {
+        "step": 60000,
+        "val_loss": 0.37775,
+        "val_roc_auc": 0.911442,
+        "val_r50": 38.71
+      },
+      {
+        "step": 65000,
+        "val_loss": 0.37948,
+        "val_roc_auc": 0.911863,
+        "val_r50": 39.48
+      },
+      {
+        "step": 70000,
+        "val_loss": 0.3744,
+        "val_roc_auc": 0.912686,
+        "val_r50": 40.32
+      },
+      {
+        "step": 75000,
+        "val_loss": 0.37469,
+        "val_roc_auc": 0.912659,
+        "val_r50": 39.82
+      },
+      {
+        "step": 80000,
+        "val_loss": 0.37632,
+        "val_roc_auc": 0.912541,
+        "val_r50": 40.07
+      },
+      {
+        "step": 85000,
+        "val_loss": 0.37279,
+        "val_roc_auc": 0.913207,
+        "val_r50": 40.43
+      },
+      {
+        "step": 90000,
+        "val_loss": 0.3736,
+        "val_roc_auc": 0.913308,
+        "val_r50": 40.74
+      },
+      {
+        "step": 95000,
+        "val_loss": 0.37325,
+        "val_roc_auc": 0.913231,
+        "val_r50": 40.68
+      },
+      {
+        "step": 100000,
+        "val_loss": 0.37334,
+        "val_roc_auc": 0.913287,
+        "val_r50": 40.74
+      }
+    ],
+    "t1_b5a_qg_exp_muon_reg_s42": [
+      {
+        "step": 5000,
+        "val_loss": 0.40654,
+        "val_roc_auc": 0.897174,
+        "val_r50": 33.14
+      },
+      {
+        "step": 10000,
+        "val_loss": 0.39335,
+        "val_roc_auc": 0.904567,
+        "val_r50": 36.3
+      },
+      {
+        "step": 15000,
+        "val_loss": 0.3847,
+        "val_roc_auc": 0.907289,
+        "val_r50": 37.14
+      },
+      {
+        "step": 20000,
+        "val_loss": 0.38744,
+        "val_roc_auc": 0.90616,
+        "val_r50": 37.49
+      },
+      {
+        "step": 25000,
+        "val_loss": 0.38321,
+        "val_roc_auc": 0.908355,
+        "val_r50": 38.25
+      },
+      {
+        "step": 30000,
+        "val_loss": 0.38259,
+        "val_roc_auc": 0.909245,
+        "val_r50": 37.75
+      },
+      {
+        "step": 35000,
+        "val_loss": 0.38145,
+        "val_roc_auc": 0.910177,
+        "val_r50": 38.71
+      },
+      {
+        "step": 40000,
+        "val_loss": 0.38208,
+        "val_roc_auc": 0.909952,
+        "val_r50": 39.97
+      }
+    ]
+  },
   "samples_run_id": "t1_m2_c3_top_muon_reg_s42",
   "samples_run_name": "T1-M2v3: Coupled-Lund L-GATr-slim (Reg-Muon + Smooth Lund, 2.33M)",
   "samples": [
