@@ -32,3 +32,9 @@ The [review inventory](_review_scope.json) records original paths and Git blob I
 - The [code](../scripts/audit_scores.py) recomputes loss, classification, confidence and ranking metrics from logits, then calls the project’s mass estimator on independently reconstructed jet masses. It does not fit the original networks or regenerate historical probes. The original boost summaries omit flip counts, and some omit probability errors. Do not infer missing values from unchanged accuracy.
 
 [Data details](../docs/datasets.md) · [Rebuild guide](../docs/reproducibility.md) · [Frozen cohort loader](../src/collider_ml/publication/data.py)
+
+## Validation-only ablations
+
+[Protocol](../reports/reviews/ablation-plan.md) · [Results and controls](../reports/reviews/ablations.md) · [Verification](../docs/reproducibility.md#fixed-weight-interventions)
+
+A completed classifier adds `ablations/<key>.json` and `ablations/<key>.npz`. Each numerical array contains two raw logits per validation jet. Its name is the [intervention](../src/collider_ml/evaluation/ablation.py), where `pair`, `sv` and `vs` refer to the additional pair bias and two cross-projections. A plus sign joins simultaneous removals. The JSON gives all multipliers, logit digests, example probabilities, resource measurements, metric estimates and approximate pointwise intervals. These data are derived from the [same attributed sources](frozen/README.md) and have no test endpoint.

@@ -147,7 +147,16 @@ def compare_states(logits, labels, keep):
             for t in subsets(s, 0)
         ]
         interactions["+".join(s)] = paired_loss(np.sum(terms, axis=0), y)
+    # Display the first retained validation row of each class, independent of all scores.
+    # These are examples only and have no role in the paired comparisons.
+    examples = {}
+    for c in (0, 1):
+        i = int(np.flatnonzero(keep & (labels == c))[0])
+        examples[str(c)] = {
+            "row": i,
+            "probabilities": {k: float(expit(binary_scores(logits[k][i:i+1])[0])) for k in CONDITIONS},
+        }
     return {
         "n": len(y), "class_counts": np.bincount(y).tolist(),
-        "states": states, "interactions": interactions,
+        "states": states, "interactions": interactions, "examples": examples,
     }

@@ -276,3 +276,20 @@ uv run --frozen uvicorn collider_ml.dashboard.server:app --host 127.0.0.1 --port
 ```
 
 Open the [local monitor](http://127.0.0.1:8765/) from the training machine. It reads logs in a separate process. A checkout without logs cannot show live model activity. Allocated and reserved memory come from PyTorch. CPU utilization and RAM samples are system-wide. See [telemetry definitions](../src/collider_ml/utils.py) and [the run ledger](../reports/progress.md).
+
+## Fixed-weight interventions
+
+The [ablation protocol](../reports/reviews/ablation-plan.md) applies to the released M2v3, M2v2, C1a and M4a classifiers. It reads validation jets only, selects no model and changes no weight file. Read the [comparison and limitations](../reports/reviews/ablations.md) before interpreting a change. For each model with a published result, verify its saved outputs with a CPU-only calculation. This command requires no model archive or external data.
+
+```powershell
+uv run --frozen python scripts/audit_ablation.py --keys M2v3
+```
+
+To redo inference, use the matching NVIDIA device and locked environment, set `DATA_DIR` to the original CSR data root and use fresh output and work directories. Weights and recipes come from the pinned Hub releases. As in the original replay, `--archive` can name a verified local mirror. The example runs the entire matrix for one model.
+
+```powershell
+uv run --frozen python scripts/audit_ablation.py --infer --keys M2v3 --out tmp/validation-check --work tmp/validation-work
+uv run --frozen python scripts/audit_ablation.py --keys M2v3 --out tmp/validation-check
+```
+
+Repeat with each desired model key. To continue a partial model, repeat the inference command with both paths unchanged. Completed conditions are checked against the code, device, model, input order, intervention and saved digests before reuse. A partial condition restarts. Completed model records require a fresh output directory to rerun inference. Every archive contains the full FP32 logit matrix in original validation order for each condition. Read only `val_targets` and `val_keep` in the [matching archives](../results/frozen/README.md) to score retained jets. The intact and two structural control matrices must match the original unfiltered validation logits. If the check fails on another system, retain the work files and report the discrepancy. Do not select hardware based on edited results.

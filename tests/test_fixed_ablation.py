@@ -56,6 +56,8 @@ def test_score_sign_decisions_ties_and_loss_interactions():
     assert out["states"][UNMODIFIED]["accuracy"] == pytest.approx(4/6)
     row = out["states"]["pair+sv"]
     assert row["improved"] == row["harmed"] == 1
+    assert [row["row"] for row in out["examples"].values()] == [0, 1]
+    assert out["examples"]["1"]["probabilities"]["vs"] == pytest.approx(np.exp(-200), abs=1e-95)
     assert row["same_rows"] == 4 and row["changed_decisions"] == 2
     true = np.logaddexp(0., [-10., 5., 0., 0., 0., 0.]).mean() - np.log(2)
     assert row["difference"]["estimate"] == pytest.approx(true)

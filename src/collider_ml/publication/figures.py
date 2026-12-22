@@ -896,6 +896,48 @@ def probe_controls(records):
     save(fig, "probe_controls")
 
 
+def ablation(records):
+    """Plot all factorial and half-strength contrasts. Give each network a marked loss axis."""
+    from .ablations import label
+
+    if not records:
+        return
+    order = ["pair", "sv", "vs", "pair+sv", "pair+vs", "sv+vs", "pair+sv+vs",
+             "half_pair", "half_sv", "half_vs"]
+    fig, grid = plt.subplots(1, len(records), figsize=(12.7, 5.85), squeeze=False)
+    title(fig, "Do the fitted networks rely on the added components?",
+          "Raw log loss after the edit minus intact loss on the same retained validation jets. Positive values mean worse predictions.")
+    fig.subplots_adjust(left=.18, right=.96, top=.75, bottom=.22, wspace=.28)
+    for j, (model, record) in enumerate(records.items()):
+        ax = grid[0, j]
+        task = "Top" if record["source"]["task"] == "top" else "QG"
+        ax.set_title(f"{model}  ·  {task}", fontsize=12, weight="bold", pad=10)
+        ax.set_yticks(range(len(order)), list(map(label, order)) if not j else [""]*len(order))
+        ax.set_ylim(len(order)-.5, -.5)
+        ax.set_axisbelow(True)
+        ax.axvline(0, color=SLATE, ls="--", linewidth=1)
+        ax.grid(axis="x", linewidth=.7, color=LINE)
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(length=0, pad=6, labelsize=10)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=4, min_n_ticks=3))
+        ax.ticklabel_format(axis="x", useOffset=False, scilimits=(-2, 3))
+        for i, key in enumerate(order):
+            change = record["scores"]["states"][key]["difference"]
+            low, high = change["ci95"]
+            color, symbol = (TEAL, "o") if i < 3 else (BLUE, "s") if i < 7 else (VIOLET, "^")
+            ax.hlines(i, low, high, color=color, linewidth=2)
+            ax.plot(change["estimate"], i, symbol, color=color, markersize=5)
+            ax.plot([low, high], [i, i], "|", color=color, markersize=6)
+        for y in (2.5, 6.5):
+            ax.axhline(y, color=LINE, linewidth=.9)
+        ax.margins(x=.12)
+    fig.text(.04, .081, "Δ loss (nats per jet)  ·  Separate horizontal scales  ·  Circle = single removal     Square = joint removal     Triangle = half strength",
+             fontsize=10.4, weight="bold")
+    fig.text(.04, .032, "Pointwise 95% normal intervals condition on each model and class counts. Smaller intervals can be hidden by markers.",
+             color=SLATE, fontsize=10)
+    save(fig, "ablation")
+
+
 def render(data):
     """Generate all scientific graphics. The dashboard screenshot is a captured UI record."""
     with plt.rc_context(
@@ -922,3 +964,4 @@ def render(data):
         validation_controls(data["controls"])
         conditional_auc(data)
         probe_controls(data["probe_check"]["records"])
+        ablation(data["ablations"]["records"])
