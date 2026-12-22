@@ -42,7 +42,32 @@ The comparison is paired by jet on the original prefixes before overlap filterin
 The table reports test $R^2=1-\sum_i(y_i-\hat y_i)^2/\sum_i(y_i-\bar y)^2$. The denominator uses the evaluated test mean. A negative value means greater squared error than that constant. The intercept control instead predicts the retained **validation** mean. The permutation control shuffles validation responses and refits the same readout. Each retained readout, including the controls, has a pointwise percentile interval over test jets. Readout coefficients and encoder weights are held fixed. Targets with different axes have different variances, so comparing their scores does not identify a superior representation. [Scoring code](../../src/collider_ml/evaluation/probe_check.py) · [Control tasks](https://arxiv.org/abs/1909.03368)
 
 <!-- BEGIN readouts -->
-On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 0 of 6 taggers.
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 1 of 6 taggers.
+
+After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
+
+The first two score columns share the original samples and scaler. The remaining columns use the retained rows and target-specific scaler. Brackets give 95% intervals from 2,000 common test resamples per length at seed 42. The control permutation seed is 20261222. A dash means no historical fit. In rows marked kt, the target uses [exclusive axes](../../scripts/fastjet_tau.cc).
+
+### M2v3
+
+[Readout record](../../results/probes/M2v3.json) · [Frozen matrices](../../results/probes/M2v3.npz) · [Predictions](../../results/probes/M2v3-predictions.npz)
+
+| Target | Kept val/test | RidgeCV | Penalty 1 | Retained | Permuted | Intercept |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| jet_mass | 9,872/9,839 | 0.9785 | 0.9784 | 0.9785 [0.9773, 0.9796] | 0.0245 [0.0211, 0.0280] | -0.0001 [-0.0008, -0.0000] |
+| jet_pt | 9,872/9,839 | 0.1701 | 0.1697 | 0.1705 [0.1563, 0.1843] | -0.0167 [-0.0206, -0.0129] | -0.0003 [-0.0015, -0.0000] |
+| jet_eta | 9,872/9,839 | 0.2054 | 0.2039 | 0.2038 [0.1891, 0.2177] | -0.0061 [-0.0099, -0.0028] | -0.0000 [-0.0006, -0.0000] |
+| multiplicity | 9,872/9,839 | 0.9442 | 0.9440 | 0.9442 [0.9419, 0.9465] | 0.0304 [0.0267, 0.0338] | -0.0001 [-0.0008, -0.0000] |
+| tau1 | 1,952/1,987 | 0.9597 | 0.9592 | 0.9591 [0.9547, 0.9629] | -0.0965 [-0.1147, -0.0792] | -0.0010 [-0.0058, -0.0000] |
+| tau2 | 1,952/1,987 | 0.9051 | 0.9029 | 0.9026 [0.8923, 0.9118] | -0.0655 [-0.0843, -0.0484] | -0.0011 [-0.0062, -0.0000] |
+| tau3 | 1,952/1,987 | 0.8537 | 0.8513 | 0.8522 [0.8366, 0.8662] | -0.0300 [-0.0506, -0.0115] | -0.0011 [-0.0063, -0.0000] |
+| tau21 | 1,952/1,987 | 0.5629 | 0.5629 | 0.5603 [0.5307, 0.5891] | -0.0262 [-0.0430, -0.0102] | -0.0000 [-0.0026, -0.0000] |
+| tau32 | 1,952/1,987 | 0.5933 | 0.5932 | 0.5897 [0.5565, 0.6198] | -0.0184 [-0.0391, -0.0004] | -0.0001 [-0.0031, -0.0000] |
+| kt_tau1 | 1,952/1,987 | — | — | 0.9590 [0.9545, 0.9628] | -0.0964 [-0.1147, -0.0791] | -0.0011 [-0.0058, -0.0000] |
+| kt_tau2 | 1,952/1,987 | — | — | 0.9114 [0.9024, 0.9197] | -0.0679 [-0.0873, -0.0507] | -0.0006 [-0.0051, -0.0000] |
+| kt_tau3 | 1,952/1,987 | — | — | 0.8656 [0.8519, 0.8788] | -0.0377 [-0.0589, -0.0182] | -0.0006 [-0.0049, -0.0000] |
+| kt_tau21 | 1,952/1,987 | — | — | 0.5796 [0.5485, 0.6086] | -0.0197 [-0.0378, -0.0036] | -0.0001 [-0.0032, -0.0000] |
+| kt_tau32 | 1,952/1,987 | — | — | 0.6152 [0.5871, 0.6408] | -0.0347 [-0.0548, -0.0157] | -0.0007 [-0.0052, -0.0000] |
 <!-- END readouts -->
 
 ## Limits
