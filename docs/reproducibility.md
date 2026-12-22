@@ -7,6 +7,8 @@
 * **Were those the right rows?** Reconstruct the public data and overlap masks.
 * **Can the training be repeated?** Run a new replication with a distinct ID. Older optimizer states, original RNG positions, local logs and screening histories have different availability. See [provenance](../results/README.md) and [the review](../reports/reviews/independent-review.md).
 
+**Clean checkout check.** Starting at [a7a1fc7](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/a7a1fc7), we cloned the public repository, created a fresh local environment with `uv sync --frozen`, hid CUDA, pointed data and weight paths at absent directories and used `uv run --offline --frozen python` for each of [validation-control recomputation](../scripts/validation_control.py) with `--recompute`, [score analysis](../scripts/audit_scores.py) and [publication](../scripts/regenerate_all.py). The control checks passed. The score JSON agreed after Git line-ending normalization. Windows initially emitted CRLF, now covered by a [byte-level test](../tests/test_evidence.py). The rendered figures, TeX, Markdown, site data and PDF had no Git diff. Installation needed network access and the machine already had a TeX installation. This checks analysis on one Windows system. It does not reconstruct the historical training environment.
+
 ## Environment
 
 Use PowerShell from a checkout. [uv](https://docs.astral.sh/uv/) creates a project-local virtual environment. Set absolute storage paths in `.env` before data preparation or running a model. Keep credentials outside Git. Existing shell variables override the file. The paper requires `pdflatex` and `bibtex` on PATH.

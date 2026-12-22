@@ -25,3 +25,13 @@ As an illustration assume independent normal paired differences with mean $\mu$,
 \results{power}{Power for one paired contrast at a nominal level or the first threshold under Holm for six tests. The last column independently recomputes the required standardized effect.}{\small}
 
 The study contains no estimate of the paired training variance from independent replications of the benchmark. This calculation gives neither observed power nor a guarantee about joint hypotheses or the planned Welch comparison.
+\newpage
+\section{Sensitivity to the definition of a linear probe}
+
+We repeated the \repo{reports/reviews/probe-check-plan.md}{specified comparisons} on the same prefixes after reproducing the stored logits and original probe scores. The local centroid update minimizes squared distances at fixed assignments. The observable uses distances to the first power. For a reference we used \href{https://fastjet.fr/contrib/}{FastJet contrib} with exclusive $k_t$ axes, four-vector recombination, rapidity and periodic azimuth \citep{thaler2011nsubjettiness}. For $\tau_3/\tau_2$ the two measurements have Spearman correlations of 0.8796 on Top and 0.5751 on QG. Both the axes and coordinates can differ.
+
+\results{readouts}{Test $R^2$. The first two scores use the local ratio on the original rows with cross-validated (CV) or unit ridge penalty. Kept refits the latter on retained rows. $k_t$ uses the reference ratio. Mass uses jet mass. Counts give retained test sizes.}{\small}
+
+\plot{probe_controls}{Validation fits with pointwise percentile intervals from 2,000 common test resamples per row set. The permutation shuffles only the regression targets in validation. Negative $R^2$ means larger squared error than predicting the test mean.}{readouts}
+
+After filtering we fit the feature scaler on the retained validation rows for each target. Consequently both scaling and sample composition can change. Variances of distinct targets also differ. The intervals condition on the trained representation and fitted coefficients. The \repo{reports/reviews/probe-sensitivity.md}{full tables} cover every target. These measurements concern linear access to information and do not identify its causal use.

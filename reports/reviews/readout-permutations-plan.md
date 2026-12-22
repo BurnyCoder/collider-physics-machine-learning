@@ -1,0 +1,17 @@
+# How variable is the shuffled-target regression control?
+
+**22 December 2026. Post hoc diagnostic.** The original [readout comparison](probe-check-plan.md) specifies one permutation on each validation row set. After inspecting M2v3, we saw positive test $R^2$ for some shuffled fits, including mass. The other fixed-penalty model comparisons and the extra randomizations below have not yet been computed. Preserve the initial draws and all scheduled model comparisons. Do not select different seeds based on results.
+
+The question is how often a randomly reassigned **validation** target produces a positive coefficient of determination against the same **unchanged test** target. Even if a fitted prediction is independent of test responses under a sampling model, the finite-sample squared error need not exceed that of the test mean in every realization. If $a_i=y_i-\bar y$ and $b_i=\hat y_i-\bar y$ on a fixed test set, expanding the squared error gives
+
+$$
+R^2=\frac{2\sum_i a_i b_i-\sum_i b_i^2}{\sum_i a_i^2}.
+$$
+
+The sign can be positive if sample alignment is large enough relative to the predicted deviations. The denominator must be positive. The shared fitted encoder, checkpoint selection, correlations among jets and the particular target all matter.
+
+Use every tagger and every retained target in the [original plan](probe-check-plan.md). For each distinct row set initialize [NumPy's generator](https://numpy.org/doc/stable/reference/random/generated/numpy.random.Generator.permutation.html) with the separate fixed seed 20261223. Draw 2,000 permutations without replacement **within** a draw and independently across draws. Reuse the same indices across targets and models with the same retained validation rows. Hold the scaler, features, validation sample and untouched evaluation of the paired test responses fixed. Refit the [unit-penalty ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) with its unpenalized intercept each time. This is a readout control only. No new classifier training, inference, model selection, target selection or changes to the first analysis.
+
+Use centered normal equations in float64, batching right-hand sides for speed. For every model and target, check the archived single-permutation predictions from the original seed. Cross-check the first and last new draw against independent scikit-learn SVD fits and [test scores](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html) using absolute score tolerance $10^{-8}$. Check the expanded identity above. Report discrepancies before interpretation.
+
+Publish the score of every new draw. For each model and target report the earlier estimate and original shuffled value, the 2.5th, 50th and 97.5th percentiles over new permutations, the maximum, the fraction above zero and the fraction at least as large as the original shuffled value. Keep the two seeds separate. These are conditional reference distributions. They do not measure jet uncertainty or retraining sensitivity. They do not perform a full label permutation test like [Ojala and Garriga](https://jmlr.org/papers/v11/ojala10a.html) or a cross-validated [permutation test](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.permutation_test_score.html). Make no p-value, multiplicity, independence or significance claim. A recurrence of positive values after breaking the pairing would refute a guarantee of nonpositive test scores. It would leave the original training and leakage questions open.

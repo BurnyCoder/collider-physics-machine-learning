@@ -177,6 +177,53 @@ All differences below subtract the indicated constant from the fixed endpoint on
 | 8 | 0.316607 | 0.000000 | +0.0003245 | +0.0004242 | +0.0001622 | +0.0002121 |
 | 9 | 0.407009 | 0.490031 | +0.0001990 | +0.0002988 | +0.0000995 | +0.0001494 |
 
+## Which targets drove the first update?
+
+On the first optimizer batch, only the shuffled labels matched both logged loss and gradient norm within tolerance in 9/9 fits. Both assignments matched in 0, and the shuffled targets missed at least one tolerance in 0. Replaying the released states on A and B reproduced both logits exactly for 1,728,000 of 1,728,000 predictions with 0 class changes. Jets recur across states. This check cannot certify the targets of every update or the historical fit.
+
+The [verification plan](control-replay-plan.md) was written after the first assessments. It compares training logs with an eager recalculation on the first batch, holding initial weights, jets and order fixed. Assigned uses the permuted target. Original uses the true target for the same forward pass. CE is mean cross-entropy in nats. Norm is the Euclidean gradient norm before clipping. Differences are absolute. A match requires both tolerances from the plan.
+
+| Cell | Target | Logged CE | Eager CE | Δ CE | Logged norm | Eager norm | Δ norm | Match |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | assigned | 0.779610 | 0.779607 | 2.94e-06 | 8.74980 | 8.74984 | 4.06e-05 | yes |
+| 1 | original | 0.779610 | 0.806053 | 0.0264 | 8.74980 | 10.59582 | 1.85 | no |
+| 2 | assigned | 0.779590 | 0.779594 | 4.38e-06 | 8.68360 | 8.68355 | 4.8e-05 | yes |
+| 2 | original | 0.779590 | 0.806053 | 0.0265 | 8.68360 | 10.59582 | 1.91 | no |
+| 3 | assigned | 0.715380 | 0.715378 | 1.94e-06 | 5.05800 | 5.05800 | 2.38e-06 | yes |
+| 3 | original | 0.715380 | 0.806053 | 0.0907 | 5.05800 | 10.59582 | 5.54 | no |
+| 4 | assigned | 0.751210 | 0.751205 | 4.69e-06 | 7.22020 | 7.22018 | 2.43e-05 | yes |
+| 4 | original | 0.751210 | 0.806053 | 0.0548 | 7.22020 | 10.59582 | 3.38 | no |
+| 5 | assigned | 0.792010 | 0.792010 | 4.53e-07 | 9.48780 | 9.48780 | 4.71e-06 | yes |
+| 5 | original | 0.792010 | 0.806053 | 0.014 | 9.48780 | 10.59582 | 1.11 | no |
+| 6 | assigned | 0.692420 | 0.692422 | 2.05e-06 | 0.98350 | 0.98347 | 2.7e-05 | yes |
+| 6 | original | 0.692420 | 0.697997 | 0.00558 | 0.98350 | 1.93713 | 0.954 | no |
+| 7 | assigned | 0.701650 | 0.701648 | 1.73e-06 | 3.76070 | 3.76067 | 3.37e-05 | yes |
+| 7 | original | 0.701650 | 0.712729 | 0.0111 | 3.76070 | 6.11978 | 2.36 | no |
+| 8 | assigned | 0.687400 | 0.687399 | 1.16e-06 | 3.00100 | 3.00101 | 9.06e-06 | yes |
+| 8 | original | 0.687400 | 0.697322 | 0.00992 | 3.00100 | 4.86526 | 1.86 | no |
+| 9 | assigned | 0.700200 | 0.700201 | 1.36e-06 | 4.24480 | 4.24479 | 1.33e-05 | yes |
+| 9 | original | 0.700200 | 0.724692 | 0.0245 | 4.24480 | 9.82417 | 5.58 | no |
+
+The largest difference from the separate FP64 binary loss identity across all microbatches and assignments was 6.35e-08 nats. The complete sequence of consumed row IDs and digest of their assigned targets provide additional checks. Reproducing two summary statistics does not identify a unique gradient vector or prove the absence of leakage.
+
+## Do the released control weights reproduce the predictions?
+
+[Pinned tensor states](https://huggingface.co/BurnyCoder/collider-ml-validation-controls/tree/c3ea8794e942b21139342af22346f03c4f0363fd) · [Verification program](../../scripts/audit_controls.py) · [Comparisons](../../results/controls/replay.json) · [Changed logits](../../results/controls/replay.npz)
+
+Hardware was NVIDIA GeForce RTX 5070 Laptop GPU with PyTorch 2.11.0+cu128. The second column counts rows whose assigned class differed from the original in the first batch. Exact rows match both logits. Flips count changed hard decisions. The last three differences are maximum absolute changes across the checked panels and states, with mass checked only on B. The fixed decision and probability thresholds flagged 0 prediction rows for inspection. Wall times include retrieving the state files and executing the first-batch check on each run.
+
+| Cell | Targets changed | Exact rows | Flips | Δ probability | Δ AUC | Δ mass (GeV) | Seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 60/128 | 192,000/192,000 | 0 | 0 | 0 | 2.64e-12 | 128.64 |
+| 2 | 66/128 | 192,000/192,000 | 0 | 0 | 0 | 2.64e-12 | 124.51 |
+| 3 | 73/128 | 192,000/192,000 | 0 | 0 | 0 | 2.64e-12 | 124.45 |
+| 4 | 61/128 | 192,000/192,000 | 0 | 0 | 0 | 2.64e-12 | 125.08 |
+| 5 | 66/128 | 192,000/192,000 | 0 | 0 | 0 | 2.64e-12 | 125.37 |
+| 6 | 70/128 | 192,000/192,000 | 0 | 0 | 0 | 2.64e-12 | 124.68 |
+| 7 | 74/128 | 192,000/192,000 | 0 | 0 | 0 | 2.64e-12 | 290.36 |
+| 8 | 64/128 | 192,000/192,000 | 0 | 0 | 0 | 2.64e-12 | 122.14 |
+| 9 | 53/128 | 192,000/192,000 | 0 | 0 | 0 | 2.64e-12 | 122.37 |
+
 ## Resource observations
 
 Local NVIDIA GeForce RTX 5070 Laptop GPU. No cloud cost. Fit wall time includes data preparation, checkpointing and the initial-state A replay. The training timer excludes setup and initial graph capture. The assessment timer includes uncertainty calculation. Peak allocation is the PyTorch high-water mark. Reservation, host RAM maxima and mean system CPU are sampled. Power and energy cost were not measured for each fit. A start step of zero means the fit was launched from initialization.

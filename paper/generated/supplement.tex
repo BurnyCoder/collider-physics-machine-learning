@@ -24,3 +24,19 @@ Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At 
 Of 9 fixed endpoints, 5 fell below the AUC band and 4 above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
 The same jets enter all comparisons. The design is not fully factorial and cannot validate the original architecture hypotheses.
+\newpage
+\section{An independent check of the first training batch}
+
+The recorded assignment is evidence of what the training code was asked to do. The loss and its gradient provide a second check of which targets it consumed. The \repo{reports/reviews/control-replay-plan.md}{post hoc protocol} fixed these checks after the first assessments and before the independent recalculation.
+
+For each initialization, we take the first complete optimizer batch in saved order. For the same forward pass we differentiate mean cross-entropy (CE) once with the shuffled targets and once with the original labels. The calculation uses eager \href{https://docs.pytorch.org/docs/stable/generated/torch.autograd.grad.html}{autograd} in place of the captured CUDA training graph. It makes no parameter update. The pre-clipping norm combines the accumulated gradients over trainable parameters. For label $y$ and logit difference $s$ we also calculate the loss directly in FP64,
+
+\[\ell(y,s)=\log(1+\exp[(1-2y)s]).\]
+
+The maximum absolute difference in microbatch mean loss was 6.35e-08 nats. For the comparison with rounded log entries we allowed absolute errors of $10^{-5}$ in CE and $10^{-4}+10^{-5}\lVert g\rVert_2$ in gradient norm.
+
+\results{first_step}{First optimizer batch of each diagnostic fit. Different counts rows whose assigned label changed. Log columns reproduce the rounded training record. The following columns give the corresponding eager calculations.}{\scriptsize}
+
+On the first optimizer batch, only the shuffled labels matched both logged loss and gradient norm within tolerance in 9/9 fits. Both assignments matched in 0, and the shuffled targets missed at least one tolerance in 0. Replaying the released states on A and B reproduced both logits exactly for 1,728,000 of 1,728,000 predictions with 0 class changes. Jets recur across states. This check cannot certify the targets of every update or the historical fit.
+
+\paragraph{Replay of both validation panels.} We verify the SHA-256 digest of each public state dictionary against its training record before loading. The maximum changes were 0 in a logit, 0 in positive probability and 0 in AUC. See the \repo{reports/reviews/validation-controls.md}{state-by-state checks}, \repo{results/controls/replay.json}{source revision and discrepancies} and \repo{scripts/audit_controls.py}{reconstruction code}.
