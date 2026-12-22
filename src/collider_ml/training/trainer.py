@@ -19,6 +19,7 @@ import math
 import os
 import random
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -440,6 +441,7 @@ def train_model(
     cfg: TrainConfig,
     logger: logging.Logger,
     resume: bool = True,
+    on_validation: Callable[[int, nn.Module, dict], None] | None = None,
 ) -> dict[str, Any]:
     """Execute full resumable training loop with validation checkpointing and live telemetry.
 
@@ -707,6 +709,10 @@ def train_model(
                     vm["ece_raw"],
                 )
 
+                # Optional evidence capture for predeclared intermediate states.
+                # Save before latest.pt so an interrupted run cannot skip a state.
+                if on_validation is not None:
+                    on_validation(global_step, model, val_out)
                 if val_score > best_val_score:
                     best_step = global_step
                 ckpt_payload = {

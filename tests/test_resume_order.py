@@ -35,7 +35,7 @@ class SmallClassifier(nn.Module):
         return self.head(x)
 
 
-def fit(directory, mode, run_id):
+def fit(directory, mode, run_id, capture=None):
     """Train past an epoch boundary. Always use the same total cosine horizon."""
     torch.manual_seed(14)
     ds = build_synthetic_top_dataset(n_jets=32, seed=18)
@@ -73,8 +73,24 @@ def fit(directory, mode, run_id):
         CompositeJetLoss(),
         cfg,
         logging.getLogger("resume-test"),
+        on_validation=capture,
     )
     return model
+
+
+def test_observation_leaves_updates_and_row_order_unchanged(tmp_path):
+    states = {}
+
+    def observe(step, model, batch):
+        assert batch["indices"].tolist() == list(range(12))
+        assert batch["logits"].shape == (12, 2)
+        states[step] = {k: v.clone() for k, v in model.state_dict().items()}
+
+    direct = fit(tmp_path, "prefetch", "reference")
+    saved = fit(tmp_path, "prefetch", "observed", observe)
+    assert list(states) == [2, 4, 6]
+    assert direct.seen == saved.seen
+    torch.testing.assert_close(direct.state_dict(), states[6], rtol=0, atol=0)
 
 
 @pytest.mark.parametrize(
