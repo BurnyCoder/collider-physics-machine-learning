@@ -61,7 +61,7 @@ Latest checkpoint 40,000, last log step 42,600, best logged validation AUC 0.910
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 6 of 9 fits frozen and 5 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). A selected the earlier state in 2/5 fits. Among these, selection raised B AUC in 2, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 6 of 9 fits frozen and 6 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 2/2 final AUCs on B fell outside [0.49, 0.51] (range 0.3533 to 0.4321). A selected the earlier state in 3/6 fits. Among these, selection raised B AUC in 3, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
 | Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -70,7 +70,7 @@ Validation-only controls have 6 of 9 fits frozen and 5 assessments complete. At 
 | [3](../experiments/validation_c1a_s42_p1339/experiment.md) | 42 | 1339 | Assessed | 2000 | 526.7 | 85.4 | 0.648858 [0.642870, 0.654951] |
 | [4](../experiments/validation_c1a_s42_p1340/experiment.md) | 42 | 1340 | Assessed | 1000 | 525.9 | 85.6 | 0.612589 [0.606109, 0.619088] |
 | [5](../experiments/validation_c1a_s42_p1341/experiment.md) | 42 | 1341 | Assessed | 1000 | 544.5 | 90.1 | 0.421187 [0.414973, 0.427285] |
-| [6](../experiments/validation_c1a_s0_p1337/experiment.md) | 0 | 1337 | Fit frozen | 1000 | 519.4 | — | — |
+| [6](../experiments/validation_c1a_s0_p1337/experiment.md) | 0 | 1337 | Assessed | 1000 | 519.4 | 76.5 | 0.353346 [0.347300, 0.359528] |
 | 7 | 1 | 1337 | Planned | — | — | — | — |
 | 8 | 2 | 1337 | Planned | — | — | — | — |
 | 9 | 3 | 1337 | Planned | — | — | — | — |
