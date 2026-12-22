@@ -216,7 +216,7 @@ uv sync --frozen
 uv run --frozen python scripts/regenerate_all.py
 ```
 
-That one command checks the archived inputs and rebuilds the result tables, scientific figures, reports, paper and explorer data. Add `--skip-pdf` for a system without TeX. The dashboard screenshot below is a historical capture. To recompute scores and paired intervals from the frozen arrays or serve the explorer locally, use the relevant command below. No training or dataset download is needed for either.
+That one command checks the archived inputs and rebuilds the result tables, scientific figures, reports, model cards, paper and explorer data. Add `--skip-pdf` for a system without TeX. Screenshots are captures. To recompute scores and paired intervals from the frozen arrays or serve the explorer locally, use the relevant command below. No training or dataset download is needed for either.
 
 ```powershell
 uv run --frozen python scripts/audit_scores.py
@@ -235,6 +235,12 @@ uv run --frozen uvicorn collider_ml.dashboard.server:app --host 127.0.0.1 --port
 ```powershell
 uv run --frozen python scripts/train.py --config configs/t1_m2_c3_top_muon_reg.yaml --run-id replication_m2v3_s42
 ```
+
+The [local monitor](docs/reproducibility.md#reading-the-training-monitor) reads timestamped training and validation logs. Here it shows the final logged **validation** point of [M2v3](reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md), with illustrative jet displays. These plots describe one training trajectory.
+
+![Current monitor reading archived M2v3 logs. Training loss, validation ranking, memory counters and validation jets use separate labels.](assets/figures/monitor_screenshot.png)
+
+The original capture below records an earlier interface. Its “live” badge meant polling, and its memory limit was a target. Its jet drawings used unequal axis scales. Use the current monitor for geometry and the [telemetry](results/_provenance.json) for resource measurements.
 
 ![Historical live dashboard during M1. The local FastAPI monitor reads logs, losses, validation metrics and jet predictions.](assets/figures/dashboard_screenshot.png)
 

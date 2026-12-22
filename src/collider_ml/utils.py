@@ -76,7 +76,7 @@ def setup_logger(name: str, log_dir: str | Path = "logs", run_id: str = "run") -
     # Ensure the log directory exists before opening the file handler
     log_path_dir = Path(log_dir)
     log_path_dir.mkdir(parents=True, exist_ok=True)
-    # Stamp each run log with UTC-local sortable timestamp to avoid overwriting prior runs
+    # Filenames and telemetry use the local wall clock at second resolution.
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     log_file = log_path_dir / f"{run_id}_{ts}.log"
 
@@ -85,7 +85,7 @@ def setup_logger(name: str, log_dir: str | Path = "logs", run_id: str = "run") -
     logger.propagate = False
     logger.handlers.clear()
 
-    # Format every log line with millisecond-accurate timestamp, level, and message
+    # Format each log line with the time, level and message.
     fmt = logging.Formatter("%(asctime)s | %(levelname)-7s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
 
     # Stream immediately to stdout for real-time terminal visibility
@@ -104,8 +104,9 @@ def get_hardware_telemetry(device: torch.device | str = "cuda") -> dict[str, Any
     """Capture current GPU VRAM, system RAM, and CPU utilization metrics.
 
     Global context:
-        Logged periodically during training and pushed to the live monitoring dashboard
-        and `reports/runs.md` to enforce the <=5.2 GiB VRAM ceiling on the 8 GB RTX 5070.
+        Sample host usage and PyTorch's memory counters in GiB. Allocation and
+        reservation differ. No device-wide memory cap is enforced here.
+        https://docs.pytorch.org/docs/stable/notes/cuda.html#memory-management
     """
     # Read host virtual memory and CPU utilization via psutil
     vm = psutil.virtual_memory()
