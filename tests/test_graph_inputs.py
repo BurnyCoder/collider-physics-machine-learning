@@ -70,6 +70,10 @@ def test_replay_uses_changed_targets_for_eager_equivalent_loss_and_gradient():
     """Alternate all labels on identical inputs, then return to the first labels."""
     device = torch.device("cuda")
     model = EnergyHead().to(device)
+    # Use distinct parameters for the independent eager graph. Sharing a leaf
+    # across streams can retain a previous AccumulateGrad node after capture.
+    eager = EnergyHead().to(device)
+    eager.load_state_dict(model.state_dict())
     graph = BucketedCUDAGraphTrainRunner(
         model, CompositeJetLoss(), 4, 1, 4, device, buckets=(9,),
     )
@@ -77,11 +81,11 @@ def test_replay_uses_changed_targets_for_eager_equivalent_loss_and_gradient():
     seen = []
     for label in (0, 1, 0):
         batch["labels"].fill_(label)
-        # Request eager gradients without replacing the graph-owned parameter buffer.
+        # Compare with fresh eager gradients while preserving the captured gradient storage.
         x = {name: batch[name] for name in ("fourmomenta", "scalars", "mask", "is_spurion")}
-        logits = model(**x, return_features=False)
+        logits = eager(**x, return_features=False)
         loss = torch.nn.functional.cross_entropy(logits, batch["labels"])
-        grad = torch.autograd.grad(loss, model.weight)[0]
+        grad = torch.autograd.grad(loss, eager.weight)[0]
         model.zero_grad(set_to_none=False)
         total, ce = graph.step_microbatch(batch)
         torch.testing.assert_close(total, loss)
