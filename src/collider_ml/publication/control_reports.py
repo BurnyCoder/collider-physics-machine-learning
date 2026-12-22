@@ -8,6 +8,7 @@ import yaml
 from collider_ml.evaluation.control_records import DIRECTORY, check_record, inputs
 from collider_ml.evaluation.controls import CELLS, REPEATS, SIZE, STEPS, identity
 
+from .control_check import replay_details, replay_summary, verified_replay
 from .data import COLLECTION, HUB, REPO, ROOT, write
 from .tables import interval, table
 
@@ -19,8 +20,6 @@ LAST = str(STEPS[-1])
 
 def verified_controls():
     """Track actual status explicitly. A missing result never contributes an endpoint."""
-    from .control_check import verified_replay
-
     data, raw = inputs()
     records, schedule = [], []
     baseline = yaml.safe_load((ROOT / "configs/t1_c1a_top.yaml").read_bytes())
@@ -128,7 +127,7 @@ def progress(c):
         return "Assessment time is unmeasured. The runs are local and serial. No cloud instance is scheduled."
     seconds = (len(CELLS) - len(fits)) * median(r["fit_wall_seconds"] for r in fits)
     seconds += remaining * median(r["assessment_wall_seconds"] for r in b)
-    return f"At the median completed time per stage, about {seconds / 60:.0f} minutes of computation remain, excluding review and publication. There is no scheduled idle wait."
+    return f"Estimated compute time remaining at the median stage duration is {seconds / 60:.1f} minutes, excluding review and publication. There is no scheduled idle wait."
 
 
 def matrix(c, prefix=""):
@@ -467,6 +466,7 @@ def report(d):
                 f"Intervals use {REPEATS:,} stratified paired percentile resamples of B jets. The distinct central reference range uses {REPEATS:,} uniform label permutations on each fixed score vector, retaining class counts and sharing permutations across states. Neither quantifies variation over training runs. Correlations are Spearman coefficients against capped jet mass and against the same initialization’s scores. No p-values, adjusted significance tests or population-level claim are made. [Definitions and sources](../standardized-methods-review.md) · [Implementation](../../src/collider_ml/evaluation/controls.py)",
                 measure_rows(done),
                 reference_losses(done),
+                *replay_details(c),
             ]
         )
     if records:
@@ -604,6 +604,8 @@ These deliberately corrupted training assignments are for studying evaluation me
 {summary(c)}
 
 {design(c)}
+
+{replay_summary(c)}
 
 Use the [protocol]({home}reports/reviews/validation-control-protocol.md), [results and intervals]({home}reports/reviews/validation-controls.md), [data and evidence guide]({home}results/controls/README.md) and [code]({home}src/collider_ml/training/control_fit.py). The starting and fitted tensor states use a local coupled L-GATr-slim classifier on simulated [Top jets](https://zenodo.org/records/2603256) with no extra particle identifiers. [Architecture and precision caveats]({home}docs/architecture.md) · [Original study]({COLLECTION})
 

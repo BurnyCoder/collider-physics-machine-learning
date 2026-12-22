@@ -77,3 +77,81 @@ def verified_replay(records, labels, repo):
     if deltas:
         raise ValueError("Unexpected control replay files")
     return data
+
+
+def replay_summary(c):
+    """Distinguish a replay of logits from evidence for the targets driving one update."""
+    data = c["replay"]
+    if not data:
+        return ""
+    runs = list(data["runs"].values())
+    status = [r["first"]["status"] for r in runs]
+    states = [s for r in runs for group in r["panels"].values() for s in group.values()]
+    return (
+        f"On the first optimizer batch, only the shuffled labels matched both logged loss and "
+        f"gradient norm within tolerance in {status.count('assigned only')}/{len(runs)} fits. "
+        f"Both assignments matched in {status.count('ambiguous')}, and the shuffled targets "
+        f"missed at least one tolerance in {status.count('inspect')}. "
+        f"Replaying the released states on A and B reproduced both logits exactly for "
+        f"{sum(x['same_rows'] for x in states):,} of {sum(x['n'] for x in states):,} predictions "
+        f"with {sum(x['changed_decisions'] for x in states):,} class changes. "
+        "Jets recur across states. This check cannot certify the targets of every update or the historical fit."
+    )
+
+
+def replay_details(c):
+    """Report assigned and original labels, including comparisons that fail both checks."""
+    from .tables import table
+
+    data = c["replay"]
+    if not data:
+        return []
+    metrics, comparisons, rows = [], [], []
+    for r in c["records"]:
+        i = r["cell"]
+        run = data["runs"][r["run_id"]]
+        check = run["first"]
+        panels = [s for group in run["panels"].values() for s in group.values()]
+        metrics.extend(panels)
+        for key in ("assigned", "original"):
+            x, log = check[key], check["logged"]
+            comparisons.append([
+                i, key, f"{log['loss_ce']:.6f}", f"{x['loss_ce']:.6f}", f"{x['loss_error']:.3g}",
+                f"{log['grad_norm']:.5f}", f"{x['grad_norm']:.5f}", f"{x['norm_error']:.3g}",
+                "yes" if x["matches"] else "no",
+            ])
+        rows.append([
+            i, f"{check['different_targets']}/{check['n']}",
+            f"{sum(x['same_rows'] for x in panels):,}/{sum(x['n'] for x in panels):,}",
+            sum(x["changed_decisions"] for x in panels), f"{max(x['probability']['max'] for x in panels):.3g}",
+            f"{max(abs(x['replayed_auc']-x['saved_auc']) for x in panels):.3g}",
+            f"{run['max_mass_error_gev']:.3g}", f"{run['wall_seconds']:.2f}",
+        ])
+    identity = max(r["first"][k]["identity_error"] for r in data["runs"].values() for k in ("assigned", "original"))
+    flagged = sum(len(m["inspect_rows"]) for m in metrics)
+    url = f"https://huggingface.co/{data['repo']}/tree/{data['revision']}"
+    return [
+        "## Which targets drove the first update?",
+        replay_summary(c),
+        "The [verification plan](control-replay-plan.md) was written after the first assessments. "
+        "It compares training logs with an eager recalculation on the first batch, holding "
+        "initial weights, jets and order fixed. Assigned uses the permuted target. Original uses "
+        "the true target for the same forward pass. CE is mean cross-entropy in nats. Norm "
+        "is the Euclidean gradient norm before clipping. Differences are absolute. "
+        "A match requires both tolerances from the plan.",
+        table(["Cell", "Target", "Logged CE", "Eager CE", "Δ CE", "Logged norm", "Eager norm", "Δ norm", "Match"], comparisons),
+        f"The largest difference from the separate FP64 binary loss identity across all microbatches "
+        f"and assignments was {identity:.3g} nats. The complete sequence of consumed row IDs and digest of their assigned targets "
+        "provide additional checks. Reproducing two summary statistics does not identify a unique "
+        "gradient vector or prove the absence of leakage.",
+        "## Do the released control weights reproduce the predictions?",
+        f"[Pinned tensor states]({url}) · [Verification program](../../scripts/audit_controls.py) · "
+        "[Comparisons](../../results/controls/replay.json) · [Changed logits](../../results/controls/replay.npz)",
+        f"Hardware was {data['device']} with PyTorch {data['torch']}. The second column counts rows "
+        "whose assigned class differed from the original in the first batch. Exact rows match "
+        "both logits. Flips count changed hard decisions. The last three differences are maximum "
+        "absolute changes across the checked panels and states, with mass checked only on B. "
+        f"The fixed decision and probability thresholds flagged {flagged:,} prediction rows for inspection. "
+        "Wall times include retrieving the state files and executing the first-batch check on each run.",
+        table(["Cell", "Targets changed", "Exact rows", "Flips", "Δ probability", "Δ AUC", "Δ mass (GeV)", "Seconds"], rows),
+    ]
