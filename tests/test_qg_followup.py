@@ -75,6 +75,36 @@ def test_qg_difference_and_class_signs_are_m4a_minus_baseline():
     assert report["loss"]["se"] == pytest.approx(
         -delta["nll"]["estimate"] / np.sqrt(2)
     )
-    identical, draws = pair_scores(y, main, main, 1., 1., repeats=33)
+    identical, identical_draws = pair_scores(y, main, main, 1., 1., repeats=33)
     assert all(v["estimate"] == 0 for v in identical["paired"].values())
-    assert all(np.all(v == 0) for v in draws.values())
+    assert all(np.all(v == 0) for v in identical_draws.values())
+    reverse, reversed_draws = pair_scores(y, baseline, main, 1., 1., repeats=33)
+    assert reverse["slim_only_correct"] == 2 and reverse["m4a_only_correct"] == 0
+    for metric, values in reversed_draws.items():
+        np.testing.assert_array_equal(values, -draws[metric])
+
+
+def test_replayed_minibatches_before_a_resume_do_not_count_as_updates():
+    from collider_ml.training.qg_fit import new_rows
+
+    history = np.array([4, 1, 2, 0, 3, 5])
+    trained = np.array([3, 5, 6, 8, 7, 9])
+    np.testing.assert_array_equal(new_rows(trained, 4, history), [6, 8, 7, 9])
+    np.testing.assert_array_equal(new_rows(trained[-4:], 4, np.array([])), trained[-4:])
+    for bad in (trained[2:-1], np.roll(trained, 1), np.concatenate((trained, trained))):
+        with pytest.raises(ValueError):
+            new_rows(bad, 4, history)
+
+
+def test_validation_receipt_binds_the_exact_best_step_and_state():
+    from collider_ml.evaluation.qg_records import reconcile
+
+    values = [.72, .72200001, .72200002]
+    states = ["x", "y", "z"]
+    logs = [{"step": i, "val_roc_auc": round(s, 6), "val_n": 12} for i, s in enumerate(values, 1)]
+    reconcile(logs, 12, [1, 2, 3], values, states, 3, "z")
+    for step, digest in [(2, "y"), (3, "x"), (1, "z")]:
+        with pytest.raises(ValueError):
+            reconcile(logs, 12, [1, 2, 3], values, states, step, digest)
+    with pytest.raises(ValueError):
+        reconcile(logs[:-1], 12, [1, 2, 3], values, states, 3, "z")
