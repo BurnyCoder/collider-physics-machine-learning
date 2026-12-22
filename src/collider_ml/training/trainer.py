@@ -71,6 +71,7 @@ class TrainConfig:
     checkpoint_dir: str = "D:/AI/collider-physics-machine-learning/checkpoints"
     logs_dir: str = "logs"
     device: str = "cuda"
+    recipe_sha256: str | None = None
 
 
 def build_warmup_cosine_scheduler(
@@ -406,6 +407,24 @@ def _restore_rng_states(state: dict[str, Any]) -> None:
         torch.cuda.set_rng_state_all(cuda_states)
 
 
+def _resume_iterator(loader, cursor):
+    """Recreate this project's deterministic data iterator without advancing dropout RNG.
+
+    The PyTorch loader and our two samplers draw their epoch seeds on CPU. Restore
+    the CPU state *from before iterator construction*, then consume the already
+    trained batches without forwarding the model. The number consumed by the
+    trainer can be smaller than the number supplied to the prefetch queue.
+    https://docs.pytorch.org/docs/stable/random.html#torch.random.fork_rng
+    https://docs.pytorch.org/docs/stable/data.html#randomness-in-multi-process-data-loading
+    """
+    with torch.random.fork_rng(devices=[]):
+        torch.set_rng_state(cursor["epoch_cpu_rng"].cpu())
+        iterator = iter(loader)
+        for _ in range(cursor["consumed"]):
+            next(iterator)
+    return iterator
+
+
 def train_model(
     model: nn.Module,
     train_loader: DataLoader,
@@ -423,7 +442,7 @@ def train_model(
     """
     device = torch.device(cfg.device if torch.cuda.is_available() or cfg.device == "cpu" else "cpu")
     if device.type == "cuda" and not cfg.use_amp:
-        # Strict IEEE FP32 required for O(1,3) equivariance (TF32 inflates boost error 300x to 3.85e-2)
+        # Disable TF32 for the local FP32 recipe. Finite-precision errors remain.
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
     model.to(device)
@@ -447,17 +466,36 @@ def train_model(
     best_val_score = -float("inf")
     best_val_metrics: dict[str, Any] = {}
 
-    resumed_mid_epoch = False
+    if not len(train_loader):
+        raise ValueError("The training loader must provide at least one batch")
+    cursor = None
+    best_step = None
     prior_elapsed_sec = 0.0
     if resume and latest_path.exists():
         logger.info("Resuming run '%s' from atomic checkpoint: %s", cfg.run_id, latest_path)
         ckpt = torch.load(latest_path, map_location=device, weights_only=False)
+        if ckpt["run_id"] != cfg.run_id:
+            raise ValueError("Cannot resume a different run")
+        if ckpt.get("recipe_sha256") and cfg.recipe_sha256 != ckpt["recipe_sha256"]:
+            raise ValueError("Training recipe or inputs changed. Use a new run ID.")
+        cursor = ckpt.get("epoch_cursor")
+        if cursor is None:
+            logger.warning("Legacy checkpoint lacks a sampler position. Starting a new permutation.")
+        elif cursor["length"] != len(train_loader) or not 0 < cursor["consumed"] <= len(train_loader):
+            raise ValueError("Checkpoint does not match the current training loader")
+        elif cursor["consumed"] == len(train_loader):
+            cursor = None
         model.load_state_dict(ckpt["model_state"])
         optimizer.load_state_dict(ckpt["optimizer_state"])
         scheduler.load_state_dict(ckpt["scheduler_state"])
         global_step = int(ckpt["global_step"])
         epoch = int(ckpt["epoch"])
-        resumed_mid_epoch = epoch > 0
+        best_step = ckpt.get("best_step")
+        # A crash can land after the atomic latest.pt rename but before best.pt.
+        if best_step == global_step:
+            _save_checkpoint_atomic(best_path, ckpt)
+        elif not best_path.exists():
+            raise FileNotFoundError("Cannot reconstruct a missing earlier best.pt from latest.pt")
         prior_elapsed_sec = float(ckpt.get("elapsed_sec", 0.0))
         best_val_score = float(ckpt.get("best_val_score", -float("inf")))
         best_val_metrics = dict(ckpt.get("best_val_metrics", {}))
@@ -476,6 +514,7 @@ def train_model(
                     continue
             metrics_jsonl.write_text("\n".join(kept_lines) + ("\n" if kept_lines else ""), encoding="utf-8")
         logger.info("Resumed cleanly at step=%d, epoch=%d, best_val_score=%.6f", global_step, epoch, best_val_score)
+        del ckpt
 
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
@@ -535,11 +574,18 @@ def train_model(
     amp_ctx = torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=cfg.use_amp and device.type == "cuda")
 
     while global_step < cfg.max_steps:
-        if resumed_mid_epoch:
-            resumed_mid_epoch = False
+        if cursor is not None:
+            epoch_cpu_rng = cursor["epoch_cpu_rng"].cpu()
+            consumed = cursor["consumed"]
+            iterator = _resume_iterator(train_loader, cursor)
+            cursor = None
         else:
             epoch += 1
-        for batch in train_loader:
+            epoch_cpu_rng = torch.get_rng_state()
+            consumed = 0
+            iterator = iter(train_loader)
+        for batch in iterator:
+            consumed += 1
             batch_dev = _move_batch(batch, device)
             graph_out = train_graph_runner.step_microbatch(batch_dev) if train_graph_runner is not None else None
             if graph_out is not None:
@@ -564,6 +610,8 @@ def train_model(
             gnorm_tensor = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip_norm)
             irrep_stats = compute_irrep_spectral_ratio(model) if will_log else {}
 
+            # Report the rate applied on this step, before advancing the scheduler.
+            cur_lr = float(optimizer.param_groups[0]["lr"])
             optimizer.step()
             scheduler.step()
             optimizer.zero_grad(set_to_none=zero_set_none)
@@ -572,15 +620,13 @@ def train_model(
             # Periodic live training telemetry (sync scalars to CPU ONLY on logged steps!)
             if will_log:
                 grad_norm = float(gnorm_tensor.item())
-                if train_graph_runner is not None and not accum_loss_parts:
+                if train_graph_runner is not None:
                     inv_acc = 1.0 / float(cfg.grad_accum_steps)
-                    accum_loss_parts = {
-                        "loss_ce": float(accum_ce_gpu.item()) * inv_acc,
-                        "loss_total": float(accum_total_gpu.item()) * inv_acc,
-                    }
+                    # A final partial batch can use eager mode in the same step.
+                    for k, tensor in (("loss_ce", accum_ce_gpu), ("loss_total", accum_total_gpu)):
+                        accum_loss_parts[k] = accum_loss_parts.get(k, 0.0) + float(tensor.item()) * inv_acc
                 elapsed = max(time.time() - start_time, 1e-6)
                 hw = get_hardware_telemetry(device)
-                cur_lr = float(optimizer.param_groups[0]["lr"])
                 rec: dict[str, Any] = {
                     "step": global_step,
                     "epoch": epoch,
@@ -625,6 +671,8 @@ def train_model(
                 )
                 vm = val_out["metrics"]
                 val_score = float(vm["primary_val_score"])
+                if not math.isfinite(val_score):
+                    raise ValueError("Non-finite validation score. No checkpoint selected.")
                 hw = get_hardware_telemetry(device)
 
                 val_rec: dict[str, Any] = {
@@ -652,8 +700,17 @@ def train_model(
                     vm.get("ece_raw", 0.0),
                 )
 
+                if val_score > best_val_score:
+                    best_step = global_step
                 ckpt_payload = {
                     "run_id": cfg.run_id,
+                    "recipe_sha256": cfg.recipe_sha256,
+                    "best_step": best_step,
+                    "epoch_cursor": {
+                        "epoch_cpu_rng": epoch_cpu_rng,
+                        "consumed": consumed,
+                        "length": len(train_loader),
+                    },
                     "global_step": global_step,
                     "epoch": epoch,
                     "elapsed_sec": round(prior_elapsed_sec + (time.time() - start_time), 2),

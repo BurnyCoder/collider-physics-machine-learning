@@ -269,12 +269,11 @@ def build_synthetic_top_dataset(
     min_constituents: int = 16,
     massive_constituents: bool = False,
 ) -> CSRJetDataset:
-    """Generate a physically realistic synthetic 3-prong Top vs. 1-prong QCD CSR dataset.
+    """Generate a toy three-prong versus one-prong dataset for software tests.
 
     Global context:
         Used for fast TDD (`tests/`), equivariance checks, and smoke pipeline runs before
-        downloading multi-gigabyte real datasets. Signal jets have 3 hard subjets summing to
-        ~173 GeV mass at pT ~ 600 GeV; background jets have 1 hard prong + soft radiation.
+        downloading benchmark datasets. No detector, shower or physical decay simulation.
     """
     rng = np.random.default_rng(seed)
     labels = np.zeros(n_jets, dtype=np.int64)
@@ -493,7 +492,7 @@ class JetCollator:
 
 
 class WithinMacroBatchLengthSampler(Sampler[list[int]]):
-    """Exact IID macro-batch sampler that length-sorts micro-batches INSIDE each accumulation step.
+    """Shuffle without replacement and length-sort within each optimizer batch.
 
     Global context:
         Jet length correlates with the class label (results/_split_audit.json).
