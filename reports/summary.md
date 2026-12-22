@@ -86,7 +86,7 @@ Replayed **8 of 8** archived evaluations from pinned parameters. Of 6,049,000 va
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
+Validation-only controls have 1 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
 
 B has no recorded outcome. No inference about recurrence is available.
 

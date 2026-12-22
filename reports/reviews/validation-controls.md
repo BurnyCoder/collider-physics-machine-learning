@@ -6,7 +6,7 @@
 
 ## Findings
 
-Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
+Validation-only controls have 1 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
 
 B has no recorded outcome. No inference about recurrence is available.
 
@@ -22,7 +22,7 @@ Evaluate the initialization but disallow its selection. The higher AUC on A at 1
 
 | Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 42 | 1337 | Planned | — | — | — | — |
+| [1](../experiments/validation_c1a_s42_p1337/experiment.md) | 42 | 1337 | Fit frozen | 2000 | 534.0 | — | — |
 | 2 | 42 | 1338 | Planned | — | — | — | — |
 | 3 | 42 | 1339 | Planned | — | — | — | — |
 | 4 | 42 | 1340 | Planned | — | — | — | — |
@@ -31,6 +31,43 @@ Evaluate the initialization but disallow its selection. The higher AUC on A at 1
 | 7 | 1 | 1337 | Planned | — | — | — | — |
 | 8 | 2 | 1337 | Planned | — | — | — | — |
 | 9 | 3 | 1337 | Planned | — | — | — | — |
+
+## Did the labels change as intended?
+
+Each training batch is checked against an independently indexed permutation before transfer to the optimizer. The trainable model sees only the four-vectors, type indicators and masks. The [tensor buffer copy](../../src/collider_ml/training/cuda_graphs.py) supplies targets to the cross-entropy calculation separately. Coincidental agreement is expected for binary targets. The original targets are used for these diagnostics, never as the loss target array. The repeated training seed requires identical initial tensors and an identical sequence of consumed rows.
+
+| Cell | Rows | Count | Original top | Assigned top | Agreement | Pearson r |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | full | 1,211,000 | 605,477 | 605,477 | 0.499736 | -0.000528 |
+| 1 | consumed | 256,000 | 128,078 | 128,401 | 0.499676 | -0.000650 |
+
+## Did validation selection matter?
+
+| Cell | A at 0 | A at 1000 | A at 2000 | Chosen | Filtered choice | Selected B | B selected − final [95% CI] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.363631 | 0.264519 | 0.426375 | 2000 | 2000 | — | — |
+
+Filtered choice reapplies the same decision to retained A rows. The selected-minus-final interval holds the original A decision fixed and resamples B jointly. Reusing the final state gives exactly zero difference by construction.
+
+## Comparison to earlier observations
+
+The historical initialization screen reports 1,024 validation jets with unknown row IDs. The new comparison uses the first 1,024. Old values are a [historical transcription](../../results/_screening.json). Compare at the displayed precision. Exact historical batching and the SD convention are unverified. Here SD uses the population denominator and log odds are the two logits’ difference.
+
+| Cell | Seed | Old AUC | Old SD | New AUC | New SD |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 42 | 0.34853 | 0.01798 | 0.34854 | 0.01798 |
+
+For the shared cell, original and repeated panel A AUCs compare at step 1,000 from 0.373171 to 0.264519 and step 2,000 from 0.574382 to 0.426375. The rerun uses the corrected training source. No original row trace or untrained state is available to identify a cause of any difference.
+
+## Resource observations
+
+Local NVIDIA GeForce RTX 5070 Laptop GPU. No cloud cost. Fit wall time includes data preparation, checkpointing and the initial-state A replay. The training timer excludes setup and initial graph capture. The assessment timer includes uncertainty calculation. Peak allocation is the PyTorch high-water mark. Reservation, host RAM maxima and mean system CPU are sampled. Power and energy cost were not measured for each fit. A start step of zero means the fit was launched from initialization.
+
+| Cell | Resumed at | Training s | Peak allocated GiB | Max sampled reserved GiB | Host RAM GiB | Mean CPU % | B peak GiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | 498.6 | 2.24 | 4.51 | 22.98 | 21.6 | — |
+
+[Tensor states and examples](https://huggingface.co/BurnyCoder/collider-ml-validation-controls) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
 ## Threats to inference
 

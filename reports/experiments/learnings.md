@@ -44,10 +44,12 @@ The slim QG baseline remains paused. Its partial validation history cannot subst
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 0 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
+Validation-only controls have 1 of 9 fits frozen and 0 assessments complete. The fixed endpoint is pending. This follow-up cannot change the original test decision.
 
 B has no recorded outcome. No inference about recurrence is available.
 
 [Analysis and limitations](../reviews/validation-controls.md)
+
+[Cell 1 conclusions](validation_c1a_s42_p1337/learnings.md)
 
 [Pre-audit learnings archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/learnings.md)
