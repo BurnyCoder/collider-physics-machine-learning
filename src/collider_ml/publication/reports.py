@@ -475,9 +475,56 @@ The maximum absolute discrepancy across independently recomputed full validation
 """
 
 
+def review_evidence(d):
+    """Derive the reviewer’s key quantitative checks from the same signed evidence."""
+    inventory = read("_review_scope")
+    base = inventory["base"]
+    files = inventory["paths"]
+    excluded = sum(row["area"] == "prior review excluded" for row in files.values())
+    run = d["runs"]
+    a, b = run["C1a"], run["C1b"]
+    raw = read(b["id"])
+    m = run["M2v3"]
+    n = d["splits"]["top"]["splits"]["test"]["class_counts"][0]
+    n50, n30 = (m["false_positives"][key] for key in ("r50", "r30"))
+    return {
+        "scope": (
+            f"The [original tree](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/{base}) "
+            f"has {len(files)} tracked paths, including {excluded} earlier reviews excluded from the analysis. "
+            f"The [inventory](../../results/_review_scope.json) records each path and Git blob. "
+            f"The [matrix](../runs.md) covers {sum(p.startswith('configs/') for p in files)} configurations. "
+            f"The [replay](../../results/_score_audit.json) covers all {len(run)} test evaluations, "
+            f"{sum(x['examples_checked'] for x in run.values())} stored examples and "
+            f"{sum(x['weights'] is not None for x in run.values())} distinct released models. "
+            f"The [input audit](../../results/_split_audit.json) verifies "
+            f"{sum(len(s['source_md5']) for s in d['splits'].values())} raw benchmark files."
+        ),
+        "contrasts": headline(d) + (
+            f"\n\nAt the main full-sample operating points, approximately {n50:,} and {n30:,} background jets "
+            f"survive out of {n:,}. For example, R50 = {n:,} / {n50:,} = {n/n50:.2f}. "
+            f"A change of one surviving background jet at R30, holding the cut calculation fixed, "
+            f"would move the ratio from {n/n30:.2f} to {n/(n30+1):.2f}. The actual bootstrap "
+            "recalculates the signal-efficiency cut in every draw."
+        ),
+        "splits": t.splits(d),
+        "controls": control(d) + (
+            f"\n\nC1a still scores {a['filtered']['roc_auc']:.6f} AUC after exclusions. Its log-odds "
+            f"standard deviation was {a['test_log_odds_sd']:.6f}. Spearman correlations of its score "
+            f"with mass and length were {a['score_mass_spearman']:.4f} and {a['score_length_spearman']:.4f}. "
+            f"The recorded validation temperature was {a['full']['val_temperature']:.5f}."
+            f"\n\nC1b log-odds correlate {b['source_log_odds_correlation']:.10f} with the permuted "
+            f"M2v2 values. Realigning the original train-exclusion mask changes its AUC from "
+            f"{raw['test_metrics_dedup']['roc_auc']:.6f} to {b['train_excluded']['roc_auc']:.6f}. "
+            f"Using the shuffled jet’s mass changes label-zero distance correlation from "
+            f"{raw['mass_sculpting']['qcd_dcorr']:.4f} to {b['mass']['qcd_dcorr']:.4f}."
+        ),
+    }
+
+
 def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
     files, matrix = config_tables(d)
+    update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
         ROOT / "README.md",
         {

@@ -13,6 +13,8 @@ Start with the [observed scores and paired differences](../reports/summary.md) a
 | [Early screens](_screening.json) | Historical validation and untrained-model tables transcribed from the [screening report](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/experiments/t1_stage1_screening/experiment.md) and [C1a report](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/experiments/t1_c1a_top_shuffled_s42/experiment.md). Missing primary predictions preclude independent replay of those particular screens. |
 | [Reference figures](_literature.json) · [additional published tables](_comparison_tables.json) | Published comparisons with table identifiers, approximate parameter counts and source-specific uncertainty. [Links and comparability](../reports/state-of-the-art-review.md) |
 
+The [review inventory](_review_scope.json) records original paths and Git blob IDs. Recreate the list with `git ls-tree -r cdb1a05`. Scope and limits are in the [independent review](../reports/reviews/independent-review.md).
+
 ## Corrections that matter when consuming the original run files
 
 - `t1_*.json` are historical experiment outputs. Their embedded display names and absolute checkpoint paths reflect those runs. Use [the index](../reports/experiments/experiments.md) for updated interpretations. A `test_metrics_dedup` field generally excludes train matches only. It does not remove validation overlap or later test copies. A short-prefix `overlap_audit` is insufficient evidence of independence.
