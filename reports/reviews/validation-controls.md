@@ -6,11 +6,11 @@
 
 ## Findings
 
-Validation-only controls have 1 of 9 fits frozen and 1 assessment complete. The first final AUC on B was 0.4321, outside [0.49, 0.51]. A selected the earlier state in 0/1 fits. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 2 of 9 fits frozen and 1 assessment complete. The first final AUC on B was 0.4321, outside [0.49, 0.51]. A selected the earlier state in 0/1 fits. The two groups share the first fit. The original C1a failure stands.
 
 At the fixed endpoint, 1 AUCs were below the band and 0 were above it. Relative to predicting one half, log loss changed by -0.000021 to -0.000021 nats per jet. Log-odds SD ranged from 0.000282 to 0.000282. Excluding overlaps and repeats from A switched 0/1 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
-At the median completed time per stage, about 81 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
+At the median completed time per stage, about 72 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
 
 ## Fixed design
 
@@ -23,7 +23,7 @@ Evaluate the initialization but disallow its selection. The higher AUC on A at 1
 | Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [1](../experiments/validation_c1a_s42_p1337/experiment.md) | 42 | 1337 | Assessed | 2000 | 534.0 | 76.8 | 0.432102 [0.425744, 0.438387] |
-| 2 | 42 | 1338 | Planned | — | — | — | — |
+| [2](../experiments/validation_c1a_s42_p1338/experiment.md) | 42 | 1338 | Fit frozen | 2000 | 531.8 | — | — |
 | 3 | 42 | 1339 | Planned | — | — | — | — |
 | 4 | 42 | 1340 | Planned | — | — | — | — |
 | 5 | 42 | 1341 | Planned | — | — | — | — |
@@ -40,12 +40,15 @@ Each training batch is checked against an independently indexed permutation befo
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | full | 1,211,000 | 605,477 | 605,477 | 0.499736 | -0.000528 |
 | 1 | consumed | 256,000 | 128,078 | 128,401 | 0.499676 | -0.000650 |
+| 2 | full | 1,211,000 | 605,477 | 605,477 | 0.499635 | -0.000730 |
+| 2 | consumed | 256,000 | 128,078 | 127,907 | 0.500652 | +0.001305 |
 
 ## Did validation selection matter?
 
 | Cell | A at 0 | A at 1000 | A at 2000 | Chosen | Filtered choice | Selected B | B selected − final [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 0.363631 | 0.264519 | 0.426375 | 2000 | 2000 | 0.432102 | +0.000000 [0.000000, 0.000000] |
+| 2 | 0.363631 | 0.648553 | 0.649247 | 2000 | 2000 | — | — |
 
 Filtered choice reapplies the same decision to retained A rows. The selected-minus-final interval holds the original A decision fixed and resamples B jointly. Reusing the final state gives exactly zero difference by construction.
 
@@ -56,6 +59,7 @@ The historical initialization screen reports 1,024 validation jets with unknown 
 | Cell | Seed | Old AUC | Old SD | New AUC | New SD |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 42 | 0.34853 | 0.01798 | 0.34854 | 0.01798 |
+| 2 | 42 | 0.34853 | 0.01798 | 0.34854 | 0.01798 |
 
 For the shared cell, original and repeated panel A AUCs compare at step 1,000 from 0.373171 to 0.264519 and step 2,000 from 0.574382 to 0.426375. The rerun uses the corrected training source. No original row trace or untrained state is available to identify a cause of any difference.
 
@@ -84,6 +88,7 @@ Local NVIDIA GeForce RTX 5070 Laptop GPU. No cloud cost. Fit wall time includes 
 | Cell | Resumed at | Training s | Peak allocated GiB | Max sampled reserved GiB | Host RAM GiB | Mean CPU % | B peak GiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 0 | 498.6 | 2.24 | 4.51 | 22.98 | 21.6 | 0.657 |
+| 2 | 0 | 497.8 | 2.24 | 4.51 | 22.68 | 22.5 | — |
 
 [Tensor states and examples](https://huggingface.co/BurnyCoder/collider-ml-validation-controls) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
