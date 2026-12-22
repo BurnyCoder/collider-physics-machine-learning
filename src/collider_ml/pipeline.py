@@ -130,6 +130,67 @@ def training_identity(cfg: dict, data: dict) -> str:
     return hashlib.sha256(json.dumps(material, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
+def evaluation_source(cfg: dict) -> dict:
+    """Resolve the only two planned transformations of a different run's frozen weights."""
+    permuted = cfg["data"].get("shuffle_test_features")
+    recipe = cfg.get("evaluation_source")
+    if not (recipe or permuted):
+        return cfg
+    if permuted:
+        if recipe:
+            raise ValueError("The archived permutation has a fixed M2v2 source")
+        # C1b predates evaluation_source. Keep its published YAML intact.
+        recipe = "t1_m2_c2_top_muon.yaml"
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.yaml", recipe):
+        raise ValueError("Expected a source recipe from configs")
+    source = load_yaml_config(Path(__file__).resolve().parents[2] / "configs" / recipe)
+    model, data = cfg["model"].copy(), cfg["data"].copy()
+    if permuted:
+        data.pop("shuffle_test_features")
+        data.pop("control_seed", None)
+        if model.get("pair_smooth_floors") is False:
+            model.pop("pair_smooth_floors")
+    else:
+        if not model.get("use_tta") or source["model"].get("use_tta"):
+            raise ValueError("Expected reflection averaging of an unaugmented source")
+        model["use_tta"] = False
+    if (
+        source["dataset"] != cfg["dataset"]
+        or source["seed"] != cfg["seed"]
+        or source["model"] != model
+        or source["data"] != data
+        or any(source["training"].get(k) != v for k, v in cfg["training"].items())
+        or (not permuted and any(source[k] != cfg[k] for k in ("optimizer", "loss")))
+    ):
+        raise ValueError("Evaluation inputs, training or architecture differ from the frozen source")
+    return source
+
+
+def check_frozen_selection(state: dict, source: dict, data: dict, sha256: str) -> None:
+    """Reject a wrong source, unselected latest state, or an unverified legacy checkpoint."""
+    run = source["run_id"]
+    step = state.get("global_step")
+    if state.get("run_id") != run or not isinstance(step, int) or step < 1:
+        raise ValueError("Missing or mismatched training identity")
+    if "best_step" in state or "recipe_sha256" in state:
+        if step != state.get("best_step"):
+            raise ValueError("Evaluation requires the validation-selected training step")
+        if source["dataset"] != "synthetic_top" and state.get("recipe_sha256") != training_identity(source, data):
+            raise ValueError("Training settings or ordered training/validation data differ")
+        return
+    # Historical training files have no bound recipe. Allow only the specific bytes
+    # checked by scripts/audit_provenance.py against the selected logs and release.
+    results = Path(__file__).resolve().parents[2] / "results"
+    row = json.loads((results / "_provenance.json").read_bytes()).get(run, {})
+    if (
+        not row.get("release")
+        or row.get("best_checkpoint_sha256") != sha256
+        or row["best_step"] != step
+        or json.loads((results / f"{run}.json").read_bytes())["config"] != source
+    ):
+        raise ValueError("Unverified legacy checkpoint or mismatched recipe")
+
+
 def prepare_data_phase(
     cfg: dict[str, Any],
     env: dict[str, str],
@@ -548,17 +609,24 @@ def evaluate_and_diagnose_phase(
     num_classes = int(data_bundle["num_classes"])
     class_names = data_bundle["class_names"]
 
-    ckpt_meta: dict[str, Any] = {}
-    if checkpoint_path is not None and Path(checkpoint_path).exists():
-        logger.info("Loading frozen checkpoint for evaluation: %s", checkpoint_path)
-        ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
-        model.load_state_dict(ckpt["model_state"])
-        ckpt_meta = {
-            "best_step": int(ckpt["global_step"]) if "global_step" in ckpt else None,
-            "elapsed_sec": float(ckpt["elapsed_sec"]) if ckpt.get("elapsed_sec") is not None else None,
-            "hardware": ckpt.get("hardware") if isinstance(ckpt.get("hardware"), dict) else None,
-            "best_checkpoint": str(checkpoint_path),
-        }
+    if checkpoint_path is None or not Path(checkpoint_path).is_file():
+        raise FileNotFoundError("A frozen evaluation requires a selected checkpoint")
+    logger.info("Loading frozen checkpoint for evaluation: %s", checkpoint_path)
+    checkpoint_hash = digest(checkpoint_path)
+    source = evaluation_source(cfg)
+    # Only trusted local training states contain pickled Python and NumPy RNG state.
+    # https://docs.pytorch.org/docs/stable/generated/torch.load.html
+    ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    check_frozen_selection(ckpt, source, data_bundle, checkpoint_hash)
+    model.load_state_dict(ckpt["model_state"])
+    ckpt_meta = {
+        "best_step": int(ckpt["global_step"]),
+        "elapsed_sec": float(ckpt["elapsed_sec"]) if ckpt.get("elapsed_sec") is not None else None,
+        "hardware": ckpt.get("hardware") if isinstance(ckpt.get("hardware"), dict) else None,
+        "best_checkpoint": str(checkpoint_path),
+    }
+    source_recipe = ckpt.get("recipe_sha256")
+    del ckpt
     if device.type == "cuda" and not use_amp:
         torch.backends.cuda.matmul.allow_tf32 = False
         torch.backends.cudnn.allow_tf32 = False
@@ -710,9 +778,13 @@ def evaluate_and_diagnose_phase(
     run_id = cfg["run_id"]
     for split, output in (("val", val_out), ("test", test_out)):
         check_indices(output["indices"], len(data_bundle[f"{split}_ds"]))
+    if digest(checkpoint_path) != checkpoint_hash:
+        raise ValueError("Selected checkpoint changed during evaluation")
     provenance = {
         "test_panel_sha256": _panel_digest(data_bundle["test_ds"]),
-        "checkpoint_sha256": digest(checkpoint_path) if checkpoint_path else None,
+        "checkpoint_sha256": checkpoint_hash,
+        "source_run_id": source["run_id"],
+        "source_recipe_sha256": source_recipe,
     }
     if bool(ecfg.get("save_predictions", True)):
         base_ckpt = Path(checkpoint_dir) if checkpoint_dir is not None else Path(cfg.get("checkpoint_dir", "checkpoints"))
@@ -785,6 +857,9 @@ def run_experiment(
     if overrides:
         cfg.update(overrides)
 
+    if not eval_only and (cfg.get("eval_checkpoint") or cfg.get("evaluation_source") or cfg["data"].get("shuffle_test_features")):
+        raise ValueError("Use scripts/evaluate.py for transformations of a frozen checkpoint.")
+    source = evaluation_source(cfg)
     run_id = str(cfg["run_id"])
     res_path = Path(env["RESULTS_DIR"]) / f"{run_id}.json"
     if res_path.exists() and cfg.get("dataset") != "synthetic_top":
@@ -807,12 +882,14 @@ def run_experiment(
     ckpt_root = cfg.get("checkpoint_dir", env["CHECKPOINT_DIR"])
 
     train_summary: dict[str, Any] | None = None
-    best_ckpt: Path | None = Path(ckpt_root) / run_id / "best.pt"
+    best_ckpt = Path(ckpt_root) / source["run_id"] / "best.pt"
 
     if not eval_only:
         # Phase 3: Train with atomic resumability & live telemetry
-        if cfg.get("eval_checkpoint") or cfg["data"].get("shuffle_test_features"):
-            raise ValueError("Use scripts/evaluate.py for a frozen checkpoint or test feature permutation.")
+        if isinstance(model, OmniLearnedHybrid):
+            # Keep validation selection identical across PET2 variants. Apply averaging
+            # only after the winning checkpoint has been frozen.
+            model.use_tta = False
         optimizer = build_optimizer(
             model,
             name=str(ocfg.get("name", "lion")),
@@ -870,7 +947,8 @@ def run_experiment(
         )
         best_ckpt = Path(train_summary["best_checkpoint"])
 
-    # Guard against silently evaluating random untrained weights when eval_only=True (M7)
+    if isinstance(model, OmniLearnedHybrid):
+        model.use_tta = bool(cfg["model"].get("use_tta"))
     best_ckpt = resolve_checkpoint(best_ckpt, cfg.get("eval_checkpoint") if eval_only else None)
 
     # Phase 4: Evaluate & run full physics diagnostics on frozen best checkpoint

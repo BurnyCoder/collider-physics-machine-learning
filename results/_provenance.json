@@ -213,6 +213,7 @@
       }
     ],
     "best_step": 95000,
+    "best_checkpoint_sha256": "25426bade113b29120878e13fa85285ea3b107cf28f91742508034df6d58db92",
     "latest_step": 100000,
     "last_log_step": 100000,
     "telemetry_sha256": "44ead04170232fdb4bbe879bf855ecf5a0712a66cb4f5d95d8837bdbdf9f5323",
@@ -2949,6 +2950,7 @@
       }
     ],
     "best_step": 100000,
+    "best_checkpoint_sha256": "b5006b3aee55ec9fc65dea3050fa24cd0bd56de58c69e13c5540e7c91b2a6919",
     "latest_step": 100000,
     "last_log_step": 100000,
     "telemetry_sha256": "303d72e6a7fa9b687cb4f419e4d6f00794a36c7dbb51b42a718ffcdc503e5d71",
@@ -5577,6 +5579,7 @@
       }
     ],
     "best_step": 35000,
+    "best_checkpoint_sha256": "ea365444f45cf6a7e2c584f722a110b177b6b7271734acc2818ec7f568426f4f",
     "latest_step": 40000,
     "last_log_step": 42600,
     "telemetry_sha256": "50c1f565e8e4cc737e20b9b8044e64d85e200cfb6c3c41028ca9fc8c7eeaac55",
@@ -6710,6 +6713,7 @@
       }
     ],
     "best_step": 2000,
+    "best_checkpoint_sha256": "6879af3f6db184df973c226c4c19e2df8498d2df790d6bc7bf71bc207fe2464a",
     "latest_step": 2000,
     "last_log_step": 2000,
     "telemetry_sha256": "2f290c6ca67d33a448820de6b98949a339df9292364f109f1514ccdb4c3f6428",
@@ -6930,6 +6934,7 @@
       }
     ],
     "best_step": 30000,
+    "best_checkpoint_sha256": "6b034b98236b9ccd6f65a8be2deea22dfc7945399d8c5189a499462deaa0e0a5",
     "latest_step": 30000,
     "last_log_step": 30000,
     "telemetry_sha256": "6e525f799e4813e889120a9914b905dce80f79ceda56886eac41d4c7f7e37b62",
@@ -7740,6 +7745,7 @@
       }
     ],
     "best_step": 50000,
+    "best_checkpoint_sha256": "6f183df9e90b1fc4b2eccd55a79438d52fe627acc42fb972250108332b51b9bb",
     "latest_step": 50000,
     "last_log_step": 50200,
     "telemetry_sha256": "aae777f23a6d18b6a73eda5bcbd2d65ee63d6a5afa2043381a5c34a62b5bab47",
@@ -10572,6 +10578,7 @@
       }
     ],
     "best_step": 75000,
+    "best_checkpoint_sha256": "ca98547f9bd5484d9f7b575ea3f1867f5ac414df3f0b375fb596540e59213bc8",
     "latest_step": 100000,
     "last_log_step": 100400,
     "telemetry_sha256": "19007faff805ebce6959b6101bf80e6ab085e442d3f427526d74a2fe00401c69",
@@ -13445,6 +13452,7 @@
       }
     ],
     "best_step": 100000,
+    "best_checkpoint_sha256": "f23b8591a01afdd67d6a40561c349738a87d8c80925138448054e3ff5f077e71",
     "latest_step": 100000,
     "last_log_step": 100000,
     "telemetry_sha256": "ac4729dd51c8e04e0a09f3ca5fd18fec4541d87db932818560686b254795213a",
@@ -16183,6 +16191,7 @@
       }
     ],
     "best_step": 90000,
+    "best_checkpoint_sha256": "42eedeb5d85a82bcb30efee0d2775cc9049dcb5735124469b99b2566d437d59a",
     "latest_step": 100000,
     "last_log_step": 100000,
     "telemetry_sha256": "33ab13dd68b5b4973dba5e13c57621266b983c86cd9efabab683f3e2dd830818",

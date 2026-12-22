@@ -102,6 +102,9 @@ def main():
             "auxiliary_adamw": {"best": auxiliary_steps(best), "latest": auxiliary_steps(latest)},
             "validation": val,
             "best_step": winner["step"],
+            # The legacy checkpoint lacked a training-recipe digest. Bind its exact bytes
+            # now that both the logged selection and (when released) tensors are checked.
+            "best_checkpoint_sha256": digest(directory / "best.pt"),
             "latest_step": latest["global_step"],
             "last_log_step": events[-1]["step"],
             "telemetry_sha256": digest(metrics),

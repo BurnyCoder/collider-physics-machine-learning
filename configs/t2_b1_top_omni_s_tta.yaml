@@ -1,5 +1,6 @@
 run_id: t2_b1_top_omni_s_tta_s42
-display_name: "T2-B1-TTA: OmniLearned-s Fine-Tune + 4-Fold Symmetry TTA"
+display_name: "T2-B1-TTA: Four reflection views of frozen T2-B1"
+evaluation_source: t2_b1_top_omni_s.yaml
 track: track2
 category: baseline
 dataset: top
