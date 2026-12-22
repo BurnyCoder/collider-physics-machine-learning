@@ -6,11 +6,11 @@
 
 ## Findings
 
-Validation-only controls have 2 of 9 fits frozen and 1 assessment complete. The first final AUC on B was 0.4321, outside [0.49, 0.51]. A selected the earlier state in 0/1 fits. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 2 of 9 fits frozen and 2 assessments complete. At training seed 42, 2/2 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6486). A selected the earlier state in 0/2 fits. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
-At the fixed endpoint, 1 AUCs were below the band and 0 were above it. Relative to predicting one half, log loss changed by -0.000021 to -0.000021 nats per jet. Log-odds SD ranged from 0.000282 to 0.000282. Excluding overlaps and repeats from A switched 0/1 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
+At the fixed endpoint, 1 AUCs were below the band and 1 were above it. Relative to predicting one half, log loss changed by -0.000280 to -0.000021 nats per jet. Log-odds SD ranged from 0.000282 to 0.002201. Excluding overlaps and repeats from A switched 0/2 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
-At the median completed time per stage, about 72 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
+At the median completed time per stage, about 71 minutes of computation remain, excluding review and publication. There is no scheduled idle wait.
 
 ## Fixed design
 
@@ -23,7 +23,7 @@ Evaluate the initialization but disallow its selection. The higher AUC on A at 1
 | Cell | Training seed | Permutation seed | Status | A choice | Fit s | Assessment s | Final B AUC [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [1](../experiments/validation_c1a_s42_p1337/experiment.md) | 42 | 1337 | Assessed | 2000 | 534.0 | 76.8 | 0.432102 [0.425744, 0.438387] |
-| [2](../experiments/validation_c1a_s42_p1338/experiment.md) | 42 | 1338 | Fit frozen | 2000 | 531.8 | — | — |
+| [2](../experiments/validation_c1a_s42_p1338/experiment.md) | 42 | 1338 | Assessed | 2000 | 531.8 | 76.7 | 0.648589 [0.643193, 0.654495] |
 | 3 | 42 | 1339 | Planned | — | — | — | — |
 | 4 | 42 | 1340 | Planned | — | — | — | — |
 | 5 | 42 | 1341 | Planned | — | — | — | — |
@@ -48,7 +48,7 @@ Each training batch is checked against an independently indexed permutation befo
 | Cell | A at 0 | A at 1000 | A at 2000 | Chosen | Filtered choice | Selected B | B selected − final [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 0.363631 | 0.264519 | 0.426375 | 2000 | 2000 | 0.432102 | +0.000000 [0.000000, 0.000000] |
-| 2 | 0.363631 | 0.648553 | 0.649247 | 2000 | 2000 | — | — |
+| 2 | 0.363631 | 0.648553 | 0.649247 | 2000 | 2000 | 0.648589 | +0.000000 [0.000000, 0.000000] |
 
 Filtered choice reapplies the same decision to retained A rows. The selected-minus-final interval holds the original A decision fixed and resamples B jointly. Reusing the final state gives exactly zero difference by construction.
 
@@ -74,12 +74,18 @@ Intervals use 2,000 stratified paired percentile resamples of B jets. The distin
 | 1 | 0 | 0.360922 [0.354863, 0.367259] | 0.49991 [0.49334, 0.50610] | 0.769747 [0.769677, 0.769820] | +0.076599 | 0.285763 |
 | 1 | 1000 | 0.264626 [0.259262, 0.270000] | 0.49996 [0.49368, 0.50641] | 0.693556 [0.693545, 0.693567] | +0.000409 | 0.250204 |
 | 1 | 2000 | 0.432102 [0.425744, 0.438387] | 0.50001 [0.49394, 0.50637] | 0.693126 [0.693125, 0.693128] | -0.000021 | 0.249990 |
+| 2 | 0 | 0.360922 [0.354863, 0.367259] | 0.49991 [0.49334, 0.50610] | 0.769747 [0.769677, 0.769820] | +0.076599 | 0.285763 |
+| 2 | 1000 | 0.648834 [0.643040, 0.654643] | 0.50000 [0.49363, 0.50613] | 0.692533 [0.692505, 0.692562] | -0.000614 | 0.249693 |
+| 2 | 2000 | 0.648589 [0.643193, 0.654495] | 0.50000 [0.49365, 0.50626] | 0.692867 [0.692855, 0.692878] | -0.000280 | 0.249860 |
 
 | Cell | Step | B accuracy [95% CI] | Fraction called top | SD log odds | ρ mass | ρ initialization |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 0 | 0.492937 [0.492937, 0.492937] | 0.0000 | 0.016874 | -0.4820 | +1.0000 |
 | 1 | 1000 | 0.507062 [0.507062, 0.507062] | 1.0000 | 0.002257 | -0.4706 | +0.3917 |
 | 1 | 2000 | 0.507062 [0.507062, 0.507062] | 1.0000 | 0.000282 | -0.0931 | +0.0442 |
+| 2 | 0 | 0.492937 [0.492937, 0.492937] | 0.0000 | 0.016874 | -0.4820 | +1.0000 |
+| 2 | 1000 | 0.492937 [0.492937, 0.492937] | 0.0000 | 0.005460 | +0.4154 | -0.8093 |
+| 2 | 2000 | 0.597938 [0.592624, 0.603250] | 0.4422 | 0.002201 | +0.3361 | -0.6351 |
 
 ## Resource observations
 
@@ -88,7 +94,7 @@ Local NVIDIA GeForce RTX 5070 Laptop GPU. No cloud cost. Fit wall time includes 
 | Cell | Resumed at | Training s | Peak allocated GiB | Max sampled reserved GiB | Host RAM GiB | Mean CPU % | B peak GiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 0 | 498.6 | 2.24 | 4.51 | 22.98 | 21.6 | 0.657 |
-| 2 | 0 | 497.8 | 2.24 | 4.51 | 22.68 | 22.5 | — |
+| 2 | 0 | 497.8 | 2.24 | 4.51 | 22.68 | 22.5 | 0.657 |
 
 [Tensor states and examples](https://huggingface.co/BurnyCoder/collider-ml-validation-controls) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 

@@ -44,9 +44,9 @@ The slim QG baseline remains paused. Its partial validation history cannot subst
 
 ## Follow-up with shuffled training labels
 
-Validation-only controls have 2 of 9 fits frozen and 1 assessment complete. The first final AUC on B was 0.4321, outside [0.49, 0.51]. A selected the earlier state in 0/1 fits. The two groups share the first fit. The original C1a failure stands.
+Validation-only controls have 2 of 9 fits frozen and 2 assessments complete. At training seed 42, 2/2 final AUCs on B fell outside [0.49, 0.51] (range 0.4321 to 0.6486). A selected the earlier state in 0/2 fits. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a failure stands.
 
-At the fixed endpoint, 1 AUCs were below the band and 0 were above it. Relative to predicting one half, log loss changed by -0.000021 to -0.000021 nats per jet. Log-odds SD ranged from 0.000282 to 0.000282. Excluding overlaps and repeats from A switched 0/1 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
+At the fixed endpoint, 1 AUCs were below the band and 1 were above it. Relative to predicting one half, log loss changed by -0.000280 to -0.000021 nats per jet. Log-odds SD ranged from 0.000282 to 0.002201. Excluding overlaps and repeats from A switched 0/2 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
 [Analysis and limitations](../reviews/validation-controls.md)
 
