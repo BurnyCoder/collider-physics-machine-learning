@@ -55,7 +55,9 @@ With 100,000 paired draws per panel, the M2v3 minus B2 R50 interval is [+3.01, +
 
 On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
 
-After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification. [Targets and controls](reviews/probe-sensitivity.md)
+After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
+
+For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new response permutations, 601 gave positive test R² and 88 reached or exceeded that first shuffled value. This conditional reference describes the effect of reassigning validation targets. It cannot establish that the classification experiment is free of leakage. [Targets and controls](reviews/probe-sensitivity.md)
 
 ### What happens if an added component is switched off?
 

@@ -481,28 +481,33 @@ def probe_definitions(info):
             ["Model", "Task", r"$n_M$", r"$n_\tau$", "CV", "Unit", "Kept", r"$k_t$", "Mass"], rows)
     top, qg = (info["panels"][k+"-test"]["targets"]["tau32"] for k in ("top", "qg_exp"))
     first = next(iter(records.values()))
+    message = ""
+    if "randomization" in info:
+        controls = info["randomization"]
+        row = controls["runs"]["M2v3"]["scores"]["jet_mass"]
+        original = records["M2v3"]["scores"]["jet_mass"]["permuted"]["estimate"]
+        message = (
+            rf" For M2v3 mass, {row['positive']:,} of {controls['repeats']:,} further validation "
+            rf"shuffles gave positive test $R^2$ and {row['at_least_first']:,} reached the first "
+            rf"shuffled value ({original:.4f}) or higher. These are conditional frequencies."
+        )
     return "\n\n".join([
         r"\newpage" "\n" r"\section{Sensitivity to the definition of a linear probe}",
-        r"We repeated the \repo{reports/reviews/probe-check-plan.md}{specified comparisons} on "
-        r"the same prefixes after reproducing the stored logits and original probe scores. "
-        r"The local centroid update minimizes squared distances at fixed assignments. "
-        r"The observable uses distances to the first power. For a reference we used "
-        r"\href{https://fastjet.fr/contrib/}{FastJet contrib} with exclusive $k_t$ axes, "
-        r"four-vector recombination, rapidity and periodic azimuth \citep{thaler2011nsubjettiness}. "
-        r"For $\tau_3/\tau_2$ the two measurements have Spearman correlations of "
-        rf"{top['spearman']:.4f} on Top and {qg['spearman']:.4f} on QG. Both the axes and coordinates can differ.",
-        r"\results{readouts}{Test $R^2$. The first two scores use the local ratio on the original rows "
-        r"with cross-validated (CV) or unit ridge penalty. Kept refits the latter on retained rows. "
-        r"$k_t$ uses the reference ratio. Mass uses jet mass. Counts give retained test sizes.}{\small}",
-        r"\plot{probe_controls}{Validation fits with pointwise percentile intervals from "
-        rf"{first['repeats']:,} common test resamples per row set. The permutation shuffles only the "
-        r"regression targets in validation. Negative $R^2$ means larger squared error than "
-        r"predicting the test mean.}{readouts}",
-        r"After filtering we fit the feature scaler on the retained validation rows for each target. "
-        r"Consequently both scaling and sample composition can change. Variances of distinct targets "
-        r"also differ. The intervals condition on the trained representation and fitted coefficients. "
-        r"The \repo{reports/reviews/probe-sensitivity.md}{full tables} cover every target. "
-        r"These measurements concern linear access to information and do not identify its causal use.",
+        r"Local centroids minimize squared distances at fixed assignments. The observable uses "
+        r"first powers. Our \repo{reports/reviews/probe-check-plan.md}{reference} uses "
+        r"\href{https://fastjet.fr/contrib/}{FastJet contrib}, exclusive $k_t$ axes, four-vector "
+        r"recombination, rapidity and periodic azimuth \citep{thaler2011nsubjettiness}. "
+        r"For $\tau_3/\tau_2$, changing axes and coordinates gives Spearman correlations of "
+        rf"{top['spearman']:.4f} on Top and {qg['spearman']:.4f} on QG.",
+        r"\results{readouts}{Test $R^2$ for the local ratio at cross-validated (CV) or unit ridge "
+        r"penalty. Kept refits the latter on retained rows. The last two columns use the reference "
+        r"ratio and jet mass on retained rows. Counts are retained test sizes.}{\small}",
+        r"\plot{probe_controls}{Pointwise intervals from "
+        rf"{first['repeats']:,} shared test resamples per row set and fixed fit. Only validation "
+        r"targets are shuffled. Negative $R^2$ means higher squared error than the test mean.}{readouts}",
+        r"Filtering changes the sample and fitted validation scaler. Target variances also differ. "
+        r"The \repo{reports/reviews/probe-sensitivity.md}{full results} measure linear access, "
+        r"without identifying causal use." + message,
     ])
 
 
