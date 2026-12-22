@@ -34,7 +34,7 @@ from collider_ml.data.lorentz import build_beam_time_spurions
 
 # Coarse simulation-derived classes plus charge. A true detector would also have PID errors.
 # https://pdg.lbl.gov/2026/mcdata/mc_particle_id_contents.html
-QG_EXP_PID_CLASSES = 5  # [photon, charged_hadron, neutral_hadron, electron, muon]
+QG_CODES = (0, 11, -11, 13, -13, 22, 130, 211, -211, 321, -321, 2112, -2112, 2212, -2212)
 
 
 def map_pdgid_to_qg_exp(pdgid: np.ndarray) -> np.ndarray:
@@ -45,6 +45,10 @@ def map_pdgid_to_qg_exp(pdgid: np.ndarray) -> np.ndarray:
         Output shape: `(..., 6)` = `[is_photon, is_charged_hadron, is_neutral_hadron,
         is_electron, is_muon, charge]`.
     """
+    # Restrict inputs to the observed codes in results/_split_audit.json and zero padding.
+    # An unknown charged particle must not silently become a neutral hadron.
+    if not np.isin(pdgid, QG_CODES).all():
+        raise ValueError("Unsupported PDG identifier for the QG sample")
     pid = np.asarray(pdgid, dtype=np.int64)
     abs_pid = np.abs(pid)
     out = np.zeros((*pid.shape, 6), dtype=np.float32)
@@ -54,8 +58,7 @@ def map_pdgid_to_qg_exp(pdgid: np.ndarray) -> np.ndarray:
     is_muon = abs_pid == 13
     # Standard charged hadrons in EnergyFlow QG: pi+-(211), K+-(321), p/pbar(2212)
     is_ch_had = np.isin(abs_pid, (211, 321, 2212))
-    # Standard neutral hadrons: K0L(130), n/nbar(2112), K0S(310), Lambda(3122)
-    is_neu_had = (~is_photon) & (~is_elec) & (~is_muon) & (~is_ch_had) & (abs_pid > 0)
+    is_neu_had = (abs_pid == 130) | (abs_pid == 2112)
 
     out[..., 0] = is_photon.astype(np.float32)
     out[..., 1] = is_ch_had.astype(np.float32)
@@ -691,7 +694,7 @@ def find_train_test_duplicate_mask(train_ds: CSRJetDataset, test_ds: CSRJetDatas
     if len(common) == 0:
         return dup_mask
 
-    # Compare SHA-256 digests of the sorted quantized four-vectors of all candidates.
+    # Compare the first 128 SHA-256 bits of each candidate's sorted quantized four-vectors.
     tr_cand_idx = np.flatnonzero(np.isin(tr_keys, common))
     te_cand_idx = np.flatnonzero(np.isin(te_keys, common))
     tr_fps = {_exact_fp(train_ds, int(i)) for i in tr_cand_idx}

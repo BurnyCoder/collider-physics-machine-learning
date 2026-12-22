@@ -16,20 +16,17 @@ References:
 from __future__ import annotations
 
 import hashlib
-import tarfile
 from pathlib import Path
 from typing import Any
 
-import awkward as ak
 import h5py
 import hdf5plugin  # noqa: F401  # Registers Blosc/LZ4 HDF5 filters for Zenodo PyTables files
 import numpy as np
 import requests
-import uproot
 from tqdm import tqdm
 
 from collider_ml.data.datasets import map_pdgid_to_qg_exp
-from collider_ml.evaluation.metrics import JETCLASS_CLASSES
+from collider_ml.data.jetclass import PANELS, convert_archive, validate_cache
 
 ZENODO_RECORDS = {
     "top": 2603256,
@@ -288,147 +285,35 @@ def prepare_qg_exp_dataset(data_dir: str | Path) -> dict[str, Path]:
     return paths
 
 
-def _jetclass_root_to_csr(root_files: list[Path], out_csr_h5: Path, max_per_file: int | None = None) -> Path:
-    """Convert extracted JetClass `.root` files into `.csr.h5` with exact 10-class labels & PIDs."""
-    if out_csr_h5.exists():
-        return out_csr_h5
-    out_csr_h5.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out_csr_h5.with_suffix(".csr.h5.tmp")
-
-    # Map JetClass file prefix to canonical class index 0..9 matching JETCLASS_CLASSES
-    prefix_map = {
-        "ZJetsToNuNu": 0,
-        "HToBB": 1,
-        "HToCC": 2,
-        "HToGG": 3,
-        "HToWW4Q": 4,
-        "HToWW2Q1L": 5,
-        "ZToQQ": 6,
-        "WToQQ": 7,
-        "TTBar_": 8,
-        "TTBarLep": 9,
-    }
-    branches = [
-        "part_px",
-        "part_py",
-        "part_pz",
-        "part_energy",
-        "part_charge",
-        "part_isChargedHadron",
-        "part_isNeutralHadron",
-        "part_isPhoton",
-        "part_isElectron",
-        "part_isMuon",
-        "part_d0val",
-        "part_d0err",
-        "part_dzval",
-        "part_dzerr",
-    ]
-
-    # Interleave whole files. Short row prefixes can still be single class.
-    by_class: dict[int, list[Path]] = {c: [] for c in range(10)}
-    for rf in sorted(root_files):
-        cls_idx = next((idx for pref, idx in prefix_map.items() if rf.name.startswith(pref)), None)
-        if cls_idx is not None:
-            by_class[cls_idx].append(rf)
-    interleaved: list[tuple[int, Path]] = []
-    max_rounds = max((len(v) for v in by_class.values()), default=0)
-    for r_idx in range(max_rounds):
-        for c_idx in range(10):
-            if r_idx < len(by_class[c_idx]):
-                interleaved.append((c_idx, by_class[c_idx][r_idx]))
-
-    # Stream directly into resizable HDF5 datasets to stay well within 32 GB RAM for 20M test jets
-    with h5py.File(tmp, "w") as dst:
-        d_off = dst.create_dataset("offsets", shape=(1,), maxshape=(None,), dtype="int64", chunks=(100_000,))
-        d_off[0] = 0
-        d_p4 = dst.create_dataset("p4", shape=(0, 4), maxshape=(None, 4), dtype="float32", chunks=(500_000, 4))
-        d_ex = dst.create_dataset("extra_scalars", shape=(0, 10), maxshape=(None, 10), dtype="float32", chunks=(500_000, 10))
-        d_y = dst.create_dataset("labels", shape=(0,), maxshape=(None,), dtype="int64", chunks=(100_000,))
-
-        total_jets = 0
-        total_parts = 0
-
-        for cls_idx, rf in tqdm(interleaved, desc=f"JetClass -> {out_csr_h5.name}"):
-            with uproot.open(rf) as uf:
-                tree = uf["tree"]
-                arr = tree.arrays(branches, entry_stop=max_per_file, library="ak")
-                # Safe vectorized awkward counts & flattening respecting `entry_stop` slices (Review Pass 2 C6)
-                counts = ak.to_numpy(ak.num(arr["part_energy"], axis=1)).astype(np.int64)
-                n_j = len(counts)
-                e_f = ak.to_numpy(ak.flatten(arr["part_energy"], axis=1)).astype(np.float32)
-                px_f = ak.to_numpy(ak.flatten(arr["part_px"], axis=1)).astype(np.float32)
-                py_f = ak.to_numpy(ak.flatten(arr["part_py"], axis=1)).astype(np.float32)
-                pz_f = ak.to_numpy(ak.flatten(arr["part_pz"], axis=1)).astype(np.float32)
-
-                p4_block = np.stack([e_f, px_f, py_f, pz_f], axis=-1)
-                if len(p4_block) != int(counts.sum()):
-                    raise RuntimeError(f"Awkward flatten length mismatch in {rf.name}: {len(p4_block)} != {int(counts.sum())}")
-                ex_cols = []
-                for bname in branches[4:]:
-                    flat = ak.to_numpy(ak.flatten(arr[bname], axis=1)).astype(np.float32)
-                    # Apply ParT tanh compression to impact parameters d0/dz
-                    if bname in ("part_d0val", "part_dzval"):
-                        flat = np.tanh(flat)
-                    elif bname in ("part_d0err", "part_dzerr"):
-                        flat = np.clip(flat, 0.0, 1.0)
-                    ex_cols.append(flat)
-                ex_block = np.stack(ex_cols, axis=-1)
-
-                n_p = len(p4_block)
-                new_off = total_parts + np.cumsum(counts)
-
-                d_off.resize((total_jets + n_j + 1,))
-                d_off[total_jets + 1 :] = new_off
-                d_p4.resize((total_parts + n_p, 4))
-                d_p4[total_parts:] = p4_block
-                d_ex.resize((total_parts + n_p, 10))
-                d_ex[total_parts:] = ex_block
-                d_y.resize((total_jets + n_j,))
-                d_y[total_jets:] = cls_idx
-
-                total_jets += n_j
-                total_parts += n_p
-
-        dst.attrs["classes"] = list(JETCLASS_CLASSES)
-        dst.attrs["dataset"] = "jetclass_zenodo_6619768"
-
-    tmp.replace(out_csr_h5)
-    return out_csr_h5
+def prepare_jetclass_split(data_dir: str | Path, split: str) -> Path:
+    """Prepare a verified archive independently, including validation-only source checks."""
+    root = Path(data_dir) / "jetclass_10m"
+    name, layout = PANELS[split]
+    # Pinned identifiers from https://zenodo.org/api/records/6619768.
+    expected = {
+        "train": "de4fd2dca2e68ab3c85d5cfd3bcc65c3",
+        "val": "7235ccb577ed85023ea3ab4d5e6160cf",
+        "test": "64e5156d26d101adeb43b8388207d767",
+    }[split]
+    dest = root / "csr" / f"{split}.csr.h5"
+    if dest.exists():
+        validate_cache(dest, layout, expected)
+        return dest
+    archive = root / "raw" / name
+    if archive.is_file():
+        if md5_file(archive) != expected:
+            raise ValueError(f"{name} differs from the Zenodo archive")
+    else:
+        info = fetch_zenodo_files(ZENODO_RECORDS["jetclass"])[name]
+        if info["md5"] != expected:
+            raise ValueError(f"Unknown source revision for {name}")
+        download_stream(info["url"], archive, expected_md5=expected, desc=f"JetClass {split}")
+    return convert_archive(archive, dest, layout, expected)
 
 
 def prepare_jetclass_10m_dataset(data_dir: str | Path) -> dict[str, Path]:
-    """Download JetClass-10M (`part0` 10M train, 500k stratified val, FULL 20M test)."""
-    root = Path(data_dir) / "jetclass_10m"
-    raw_dir = root / "raw"
-    csr_dir = root / "csr"
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    csr_dir.mkdir(parents=True, exist_ok=True)
-
-    paths = {s: csr_dir / f"{s}.csr.h5" for s in ("train", "val", "test")}
-    if all(p.exists() for p in paths.values()):
-        return paths
-
-    meta = fetch_zenodo_files(ZENODO_RECORDS["jetclass"])
-    specs = [
-        ("train", "JetClass_Pythia_train_100M_part0.tar", None),
-        # Stratified 500k val = 5 files/class * 10k jets/file = 50k/class * 10 classes = 500k total
-        ("val", "JetClass_Pythia_val_5M.tar", 10_000),
-        ("test", "JetClass_Pythia_test_20M.tar", None),
-    ]
-    for split, tar_name, max_per_file in specs:
-        if paths[split].exists():
-            continue
-        info = meta[tar_name]
-        tar_path = download_stream(info["url"], raw_dir / tar_name, expected_md5=info["md5"], desc=f"JetClass {split}")
-        ext_dir = raw_dir / split
-        if not ext_dir.exists() or not list(ext_dir.rglob("*.root")):
-            ext_dir.mkdir(parents=True, exist_ok=True)
-            with tarfile.open(tar_path, "r") as tf:
-                tf.extractall(ext_dir, filter="data")
-        root_files = list(ext_dir.rglob("*.root"))
-        _jetclass_root_to_csr(root_files, paths[split], max_per_file=max_per_file)
-    return paths
+    """Use training part 0, the fixed validation prefixes and the entire test archive."""
+    return {split: prepare_jetclass_split(data_dir, split) for split in PANELS}
 
 
 def download_omnilearned_checkpoint(pretrained_dir: str | Path, size: str = "s") -> Path:
