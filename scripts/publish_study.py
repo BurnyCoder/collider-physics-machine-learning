@@ -101,6 +101,8 @@ C1a shuffled training labels and failed its original control band. C1b reused M2
 
 [Archived outputs]({origin}/results/frozen/README.md) include simulation labels and logits in dataset order. The study directory mirrors the publication, source, environment lock, examples and evidence for this [revision]({REPO}/commit/{revision}). Follow the [reproduction guide]({origin}/docs/reproducibility.md). Model weights remain in the collection. Original input datasets must be obtained separately.
 
+The [verification report]({origin}/reports/reviews/released-weights.md) compares archived scores to inference from pinned releases. The [shuffled-label follow-up]({origin}/reports/reviews/validation-controls.md) reports selected and fixed states separately. Its [source arrays]({origin}/results/controls/README.md) use validation data only for selection and assessment. The training targets are permuted. These diagnostics are excluded from the test leaderboard.
+
 ## Sources and attribution
 
 Data adapted from [Top Tagging Reference Dataset]({origin}/docs/datasets.md) by Kasieczka, Plehn, Thompson and Russel ([Zenodo](https://doi.org/10.5281/zenodo.2603256)) and [quark–gluon jets](https://doi.org/10.5281/zenodo.3164691) by Komiske, Metodiev and Thaler under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived quantities include scores, jet summaries, sampled constituents, predictions and overlap masks. Consult the respective sources for software, paper and model terms.
@@ -119,6 +121,151 @@ def matches(obj, data):
     return obj.blob_id == hashlib.sha1(header + data, usedforsecurity=False).hexdigest()
 
 
+def control_release(payload):
+    """Use only the manifest, example responses and tensor hashes committed to Git."""
+    from collider_ml.evaluation.controls import CELLS, STEPS, identity
+
+    objects, weights = {}, {}
+    for i, (seed, perm) in enumerate(CELLS, 1):
+        run = identity(i)
+        raw = payload.get(f"study/results/controls/{run}.json")
+        if raw is None:
+            continue
+        r = json.loads(raw)
+        cfg = r["config"]
+        expected = {f"{run}-selection.npz", f"order-{seed}.npz", f"perm-{perm}.npz"}
+        groups = ["selection_examples"]
+        if "assessment" in r:
+            expected.add(f"{run}-assessment.npz")
+            groups.append("assessment_examples")
+        if (
+            r["cell"] != i
+            or r["run_id"] != run
+            or cfg["run_id"] != run
+            or cfg["seed"] != seed
+            or cfg["data"]["control_seed"] != perm
+            or not cfg["data"]["shuffle_labels"]
+            or not r["selection_examples"]
+            or "test_metrics" in r
+            or set(r["weights_sha256"]) != set(map(str, STEPS))
+            or any(len(value) != 64 for value in r["weights_sha256"].values())
+            or set(r["arrays"]) != expected
+            or any(len(r.get(group, {}).get(str(s), [])) != 4 for group in groups for s in STEPS)
+        ):
+            raise ValueError(f"Unverified validation-control record {run}")
+        for name, sha in r["arrays"].items():
+            if hashlib.sha256(payload["study/results/controls/" + name]).hexdigest() != sha:
+                raise ValueError(f"Unverified raw file {name}")
+        objects[run + "/record.json"] = raw
+        objects[run + "/config.json"] = (json.dumps(cfg, indent=2) + "\n").encode()
+        examples = {k: v for k, v in r.items() if k.endswith("_examples")}
+        objects[run + "/examples.json"] = (json.dumps(examples, indent=2) + "\n").encode()
+        for step in STEPS:
+            weights[f"{run}/step-{step}.pt"] = r["weights_sha256"][str(step)]
+    if weights:
+        objects["README.md"] = payload["study/reports/model-cards/validation-controls.md"]
+        objects["source_revision.txt"] = payload["source_revision.txt"]
+    return objects, weights
+
+
+def checked_state(file, expected):
+    """Allow only the digest-bound tensor dictionary. No optimizer or executable objects."""
+    import torch
+
+    data = file.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError(f"Wrong control weights for {file.name}")
+    state = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
+    if (
+        not isinstance(state, dict)
+        or not state
+        or not all(
+            isinstance(k, str) and isinstance(v, torch.Tensor) and torch.isfinite(v).all()
+            for k, v in state.items()
+        )
+    ):
+        raise ValueError("Invalid tensor-only state")
+    return data
+
+
+def sync_controls(api, payload, publish):
+    """Publish immutable weights for all states, then check every model repository entry."""
+    from pathlib import Path
+
+    from collider_ml.publication.control_reports import MODEL
+
+    objects, weights = control_release(payload)
+    if not weights:
+        return
+    if not api.repo_exists(MODEL, repo_type="model"):
+        if not publish:
+            raise ValueError("The validation control model repository is missing")
+        api.create_repo(MODEL, repo_type="model", private=False, exist_ok=False)
+    info = api.model_info(MODEL, files_metadata=True)
+    remote = {f.rfilename: f for f in info.siblings if f.rfilename != ".gitattributes"}
+    if (
+        info.private
+        or (remote and "source_revision.txt" not in remote)
+        or remote.keys() - objects.keys() - weights.keys()
+    ):
+        raise ValueError("Unexpected validation control repository")
+    if remote:
+        mark = hf_hub_download(MODEL, "source_revision.txt", revision=info.sha)
+        old = Path(mark).read_text().strip()
+        if len(old) != 40 or not all(c in "0123456789abcdef" for c in old):
+            raise ValueError("Unexpected model source revision")
+        git("merge-base", "--is-ancestor", old, payload["source_revision.txt"].decode().strip())
+
+    def weight_matches(name, sha):
+        obj = remote.get(name)
+        if obj is None:
+            return False
+        if obj.lfs is not None:
+            return sha == obj.lfs.sha256
+        # The Hub can choose regular Git storage for small files.
+        path = hf_hub_download(MODEL, name, revision=info.sha)
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest() == sha
+
+    changes = {p: v for p, v in objects.items() if not matches(remote.get(p), v)}
+    for path, digest in weights.items():
+        if weight_matches(path, digest):
+            continue
+        if path in remote or not publish:
+            raise ValueError(f"Missing or changed control weights {path}")
+        from collider_ml.utils import load_project_env
+
+        folder = Path(load_project_env()["CHECKPOINT_DIR"])
+        changes[path] = checked_state(folder / path, digest)
+    if changes and publish:
+        operations = [
+            CommitOperationAdd(path_in_repo=p, path_or_fileobj=v) for p, v in changes.items()
+        ]
+        commit = api.create_commit(
+            MODEL,
+            repo_type="model",
+            operations=operations,
+            parent_commit=info.sha,
+            commit_message="Publish the verified validation controls, all training states and examples",
+        )
+        info = api.model_info(MODEL, revision=commit.oid, files_metadata=True)
+        remote = {f.rfilename: f for f in info.siblings if f.rfilename != ".gitattributes"}
+    if (
+        remote.keys() != objects.keys() | weights.keys()
+        or any(not matches(remote.get(p), obj) for p, obj in objects.items())
+        or any(not weight_matches(name, digest) for name, digest in weights.items())
+    ):
+        raise ValueError("Published control files do not match the source evidence")
+    if publish:
+        api.add_collection_item(SLUG, item_id=MODEL, item_type="model", exists_ok=True)
+    if not any(
+        i.item_type == "model" and i.item_id == MODEL for i in api.get_collection(SLUG).items
+    ):
+        raise ValueError("Validation controls missing from the collection")
+    logging.info(
+        "Verified %d files at https://huggingface.co/%s/tree/%s", len(remote), MODEL, info.sha
+    )
+
+
 def sync(publish):
     """Check all remote files and update changed paths in one parent-bound commit."""
     sha = git("rev-parse", "HEAD").decode().strip()
@@ -126,6 +273,7 @@ def sync(publish):
         raise ValueError("This checkout does not point to the public main revision")
     payload = content(sha)
     api = HfApi()
+    sync_controls(api, payload, publish)
     if not api.repo_exists(DATASET, repo_type="dataset"):
         if not publish:
             raise ValueError("No public study mirror")
