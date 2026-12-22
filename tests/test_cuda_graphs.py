@@ -1,4 +1,4 @@
-"""CUDA TDD tests verifying bit-exact multi-step training, eval, and resume with shared-pool CUDA Graphs."""
+"""Exercise CUDA Graph replay within numeric tolerances and check restoration of RNG states."""
 
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ from collider_ml.training.trainer import evaluate_loader
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for CUDA Graph tests")
 @pytest.mark.parametrize("model_kind", ["extended_lgatr_slim", "lgatr_slim"])
-def test_cuda_graph_multistep_training_and_eval_exact_parity(model_kind: str) -> None:
-    """Verify 3 full Lion optimizer steps + intervening eval match eager IEEE FP32 bit-for-bit."""
+def test_cuda_graph_multistep_training_and_eval_tolerances(model_kind: str) -> None:
+    """Compare three Lion steps and an intervening evaluation with eager FP32."""
     device = torch.device("cuda")
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
@@ -111,7 +111,7 @@ def test_cuda_graph_multistep_training_and_eval_exact_parity(model_kind: str) ->
         opt_g.step()
 
         if step_idx == 0:
-            # Verify intervening eval with CUDA Graph eval runner matches eager eval identically
+            # Verify intervening eval with CUDA Graph eval runner agrees with eager evaluation to the specified tolerance
             ev_e = evaluate_loader(m_eager, eval_loader, loss_fn, device)
             ev_g = evaluate_loader(m_graph, eval_loader, loss_fn, device, eval_graph_runner=eval_runner)
             assert float(abs(ev_e["logits"] - ev_g["logits"]).max()) < 1e-4
@@ -130,7 +130,7 @@ def test_cuda_graph_multistep_training_and_eval_exact_parity(model_kind: str) ->
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for CUDA Graph tests")
-def test_cuda_graph_multibucket_accumulation_exact_parity() -> None:
+def test_cuda_graph_multibucket_accumulation_tolerances() -> None:
     """Verify accumulating 4 DIFFERENT length buckets inside ONE macro-batch matches eager FP32."""
     device = torch.device("cuda")
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -213,7 +213,7 @@ def test_cuda_checkpoint_rng_restore_roundtrip(tmp_path) -> None:
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for CUDA Graph dropout test")
 def test_cuda_graph_dropout_fresh_masks_and_eval_determinism() -> None:
-    """Verify `dropout_prob=0.05` produces fresh masks across graph replays & exact eval determinism."""
+    """Check for different training losses across replays and close agreement at evaluation."""
     device = torch.device("cuda")
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False

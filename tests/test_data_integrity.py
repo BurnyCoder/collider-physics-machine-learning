@@ -1,4 +1,4 @@
-"""Tests for zero split leakage, permutation invariance, padding-mask isolation, and QG_exp PID mapping."""
+"""Synthetic fingerprint checks, permutation and padding tests, and QG particle encoding."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from collider_ml.data.datasets import (
 from collider_ml.models.coupled_slim import ExtendedLGATrSlim
 
 
-def test_disjoint_splits_zero_fingerprint_overlap() -> None:
-    """Verify independently seeded train/val/test splits share zero jet fingerprints."""
+def test_distinct_synthetic_seeds_without_fingerprint_overlap() -> None:
+    """These small synthetic sets are disjoint. Real Top splits overlap (results/_split_audit.json)."""
     tr = build_synthetic_top_dataset(n_jets=64, seed=101)
     va = build_synthetic_top_dataset(n_jets=64, seed=202)
     te = build_synthetic_top_dataset(n_jets=64, seed=303)
@@ -28,7 +28,7 @@ def test_disjoint_splits_zero_fingerprint_overlap() -> None:
 
 
 def test_qg_exp_pdgid_strictly_merges_neutral_hadrons() -> None:
-    """Verify QG_exp maps K0L(130) and neutron(2112) identically (zero MC-truth leak!)."""
+    """Verify the neutral-hadron merge and charge signs in the QG encoding."""
     # [photon, pi+, pi-, K0L, neutron, e-, e+, mu-, mu+]
     pids = np.array([22, 211, -211, 130, 2112, 11, -11, 13, -13])
     mapped = map_pdgid_to_qg_exp(pids)
@@ -43,7 +43,7 @@ def test_qg_exp_pdgid_strictly_merges_neutral_hadrons() -> None:
 
 
 def test_extended_lgatr_slim_permutation_and_padding_mask_invariance() -> None:
-    """Verify exact invariance to constituent ordering AND arbitrary garbage values in padded slots."""
+    """Check permutation and finite padding examples within a numerical tolerance."""
     torch.manual_seed(0)
     ds = build_synthetic_top_dataset(n_jets=4, seed=19, max_constituents=16, min_constituents=10)
     collator = JetCollator(include_spurions=True)

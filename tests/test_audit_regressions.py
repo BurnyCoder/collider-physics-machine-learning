@@ -1,4 +1,4 @@
-"""Regression tests for all Critical & Major bugs caught in Review Pass 2 (`reports/reviews/review-02-code.md`)."""
+"""Regression checks for the model wrappers, metrics, persistence, masking and data path."""
 
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ def _sample_batch() -> dict[str, torch.Tensor]:
     return JetCollator(include_spurions=True, include_detector_features=True)([ds[i] for i in range(4)])
 
 
-def test_lloca_exact_fp64_lorentz_equivariance_and_zero_padding_leak() -> None:
-    """Verify Review Pass 2 C4: packed sparse LLoCa + `frames.matrices` achieves exact O(1,3) & zero pad leak."""
+def test_lloca_fp64_boost_and_padding_tolerances() -> None:
+    """Compare LLoCa logits under sampled Lorentz transformations and finite padding."""
     torch.manual_seed(0)
     batch = _sample_batch()
     model = UpstreamLLoCaWrapper(
@@ -66,7 +66,7 @@ def test_lloca_exact_fp64_lorentz_equivariance_and_zero_padding_leak() -> None:
 
 
 def test_omnilearned_cuda_sdpa_k10_numcoord2_and_lora_qkv() -> None:
-    """Verify Review Pass 2 C1 (Windows CUDA sdpa), C2 (K=10, num_coord=2), and M4 (LoRA on QKV)."""
+    """Check the local K, coordinate count, finite CUDA outputs and a nonzero QKV adapter gradient."""
     batch = _sample_batch()
     model = OmniLearnedHybrid(
         size="small",
@@ -101,7 +101,7 @@ def test_omnilearned_cuda_sdpa_k10_numcoord2_and_lora_qkv() -> None:
 
 
 def test_background_rejection_exact_tpr_plateau() -> None:
-    """Verify Review Pass 2 M1: exact TPR plateau picks first (tightest) FPR, not rightmost worst FPR."""
+    """At an exact TPR plateau, use its smallest FPR."""
     # 4 positives, 4 negatives: 2 positives score 1.0 (TPR=0.50 at FPR=0.0!), then 4 negatives score 0.5, then 2 pos 0.0
     y = np.array([1, 1, 0, 0, 0, 0, 1, 1], dtype=np.int64)
     s = np.array([1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0], dtype=np.float64)
@@ -111,14 +111,14 @@ def test_background_rejection_exact_tpr_plateau() -> None:
 
 
 def test_blocknorm_adamw_exact_spectral_norm_on_zero_row_sum() -> None:
-    """Verify Review Pass 2 M2: zero-row-sum matrix yields exact sigma_max=2.0 instead of eps=1e-7."""
+    """Check a zero-row-sum matrix with analytically known spectral norm two."""
     mat = torch.tensor([[1.0, -1.0], [-1.0, 1.0]])
     sigma = BlockNormAdamW._spectral_norm(mat)
     assert abs(float(sigma.item()) - 2.0) < 1e-5
 
 
 def test_dashboard_run_id_security_allowlist() -> None:
-    """Verify Review Pass 2 M12: glob wildcards, colons, and path traversal return HTTP 400."""
+    """Invalid monitor identifiers must be rejected or unresolved."""
     client = TestClient(app)
     for bad_id in ("*", "foo%3Fbar", "C:windows", "../secret", "run[0]"):
         resp = client.get(f"/api/runs/{bad_id}")
@@ -128,7 +128,7 @@ def test_dashboard_run_id_security_allowlist() -> None:
 
 
 def test_atomic_write_json_sanitizes_nan_strict_rfc8259(tmp_path) -> None:
-    """Review Pass 6 C1: `atomic_write_json` must convert NaN/Inf to null (never emit bare NaN)."""
+    """Nonfinite metrics must serialize as null in the public JSON."""
     import json
 
     from collider_ml.evaluation.diagnostics import compute_mass_sculpting_audit
@@ -151,7 +151,7 @@ def test_atomic_write_json_sanitizes_nan_strict_rfc8259(tmp_path) -> None:
 
 
 def test_static_pauc_loss_parity_and_cuda_graph_safety() -> None:
-    """Review Pass 6 C3: static-shape `SmoothPartialAUCLoss` matches exact top-q reference & stays graph-safe."""
+    """Compare the static loss to a direct top-q calculation and check graph eligibility."""
     import math
 
     from collider_ml.models.coupled_slim import ExtendedLGATrSlim
@@ -187,7 +187,7 @@ def test_static_pauc_loss_parity_and_cuda_graph_safety() -> None:
 
 
 def test_lhc_pair_bias_smooth_floors_eliminates_collinear_cliff() -> None:
-    """Review Pass 6 C4: `PairwiseAttentionBiasEncoder(mode='lhc_part', smooth_floors=True)` must apply smooth floors."""
+    """Test that the detector-frame log feature calculation honors the smooth offset switch."""
     from collider_ml.models.lund_bias import compute_lhc_detector_pair_features
 
     # Two collinear massless constituents (deta=dphi=0 -> m_ij^2=0, delta=0)
@@ -202,7 +202,7 @@ def test_lhc_pair_bias_smooth_floors_eliminates_collinear_cliff() -> None:
 
 
 def test_omnilearned_equiv_adapter_uses_stage1_c2_defaults() -> None:
-    """Review Pass 6 C5: `OmniLearnedHybrid` equiv_branch defaults to Stage-1-validated C2 (no PerGradeNorm/ClassAttn, smooth Lund)."""
+    """Check the proposed PET2 adapter's local defaults, without asserting any performance benefit."""
     model = OmniLearnedHybrid(
         size="small",
         num_classes=2,
@@ -221,7 +221,7 @@ def test_omnilearned_equiv_adapter_uses_stage1_c2_defaults() -> None:
 
 
 def test_csr_dataset_top_pt_truncation_preserves_hardest_particles() -> None:
-    """Review Pass 6 M5: Unsorted jets with N > max_constituents must keep top-pT constituents."""
+    """Keep the highest transverse momentum constituents and corresponding metadata together."""
     from collider_ml.data.datasets import CSRJetDataset
 
     # Create 1 jet with 6 particles where the highest-pT particle sits at index 5 (beyond max_constituents=3)

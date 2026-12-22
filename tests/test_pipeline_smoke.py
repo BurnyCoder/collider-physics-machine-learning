@@ -1,4 +1,4 @@
-"""End-to-end pipeline smoke test: train -> interrupt -> atomic resume -> eval -> dashboard API -> regenerate_all."""
+"""Train, extend a synthetic run, evaluate and inspect the dashboard. See test_resume_order.py for crash recovery."""
 
 from __future__ import annotations
 

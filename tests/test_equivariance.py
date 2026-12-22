@@ -1,4 +1,4 @@
-"""Tests for exact O(1,3) Lorentz equivariance, FP64 Lund bias invariance, and Block-0 lightlike safety."""
+"""Finite examples of joint proper Lorentz transformations, lightlike inputs and detector views."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _make_batch(massive: bool = False) -> dict[str, torch.Tensor]:
 
 
 def test_lorentz_matrix_preserves_minkowski_metric() -> None:
-    """Verify random SO+(1,3) matrices satisfy Lambda^T g Lambda = g to FP64 machine precision."""
+    """Require absolute metric error below 1e-12 on the sampled proper transformations."""
     gen = torch.Generator().manual_seed(123)
     lam = random_lorentz_transform((6,), gamma=2.5, dtype=torch.float64, generator=gen)
     g = torch.diag(minkowski_metric(dtype=torch.float64))
@@ -34,8 +34,8 @@ def test_lorentz_matrix_preserves_minkowski_metric() -> None:
 
 
 @pytest.mark.parametrize("massive", [False, True])
-def test_rest_frame_lund_features_exact_lorentz_invariance(massive: bool) -> None:
-    """Verify all 5 rest-frame Lund features are invariant under SO+(1,3) to < 1e-5 in FP32 output."""
+def test_rest_frame_lund_features_sampled_joint_transform(massive: bool) -> None:
+    """Bound the maximum absolute feature change by 1e-4 on this FP64 batch."""
     batch = _make_batch(massive=massive)
     p4 = batch["fourmomenta"].double()
     valid_part = batch["mask"] & (~batch["is_spurion"])
@@ -47,14 +47,15 @@ def test_rest_frame_lund_features_exact_lorentz_invariance(massive: bool) -> Non
     f1, m1 = compute_rest_frame_lund_features(p4, valid_part)
     f2, m2 = compute_rest_frame_lund_features(p4_boosted, valid_part)
 
+    assert f1.dtype == f2.dtype == torch.float64
     assert torch.equal(m1, m2)
     max_diff = (f1 - f2).abs().max().item()
     assert max_diff < 1e-4, f"Rest-frame Lund feature Lorentz invariance error={max_diff} (massive={massive})"
 
 
-def test_rest_frame_lund_smooth_floors_eliminates_collinear_fp32_cliff() -> None:
-    """Verify `smooth_floors=True` removes the 19-unit FP32 collinear tower jump under boosts (Review Pass 3 C1)."""
-    # Build two jets with exact collinear massless Delphes-like towers (Delta_ij^* = 0, m_ij^2 = 0)
+def test_rest_frame_smooth_floor_on_one_collinear_pair() -> None:
+    """Bound the FP32 feature change for one example with a collinear massless pair."""
+    # The first two particles in this jet are exactly collinear in real arithmetic.
     p_base = torch.tensor(
         [
             [50.0, 0.0, 0.0, 50.0],
@@ -85,8 +86,8 @@ def test_rest_frame_lund_smooth_floors_eliminates_collinear_fp32_cliff() -> None
 
 
 @pytest.mark.parametrize("massive", [False, True])
-def test_extended_lgatr_slim_exact_lorentz_invariance_fp64(massive: bool) -> None:
-    """Verify full ExtendedLGATrSlim (with non-zero coupled GLU, Lund bias & CaiT) is O(1,3)-invariant."""
+def test_extended_lgatr_slim_joint_proper_transform_fp64(massive: bool) -> None:
+    """Compare logits after jointly transforming particles and reference vectors in FP64."""
     torch.manual_seed(0)
     batch = _make_batch(massive=massive)
     model = ExtendedLGATrSlim(
@@ -107,7 +108,7 @@ def test_extended_lgatr_slim_exact_lorentz_invariance_fp64(massive: bool) -> Non
         use_local_knn=True,
         knn_k=5,
     ).double()
-    # Perturb zero-init weights slightly so every extension actively contributes to output
+    # Exercise nonzero projections without assuming how much each changes the logits.
     with torch.no_grad():
         for name, p in model.named_parameters():
             if any(k in name for k in ("s_to_v_gate", "v_to_s_out", "fc_out", "local_knn.out_proj")):
@@ -123,27 +124,27 @@ def test_extended_lgatr_slim_exact_lorentz_invariance_fp64(massive: bool) -> Non
         out_a = model(p4_a, batch["scalars"].double(), batch["mask"], batch["is_spurion"])
         out_b = model(p4_b, batch["scalars"].double(), batch["mask"], batch["is_spurion"])
 
-    # Full FP64 forward pass verifies exact machine-precision O(1,3) equivariance
+    # An absolute tolerance on these logits cannot certify a relative error or the whole group.
     max_diff = (out_a - out_b).abs().max().item()
     assert max_diff < 1e-9, f"ExtendedLGATrSlim FP64 Lorentz invariance failed: max_diff={max_diff}"
 
 
-def test_block0_lightlike_massless_no_explosion() -> None:
-    """Verify PerGradeRMSNorm(eps_v=1.0) + joint QKV norm prevents 10^4x lightlike explosion (Review Pass 1 C1)."""
+def test_per_grade_norm_lightlike_inputs() -> None:
+    """Check approximate unit gain of the isolated vector normalizer with epsilon_v=1."""
     batch = _make_batch(massive=False)
     norm = PerGradeRMSNorm(v_channels=8, s_channels=24, epsilon_s=0.01, epsilon_v=1.0)
-    # Construct purely lightlike vector inputs (<v, v>_M = 0 identically)
+    # Floating-point rounding can move these nominally massless particles off the light cone.
     p4 = batch["part_p4"] / 20.0
     v = p4.unsqueeze(-1).expand(-1, -1, -1, 8).clone()
     s = torch.ones(p4.shape[0], p4.shape[1], 24)
     out_v, out_s = norm(v, s)
-    # With eps_v=1.0, lightlike vectors pass through at exact 1.0x scale (NOT 10x amplified!)
+    # The test checks approximate equality on this one synthetic batch.
     assert torch.allclose(out_v, v, atol=1e-4)
     assert torch.isfinite(out_v).all() and torch.isfinite(out_s).all()
 
 
 def test_jetclass_tta_guard_raises() -> None:
-    """Verify 4-fold reflection TTA strictly raises ValueError on JetClass (Review Pass 1 M1)."""
+    """Reject the four-view scheme on JetClass before attempting to load a model."""
     with pytest.raises(ValueError, match="JetClass"):
         OmniLearnedHybrid(size="small", num_classes=10, dataset="jetclass_10m", pretrained_path=None, use_tta=True)
 
@@ -153,7 +154,7 @@ def test_detector_plane_reflection_views_exact_signs() -> None:
     x = torch.randn(2, 10, 4)
     views = detector_plane_reflection_views(x)
     assert len(views) == 4
-    for v in views:
-        assert torch.allclose(v[..., 2:], x[..., 2:])
-    assert torch.allclose(views[0][..., :2], x[..., :2])
-    assert torch.allclose(views[3][..., :2], -x[..., :2])
+    signs = ((1, 1), (1, -1), (-1, 1), (-1, -1))
+    for v, sign in zip(views, signs, strict=True):
+        assert torch.equal(v[..., 2:], x[..., 2:])
+        assert torch.equal(v[..., :2], x[..., :2] * x.new_tensor(sign))
