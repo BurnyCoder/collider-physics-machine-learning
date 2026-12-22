@@ -1,5 +1,7 @@
 """Adversarial checks against the registered equations and experiment identities."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -79,6 +81,16 @@ def test_roundoff_cannot_supply_between_seed_variation(paired):
         a, b = [0.7, 0.7, np.nextafter(0.7, 1)], [0.65] * 3
     with pytest.raises(ValueError, match="variance"):
         multi_seed_comparison(a, b, paired=paired)
+
+
+def test_seed_comparisons_against_base_r():
+    # See tests/reference_seed_tests.R for the paired and unequal-size Welch design.
+    a, b = [0.83, 0.71, 0.76, 0.62, 0.865], [0.64, 0.70, 0.645, 0.59, 0.78]
+    reference = np.loadtxt(Path(__file__).with_name("seed_reference.tsv"), skiprows=1, usecols=range(4))
+    for paired, row in zip((True, False), reference, strict=True):
+        test = multi_seed_comparison(a, b if paired else b + [0.68], paired=paired)
+        values = [test[k] for k in ("t_stat", "p_value", "ci95_low", "ci95_high")]
+        np.testing.assert_allclose(values, row, rtol=0, atol=1e-11)
 
 
 def test_paired_t_summary_uses_within_pair_differences():
