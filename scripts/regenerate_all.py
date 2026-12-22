@@ -374,6 +374,28 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
                 f"\\newcommand{{\\TBTwoRegDCorr}}{{{_fmt_num(b2reg.get('qcd_dcorr'), 4)}}}",
             ]
         )
+    m4a = by_id.get("t1_m4a_qg_exp_muon_reg_s42")
+    if m4a is not None:
+        m4ci = m4a.get("ci95", {})
+        m4el = float(m4a["elapsed_sec"]) / 3600.0 if m4a.get("elapsed_sec") else None
+        macros.extend(
+            [
+                f"\\newcommand{{\\TMFourAQGAccPct}}{{{_fmt_num((m4a.get('accuracy') or 0.0) * 100.0, 2)}\\%}}",
+                f"\\newcommand{{\\TMFourAQGAUC}}{{{_fmt_num(m4a.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\TMFourAQGAUCCI}}{{{_ci_str(m4ci.get('roc_auc'), 5)}}}",
+                f"\\newcommand{{\\TMFourAQGRFifty}}{{{_fmt_num(m4a.get('r50'), 1)}}}",
+                f"\\newcommand{{\\TMFourAQGRFiftyCI}}{{{_ci_str(m4ci.get('r50'), 1)}}}",
+                f"\\newcommand{{\\TMFourAQGRThirty}}{{{_fmt_num(m4a.get('r30'), 1)}}}",
+                f"\\newcommand{{\\TMFourAQGRThirtyCI}}{{{_ci_str(m4ci.get('r30'), 1)}}}",
+                f"\\newcommand{{\\TMFourAQGNLLCal}}{{{_fmt_num(m4a.get('nll_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\TMFourAQGECECal}}{{{_fmt_num(m4a.get('ece_temp_scaled'), 5)}}}",
+                f"\\newcommand{{\\TMFourAQGDCorr}}{{{_fmt_num(m4a.get('qcd_dcorr'), 4)}}}",
+                f"\\newcommand{{\\TMFourAQGWinRFifty}}{{{_fmt_num(m4a.get('mass_window_r50'), 1)}}}",
+                f"\\newcommand{{\\TMFourAQGWinRThirty}}{{{_fmt_num(m4a.get('mass_window_r30'), 1)}}}",
+                f"\\newcommand{{\\TMFourAQGElapsedHr}}{{{_fmt_num(m4el, 2)}}}",
+                f"\\newcommand{{\\TMFourAQGVRAM}}{{{_fmt_num(m4a.get('vram_peak_gb'), 2)}}}",
+            ]
+        )
     c1b = by_id.get("t1_c1b_top_featshuffle_s42")
     if c1b is not None:
         macros.extend(
