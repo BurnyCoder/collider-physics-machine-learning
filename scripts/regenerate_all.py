@@ -104,6 +104,7 @@ PUBLISHED_REFS: list[dict[str, Any]] = [
     {
         "run_id": "pub_omnilearned_m_qg",
         "name": "OmniLearned-m QG_exp (arXiv:2510.24066)",
+        "short_name": "OmniLearned-m QG (Pub, 58M)",
         "track": "published",
         "dataset": "qg_exp",
         "params_m": 58.0,
@@ -116,8 +117,39 @@ PUBLISHED_REFS: list[dict[str, Any]] = [
         "source": "https://arxiv.org/abs/2510.24066",
     },
     {
+        "run_id": "pub_iaformer_qg",
+        "name": "IAFormer QG_exp (arXiv:2505.03258)",
+        "short_name": "IAFormer QG (Pub, 0.21M)",
+        "track": "published",
+        "dataset": "qg_exp",
+        "params_m": 0.21,
+        "accuracy": 0.844,
+        "roc_auc": 0.9172,
+        "r50": 42.0,
+        "r50_err": 0.3,
+        "r30": 101.0,
+        "r30_err": 1.1,
+        "source": "https://arxiv.org/abs/2505.03258",
+    },
+    {
+        "run_id": "pub_pet2_s_scratch_qg",
+        "name": "PET v2-s scratch QG_exp (arXiv:2510.24066)",
+        "short_name": "PET v2-s scratch QG (Pub, 3M)",
+        "track": "published",
+        "dataset": "qg_exp",
+        "params_m": 3.0,
+        "accuracy": 0.842,
+        "roc_auc": 0.9137,
+        "r50": 41.7,
+        "r50_err": 0.4,
+        "r30": 104.4,
+        "r30_err": 1.3,
+        "source": "https://arxiv.org/abs/2510.24066",
+    },
+    {
         "run_id": "pub_part_qg",
         "name": "ParT_exp QG_exp (arXiv:2202.03772)",
+        "short_name": "ParT_exp QG (Pub, 2.1M)",
         "track": "published",
         "dataset": "qg_exp",
         "params_m": 2.1,
@@ -279,8 +311,12 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
         return f"[{ci[0]:.{digits}f}, {ci[1]:.{digits}f}]"
 
     # Scripted LaTeX metric macros (single source of truth for paper prose)
+    n_top_runs = sum(1 for r in runs if r.get("dataset") == "top")
+    n_qg_runs = sum(1 for r in runs if r.get("dataset") == "qg_exp")
     macros = [f"% Auto-generated {datetime.now().isoformat(timespec='seconds')} by scripts/regenerate_all.py"]
     macros.append(f"\\newcommand{{\\NumCompletedRuns}}{{{len(runs)}}}")
+    macros.append(f"\\newcommand{{\\NumCompletedTopRuns}}{{{n_top_runs}}}")
+    macros.append(f"\\newcommand{{\\NumCompletedQGRuns}}{{{n_qg_runs}}}")
     if best_t1 is not None:
         lp = best_t1.get("linear_probes", {})
         td = best_t1.get("test_metrics_dedup", {})
@@ -537,7 +573,9 @@ def write_latex_tables(runs: list[dict[str, Any]]) -> None:
     (PAPER_GEN_DIR / "table_qg.tex").write_text(
         _build_table(
             t1_qg + [p for p in PUBLISHED_REFS if p["dataset"] == "qg_exp"],
-            "Out-of-task Quark--Gluon (\\texttt{QG\\_exp}, 5-class detector PID) local runs and published references.",
+            "Out-of-task Quark--Gluon (\\texttt{QG\\_exp}, 5-class detector PID) local runs and published references. "
+            "Uncertainties on local single-seed runs are stratified test bootstrap standard deviations ($B=2000$); "
+            "published references report multi-seed training standard deviations from their original papers.",
             "tab:qg_exp",
         ),
         encoding="utf-8",
@@ -673,7 +711,9 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
         if best_t2
         else "Track 2: OmniLearned s/m/l Hybrids\n(Pub OmniLearned-m R30 = 3208 +- 176)"
     )
-    _draw_box(ax, 0.68, 0.47, 0.28, 0.34, "3. Empirical Results", f"{t1_txt}\n\n{t2_txt}\nCompleted runs: {len(runs)}", "#0c352f", "#34d399", 13, 9.2)
+    n_top = sum(1 for r in runs if r.get("dataset") == "top")
+    n_qg = sum(1 for r in runs if r.get("dataset") == "qg_exp")
+    _draw_box(ax, 0.68, 0.47, 0.28, 0.34, "3. Empirical Results", f"{t1_txt}\n\n{t2_txt}\nCompleted: {len(runs)} ({n_top} Top + {n_qg} QG_exp)", "#0c352f", "#34d399", 13, 9.2)
 
     _draw_box(ax, 0.04, 0.10, 0.92, 0.30, "4. Scientific Rigor & Open Reproducibility", "Preregistered Hypotheses & Falsification Criteria  |  Zero Test Leakage (Val-Only Selection & Temperature Scaling)  |  Paired Stratified Bootstrap 95% CIs (B=2000)\nDeduplicated Test Audit (-4,727 Zenodo dups)  |  Final-Layer Linear Substructure Probes  |  QCD Mass-Sculpting Audit (DCorr, JSD, Windowed R50)\nLibor 'Burny' Burian (Hypercurious Lab)  |  github.com/BurnyCoder/collider-physics-machine-learning  |  RTX 5070 8 GB ($0 Cloud Cost)", "#111827", "#fbbf24", 13, 9.8)
 
@@ -703,7 +743,7 @@ def generate_summary_posters(runs: list[dict[str, Any]]) -> None:
     _draw_box(ax, 0.35, 0.06, 0.30, 0.38, "4. Verification & Diagnostics", "• Machine-precision FP64 O(1,3) (< 1e-7)\n• Val-only checkpointing & temperature scaling\n• Paired stratified bootstrap 95% CIs (B=2000)\n• Dedup 399k test audit (-4,727 Zenodo dups)\n• Linear substructure probes (m_J, N, tau_1..3)\n• QCD Mass-Sculpting: DCorr, JSD, Win R50", "#111827", "#10b981", 12, 9.5)
 
     _draw_box(ax, 0.675, 0.48, 0.30, 0.36, "5. Top Tagging Results Snapshot", f"{t1_txt}\n\n{t2_txt}\n\nPub Scratch SoTA: L-GATr-slim R30=2264\nPub Pretrain SoTA: OmniLearned-l R30=3486", "#064e3b", "#34d399", 12, 9.0)
-    _draw_box(ax, 0.675, 0.06, 0.30, 0.38, "6. Open Reproducibility", f"Completed Local Runs: {len(runs)}\nSingle-Source Numbers: scripts/regenerate_all.py\nLive Dashboard: localhost:8765 (FastAPI)\nInteractive Explorer: GitHub Pages (site/)\nCheckpoints: Hugging Face (BurnyCoder)\nCode: github.com/BurnyCoder/\n      collider-physics-machine-learning", "#1e293b", "#f59e0b", 12, 9.5)
+    _draw_box(ax, 0.675, 0.06, 0.30, 0.38, "6. Open Reproducibility", f"Completed Local Runs: {len(runs)} ({n_top} Top + {n_qg} QG_exp)\nSingle-Source Numbers: scripts/regenerate_all.py\nLive Dashboard: localhost:8765 (FastAPI)\nInteractive Explorer: GitHub Pages (site/)\nCheckpoints: Hugging Face (BurnyCoder)\nCode: github.com/BurnyCoder/\n      collider-physics-machine-learning", "#1e293b", "#f59e0b", 12, 9.5)
 
     fig.tight_layout(pad=0.25)
     for out_dir in (PAPER_FIG_DIR, ASSET_FIG_DIR):
@@ -869,7 +909,10 @@ def main() -> None:
     site_payload = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "runs": [{k: v for k, v in r.items() if k != "raw"} for r in runs],
-        "published_refs": PUBLISHED_REFS,
+        "published_refs": [
+            {**p, "short_name": p.get("short_name") or _make_short_name(p["run_id"], p["name"])}
+            for p in PUBLISHED_REFS
+        ],
         "samples_run_id": sample_run["run_id"] if sample_run is not None else None,
         "samples_run_name": sample_run["name"] if sample_run is not None else None,
         "samples": samples,

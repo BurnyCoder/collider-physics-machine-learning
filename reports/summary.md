@@ -1,6 +1,6 @@
 # Experimental Results Summary (Auto-Generated)
 
-- **Generated**: `2026-12-22T10:39:19` via `scripts/regenerate_all.py`
+- **Generated**: `2026-12-22T14:16:10` via `scripts/regenerate_all.py`
 - **Completed Local Runs**: `8`
 - **Single Source of Truth**: `results/*.json` (zero hand-typed metrics)
 
@@ -21,4 +21,6 @@
 | OmniLearned-m (arXiv:2510.24066) | published | top | 58.00 | 0.9440 | 0.98800 | 656.0 | 3208.0 | --- | --- | --- |
 | OmniLearned-l (arXiv:2510.24066) | published | top | 423.00 | 0.9440 | 0.98800 | 688.0 | 3486.0 | --- | --- | --- |
 | OmniLearned-m QG_exp (arXiv:2510.24066) | published | qg_exp | 58.00 | 0.8450 | 0.91620 | 43.2 | 111.2 | --- | --- | --- |
+| IAFormer QG_exp (arXiv:2505.03258) | published | qg_exp | 0.21 | 0.8440 | 0.91720 | 42.0 | 101.0 | --- | --- | --- |
+| PET v2-s scratch QG_exp (arXiv:2510.24066) | published | qg_exp | 3.00 | 0.8420 | 0.91370 | 41.7 | 104.4 | --- | --- | --- |
 | ParT_exp QG_exp (arXiv:2202.03772) | published | qg_exp | 2.10 | 0.8400 | 0.91210 | 41.3 | 101.2 | --- | --- | --- |

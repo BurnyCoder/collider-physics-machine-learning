@@ -58,7 +58,11 @@
     .delta-pos { color: var(--good); font-weight: 700; }
     .delta-neg { color: var(--bad); font-weight: 700; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
-    .bar-row { display: grid; grid-template-columns: 160px 1fr 78px; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 0.82rem; }
+    .bar-row { display: grid; grid-template-columns: 210px 1fr 64px; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 0.82rem; }
+    .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.74rem; color: var(--muted); margin-top: 10px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
     .bar-track { height: 14px; background: #0a1122; border-radius: 999px; overflow: hidden; border: 1px solid #1e2d4f; }
     .bar-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
     .jet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
@@ -122,8 +126,14 @@
 
   <div class="grid-2">
     <div class="section">
-      <h2>2. Background Rejection Comparison (R<sub>30</sub>) <span>Higher is better</span></h2>
+      <h2>2. Background Rejection Comparison (R<sub>30</sub>) <span id="r30Subtitle">Higher is better</span></h2>
       <div id="r30Bars"></div>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:#0284c7"></span>Track 1 Main (1-seed)</span>
+        <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span>Track 1 Baseline/Ctrl (1-seed)</span>
+        <span class="legend-item"><span class="swatch" style="background:#a78bfa"></span>Track 2 (1-seed)</span>
+        <span class="legend-item"><span class="swatch" style="background:#64748b"></span>Published Ref (multi-seed)</span>
+      </div>
     </div>
     <div class="section">
       <h2>3. Linear Probe Substructure Encoding (R<sup>2</sup>) <span>Final-layer h<sub>s</sub> Ridge probes</span></h2>
@@ -152,10 +162,6 @@
       return (v == null || Number.isNaN(Number(v))) ? "—" : Number(v).toFixed(digits);
     }
 
-    function fmtInt(v) {
-      return (v == null || Number.isNaN(Number(v))) ? "—" : String(Math.round(Number(v)));
-    }
-
     function renderAll() {
       const dsF = document.getElementById("datasetFilter").value;
       const trF = document.getElementById("trackFilter").value;
@@ -174,13 +180,17 @@
           <td>${r.params_m != null ? Number(r.params_m).toFixed(2) + "M" : "—"}</td>
           <td>${fmt(r.accuracy, 4)}</td>
           <td>${fmt(r.roc_auc, 5)}</td>
-          <td>${fmtInt(r.r50)}</td>
-          <td><strong>${fmtInt(r.r30)}</strong></td>
+          <td>${fmt(r.r50, 1)}</td>
+          <td><strong>${fmt(r.r30, 1)}</strong></td>
           <td>${fmt(r.ece_temp_scaled ?? r.ece_raw, 4)}</td>
           <td>${fmt(r.qcd_dcorr, 4)}</td>
           <td>${r.vram_peak_gb != null ? Number(r.vram_peak_gb).toFixed(2) + " GiB" : "—"}</td>
         </tr>`).join("") || `<tr><td colspan="11" style="color:#94a8cb">No completed runs match this filter yet.</td></tr>`;
 
+      document.getElementById("r30Subtitle").textContent =
+        dsF === "all"
+          ? "Showing Top Tagging · select QG_exp above to compare QG_exp R30"
+          : `Dataset: ${dsF} · Higher is better`;
       const withR30 = combined
         .filter(r => r.r30 != null && Number(r.r30) >= 10 && (dsF !== "all" || r.dataset === "top"))
         .sort((a, b) => b.r30 - a.r30)
@@ -188,45 +198,59 @@
       const maxR30 = Math.max(...withR30.map(r => Number(r.r30)), 1);
       document.getElementById("r30Bars").innerHTML = withR30.map(r => {
         const pct = (Number(r.r30) / maxR30) * 100;
-        const col = r.track === "track1" ? "#38bdf8" : (r.track === "track2" ? "#a78bfa" : "#64748b");
+        const col = r.track === "track1"
+          ? (r.category === "main" ? "#0284c7" : "#38bdf8")
+          : (r.track === "track2" ? "#a78bfa" : "#64748b");
         const label = esc(r.short_name || r.name || r.run_id);
         return `<div class="bar-row">
-          <span title="${esc(r.name || r.run_id)}">${label.slice(0, 26)}</span>
+          <span class="bar-label" title="${esc(r.name || r.run_id)}">${label}</span>
           <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div>
-          <strong>${Math.round(Number(r.r30))}</strong>
+          <strong>${Number(r.r30).toFixed(1)}</strong>
         </div>`;
       }).join("") || `<p style="color:#94a8cb;font-size:0.85rem;">Waiting for completed evaluations.</p>`;
 
-      const probedMain = (DATA.runs || [])
+      const dsRuns = (DATA.runs || []).filter(r => {
+        if (dsF !== "all" && r.dataset !== dsF) return false;
+        if ((trF === "track1" || trF === "track2") && r.track !== trF) return false;
+        return true;
+      });
+      const probedMain = dsRuns
         .filter(r => r.category === "main" && r.linear_probes && Object.keys(r.linear_probes).length > 0)
         .sort((a, b) => Number(b.r30 || 0) - Number(a.r30 || 0))[0];
-      const probed = probedMain || (DATA.runs || []).find(r => r.linear_probes && Object.keys(r.linear_probes).length > 0);
+      const probed = probedMain || dsRuns.find(r => r.linear_probes && Object.keys(r.linear_probes).length > 0);
       if (probed) {
         document.getElementById("probeBars").innerHTML =
-          `<p style="color:#94a8cb;font-size:0.78rem;margin:0 0 8px;">Model: <b>${esc(probed.short_name || probed.name)}</b></p>` +
+          `<p style="color:#94a8cb;font-size:0.78rem;margin:0 0 8px;">Model: <b>${esc(probed.short_name || probed.name)}</b> (${esc(probed.dataset)})</p>` +
           Object.entries(probed.linear_probes).map(([obs, info]) => {
-            const r2 = Math.max(0, Math.min(1, Number(info.r2 || 0)));
+            const rawR2 = Number(info.r2 ?? 0);
+            const barW = Math.max(0, Math.min(1, rawR2)) * 100;
             return `<div class="bar-row">
-              <span>${esc(obs)}</span>
-              <div class="bar-track"><div class="bar-fill" style="width:${(r2*100).toFixed(1)}%;background:#34d399"></div></div>
-              <strong>${r2.toFixed(3)}</strong>
+              <span class="bar-label">${esc(obs)}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:${barW.toFixed(1)}%;background:#34d399"></div></div>
+              <strong>${rawR2.toFixed(3)}</strong>
             </div>`;
           }).join("");
       } else {
-        document.getElementById("probeBars").innerHTML = `<p style="color:#94a8cb;font-size:0.85rem;">Linear probe R² scores populate after first Track-1 evaluation.</p>`;
+        document.getElementById("probeBars").innerHTML = `<p style="color:#94a8cb;font-size:0.85rem;">No completed local evaluations match this filter yet.</p>`;
       }
 
-      const samples = DATA.samples || [];
-      const sampleHeader = DATA.samples_run_name
-        ? `<div style="grid-column:1/-1;color:#94a8cb;font-size:0.8rem;">Showing canonical test jets from: <b>${esc(DATA.samples_run_name)}</b></div>`
+      const sampleRun = dsRuns
+        .filter(r => r.category === "main" && Array.isArray(r.samples) && r.samples.length > 0)
+        .sort((a, b) => Number(b.r30 || 0) - Number(a.r30 || 0))[0];
+      const samples = (sampleRun ? sampleRun.samples : (dsF === "all" && trF === "all" ? (DATA.samples || []) : []));
+      const sampleName = sampleRun ? (sampleRun.name || sampleRun.run_id) : DATA.samples_run_name;
+      const sampleDs = sampleRun ? sampleRun.dataset : "top";
+      const span = sampleDs === "qg_exp" ? 0.45 : 0.85;
+      const sampleHeader = sampleName && samples.length
+        ? `<div style="grid-column:1/-1;color:#94a8cb;font-size:0.8rem;">Showing canonical test jets from: <b>${esc(sampleName)}</b> · <span style="color:#38bdf8">● Signal (Top/Quark)</span> · <span style="color:#fbbf24">● Background (QCD/Gluon)</span> · Isotropic (±${span})</div>`
         : "";
       document.getElementById("jetExamples").innerHTML = (samples.length ? sampleHeader : "") + samples.slice(0, 8).map(s => {
         const ok = s.pred_label === s.true_label;
-        const W = 210, H = 135;
+        const W = 160, H = 160;
         const pts = (s.constituents || []).map(c => {
-          const cx = W/2 + (Number(c.deta) / 1.0) * (W * 0.42);
-          const cy = H/2 - (Number(c.dphi) / 1.0) * (H * 0.42);
-          const rad = Math.max(1.8, Math.min(7, Math.log1p(Number(c.pt)) * 1.4));
+          const cx = W/2 + (Number(c.deta) / span) * (W * 0.44);
+          const cy = H/2 - (Number(c.dphi) / span) * (H * 0.44);
+          const rad = Math.max(1.8, Math.min(6.5, Math.log1p(Number(c.pt)) * 1.35));
           return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${s.true_label === 1 ? '#38bdf8' : '#fbbf24'}" fill-opacity="0.78"/>`;
         }).join("");
         return `<div class="jet-card">
@@ -234,7 +258,7 @@
             <span>True: <b>${esc(s.true_name)}</b></span>
             <span class="${ok ? 'delta-pos' : 'delta-neg'}">${ok ? 'HIT' : 'MISS'} (${(Number(s.pred_prob || 0)*100).toFixed(1)}%)</span>
           </div>
-          <svg width="100%" height="135" viewBox="0 0 ${W} ${H}" style="background:#080e1d;border-radius:6px;">
+          <svg width="100%" height="150" viewBox="0 0 ${W} ${H}" style="background:#080e1d;border-radius:6px;">
             <line x1="${W/2}" y1="0" x2="${W/2}" y2="${H}" stroke="#1c2a49"/>
             <line x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="#1c2a49"/>
             ${pts}
@@ -243,11 +267,11 @@
             Pred: <b>${esc(s.pred_name)}</b> · m<sub>J</sub>=${Number(s.jet_mass||0).toFixed(1)} GeV · p<sub>T</sub>=${Number(s.jet_pt||0).toFixed(0)} GeV · N=${esc(s.multiplicity)}
           </div>
         </div>`;
-      }).join("") || `<p style="color:#94a8cb;font-size:0.85rem;">Sample jet input/output visualizations populate automatically from raw evaluation outputs.</p>`;
+      }).join("") || `<p style="color:#94a8cb;font-size:0.85rem;">No completed local evaluations match this filter yet.</p>`;
     }
 
     fetch("data.json")
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(d => {
         DATA = d;
         document.getElementById("metaUpdated").textContent = `Updated: ${d.generated_at || "now"} · ${(d.runs||[]).length} completed runs`;
