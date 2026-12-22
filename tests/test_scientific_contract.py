@@ -70,6 +70,37 @@ def test_paired_contrast_cannot_silently_change_test_or_accept_invalid_p():
         )
 
 
+@pytest.mark.parametrize("paired", [True, False])
+def test_roundoff_cannot_supply_between_seed_variation(paired):
+    # Decimal inputs can differ in their last bit even under a constant treatment effect.
+    if paired:
+        a, b = [0.1, 0.2, 0.3], [0.0, 0.1, 0.2]
+    else:
+        a, b = [0.7, 0.7, np.nextafter(0.7, 1)], [0.65] * 3
+    with pytest.raises(ValueError, match="variance"):
+        multi_seed_comparison(a, b, paired=paired)
+
+
+def test_paired_t_summary_uses_within_pair_differences():
+    # Centering the arms independently would round the contrast to zero.
+    b = np.full(5, 1e12)
+    a = b + [0.0, 0.0, 0.0, 0.0, 0.000244140625]
+    result = multi_seed_comparison(a, b)
+    assert result["diff_mean"] == np.mean(a - b) > 0
+    assert result["t_stat"] == pytest.approx(1.0)
+    assert result["ci95_low"] < 0 < result["ci95_high"]
+
+
+@pytest.mark.parametrize("value", [-0.1, np.inf, np.nan])
+def test_seed_summaries_require_valid_bootstrap_sd(value):
+    with pytest.raises(ValueError, match="standard deviation"):
+        multi_seed_comparison([0.6, 0.7, 0.8], [0.5] * 3, bootstrap_std_a=value)
+
+
+def test_holm_boundary_matches_the_registered_strict_cutoff():
+    assert not holm_bonferroni({"H1": 0.025, "H2": 1.0})["H1"]["reject_null"]
+
+
 @pytest.mark.parametrize("negative_count", [1, 7, 11, 25, 30])
 def test_registered_tail_loss_uses_actual_negatives_and_unscaled_softplus(negative_count):
     z = torch.linspace(-2, 2, 32, requires_grad=True)
