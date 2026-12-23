@@ -983,8 +983,12 @@ def run_experiment(
     source = evaluation_source(cfg)
     run_id = str(cfg["run_id"])
     res_path = Path(env["RESULTS_DIR"]) / f"{run_id}.json"
-    if res_path.exists() and cfg.get("dataset") != "synthetic_top":
-        raise FileExistsError(f"Preserving {res_path}. Use a distinct --run-id for an independent replication.")
+    ckpt_root = cfg.get("checkpoint_dir", env["CHECKPOINT_DIR"])
+    # A crash can leave complete test predictions without a result document.
+    # Protect both before a retry can modify the selected training checkpoint.
+    for existing in (res_path, Path(ckpt_root) / run_id / "predictions.npz"):
+        if existing.exists():
+            raise FileExistsError(f"Preserving {existing}. Use a distinct --run-id for an independent replication.")
     seed = int(cfg.get("seed", env["SEED"]))
     seed_everything(seed)
 
@@ -997,7 +1001,6 @@ def run_experiment(
     # Phase 2: Build model architecture
     model = build_model_phase(cfg, data_bundle, env, logger)
 
-    ckpt_root = cfg.get("checkpoint_dir", env["CHECKPOINT_DIR"])
     train_summary = None
     best_ckpt = Path(ckpt_root) / source["run_id"] / "best.pt"
     if not eval_only:

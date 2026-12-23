@@ -1,14 +1,18 @@
-"""Train, extend a synthetic run, evaluate and inspect the dashboard. See test_resume_order.py for crash recovery."""
+"""Exercise a real interruption, one evaluation and the monitoring dashboard."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+import torch
 import yaml
 from fastapi.testclient import TestClient
 
+from collider_ml import pipeline
 from collider_ml.dashboard.server import app
 from collider_ml.pipeline import run_experiment
+from collider_ml.training import trainer
 
 
 def test_end_to_end_train_resume_eval_and_dashboard(tmp_path: Path, monkeypatch) -> None:
@@ -58,7 +62,7 @@ def test_end_to_end_train_resume_eval_and_dashboard(tmp_path: Path, monkeypatch)
             "batch_size": 16,
             "eval_batch_size": 16,
             "grad_accum_steps": 1,
-            "max_steps": 2,
+            "max_steps": 4,
             "warmup_steps": 1,
             "val_interval_steps": 1,
             "log_interval_steps": 1,
@@ -75,24 +79,35 @@ def test_end_to_end_train_resume_eval_and_dashboard(tmp_path: Path, monkeypatch)
         },
     }
 
-    cfg_path_1 = tmp_path / "smoke_part1.yaml"
-    cfg_path_1.write_text(yaml.safe_dump(cfg_base), encoding="utf-8")
+    cfg_path = tmp_path / "smoke.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg_base), encoding="utf-8")
+    latest = ckpt_dir / "pytest_smoke_t1" / "latest.pt"
+    res_path = res_dir / "pytest_smoke_t1.json"
+    predictions = latest.with_name("predictions.npz")
+    save = trainer._save_checkpoint_atomic
 
-    # Part 1: train steps 0 -> 2
-    res1 = run_experiment(cfg_path_1, eval_only=False, resume=True)
-    assert (ckpt_dir / "pytest_smoke_t1" / "latest.pt").exists()
-    assert (ckpt_dir / "pytest_smoke_t1" / "best.pt").exists()
-    assert (res_dir / "pytest_smoke_t1.json").exists()
-    assert res1["overlap_audit"] == 0
-    assert "jet_mass" in res1["linear_probes"]
-    assert "qcd_dcorr" in res1["mass_sculpting"]
-    assert len(res1["samples"]) > 0
+    def interrupt_after_save(path, data):
+        """Stop after a durable save and before any assessment on test jets."""
+        save(path, data)
+        if path == latest and data["global_step"] == 2:
+            raise InterruptedError("simulated interruption")
 
-    # Part 2: simulate restart and resume from step 2 -> step 4
-    cfg_base["training"]["max_steps"] = 4
-    cfg_path_2 = tmp_path / "smoke_part2.yaml"
-    cfg_path_2.write_text(yaml.safe_dump(cfg_base), encoding="utf-8")
-    res2 = run_experiment(cfg_path_2, eval_only=False, resume=True)
+    with monkeypatch.context() as context:
+        context.setattr(trainer, "_save_checkpoint_atomic", interrupt_after_save)
+        with pytest.raises(InterruptedError, match="simulated interruption"):
+            run_experiment(cfg_path, eval_only=False, resume=True)
+    assert torch.load(latest, map_location="cpu", weights_only=False)["global_step"] == 2
+    assert latest.with_name("best.pt").exists()
+    assert not res_path.exists() and not predictions.exists()
+
+    # Keep the original horizon and schedule when resuming the interrupted run.
+    res2 = run_experiment(cfg_path, eval_only=False, resume=True)
+    assert torch.load(latest, map_location="cpu", weights_only=False)["global_step"] == 4
+    assert res_path.exists() and predictions.exists()
+    assert res2["overlap_audit"] == 0
+    assert "jet_mass" in res2["linear_probes"]
+    assert "qcd_dcorr" in res2["mass_sculpting"]
+    assert len(res2["samples"]) > 0
     assert res2["test_metrics"]["roc_auc"] >= 0.0
 
     # Part 3: verify FastAPI monitoring dashboard reads the live logs, samples, and results cleanly
@@ -108,3 +123,12 @@ def test_end_to_end_train_resume_eval_and_dashboard(tmp_path: Path, monkeypatch)
     assert len(payload["samples"]) > 0
     assert len(payload["log_tail"]) > 0
     assert payload["final_result"] is not None
+
+    # The archive can survive a crash between predictions and final reporting.
+    # Even in that state we must refuse to touch the original training run.
+    monkeypatch.setattr(pipeline, "prepare_data_phase", lambda *a, **k: pytest.fail("read data on retry"))
+    with pytest.raises(FileExistsError):
+        run_experiment(cfg_path, eval_only=False, resume=True)
+    res_path.rename(res_path.with_suffix(".completed"))
+    with pytest.raises(FileExistsError):
+        run_experiment(cfg_path, eval_only=True)
