@@ -1,5 +1,6 @@
 """Run small real model and loader checks without granting the code any test input."""
 
+import json
 import logging
 
 import numpy as np
@@ -132,6 +133,9 @@ def test_four_synthetic_fits_restore_saved_weights_and_contrasts(tmp_path, monke
     keep = np.arange(12) < 10
     monkeypatch.setattr(records, "truth_subset", lambda _: (keep, {"kept": [5, 5]}))
     result = records.verify(out)
+    # Repeat from serialized files as served to a reader, with only validation accessible.
+    del sources["train.csr.h5"]
+    check_released_predictions(result["cells"], locked, env, out, torch.device(device))
     a = result["analysis"]
     for k, item in result["sensitivity"]["contrasts"].items():
         assert item["full"] == a["contrasts"][k]["values"]
@@ -143,3 +147,35 @@ def test_four_synthetic_fits_restore_saved_weights_and_contrasts(tmp_path, monke
     assert a["complete_blocks"] == 1 and a["tests"] is None
     with pytest.raises(ValueError):
         training.fit(4, env, logging.getLogger(), out)
+
+
+def check_released_predictions(cells, locked, env, directory, device):
+    """Reconstruct every arm and require the verifier to reject a swapped mask and false AUC."""
+    from collider_ml.evaluation.factorial_replay import verified_replay
+    from scripts.replay_factorial import replay
+
+    root = env["CHECKPOINT_DIR"]
+    for cell in cells:
+        folder = root/cell["config"]["run_id"]
+        (folder/"fit.json").write_text(json.dumps(cell))
+        for key in ("config", "samples"):
+            (folder/("examples.json" if key == "samples" else "config.json")).write_text(json.dumps(cell[key]))
+
+    def run():
+        replay(cells, locked, root.joinpath, "b"*40, env["DATA_DIR"], directory, device, directory)
+
+    run()
+    receipt = verified_replay(cells, directory)
+    assert len(receipt["runs"]) == len(cells)
+    assert all(r["same_rows"] == r["n"] for r in receipt["runs"].values())
+    with pytest.raises(ValueError):
+        verified_replay(cells[:-1], directory)
+    path = directory/"replay.json"
+    next(iter(receipt["runs"].values()))["replayed_auc"] += .25
+    path.write_text(json.dumps(receipt))
+    with pytest.raises(ValueError, match="AUC"):
+        verified_replay(cells, directory)
+    path.unlink()
+    (root/cells[0]["config"]["run_id"]/"config.json").write_text(json.dumps(cells[1]["config"]))
+    with pytest.raises(ValueError, match="config"):
+        run()
