@@ -91,25 +91,26 @@ The [interventions](reviews/ablation-plan.md) use 13 validation passes per class
 
 ### Quark and gluon jets across simulations
 
-The new slim fit completed 100,000 updates. Step 95,000 had the highest validation AUC (0.913104). Frozen test assessment pending. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. External predictions on Herwig are pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reviews/qg-comparison.md)
 
-**QG follow-up** · 1/4 stages archived, 3 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
+**QG follow-up** · 2/4 stages archived, 2 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
 
 | Stage | Elapsed or estimate | Resources or constraint |
 | --- | ---: | ---: |
 | New slim fit on Pythia | 4.28 h | 1.68 GiB peak allocation, 3.04 GiB max sampled reservation, sampled maxima of 27.6 GiB host RAM and 71.7% host CPU. Whole GPU at 501/501 training logs had median activity 31% and maximum sampled memory use 5.18 GiB. |
-| Slim on Pythia, one selected state | Pending | Freeze and publish first |
+| Slim on Pythia, one selected state | 3.3 min | 0.33 GiB peak allocation |
 | M4a on Herwig | Pending | No adaptation |
 | Slim on Herwig | Pending | No adaptation |
 
 An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](reviews/qg-precheckpoint.md)
 
-Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](experiments/resource-use.md)
+Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. For the Pythia assessment, direct sampling of the interpreter began partway through validation. The observation window includes bootstrap calculations. [Timing, hardware and validation scores](experiments/resource-use.md)
 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Interrupted QG attempt · prior](../results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
 | QG training · prior [start](../results/resources/qg-start.json.gz) + [rest](../results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
+| [QG assessment · prior](../results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
 
 The stage timer for Herwig measures input loading, checks and prediction. It excludes Pythia replay and bootstrap calculations. The separate observation windows can include both. The Pythia assessment timer includes validation, test prediction and diagnostics through readout fitting. The paired analysis follows that timer. Host totals cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END supplement -->

@@ -13,7 +13,7 @@ Experimental same-width baseline `qg_slim_followup_s42`, trained from scratch. T
 
 [Pythia 8.226](https://doi.org/10.5281/zenodo.3164691) light-flavor sample, locally split by file. Gluon = 0 and quark = 1 are simulation labels. The model uses massless constituent momenta, particle categories and charge, plus fixed beam and time vectors. At most 128 constituents are kept. Output is two logits. Raw probabilities use softmax. Quark scores rank by the second logit minus the first.
 
-Frozen test assessment pending. External predictions on Herwig are pending.
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. External predictions on Herwig are pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty.
 
 ## First validation examples
 
@@ -37,3 +37,10 @@ This model is for simulation studies. Class priors, event selection, generator, 
 Jet-derived material adapted from [Komiske, Metodiev and Thaler](https://doi.org/10.5281/zenodo.3164691) and [Pathak, Komiske, Metodiev and Schwartz](https://doi.org/10.5281/zenodo.3066475), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Recovery evidence](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-precheckpoint.md)
+
+M4a is our extension. Slim is our local fit of the prior L-GATr-slim architecture. [All paired intervals](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-comparison.md) · [Matched readouts](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/paired-readouts.md)
+
+| Pythia | Accuracy | AUC | NLL | NLL(T) | R50 | R30 | T | Brier | ECE | ECE(T) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4a | 0.843015 | 0.914528 | 0.370976 | 0.370205 | 41.88 | 105.15 | 1.078389 | 0.114686 | 0.011986 | 0.003101 |
+| Slim | 0.843090 | 0.914699 | 0.370019 | 0.369864 | 42.00 | 109.29 | 1.039211 | 0.114503 | 0.006288 | 0.002675 |

@@ -37,5 +37,5 @@ On simulated jets, do explicit interactions between scalar and vector channels a
 The [same-width comparison](reviews/qg-comparison-plan.md) uses the already chosen B5a recipe on a new trajectory. The separate [generalization check](reviews/generator-plan.md) freezes both Pythia fits and changes the evaluation simulation, holding features, training, calibration and numerical cuts fixed. These leave architectural attribution, repeated seeds, JetClass and detector validation open.
 
 <!-- BEGIN qg -->
-The new slim fit completed 100,000 updates. Step 95,000 had the highest validation AUC (0.913104). Frozen test assessment pending. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. External predictions on Herwig are pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reviews/qg-comparison.md)
 <!-- END qg -->

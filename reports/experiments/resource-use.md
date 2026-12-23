@@ -5,12 +5,13 @@
 ## Which readings describe the training job?
 
 <!-- BEGIN summary -->
-Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling.
+Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. For the Pythia assessment, direct sampling of the interpreter began partway through validation. The observation window includes bootstrap calculations.
 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Interrupted QG attempt · prior](../../results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
 | QG training · prior [start](../../results/resources/qg-start.json.gz) + [rest](../../results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
+| [QG assessment · prior](../../results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
 <!-- END summary -->
 
 The [optimizer log](../../results/resources/qg-progress.json) records readings at a specific point in the computation. A separate process samples approximately every two seconds across training, checkpoint I/O, validation and other work within the observation window. Both include other applications on the device. Their difference motivates reporting both. Neither measures exclusive training occupancy or energy. A GPU performing several overlapping operations still counts as busy only once per unit time.
@@ -28,6 +29,7 @@ The [observer](../../scripts/sample_resources.py) now checks the executable and 
 <!-- BEGIN coverage -->
 | Run | From (UTC) | Through (UTC) | Longest gap (s) | Logical CPUs | Max process RAM | Max host RAM |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| QG assessment · prior | 2026-12-23T07:18:09 | 2026-12-23T07:22:47 | 2.016 | 16 | 4.96 | 26.93 |
 | Interrupted QG attempt · prior | 2026-12-23T02:46:49 | 2026-12-23T02:50:45 | 3.922 | 16 | 4.96 | 27.19 |
 | QG training · prior | 2026-12-23T02:54:13 | 2026-12-23T07:11:37 | 2.109 | 16 | 5.08 | 27.70 |
 <!-- END coverage -->

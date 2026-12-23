@@ -48,7 +48,7 @@ for jet tagging with a slim Lorentz transformer}\\[6pt]
 \end{center}
 
 \begin{abstract}
-We test a transformer that combines direct scalar--vector interactions with a learned attention bias from particle pairs in a jet's rest frame. On \TopN{} simulated Top test jets, its selected checkpoint exceeds a wider L-GATr-slim control by \DeltaAuc{} in ROC AUC and reduces mean negative log likelihood by \DeltaLoss{} nats. Paired resampling gives a positive ranking difference and a negative loss difference on both the full and overlap-filtered samples. At 50\% signal efficiency, a larger resampling calculation gives positive bounds against that wider control. The original lower bound was zero. Neither calculation resolves a gain at 30\% efficiency or against the original-width baseline. A shuffled-training-label control yields AUC \ShuffleAuc{}, outside its prespecified band. We find repeated inputs and shared generator truth across splits. The evidence supports a comparison of these fitted checkpoints. It cannot identify either component's effect, establish independence from training seed or support a discovery claim.
+We test a transformer that combines direct scalar--vector interactions with a learned attention bias from particle pairs in a jet's rest frame. On \TopN{} simulated Top test jets, its selected checkpoint exceeds a wider L-GATr-slim control by \DeltaAuc{} in ROC AUC and reduces mean negative log likelihood by \DeltaLoss{} nats. Paired resampling gives a positive ranking difference and a negative loss difference on both the full and overlap-filtered samples. At 50\% signal efficiency, a larger resampling calculation gives positive bounds against that wider control. The original lower bound was zero. Neither resolves a rejection gain at 30\% efficiency or against the original-width baseline. In a separate Pythia quark--gluon comparison, our model has higher log loss than a same-width slim baseline (difference and paired 95\% interval \QGLossComparison{} nats per jet). A shuffled-training-label control yields AUC \ShuffleAuc{}, outside its prespecified band. We find repeated inputs and shared generator truth across splits. The evidence supports a comparison of these fitted checkpoints. It cannot identify either component's effect, establish independence from training seed or support a discovery claim.
 \end{abstract}
 
 \section{Introduction}
@@ -173,11 +173,11 @@ The controls are not interchangeable. C1a trains with the label association brok
 
 \plot{leaderboard_comparison}{Top background rejection. Local intervals resample test jets. Published error bars reproduce the cited papers' spreads, which can reflect repeated training. Pretraining, search, precision, features and rejection conventions differ. See \repo{reports/state-of-the-art-review.md}{the source of every row}. This plot cannot establish a head-to-head ranking.}{top}
 
-\results{qg}{Separate fit on \QGN{} QG test jets. Same column meanings as Table~\ref{tab:main}. M4a trains from scratch with particle identity and charge.}{\footnotesize}
+\results{qg}{Pythia QG test (\QGN{} jets). Same columns as Table~\ref{tab:main}. Our M4a and a fresh L-GATr-slim baseline both use particle identity and charge.}{\footnotesize}
 
-\plot{qg_exp_comparison}{Quark--gluon context. The matched local baseline B5a has no final test score. Published QG scores differ in preprocessing, selected events and available particle information \citep{qu2022part,bhimji2025omnilearned,esmail2025iaformer}.}{qg}
+\plot{qg_exp_comparison}{Quark--gluon tagging. The new slim fit is separate from the paused B5a. Published QG scores differ in preprocessing, selected events and available particle information \citep{qu2022part,bhimji2025omnilearned,esmail2025iaformer}.}{qg}
 
-M4a was trained separately on QG. Appendix~\ref{sec:qgshift} distinguishes the new same-width comparison from testing frozen weights on a different simulation. Neither identifies the individual effect of each pathway. JetClass and detector-data evaluation remain open.
+Slim had lower raw loss and higher $R_{30}$ (Appendix~\ref{sec:qgshift}). Individual pathway effects, JetClass performance and detector-data performance remain open.
 
 \newpage
 \section{Physics and numerical diagnostics}
