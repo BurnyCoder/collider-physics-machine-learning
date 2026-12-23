@@ -114,3 +114,9 @@ The follow-up matrix is complete. There are no scheduled fits or waits.
 [Original budget and grouped schedule](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/runs.md) · [Preregistration](preregistration.md) · [Plan](plan.md)
 
 The historical 34-core and 46-total figures were planning labels. That schedule groups multiple configurations, counts tests separately in some places, and assigns twelve extra fits while naming four models with four new seeds each in the S1 description. Its denominator cannot support an exact fraction completed. The old time and memory forecasts are retained in the linked archive as estimates only. No deferred experiment is currently scheduled.
+
+
+## New QG baseline and external evaluation
+
+<!-- BEGIN qg -->
+<!-- END qg -->

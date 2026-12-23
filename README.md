@@ -4,7 +4,10 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 
 We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compared it with a wider version of the original network. **For these fitted models, the extension ranked jets better and gave lower log loss.** The larger [resampling check](reports/reviews/precision.md) favors it over the wider model at one background rejection cut. That result does not extend to the other cut or the original-width model. We have one benchmark training seed, repeated jets across splits, and a shuffled-label check that missed its target. The study cannot establish a general advantage or identify which change improved learning.
 
-We also trained from scratch to separate quark and gluon jets using particle identities. That comparison still lacks a completed local baseline. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
+We also trained from scratch to separate quark and gluon jets using particle identities. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
+
+<!-- BEGIN qg -->
+<!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
@@ -289,5 +292,5 @@ The original capture below records an earlier interface. Its “live” badge me
 - [x] Archive the validation screens, local comparisons and two shuffle controls. Recompute the fixed-checkpoint evidence and document split overlap.
 - [ ] Resolve the shuffled-label failure and check duplicate groups before fitting any confirmatory models. Predefine new disjoint evaluation data, multiplicity rules and matched training budgets.
 - [ ] Run paired training seeds and single-component ablations for the coupling, pair map, numerical floors, normalization, pooling, precision and optimizer. Include Lion, LLoCa, ParT and the tail-loss comparison.
-- [ ] Complete the matched QG study and a separately validated JetClass pipeline. Distinguish transfer from retraining.
+- [ ] Replicate the [same-width QG comparison](reports/reviews/qg-comparison.md) across training seeds and complete a separately validated JetClass pipeline. Distinguish transfer from retraining.
 - [ ] Verify checkpoint preprocessing for OmniLearned, then test coordinate reflections, residual adaptation and fusion against standalone models and validation-only logistic stacking. Publish all outcomes, including negative ones.

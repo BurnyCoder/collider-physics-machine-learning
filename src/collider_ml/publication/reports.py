@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from . import ablations, precision, probes, replay, sensitivity
+from . import ablations, precision, probes, qg_reports, replay, sensitivity
 from . import control_reports as controls
 from . import tables as t
 from .control_check import replay_summary
@@ -52,7 +52,7 @@ NOTES = {
     "M4a": (
         "Apply the M2v3 recipe to a distinct classification task by training new weights with particle identities and charge.",
         "The model separates simulated light quark and gluon jets on the local file split. B5a stopped before its final test evaluation. Cross-paper differences and a separate training run do not measure transfer or an architectural gain.",
-        "Complete the matched QG comparison on an independently frozen split and verify label, flavor and particle-ID mappings before comparing other publications.",
+        "Check the separate same-width comparison, repeat across seeds on untouched events and verify label, flavor and particle-ID mappings before comparing other publications.",
     ),
 }
 
@@ -63,7 +63,7 @@ def progress(d):
     top = sum(r["dataset"] == "top" for r in rows.values())
     releases = sum(r["weights"] is not None for r in rows.values())
     return (
-        f"**{len(rows)} test evaluations** ({top} Top, {len(rows) - top} QG), **{releases} released checkpoints**, "
+        f"**Original study** · **{len(rows)} test evaluations** ({top} Top, {len(rows) - top} QG), **{releases} released checkpoints**, "
         f"and **{len(PAUSED)} paused fits**. C1b reuses a model. The observed benchmark training seed is "
         f"{rows['M2v3']['seed']}. No registered multi-seed test is complete. The original queue is paused."
     )
@@ -271,6 +271,8 @@ def experiment(d, key, r, config):
             f"· [Validation and test matrices](../../../results/probes/{key}.npz) "
             f"· [Predictions](../../../results/probes/{key}-predictions.npz)",
         ]
+    if key == "M4a":
+        sections.extend(["## Same-width baseline and external evaluation", qg_reports.linked(d["qg"], "../../reviews/")])
     if key in d["ablations"]["records"]:
         sections.extend([
             "## Fixed-weight interventions",
@@ -551,6 +553,8 @@ def review_evidence(d):
 def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
     files, matrix = config_tables(d)
+    qg = d["qg"]
+    qg_reports.render(d)
     ab = d["ablations"]
     ablations.render(ab)
     c = d["controls"]
@@ -601,12 +605,18 @@ def render(d):
                 extra += "\n\n" + ablations.schedule(d)
             if path.name == "README.md" and ab["records"]:
                 extra += "\n\n![Changes in raw validation loss after removing or halving a contribution. Each panel has its own marked scale.](assets/figures/ablation.png)"
+            extra += "\n\n### Quark and gluon jets across simulations\n\n" + qg_reports.linked(qg, prefix)
+            if path.name == "README.md":
+                extra += "\n\n" + qg_reports.images(qg)
+            if path.name == "progress.md":
+                extra += "\n\n" + qg_reports.schedule(d)
             update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
         ROOT / "README.md",
         {
             "headline": headline(d),
+            "qg": qg_reports.linked(qg, "reports/reviews/"),
             "local": t.overview(d)
             + "\n\n**Experiment reports**  "
             + links(d, "reports/experiments/"),
@@ -647,6 +657,7 @@ def render(d):
     summary_text += " [Targets and controls](reviews/probe-sensitivity.md)"
     summary_text += "\n\n## Fixed-weight interventions\n\n" + ablations.summary(ab)
     summary_text += " [All validation contrasts](reviews/ablations.md)"
+    summary_text += "\n\n## QG follow-up\n\n" + qg_reports.linked(qg, "reviews/")
     write(REPORTS / "summary.md", summary_text)
     for key, r in d["runs"].items():
         experiment(d, key, r, files[r["id"]])
@@ -711,6 +722,12 @@ def render(d):
             probes.interpretation(pc) + " [All measurements and limitations](../reviews/probe-sensitivity.md)",
             "## Fixed-weight interventions",
             ablations.summary(ab) + " [Method and results](../reviews/ablations.md)",
+            "## Same-width QG baseline and external evaluation",
+            qg_reports.linked(qg, "../reviews/"),
         ]
+        if "fit" in qg:
+            parts.append(
+                f"[Experiment]({qg_reports.RUN}/experiment.md) · [Learnings]({qg_reports.RUN}/learnings.md)"
+            )
         parts.append(f"[Pre-audit {file} archive]({OLD}/reports/experiments/{file}.md)")
         write(EXPERIMENTS / f"{file}.md", "\n\n".join(parts))
