@@ -320,6 +320,8 @@ The original, single shuffled predictions must agree with the archive before add
 
 The [design](../reports/reviews/qg-comparison-plan.md), [external protocol](../reports/reviews/generator-plan.md) and [evidence dictionary](../results/qg_followup/README.md) distinguish the original Pythia fit from the new comparison and the independent Herwig sample.
 
+The [source check](../src/collider_ml/evaluation/qg_records.py) compares the bytes of [the split audit](../results/_split_audit.json) against [the pre-fit digest](../results/qg_followup/inputs.json). When upgrading an existing Windows checkout, `git ls-files --eol results/_split_audit.json` should show `w/lf`. An older copy can have `w/crlf` even with an empty Git diff. See [the line-ending rules](../.gitattributes) and [Git's working-tree documentation](https://git-scm.com/docs/git-ls-files#Documentation/git-ls-files.txt---eol). A clean checkout at the same commit provides the original bytes without replacing local edits. Investigate any other mismatch before continuing. Never change the expected digest to accept a different file.
+
 ### Verify published arrays on CPU
 
 The first command reconstructs all cross-sample matches from archived keys. The second requires a completed fit. When present it also recalculates both models' Pythia scores, the paired differences and every bootstrap draw. The third checks the available external results. Before external testing it checks only input identities, overlap and the original Pythia reference.

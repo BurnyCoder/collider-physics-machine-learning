@@ -1,7 +1,7 @@
 # Run matrix and resource record
 
 <!-- BEGIN current -->
-**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+**Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 <!-- END current -->
 
 This is an inventory of [configuration files](../configs/), not a queue. Only a link in the Evidence column denotes a frozen test record. Each such YAML mapping is checked against the complete configuration in the corresponding raw JSON during the [rebuild](../src/collider_ml/publication/reports.py). A separate [Stage 1 transcription](experiments/t1_stage1_screening/experiment.md) documents the short screens. A recipe alone proves neither execution nor feasibility.
@@ -95,7 +95,7 @@ On the first optimizer batch, only the shuffled labels matched both logged loss 
 | [8](experiments/validation_c1a_s2_p1337/experiment.md) | 2 | 1337 | Assessed | 1000 | 515.1 | 76.9 | 0.316607 [0.310785, 0.322543] |
 | [9](experiments/validation_c1a_s3_p1337/experiment.md) | 3 | 1337 | Assessed | 1000 | 513.3 | 77.1 | 0.407009 [0.400872, 0.412908] |
 
-The follow-up matrix is complete. There are no scheduled fits or waits.
+The validation-only shuffled-label matrix is complete. No more runs are scheduled for that control.
 <!-- END follow-up -->
 
 ## Planned comparisons beyond individual recipes
@@ -119,4 +119,14 @@ The historical 34-core and 46-total figures were planning labels. That schedule 
 ## New QG baseline and external evaluation
 
 <!-- BEGIN qg -->
+**QG follow-up** · 0/4 stages archived, 4 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
+
+| Stage | Elapsed or estimate | Resources or constraint |
+| --- | ---: | ---: |
+| New slim fit on Pythia | Plan around 5.9 h from M4a, throughput may differ | FP32, local GPU |
+| Slim on Pythia, one selected state | Pending | Freeze and publish first |
+| M4a on Herwig | Pending | No adaptation |
+| Slim on Herwig | Pending | No adaptation |
+
+Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END qg -->
