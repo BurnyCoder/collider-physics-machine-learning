@@ -49,7 +49,7 @@ Background distance correlation 0.07574 ± 0.00252 (block jackknife SE), base-2 
 
 ## Fixed-weight interventions
 
-C1a used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair -1.134e-06, S→V -1.565e-05, V→S -4.336e-05 nats per jet. Positive changes mean worse predictions. Removing all three changed 41,706 class decisions.
+C1a used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair -1.134e-06, S→V -1.565e-05, V→S -4.336e-05 nats per jet. Positive changes mean worse predictions. Removing all three changed 41,706 class decisions. At the same zero logit-difference cut the edited network predicted class one on 360,621 of 397,494 jets, with AUC 0.584487.
 
 [Interpretation and controls](../../reviews/ablations.md) · [All validation contrasts](../../../results/ablations/C1a.json)
 

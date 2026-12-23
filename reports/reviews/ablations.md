@@ -23,9 +23,11 @@ Likewise the final scalar-to-vector projection affects only the discarded last v
 ## Results and limitations
 
 <!-- BEGIN measurements -->
-Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results.
+Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. At the same zero logit-difference cut the edited network predicted class one on 0 of 397,494 jets, with AUC 0.900184. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results.
 
 ![Effect of removing or halving each added term on raw validation loss](../../assets/figures/ablation.png)
+
+**Additional descriptive check after seeing M2v3.** We decomposed every condition's existing decisions at the original threshold into true negatives (TN), false positives (FP), false negatives (FN) and true positives (TP). Exact ties count as positive. We independently check the rank sum against AUC and the confusion matrix against accuracy. The three score summaries are logit differences for class one minus class zero. AUC depends on order. If even the largest difference is below zero, every prediction is negative at this cut, regardless of how well the scores rank jets. No threshold was refitted. [Decision thresholds](https://scikit-learn.org/stable/modules/classification_threshold.html) · [Calculation](../../src/collider_ml/evaluation/ablation_cuts.py)
 
 Brackets give approximate pointwise 95% intervals. For the last pair control and last S→V identity, both logits must match before exclusions as well. Half means half strength with the other paths present. All other edited terms are removed. A positive interaction means a positive finite difference of losses as defined in the [protocol](ablation-plan.md).
 
@@ -68,6 +70,22 @@ Corrected and introduced count mistakes. Exact counts rows where both logits mat
 | Half Pair | 1 | 44,834 | 0.122944 | 0.978732 | 329,516 |
 | Half S→V | 0 | 1,262 | 0.0036338 | 0.165267 | 238,675 |
 | Half V→S | 0 | 27,678 | 0.079248 | 0.860434 | 313,170 |
+
+| Edit | TN | FP | FN | TP | Ties | Min | Median | Max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intact | 184,676 | 14,090 | 9,038 | 189,690 | 0 | -11.663 | +0.39289 | +10.066 |
+| Final pair gate only | 184,676 | 14,090 | 9,038 | 189,690 | 0 | -11.663 | +0.39289 | +10.066 |
+| Final S→V identity | 184,676 | 14,090 | 9,038 | 189,690 | 0 | -11.663 | +0.39289 | +10.066 |
+| Pair | 196,325 | 2,441 | 146,473 | 52,255 | 0 | -11.477 | -3.1085 | +6.7898 |
+| S→V | 185,715 | 13,051 | 10,199 | 188,529 | 0 | -11.677 | +0.22058 | +10.07 |
+| V→S | 198,735 | 31 | 191,139 | 7,589 | 0 | -10.266 | -3.0779 | +5.1707 |
+| Pair + S→V | 196,876 | 1,890 | 161,605 | 37,123 | 0 | -11.578 | -3.476 | +7.0886 |
+| Pair + V→S | 198,766 | 0 | 198,728 | 0 | 0 | -10.237 | -4.796 | -1.6468 |
+| S→V + V→S | 198,740 | 26 | 193,212 | 5,516 | 0 | -10.675 | -3.354 | +5.3811 |
+| Pair + S→V + V→S | 198,766 | 0 | 198,728 | 0 | 0 | -10.464 | -5.3034 | -1.9503 |
+| Half Pair | 190,918 | 7,848 | 40,846 | 157,882 | 0 | -11.787 | -1.5446 | +8.8953 |
+| Half S→V | 185,098 | 13,668 | 9,492 | 189,236 | 0 | -11.687 | +0.32928 | +10.078 |
+| Half V→S | 192,494 | 6,272 | 27,852 | 170,876 | 0 | -11.151 | -1.0472 | +9.2587 |
 
 | Joint removal | Interaction [95% CI] | Standard error |
 | --- | ---: | ---: |
@@ -125,6 +143,22 @@ Corrected and introduced count mistakes. Exact counts rows where both logits mat
 | Half S→V | 0 | 3,609 | 0.0101089 | 0.523996 | 253,366 |
 | Half V→S | 0 | 23,452 | 0.0741328 | 0.87326 | 324,728 |
 
+| Edit | TN | FP | FN | TP | Ties | Min | Median | Max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intact | 184,440 | 14,326 | 9,231 | 189,497 | 0 | -14.239 | +0.35547 | +16.077 |
+| Final pair gate only | 184,440 | 14,326 | 9,231 | 189,497 | 0 | -14.239 | +0.35547 | +16.077 |
+| Final S→V identity | 184,440 | 14,326 | 9,231 | 189,497 | 0 | -14.239 | +0.35547 | +16.077 |
+| Pair | 191,667 | 7,099 | 91,458 | 107,270 | 0 | -13.116 | -2.2033 | +12.378 |
+| S→V | 187,985 | 10,781 | 14,621 | 184,107 | 0 | -15.155 | -0.24047 | +15.844 |
+| V→S | 198,761 | 5 | 197,970 | 758 | 0 | -10.623 | -1.4543 | +1.296 |
+| Pair + S→V | 196,215 | 2,551 | 136,688 | 62,040 | 0 | -15.03 | -3.8679 | +12.02 |
+| Pair + V→S | 198,766 | 0 | 198,728 | 0 | 0 | -12.788 | -4.0173 | -0.20007 |
+| S→V + V→S | 198,766 | 0 | 198,525 | 203 | 0 | -12.621 | -2.2512 | +0.57192 |
+| Pair + S→V + V→S | 198,766 | 0 | 198,728 | 0 | 0 | -15.674 | -7.7789 | -0.64639 |
+| Half Pair | 186,412 | 12,354 | 25,899 | 172,829 | 0 | -14.07 | -0.76196 | +15.52 |
+| Half S→V | 185,642 | 13,124 | 10,500 | 188,228 | 0 | -14.752 | +0.17882 | +16.128 |
+| Half V→S | 191,665 | 7,101 | 24,818 | 173,910 | 0 | -13.078 | -0.64722 | +14.223 |
+
 | Joint removal | Interaction [95% CI] | Standard error |
 | --- | ---: | ---: |
 | Pair + S→V | +0.363227 [+0.361153, +0.365301] | 0.00105826 |
@@ -181,6 +215,22 @@ Corrected and introduced count mistakes. Exact counts rows where both logits mat
 | Half S→V | 0 | 8,228 | 0.000175645 | 0.00404446 | 287,315 |
 | Half V→S | 0 | 31,967 | 0.000752634 | 0.00224456 | 363,590 |
 
+| Edit | TN | FP | FN | TP | Ties | Min | Median | Max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intact | 47,152 | 151,614 | 29,797 | 168,931 | 0 | -0.025907 | +0.0031882 | +0.035531 |
+| Final pair gate only | 47,152 | 151,614 | 29,797 | 168,931 | 0 | -0.025907 | +0.0031882 | +0.035531 |
+| Final S→V identity | 47,152 | 151,614 | 29,797 | 168,931 | 0 | -0.025907 | +0.0031882 | +0.035531 |
+| Pair | 48,510 | 150,256 | 30,963 | 167,765 | 0 | -0.026382 | +0.0031285 | +0.035537 |
+| S→V | 39,243 | 159,523 | 23,482 | 175,246 | 0 | -0.025243 | +0.0045168 | +0.034802 |
+| V→S | 27,966 | 170,800 | 18,093 | 180,635 | 0 | -0.022595 | +0.010355 | +0.023558 |
+| Pair + S→V | 40,475 | 158,291 | 24,461 | 174,267 | 0 | -0.025189 | +0.0044538 | +0.035031 |
+| Pair + V→S | 29,007 | 169,759 | 18,907 | 179,821 | 0 | -0.022178 | +0.010227 | +0.023381 |
+| S→V + V→S | 21,909 | 176,857 | 13,412 | 185,316 | 0 | -0.020051 | +0.011708 | +0.028752 |
+| Pair + S→V + V→S | 22,835 | 175,931 | 14,038 | 184,690 | 0 | -0.020116 | +0.01156 | +0.028752 |
+| Half Pair | 47,822 | 150,944 | 30,376 | 168,352 | 0 | -0.025923 | +0.0031593 | +0.035534 |
+| Half S→V | 42,940 | 155,826 | 26,595 | 172,133 | 0 | -0.02622 | +0.0037969 | +0.035404 |
+| Half V→S | 30,072 | 168,694 | 18,962 | 179,766 | 0 | -0.024145 | +0.0074921 | +0.028364 |
+
 | Joint removal | Interaction [95% CI] | Standard error |
 | --- | ---: | ---: |
 | Pair + S→V | -1.266e-06 [-1.394e-06, -1.138e-06] | 6.52435e-08 |
@@ -236,6 +286,22 @@ Corrected and introduced count mistakes. Exact counts rows where both logits mat
 | Half Pair | 3 | 12,367 | 0.0582723 | 0.694379 | 199,409 |
 | Half S→V | 0 | 1,629 | 0.00880925 | 0.160321 | 196,676 |
 | Half V→S | 0 | 10,065 | 0.0502925 | 0.593921 | 199,339 |
+
+| Edit | TN | FP | FN | TP | Ties | Min | Median | Max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intact | 85,895 | 14,105 | 17,434 | 82,566 | 0 | -6.286 | -0.17839 | +4.9966 |
+| Final pair gate only | 85,895 | 14,105 | 17,434 | 82,566 | 0 | -6.286 | -0.17839 | +4.9966 |
+| Final S→V identity | 85,895 | 14,105 | 17,434 | 82,566 | 0 | -6.286 | -0.17839 | +4.9966 |
+| Pair | 91,820 | 8,180 | 40,821 | 59,179 | 0 | -4.6984 | -0.98578 | +3.9136 |
+| S→V | 87,168 | 12,832 | 19,027 | 80,973 | 0 | -5.8934 | -0.32388 | +4.874 |
+| V→S | 94,940 | 5,060 | 39,854 | 60,146 | 0 | -5.8482 | -1.2115 | +3.9756 |
+| Pair + S→V | 93,305 | 6,695 | 45,372 | 54,628 | 0 | -4.3511 | -1.1187 | +3.8125 |
+| Pair + V→S | 96,713 | 3,287 | 63,038 | 36,962 | 0 | -5.0021 | -1.2753 | +3.0691 |
+| S→V + V→S | 95,642 | 4,358 | 43,417 | 56,583 | 0 | -5.5756 | -1.3774 | +3.9024 |
+| Pair + S→V + V→S | 97,183 | 2,817 | 65,631 | 34,369 | 0 | -4.778 | -1.3752 | +3.0616 |
+| Half Pair | 88,730 | 11,270 | 22,790 | 77,210 | 0 | -5.9778 | -0.59281 | +4.758 |
+| Half S→V | 86,377 | 13,623 | 18,029 | 81,971 | 0 | -6.1327 | -0.23333 | +4.949 |
+| Half V→S | 89,432 | 10,568 | 22,518 | 77,482 | 0 | -6.3295 | -0.58833 | +4.7425 |
 
 | Joint removal | Interaction [95% CI] | Standard error |
 | --- | ---: | ---: |
