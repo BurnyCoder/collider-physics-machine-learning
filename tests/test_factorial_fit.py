@@ -74,14 +74,18 @@ def test_same_seed_has_identical_start_but_different_capacity():
     assert all(w == starts[0][0] and np.array_equal(z, starts[0][1]) for w, z in starts[1:])
 
 
-def test_four_synthetic_fits_restore_saved_weights_and_contrasts(tmp_path, monkeypatch):
-    """Use a tiny CPU fixture with the production optimizer, grouping and score logic."""
+@pytest.mark.parametrize("device", [
+    "cpu", pytest.param("cuda", marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")),
+])
+def test_four_synthetic_fits_restore_saved_weights_and_contrasts(tmp_path, monkeypatch, device):
+    """Compare CPU eager and captured CUDA paths to the same factorial requirements."""
     from collider_ml.evaluation import factorial_records as records
     from collider_ml.release import release_inputs
     from collider_ml.training import factorial_fit as training
     from collider_ml.training.control_fit import state_hash
 
-    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    if device == "cpu":
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
     train, val = [build_synthetic_top_dataset(
         n_jets=24, seed=seed, min_constituents=8, max_constituents=16
     ) for seed in (2, 4)]
@@ -97,19 +101,20 @@ def test_four_synthetic_fits_restore_saved_weights_and_contrasts(tmp_path, monke
         cfg = config(cell)
         cfg["model"].update(num_blocks=2, hidden_v_channels=8, hidden_s_channels=24, num_heads=4)
         cfg["training"].update(
-            batch_size=4, eval_batch_size=4, max_steps=2, grad_accum_steps=2, use_cuda_graphs=False,
-            device="cpu", val_interval_steps=2, max_val_batches=3,
+            batch_size=4, eval_batch_size=4, max_steps=2, grad_accum_steps=2, use_cuda_graphs=(device == "cuda"),
+            device=device, val_interval_steps=2, max_val_batches=3,
         )
         return cfg
 
-    env = {"DATA_DIR": tmp_path, "DEVICE": "cpu", "CHECKPOINT_DIR": tmp_path/"weights", "LOGS_DIR": tmp_path/"logs"}
+    env = {"DATA_DIR": tmp_path, "DEVICE": device, "CHECKPOINT_DIR": tmp_path/"weights", "LOGS_DIR": tmp_path/"logs"}
     for m in (training, records):
         monkeypatch.setattr(m, "UPDATES", 2)
         monkeypatch.setattr(m, "SIZE", 12)
         monkeypatch.setattr(m, "config", fixture)
         monkeypatch.setattr(m, "verified_inputs", lambda **kwargs: locked)
     monkeypatch.setattr(training, "code_version", lambda: "1"*40)
-    monkeypatch.setattr(training, "required_device", lambda: torch.device("cpu"))
+    if device == "cpu":
+        monkeypatch.setattr(training, "required_device", lambda: torch.device("cpu"))
     out = tmp_path/"results"
     with pytest.raises(ValueError, match="skip"):
         training.fit(2, env, logging.getLogger(), out)
