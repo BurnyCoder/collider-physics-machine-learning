@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from collider_ml.publication.data import ROOT, block, load_study, update
+from collider_ml.publication.data import ROOT, block, update
 
 
-def test_sources_and_permutation():
-    data = load_study()
+def test_sources_and_permutation(study):
+    data = study
     main = data["runs"]["M2v3"]
     perm = data["runs"]["C1b"]
     assert main["dataset"] == "top" and main["seed"] == 42
@@ -36,8 +36,8 @@ def test_missing_or_repeated_delimiters_fail_closed(tmp_path: Path):
         update(path, {"scores": "duplicated"})
 
 
-def test_same_numbers_reach_readers():
-    data = load_study()
+def test_same_numbers_reach_readers(study):
+    data = study
     rendered = json.loads((ROOT / "site/data.json").read_bytes())
     assert rendered == data
     text = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -52,9 +52,9 @@ def test_same_numbers_reach_readers():
         assert f"{row['full']['roc_auc']:.6f}" in report.read_text(encoding="utf-8")
 
 
-def test_source_scope_figures_and_manuscript():
+def test_source_scope_figures_and_manuscript(study):
     """Keep the original reader-facing figure set and verify the paper's score rows."""
-    data = load_study()
+    data = study
     files = json.loads((ROOT / "results/_review_scope.json").read_bytes())["paths"]
     for path in files:
         if path.startswith("assets/figures/"):
@@ -70,13 +70,42 @@ def test_source_scope_figures_and_manuscript():
     assert f"{pair['estimate']:+.6f}" in (ROOT / "paper/generated/table_paired.tex").read_text()
 
 
-def test_explorer_reads_measures_instead_of_embedded_results():
+def test_explorer_reads_measures_instead_of_embedded_results(study):
     """Prevent copied numbers from drifting when the evidence is updated."""
     folder = ROOT / "site"
     html = (folder / "index.html").read_text(encoding="utf-8")
     js = (folder / "explorer.js").read_text(encoding="utf-8")
     assert "data.json" in js and 'src="explorer.js"' in html
-    for r in load_study()["runs"].values():
+    for r in study["runs"].values():
         assert f"{r['full']['roc_auc']:.5f}" not in html + js
     for field in ("filtered", "ci95_low", "ci95_high", "estimate", "val_roc_auc", "rel_logit_err_max"):
         assert field in js
+
+
+def test_qg_claims_follow_the_evidence_stages(study):
+    """Selection, the fitted-model contrast and transport each need different evidence."""
+    qg = study["qg"]
+    documents = [ROOT / path for path in (
+        "README.md", "reports/summary.md", "reports/reviews/qg-comparison.md",
+        "paper/generated/input_diagnostics.tex",
+    )]
+    run = "qg_slim_followup_s42"
+    card = ROOT / f"reports/model-cards/{run}.md"
+    assert card.exists() == ("fit" in qg)
+    if "fit" not in qg:
+        assert not qg["stages"]
+        return
+    documents.extend([card, ROOT / f"reports/experiments/{run}/experiment.md"])
+    text = [p.read_text(encoding="utf-8") for p in documents]
+    highest = f"{max(qg['fit']['validation_aucs']):.6f}"
+    assert highest in text[3] and highest in text[4]
+    if "comparison" not in qg:
+        assert qg["stages"] == ["fit"]
+        return
+    effects = [qg["comparison"]["paired"]["nll"]]
+    if qg["transfer"]:
+        effects.append(qg["transfer"]["changes"]["m4a"]["intervals"]["nll"])
+    for row in effects:
+        for field in ("estimate", "ci95_low", "ci95_high"):
+            for path, body in zip(documents, text, strict=True):
+                assert f"{row[field]:+.6f}" in body, (path, field)
