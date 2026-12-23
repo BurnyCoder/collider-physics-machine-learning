@@ -309,12 +309,14 @@ function ablation() {
   const examples = Object.entries(s.examples);
   const rows = Object.entries(s.states).map(([k,x])=>[
     esc(labels[k]),num(x.nll),fmt(x.roc_auc,6),pct(x.accuracy),count(x.improved),count(x.harmed),
-    num(x.mean_probability_error),...examples.map(([,e])=>num(e.probabilities[k]))
+    num(x.mean_probability_error),...examples.map(([,e])=>num(e.probabilities[k])),
+    ...["tn","fp","fn","tp","ties"].map(code=>count(record.decisions[k][code]))
   ]);
   $("ablationTable").innerHTML =
     `<p>Corrected and introduced count mistakes. The mean absolute change in class-one probability uses all retained validation jets. The two examples show class-one probabilities on the first retained validation row of each class.</p>`+
     table(["Edit","Loss","AUC","Accuracy","Corrected","Introduced","Mean |Δp|",
-      ...examples.map(([c,e])=>"Truth "+c+" · #"+e.row)],rows,"Changes under fixed validation interventions")+
+      ...examples.map(([c,e])=>"Truth "+c+" · #"+e.row),"TN","FP","FN","TP","Ties"],rows,"Changes under fixed validation interventions")+
+    "<p>Additional check after M2v3. TN, FP, FN and TP are true negatives, false positives, false negatives and true positives at the same zero score cut. Ties predict class one. AUC compares ranks across cuts.</p>"+
     link(root+"results/ablations/"+encodeURIComponent(key)+".json","Source record ↗");
 }
 
