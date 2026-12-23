@@ -3,7 +3,7 @@
 **Post hoc experiment.** The [fixed plan](early-factorial-plan.md) was [committed before this training](https://github.com/BurnyCoder/collider-physics-machine-learning/commit/f268364). The earlier scores and screens were known. This separate experiment leaves [the original decision criteria](../preregistration.md) intact. A model can rely on a path after optimization even if another architecture could have learned a substitute. See the [fixed-weight edits](ablations.md) for the first question.
 
 <!-- BEGIN status -->
-**Early Top training.** 20/32 fits at 2,500 updates, 5 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
+**Early Top training.** 21/32 fits at 2,500 updates, 5 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
 
 ![Early training and all observed cell losses](../../assets/figures/early_top.png)
 
@@ -49,7 +49,7 @@ Raw NLL is mean negative log likelihood, the log loss of the true simulation cla
 | 18 | 1403467358 | 00 | Neither | [0.178399](../experiments/top_early_1403467358_00/experiment.md) | 0.927719 | 0.979634 | 211.49 | 652.08 | [Record](../../results/early_top/cell-18.json) · [Logits](../../results/early_top/cell-18.npz) |
 | 19 | 1403467358 | 10 | Coupling only | [0.176254](../experiments/top_early_1403467358_10/experiment.md) | 0.928906 | 0.981185 | 223.57 | 601.92 | [Record](../../results/early_top/cell-19.json) · [Logits](../../results/early_top/cell-19.npz) |
 | 20 | 1403467358 | 01 | Pair bias only | [0.178686](../experiments/top_early_1403467358_01/experiment.md) | 0.927656 | 0.979990 | 223.57 | 579.63 | [Record](../../results/early_top/cell-20.json) · [Logits](../../results/early_top/cell-20.npz) |
-| 21 | 1785332468 | 00 | Neither | Pending | — | — | — | — | — |
+| 21 | 1785332468 | 00 | Neither | [0.174894](../experiments/top_early_1785332468_00/experiment.md) | 0.929500 | 0.980157 | 193.21 | 504.84 | [Record](../../results/early_top/cell-21.json) · [Logits](../../results/early_top/cell-21.npz) |
 | 22 | 1785332468 | 10 | Coupling only | Pending | — | — | — | — | — |
 | 23 | 1785332468 | 01 | Pair bias only | Pending | — | — | — | — | — |
 | 24 | 1785332468 | 11 | Both | Pending | — | — | — | — | — |
@@ -128,8 +128,8 @@ Raw loss in nats per jet. Parentheses are within-row differences from our contro
 | 2147167773 · Stricter | 0.175459<br>(+0.001342) | 0.174117 | **0.172831**<br>(−0.001286) | 0.178048<br>(+0.003931) |
 | 1403467358 · Original | 0.176364<br>(−0.002035) | 0.178399 | **0.176254**<br>(−0.002144) | 0.178686<br>(+0.000287) |
 | 1403467358 · Stricter | 0.176127<br>(−0.002323) | 0.178450 | **0.176096**<br>(−0.002354) | 0.178525<br>(+0.000075) |
-| 1785332468 · Original | Pending | Pending | Pending | Pending |
-| 1785332468 · Stricter | Pending | Pending | Pending | Pending |
+| 1785332468 · Original | Pending | 0.174894 | Pending | Pending |
+| 1785332468 · Stricter | Pending | 0.175389 | Pending | Pending |
 | 1121982622 · Original | Pending | Pending | Pending | Pending |
 | 1121982622 · Stricter | Pending | Pending | Pending | Pending |
 | 1285844343 · Original | Pending | Pending | Pending | Pending |
@@ -166,7 +166,7 @@ The [release check](early-replay-plan.md) follows publication of the matrix.
 Times include loading, initialization, training and the single validation measurement up to capture, excluding subsequent publication. Device peak is the maximum live allocation reported by [PyTorch](https://docs.pytorch.org/docs/2.11/notes/cuda.html#memory-management). Reserved device memory, CPU and host RAM are sampled maxima. Host figures include unrelated programs. The release preserves the training trajectories, hardware snapshots, probabilities and true classes for the same examples in every cell.
 
 <!-- BEGIN costs -->
-20/32 validation endpoints retained. 12 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1785332468, neither. Completed cells took 294.2 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.17 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 20. Whole GPU at 14/14 training logs had median activity 31.5% and maximum sampled memory use 4.47 GiB. At the running mean this leaves about 2.94 hours of fitting and validation. This excludes upload, rebuild and interruption time.
+21/32 validation endpoints retained. 11 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1785332468, coupling only. Completed cells took 308.8 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.17 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 21. Whole GPU at 14/14 training logs had median activity 31% and maximum sampled memory use 4.46 GiB. At the running mean this leaves about 2.70 hours of fitting and validation. This excludes upload, rebuild and interruption time.
 
 | Cell | Time (s) | Peak allocated (GiB) | Reserved (GiB) | CPU (%) | RAM (GiB) | Restarts | Device-wide samples |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -190,6 +190,7 @@ Times include loading, initialization, training and the single validation measur
 | 18 | 881.2 | 2.315 | 4.588 | 18.0 | 17.70 | 0 | Whole GPU at 14/14 training logs had median activity 33% and maximum sampled memory use 4.47 GiB. |
 | 19 | 883.5 | 2.315 | 4.588 | 21.6 | 18.09 | 0 | Whole GPU at 14/14 training logs had median activity 34% and maximum sampled memory use 4.48 GiB. |
 | 20 | 882.5 | 2.315 | 4.588 | 18.2 | 17.84 | 0 | Whole GPU at 14/14 training logs had median activity 31.5% and maximum sampled memory use 4.47 GiB. |
+| 21 | 873.3 | 2.315 | 4.588 | 22.0 | 18.03 | 0 | Whole GPU at 14/14 training logs had median activity 31% and maximum sampled memory use 4.46 GiB. |
 <!-- END costs -->
 
 ## What could still change the conclusion?
