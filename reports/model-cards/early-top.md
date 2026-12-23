@@ -8,7 +8,7 @@ tags:
 
 # Top tagging · early training checkpoints
 
-**Early Top training.** 18/32 fits at 2,500 updates, 4 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
+**Early Top training.** 19/32 fits at 2,500 updates, 4 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
 
 The separate release verification will follow the last fit.
 
@@ -40,6 +40,7 @@ The first digit controls both additional scalar–vector projections. The second
 | `top_early_2147167773_10` | 16 | 10 | 0.172432 | 0.981369 | [NPZ](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/early_top/cell-16.npz) |
 | `top_early_1403467358_11` | 17 | 11 | 0.176364 | 0.981299 | [NPZ](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/early_top/cell-17.npz) |
 | `top_early_1403467358_00` | 18 | 00 | 0.178399 | 0.979634 | [NPZ](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/early_top/cell-18.npz) |
+| `top_early_1403467358_10` | 19 | 10 | 0.176254 | 0.981185 | [NPZ](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/early_top/cell-19.npz) |
 
 To restore, use the [project environment](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/reproducibility.md) and a local download of one run folder. The SHA-256 of every tensor archive appears in its fit record.
 
