@@ -1,7 +1,9 @@
 """Show generator-resolved distributions, actual checkpoints and transferred cuts."""
 
 from .figures import BLUE, LINE, ORANGE, SLATE, TEAL, VIOLET, plt, save, title
-from .qg import DOMAINS, LABELS
+from .qg import DOMAINS
+
+LABELS = {"m4a": "M4a (ours)", "slim": "Slim (prior)"}
 
 
 def counts(q):
@@ -42,9 +44,9 @@ def training(d):
     )
     fig.subplots_adjust(left=.059, right=.985, bottom=.19, top=.734, wspace=.26)
     rows = [
-        ("M4a", d["logs"]["M4a"], TEAL, "-"),
-        ("B5a (paused)", d["logs"]["B5a"], ORANGE, ":"),
-        ("Slim", {**slim, "training": slim["train"]}, BLUE, "--"),
+        (LABELS["m4a"], d["logs"]["M4a"], TEAL, "-"),
+        ("B5a (prior, paused)", d["logs"]["B5a"], ORANGE, ":"),
+        (LABELS["slim"], {**slim, "training": slim["train"]}, BLUE, "--"),
     ]
     for name, record, color, line in rows:
         training = record["training"]
@@ -79,7 +81,7 @@ def transport(q):
         fig, "What changes when only the evaluation simulation changes?",
         "Pointwise 95% intervals  ·  stratified bootstrap for loss  ·  Wilson for passing rates at unchanged Pythia validation thresholds",
     )
-    fig.subplots_adjust(left=.11, right=.98, bottom=.225, top=.711, wspace=.43)
+    fig.subplots_adjust(left=.11, right=.98, bottom=.225, top=.711, wspace=.67)
     names = [LABELS[k] for k in keys]
     cuts = [(k, rate) for k in keys for rate in ("50", "30")]
     for domain, color, symbol, offset in (("pythia", TEAL, "o", -.11), ("herwig", VIOLET, "s", .11)):
