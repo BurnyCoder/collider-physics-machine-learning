@@ -178,7 +178,6 @@ class BucketedCUDAGraphTrainRunner:
                 p.grad = torch.zeros_like(p)
 
         side_stream = torch.cuda.Stream(device=self.device)
-        side_stream.wait_stream(torch.cuda.current_stream(device=self.device))
 
         # Save and restore generator state around synthetic warmup and capture.
         with torch.random.fork_rng(devices=[self.device]):
@@ -187,6 +186,10 @@ class BucketedCUDAGraphTrainRunner:
                 bufs = _make_dummy_static_inputs(
                     self.batch_size, bucket_n, self.in_s_channels, self.device, include_labels=True
                 )
+                # Wait after producing every bucket. An earlier wait only covers
+                # work already submitted when the producer event was recorded.
+                # https://github.com/pytorch/pytorch/blob/v2.11.0/torch/cuda/streams.py#L58-L74
+                side_stream.wait_stream(torch.cuda.current_stream(device=self.device))
                 with torch.cuda.stream(side_stream):
                     for _ in range(3):
                         self.model.zero_grad(set_to_none=False)
