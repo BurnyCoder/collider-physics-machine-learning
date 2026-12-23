@@ -63,3 +63,22 @@ def test_malformed_inputs_are_rejected(which):
         score = score[:2]
     with pytest.raises(ValueError):
         moments(y, score, block)
+
+def test_fixed_partitions_use_capped_counts_and_mass_bin_edges():
+    """Only the first two jets share both coarse covariate bins."""
+    from collider_ml.evaluation.control_ranks import analyze
+
+    y = np.array([0, 1, 0, 1, 1])
+    z = np.array([0., .3, .2, .4, .4])
+    count = np.array([5, 9, 9, 10, 128], dtype="u1")
+    mass = np.array([0., 9.99, 10., 10., 19.])
+    out = analyze(y, mass, count, {"a": z, "b": -z})
+    assert out["groups"]["mass"]["bins"] == 2
+    assert out["groups"]["count"]["bins"] == 4
+    assert out["groups"]["joint"] == {"bins": 4, "pure": 3, "exchangeable_rows": 2}
+    for group in out["groups"]:
+        m, n = [out["states"][key][group] for key in ("a", "b")]
+        assert m["mean"]+n["mean"] == pytest.approx(1.)
+        assert m["sd"] == pytest.approx(n["sd"])
+    with pytest.raises(ValueError):
+        analyze(y, mass, count+1, {"a": z})

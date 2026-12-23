@@ -40,3 +40,33 @@ def moments(labels, scores, groups):
         "sd": float(np.sqrt(variance)), "residual": float(observed-reference),
         "bins": len(size), "pure": int((~mixed).sum()), "exchangeable_rows": int(size[mixed].sum()),
     }
+
+def analyze(y, mass, count, scores):
+    """Report each of the four fixed partitions on the same panel, using every row."""
+    from sklearn.metrics import roc_auc_score
+
+    if (
+        mass.shape != y.shape or count.shape != y.shape or not len(y) or not scores
+        or not np.isfinite(mass).all() or mass.min() < 0
+        or count.dtype.kind not in "ui" or count.min() < 1 or count.max() > 128
+    ):
+        raise ValueError("Invalid capped jet observables")
+    mass_bin = np.floor(mass/10).astype(np.int64)
+    partitions = {"global": np.zeros_like(count), "mass": mass_bin,
+                  "count": count, "joint": 100*mass_bin + count//5}
+    output = {"groups": {}, "states": {}}
+    for model, z in scores.items():
+        # sklearn integrates the ROC curve, independently of this rank-sum identity.
+        # https://scikit-learn.org/stable/modules/generated/sklearn.metrics.roc_auc_score.html
+        observed = float(roc_auc_score(y, z))
+        row = {"observed": observed}
+        for key, block in partitions.items():
+            summary = moments(y, z, block)
+            groups = {k: summary.pop(k) for k in ("bins", "pure", "exchangeable_rows")}
+            if abs(summary.pop("observed") - observed) > 1e-14 or output["groups"].setdefault(key, groups) != groups:
+                raise ValueError("AUC or bin counts changed")
+            row[key] = summary
+        if row["global"]["mean"] != .5:
+            raise ValueError("Unrestricted permutation should recover one half")
+        output["states"][model] = row
+    return output
