@@ -111,6 +111,8 @@ configs:
 
 Libor “Burny” Burian, Hypercurious Lab. The study compares classifiers for simulated hadronic top versus QCD jets and separately studies light-quark versus gluon tagging. The data are derived measurements. Detector and generator shifts, related events and training variability can change performance.
 
+The [early factorial comparison]({origin}/reports/reviews/early-factorial.md) uses true training labels and a fixed Top validation panel. The [row orders and endpoints]({origin}/results/early_top/README.md) stay out of the test table. Interpret only complete blocks, with seed-level tests conditional on the entire prespecified matrix.
+
 ## Reading the files
 
 The viewer exposes [scores.csv](scores.csv), one row per model or control and reported test sample definition. The [frozen score analysis]({origin}/results/_score_audit.json) contains the original evaluations. Full rows include any repeats. Filtered rows remove rounded matches to train and validation and later duplicates, and use calibration fitted on filtered validation. AUC measures ranking, accuracy is a fraction, NLL is mean natural log loss and R50 and R30 are inverse background efficiencies at the stated signal efficiencies. Raw and temperature-scaled NLL use separate columns. Rows on overlapping samples share inputs and cannot be treated as independent measurements. [Definitions and limits]({origin}/reports/standardized-methods-review.md)
@@ -246,6 +248,48 @@ def qg_release(payload):
     return objects, {"model_weights.pt": record["weights_sha256"]}
 
 
+def factorial_release(payload):
+    """Preserve each early fit, both multipliers and all examples under its own run ID."""
+    import re
+
+    from collider_ml.evaluation.factorial import UPDATES, config, schedule
+
+    prefix = "study/results/early_top/"
+    present = {p[len(prefix):] for p in payload if p.startswith(prefix+"cell-")}
+    if not present:
+        return {}, {}
+    total = len(present)//2
+    if total > len(schedule()) or present != {
+        f"cell-{cell:02d}.{ext}" for cell in range(1, total+1) for ext in ("json", "npz")
+    }:
+        raise ValueError("Missing or out-of-order early responses")
+    objects = {
+        "source_revision.txt": payload["source_revision.txt"],
+        "README.md": payload["study/reports/model-cards/early-top.md"],
+    }
+    weights = {}
+    inputs_sha = hashlib.sha256(payload[prefix+"inputs.npz"]).hexdigest()
+    for cell in range(1, total+1):
+        base = prefix+f"cell-{cell:02d}"
+        raw = payload[base+".json"]
+        item = json.loads(raw)
+        cfg = config(cell)
+        if (
+            item["config"] != cfg or item["step"] != UPDATES or item["cell"] != cell
+            or len(item["samples"]) != 8 or item["inputs_sha256"] != inputs_sha
+            or item["arrays_sha256"] != hashlib.sha256(payload[base+".npz"]).hexdigest()
+            or any(not re.fullmatch("[0-9a-f]{64}", item[k]) for k in ("weights_sha256", "final_state"))
+        ):
+            raise ValueError("Different training cell, held-out rows or response archive")
+        run = cfg["run_id"]+"/"
+        objects[run+"config.json"] = (json.dumps(cfg, indent=2)+"\n").encode()
+        objects[run+"examples.json"] = (json.dumps(item["samples"], indent=2)+"\n").encode()
+        objects[run+"fit.json"] = raw
+        weights[run+"model_weights.pt"] = item["weights_sha256"]
+    return objects, weights
+
+
+
 def checked_state(file, expected, *, expected_state=None):
     """Allow only the digest-bound tensor dictionary. No optimizer or executable objects."""
     import torch
@@ -316,7 +360,8 @@ def sync_model(api, model_id, release, message, publish, *, run="", state=None):
         from collider_ml.utils import load_project_env
 
         folder = Path(load_project_env()["CHECKPOINT_DIR"])
-        changes[path] = checked_state(folder / run / path, digest, expected_state=state)
+        expected = state[path] if isinstance(state, dict) else state
+        changes[path] = checked_state(folder / run / path, digest, expected_state=expected)
     if changes and publish:
         operations = [
             CommitOperationAdd(path_in_repo=p, path_or_fileobj=v) for p, v in changes.items()
@@ -349,6 +394,7 @@ def sync_model(api, model_id, release, message, publish, *, run="", state=None):
 
 def sync(publish):
     """Check all remote files and update changed paths in one parent-bound commit."""
+    from collider_ml.evaluation.factorial import WEIGHTS as EARLY
     from collider_ml.evaluation.qg_followup import RUN, WEIGHTS
     from collider_ml.publication.control_reports import MODEL
 
@@ -358,12 +404,20 @@ def sync(publish):
     payload = content(sha)
     api = HfApi()
     qg = qg_release(payload)
+    early = factorial_release(payload)
     sync_model(api, MODEL, control_release(payload),
                "Publish the verified validation controls, all training states and examples", publish)
     if qg[1]:
         state = json.loads(qg[0]["fit.json"])["selected_state"]
         sync_model(api, WEIGHTS, qg, "Publish the validation-selected slim QG baseline and verified examples",
                    publish, run=RUN, state=state)
+    if early[1]:
+        identities = {
+            path: json.loads(early[0][path.replace("model_weights.pt", "fit.json")])["final_state"]
+            for path in early[1]
+        }
+        sync_model(api, EARLY, early, "Preserve the early Top weights, training factors and validation examples",
+                   publish, state=identities)
     if not api.repo_exists(DATASET, repo_type="dataset"):
         if not publish:
             raise ValueError("No public study mirror")
