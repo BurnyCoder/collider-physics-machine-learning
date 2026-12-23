@@ -89,6 +89,6 @@ For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new respo
 
 ## Fixed-weight interventions
 
-Validation-only interventions cover 0 of 4 eligible classifiers. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [Method and results](../reviews/ablations.md)
+Validation-only interventions cover 1 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [Method and results](../reviews/ablations.md)
 
 [Pre-audit experiments archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/experiments.md)

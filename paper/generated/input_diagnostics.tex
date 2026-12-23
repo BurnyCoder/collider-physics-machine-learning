@@ -35,3 +35,15 @@ Local centroids minimize squared distances at fixed assignments. The observable 
 \plot{probe_controls}{Pointwise intervals from 2,000 shared test resamples per row set and fixed fit. Only validation targets are shuffled. Negative $R^2$ means higher squared error than the test mean.}{readouts}
 
 Filtering changes the sample and fitted validation scaler. Target variances also differ. The \repo{reports/reviews/probe-sensitivity.md}{full results} measure linear access, without identifying causal use. For M2v3 mass, 601 of 2,000 further validation shuffles gave positive test $R^2$ and 88 reached the first shuffled value (0.0245) or higher. These are conditional frequencies.
+\newpage
+\section{Component removal in fixed classifiers}
+
+This \repo{reports/reviews/ablation-plan.md}{post hoc protocol} tests reliance in a trained network by intervening on its computation, as in \href{https://arxiv.org/abs/1905.10650}{inference-time masking}. We set the pair-bias gates, the projection from scalars to vector gates or the projection from inner products to scalars to zero in every block. We also evaluate the joint removals and halve each contribution separately.
+
+\results{intervention}{Raw validation log loss in nats (Intact) and its paired changes after removal. Joint removes all three. Flips counts changed decisions for that edit. C1a uses shuffled training labels. M4a is a separate QG fit.}{\scriptsize}
+
+\plot{ablation}{Validation jets after overlap exclusions. Each model has its own marked scale. Intervals use the within-class variance of paired differences.}{fixed}
+
+\textbf{Structural checks.} In the last block the global query has zero pair bias, and the scalar readout ignores the final vector update. Changing only those pair gates or replacing the final scalar-to-vector projection by a rectangular identity left both logits unchanged on every original validation row. We verified that the edits changed the parameters and restored them after each calculation.
+
+\textbf{Limits.} Validation was used for checkpoint selection. Removing a learned path can also create unusual hidden states. These changes do not estimate the effect of training an alternative architecture. See the \repo{reports/reviews/ablations.md}{full contrasts, nonadditivity checks and examples} for all conditions.
