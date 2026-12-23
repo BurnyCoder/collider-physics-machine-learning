@@ -4,11 +4,11 @@
 const $ = id => document.getElementById(id);
 const root = "https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/";
 const colors = { M2v3:"#007566", B2:"#205096", B1:"#a34310", M2v2:"#7747ad",
-  C2:"#635132", C1a:"#ba3666", M1:"#476379", M4a:"#007566", B5a:"#205096" };
+  C2:"#635132", C1a:"#ba3666", M1:"#476379", M4a:"#007566", B5a:"#205096", slim:"#a34310" };
 const measures = { nll:"Raw log loss", roc_auc:"ROC AUC", r50:"Rejection at 50%", r30:"Rejection at 30%",
   accuracy:"Accuracy", nll_temp_scaled:"Scaled log loss", brier:"Brier score", ece_raw:"Binned calibration error",
   ece_temp_scaled:"Scaled calibration error" };
-const runName = k => `${k} (${data.attribution.roles[k]})`;
+const runName = k => k==="slim" ? "L-GATr-slim (prior, fresh fit)" : `${k} (${data.attribution.roles[k]})`;
 const tasks = { top:"Top vs QCD", qg_exp:"Quark vs gluon" };
 const isNum = Number.isFinite;
 const count = n => isNum(n) ? n.toLocaleString("en-US") : "—";
@@ -363,15 +363,37 @@ function audit() {
     ${link("https://huggingface.co/datasets/BurnyCoder/collider-ml-reproduction","Reproduction data ↗")}</p>`;
 }
 
+// Keep short driver windows separate from allocator peaks in the optimizer logs.
+function observations() {
+  const u=data.resources;
+  if (!u) { $("resourceDetails").hidden=true;return; }
+  const names={"qg-interrupted":"QG interrupted · prior","qg-start":"QG first quarter · prior",
+    "qg-fit":"QG training · prior","qg-eval":"QG assessment · prior","qg-m4a":"M4a transfer · ours",
+    "qg-slim":"Slim transfer · prior"};
+  const rows=Object.entries(u.traces).map(([k,r])=>[
+    esc(names[k]||k),count(r.count),fmt(r.span/60,1),fmt(r.gpu.mean,1),fmt(r.used_gib.mean,2),fmt(r.used_gib.max,2),
+    fmt(r.process_cpu.mean,1),fmt(r.host_cpu.mean,1),fmt(r.rss_gib.mean,2),fmt(r.host_ram_gib.mean,2)]);
+  $("resourceTable").innerHTML=`<p>First ${count(u.through)} updates of the fresh QG baseline · median GPU activity
+    ${fmt(u.regular.gpu.median,1)}% at regular readings vs ${fmt(u.logged.median,1)}% at training logs.
+    The sampling schedules cover different parts of the workload. Table entries are sample means unless labeled.
+    GPU readings include other applications. Memory is in GiB. CPU is a share of all logical CPUs.</p>`+
+    table(["Observed run","Samples","Span (min)","GPU %","VRAM","VRAM max","Process CPU %","Host CPU %","Process RAM","Host RAM"],
+      rows,"Independent hardware observations");
+}
+
 // Use every logged point and break lines on step rollback. Do not extrapolate paused runs.
 function curves() {
   const task = $("curveTask").value, metric = $("curveMetric").value;
-  const keys = Object.keys(data.logs).filter(k=>(["M4a","B5a"].includes(k)?"qg_exp":"top")===task);
+  const logs = {...data.logs}, f=data.qg.fit, u=data.resources;
+  if (u) logs.slim = {training:f?.train||u.train, validation:f?.validation||u.rows,
+    best_step:f?.best_step,latest_step:f?.total_steps,peak_allocated_gib:f?.peaks?.vram_peak_gb,
+    max_sampled_system_ram_gib:f?.peaks?.ram_used_gb};
+  const keys = Object.keys(logs).filter(k=>(["M4a","B5a","slim"].includes(k)?"qg_exp":"top")===task);
   $("curveKeys").innerHTML = keys.map(k=>`<button type="button" data-key="${k}" aria-pressed="${visible.has(k)}">
     <span class="chip" style="background:${colors[k]}"></span>${esc(runName(k))}${k==="M1"?" · paused":""}</button>`).join("");
   const ids = keys.filter(k=>visible.has(k)), entries = [];
   for (const id of ids) {
-    const log = data.logs[id];
+    const log = logs[id];
     let segment = [];
     const points = metric==="loss_total"?log.training:log.validation.map(e=>[e.step,e[metric]]);
     for (const [x,y] of points) {
@@ -413,17 +435,18 @@ function curves() {
     const line=segment.map(([a,b])=>x(a)+","+y(b)).join(" ");
     svg+=`<polyline points="${line}" fill="none" stroke="${colors[id]}" stroke-width="2"/>`;
     if (segment.length<=80) svg+=segment.map(([a,b])=>
-      `<circle cx="${x(a)}" cy="${y(b)}" r="3" fill="${colors[id]}"><title>${id} · step ${count(a)} · ${b}</title></circle>`).join("");
+      `<circle cx="${x(a)}" cy="${y(b)}" r="3" fill="${colors[id]}"><title>${esc(runName(id))} · step ${count(a)} · ${b}</title></circle>`).join("");
   }
   const name = $("curveMetric").selectedOptions[0].textContent;
   $("curve").innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(name)} by optimizer step" font-size="11" fill="#435875">
      ${svg}<text x="${w/2}" y="${h-3}" text-anchor="middle">Optimizer step</text></svg>`;
   $("curveNote").textContent = `${name} · unsmoothed logged values, vertical axis zoomed. Prefix sizes and recipes differ. Historical losses are sampled optimizer steps. M1 and B5a are paused. C1b reused M2v2.`;
+  if (ids.includes("slim") && !f) $("curveNote").textContent+=` The new prior baseline is a saved snapshot through update ${count(u.through)} of ${count(u.steps)}. No test result yet.`;
   $("logTable").innerHTML = table(["Run","Prefix","Best step","Latest saved","Peak alloc. GiB","System RAM max GiB","Mean system CPU %"],
-    ids.map(k=>{const l=data.logs[k];return [k,count(runs[k]?.prefix),count(l.best_step),count(l.latest_step),fmt(l.peak_allocated_gib,2),
+    ids.map(k=>{const l=logs[k];return [esc(runName(k)),count(runs[k]?.prefix??l.validation[0]?.val_n),count(l.best_step),count(l.latest_step),fmt(l.peak_allocated_gib,2),
       fmt(l.max_sampled_system_ram_gib,2),fmt(l.mean_sampled_cpu_percent,1)];}),"Training history") +
-    table(["Run","Step","Val. loss","Accuracy","AUC","R50","R30"],ids.flatMap(k=>data.logs[k].validation.map(e=>
-      [k,count(e.step),fmt(e.val_loss,5),pct(e.val_accuracy),fmt(e.val_roc_auc,6),fmt(e.val_r50,2),fmt(e.val_r30,2)])),"Validation checkpoints");
+    table(["Run","Step","Val. loss","Accuracy","AUC","R50","R30"],ids.flatMap(k=>logs[k].validation.map(e=>
+      [esc(runName(k)),count(e.step),fmt(e.val_loss,5),pct(e.val_accuracy),fmt(e.val_roc_auc,6),fmt(e.val_r50,2),fmt(e.val_r30,2)])),"Validation checkpoints");
 }
 
 // A changes checkpoint choice. The primary panel B estimate always uses the last step.
@@ -673,7 +696,7 @@ function render() {
   $("screen").innerHTML = `<p>Early screens were validation-only. Individual raw histories are missing for most of them. ${link(root+"reports/experiments/t1_stage1_screening/experiment.md","View all ablations and learning rates ↗")}</p>`;
   $("content").hidden = false;
   $("status").hidden = true;
-  paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves(); inputComparison();
+  paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves(); observations(); inputComparison();
   simResults();
   const edits = Object.keys(data.ablations?.records||{});
   if (edits.length) {
@@ -702,7 +725,7 @@ function render() {
     $("curveKeys").querySelector(`[data-key="${k}"]`).focus({preventScroll:true});
   };
   $("curveTask").onchange = ()=>{
-    visible = new Set($("curveTask").value==="top"?["M2v3","B2","B1","M2v2"]:["M4a","B5a"]);
+    visible = new Set($("curveTask").value==="top"?["M2v3","B2","B1","M2v2"]:["M4a","B5a","slim"]);
     curves();
   };
   $("curveMetric").onchange=curves;
