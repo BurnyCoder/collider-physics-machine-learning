@@ -37,4 +37,5 @@ On simulated jets, do explicit interactions between scalar and vector channels a
 The [same-width comparison](reviews/qg-comparison-plan.md) uses the already chosen B5a recipe on a new trajectory. The separate [generalization check](reviews/generator-plan.md) freezes both Pythia fits and changes the evaluation simulation, holding features, training, calibration and numerical cuts fixed. These leave architectural attribution, repeated seeds, JetClass and detector validation open.
 
 <!-- BEGIN qg -->
+The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
 <!-- END qg -->

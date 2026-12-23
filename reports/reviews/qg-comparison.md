@@ -7,11 +7,22 @@
 ## Assessment
 
 <!-- BEGIN finding -->
+The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending.
 <!-- END finding -->
 
 The omission of a trained local QG comparator in the original submission prevents a within-study comparison on this task. The [original M4a scores](../../results/t1_m4a_qg_exp_muon_reg_s42.json) and the [partial B5a history](../experiments/t1_b5a_qg_exp_muon_reg_s42/experiment.md) were visible when the new comparison was specified. The two follow-ups address how the same-width models compare and how well the **same frozen weights** work on different simulations. Neither answers the [registered](../preregistration.md) multi-seed or single-component questions.
 
 <!-- BEGIN status -->
+**QG follow-up** · 0/4 stages archived, 4 outstanding. [Protocol](qg-comparison-plan.md) · [Generator test](generator-plan.md) · [Evidence](qg-comparison.md). The original B5a run stays paused.
+
+| Stage | Elapsed or estimate | Resources or constraint |
+| --- | ---: | ---: |
+| New slim fit on Pythia | Plan around 5.9 h from M4a, throughput may differ | FP32, local GPU |
+| Slim on Pythia, one selected state | Pending | Freeze and publish first |
+| M4a on Herwig | Pending | No adaptation |
+| Slim on Herwig | Pending | No adaptation |
+
+Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END status -->
 
 ## Which jets enter the comparison?
@@ -21,6 +32,21 @@ The omission of a trained local QG comparator in the original submission prevent
 ![Raw multiplicities before truncation](../../assets/figures/qg_counts.png)
 
 <!-- BEGIN inputs -->
+| Test generator | All | Kept | >128 | Gluon mean / median | Quark mean / median | Count AUC | pT range (GeV) | Outside | Max abs(y) | At or above 1.7 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pythia | 200,000 | 200,000 | 7 | 53.185 / 52 | 33.471 / 31 | 0.839723 | 500.0005 to 549.9999 | 0 | 1.700207 | 3 |
+| Herwig | 200,000 | 200,000 | 7 | 48.634 / 47 | 33.398 / 31 | 0.789509 | 500.0001 to 549.9999 | 0 | 1.700367 | 1 |
+
+Ranges and exceedances use all constituents in the massless reconstruction. A few reconstructed rapidities cross the nominal generator boundary. The reconstructed four-vectors need not equal the original massive inputs to clustering. We applied no further cuts. Counts describe particles before truncation. Count AUC ranks the retained jets by the negative count after truncation, breaking ties with half credit. This comparison alone cannot establish what features the classifiers use.
+
+| Momentum check | Within Herwig | Train matches | Val matches | Test matches | Herwig retained |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| exact | 0 | 0 | 0 | 0 | 200,000 |
+| rounded | 0 | 0 | 0 | 0 | 200,000 |
+| capped_exact | 0 | 0 | 0 | 0 | 200,000 |
+| capped_rounded | 0 | 0 | 0 | 0 | 200,000 |
+
+Identity checks ignore particle IDs. The full rule takes the union of exclusions across these checks. No row match under these definitions would still leave possible correlations through shared events.
 <!-- END inputs -->
 
 [Data and preprocessing](../../docs/datasets.md) · [All file checks and counts](../../results/qg_followup/herwig_inputs.json) · [Reconstruct the masks](../../src/collider_ml/evaluation/generator_inputs.py) · [Input definitions and attribution](../../results/qg_followup/README.md)
@@ -32,6 +58,7 @@ We keep [M4a](../../configs/t1_m4a_qg_exp.yaml) fixed. For the new run the [B5a 
 The primary descriptive contrast is **M4a minus slim** in uncalibrated mean test log loss. Smaller is better. Accuracy is a fraction. AUC measures ranking, and R50 and R30 estimate inverse gluon efficiencies at interpolated quark efficiencies on each test sample. NLL is mean negative log likelihood in nats. T denotes a fixed validation temperature. ECE is the frequency-weighted average of absolute gaps between mean predicted-class confidence and accuracy across 15 equal-width confidence bins. Here confidence is the larger of the two predicted probabilities. Brier is mean squared error for quark probability. See the [score definitions](../standardized-methods-review.md) and [independent implementation](../../src/collider_ml/evaluation/evidence.py).
 
 <!-- BEGIN pythia -->
+Fit pending. The paused B5a prefix is retained separately in the [run matrix](../runs.md).
 <!-- END pythia -->
 
 ## External evaluation
@@ -39,6 +66,7 @@ The primary descriptive contrast is **M4a minus slim** in uncalibrated mean test
 The primary prediction for M4a is a positive change in mean raw log loss from Pythia to Herwig. We preserve the fitted Pythia validation temperatures and choose no model, operating point or calibration using Herwig. The test addresses generator dependence for a particular label definition, kinematic range and pair of releases. [Butter et al.](https://arxiv.org/pdf/2212.10493) studied the same generator pair with different taggers. Varying the test generator with the trained model fixed answers a different question from training on different simulations and evaluating on a common sample, as discussed by [Aguilar-Saavedra](https://arxiv.org/pdf/2201.11143).
 
 <!-- BEGIN external -->
+No external score yet. The input comparison above uses labels and particle counts only.
 <!-- END external -->
 
 ## Uncertainty and interpretation
