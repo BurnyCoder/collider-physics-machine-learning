@@ -1,0 +1,9 @@
+# Early Top training · blocked comparison
+
+See the [design published before the first fit](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/f268364/reports/reviews/early-factorial-plan.md). The reference data are the **training and validation files only**. All numerical archives load with `numpy.load(path, allow_pickle=False)`.
+
+- [inputs.json](inputs.json) binds the source identities, protocol, configuration, seed blocks, overlap exclusions and array hashes. The ground-truth labels are the [control release](../controls/inputs.npz) members `train` and `val` verified against the source in [verify_control_inputs.py](../../scripts/verify_control_inputs.py). Training in this study uses those labels without a permutation.
+- [exact.npz](exact.npz) and [rounded.npz](rounded.npz) hold unordered four-momentum fingerprints indexed in original row order. [inputs.npz](inputs.npz) stores the indices that exceed the input cap and their replacement keys. `eligible` gives the first copy of each unique training jet. `panel` lists the retained original validation indices. `order` gives one permutation prefix per seed as indices into the original training source. All four models within a block receive exactly those indices.
+- [Rebuild the four checks](../../scripts/verify_factorial_inputs.py) with `uv run --frozen python scripts/verify_factorial_inputs.py`. With the verified CSR sources present, add `--prepare` to repeat the checks from momenta and labels. Neither path opens a test split.
+
+Derived from the [Top Tagging Reference Dataset](https://doi.org/10.5281/zenodo.2603256) by Kasieczka, Plehn, Thompson and Russel, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modifications include order-independent keys, duplicate filtering, truncation checks, random training permutations and the fixed validation subset.
