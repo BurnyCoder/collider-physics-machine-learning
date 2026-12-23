@@ -113,4 +113,7 @@ We use the light-flavor samples from \href{https://doi.org/10.5281/zenodo.316469
 \paragraph{Analysis.}
 Models share bootstrap draws within a simulation. Between simulations we subtract independent stratified replicates. The difference of gaps is $(L_{\rm M4a}-L_{\rm slim})_{\rm Herwig}-(L_{\rm M4a}-L_{\rm slim})_{\rm Pythia}$. We cross-check by adding independent variance estimates from class-stratified loss differences. Pointwise intervals condition on the trained checkpoints, temperatures and simulation samples. See the \repo{reports/reviews/qg-comparison.md}{QG follow-up} for sources, masks, design and limitations.
 \paragraph{Interruption.} Before the first checkpoint, an app restart stopped training. The \repo{reports/reviews/qg-precheckpoint.md}{replayed prefix} matched 13 logged updates through step 2,400 at stored precision. We count the initialization once. The interrupted prefix took at least 392.91 additional seconds.
-\par\textbf{Status.} Training has begun. Selection and external predictions are pending.
+\clearpage\subsection{Training and validation on Pythia}
+The fresh slim model had 2,031,202 parameters, versus 2,327,860 for M4a. The \repo{results/qg_followup/fit.json}{training record} gives 8 complete passes and 100,000 updates in 4.28 recorded hours. The first maximum on the 64,000-jet validation prefix was AUC 0.913104 at step 95,000. Only this selection can enter the follow-up test.
+\plot{qg_fit}{Training losses are sampled optimizer steps. Validation uses the same prefix at every check. The original B5a trajectory ends at its last validation.}{qgFit}
+\par\textbf{Status.} Test and external assessments are pending.

@@ -166,7 +166,7 @@ Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,4
 
 ### Quark and gluon jets across simulations
 
-The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](qg-comparison.md)
+The new slim fit completed 100,000 updates. Step 95,000 had the highest validation AUC (0.913104). Frozen test assessment pending. External predictions on Herwig are pending. [Design, data and contrasts](qg-comparison.md)
 <!-- END supplement -->
 
 ## Comparing the auxiliary predictions

@@ -88,6 +88,8 @@ Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,4
 
 ## Same-width QG baseline and external evaluation
 
-The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](../reviews/qg-comparison.md)
+The new slim fit completed 100,000 updates. Step 95,000 had the highest validation AUC (0.913104). Frozen test assessment pending. External predictions on Herwig are pending. [Design, data and contrasts](../reviews/qg-comparison.md)
+
+[Experiment](qg_slim_followup_s42/experiment.md) · [Learnings](qg_slim_followup_s42/learnings.md)
 
 [Pre-audit learnings archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/learnings.md)

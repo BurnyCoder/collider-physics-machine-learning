@@ -7,7 +7,7 @@
 ## Assessment
 
 <!-- BEGIN finding -->
-The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending.
+The new slim fit completed 100,000 updates. Step 95,000 had the highest validation AUC (0.913104). Frozen test assessment pending. External predictions on Herwig are pending.
 <!-- END finding -->
 
 The omission of a trained local QG comparator in the original submission prevents a within-study comparison on this task. The [original M4a scores](../../results/t1_m4a_qg_exp_muon_reg_s42.json) and the [partial B5a history](../experiments/t1_b5a_qg_exp_muon_reg_s42/experiment.md) were visible when the new comparison was specified. The two follow-ups address how the same-width models compare and how well the **same frozen weights** work on different simulations. Neither answers the [registered](../preregistration.md) multi-seed or single-component questions.
@@ -15,11 +15,11 @@ The omission of a trained local QG comparator in the original submission prevent
 The [additional diagnostic plan](paired-diagnostics-plan.md) covers matched readouts, a double-precision joint boost and paired ranges for Brier and expected calibration error (ECE) using the existing draws. The original decisions stay fixed. ECE resampling spread is descriptive because [binning can bias this estimate](https://proceedings.mlr.press/v151/roelofs22a.html).
 
 <!-- BEGIN status -->
-**QG follow-up** · 0/4 stages archived, 4 outstanding. [Protocol](qg-comparison-plan.md) · [Generator test](generator-plan.md) · [Evidence](qg-comparison.md). The original B5a run stays paused.
+**QG follow-up** · 1/4 stages archived, 3 outstanding. [Protocol](qg-comparison-plan.md) · [Generator test](generator-plan.md) · [Evidence](qg-comparison.md). The original B5a run stays paused.
 
 | Stage | Elapsed or estimate | Resources or constraint |
 | --- | ---: | ---: |
-| New slim fit on Pythia | At 25,000/100,000 updates, extrapolated fit time 4.4 h from the first quarter. Excludes interrupted prefix, throughput may change | FP32, local GPU |
+| New slim fit on Pythia | 4.28 h | 1.68 GiB peak allocation, 3.04 GiB max sampled reservation, sampled maxima of 27.6 GiB host RAM and 71.7% host CPU. Whole GPU at 501/501 training logs had median activity 31% and maximum sampled memory use 5.18 GiB. |
 | Slim on Pythia, one selected state | Pending | Freeze and publish first |
 | M4a on Herwig | Pending | No adaptation |
 | Slim on Herwig | Pending | No adaptation |
@@ -31,7 +31,7 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline, median 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Interrupted QG attempt · prior](../../results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
-| [QG through first quarter · prior](../../results/resources/qg-start.json.gz) | 1,989 | 66.4 | 76.6% | 4.46 / 5.00 | 31.5% / 49.3% | 5.05 / 26.05 |
+| QG training · prior [start](../../results/resources/qg-start.json.gz) + [rest](../../results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
 
 Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END status -->
@@ -69,7 +69,11 @@ We keep [M4a](../../configs/t1_m4a_qg_exp.yaml) fixed. For the new run the [B5a 
 The primary descriptive contrast is **M4a minus slim** in uncalibrated mean test log loss. Smaller is better. Accuracy is a fraction. AUC measures ranking, and R50 and R30 estimate inverse gluon efficiencies at interpolated quark efficiencies on each test sample. NLL is mean negative log likelihood in nats. T denotes a fixed validation temperature. ECE is the frequency-weighted average of absolute gaps between mean predicted-class confidence and accuracy across 15 equal-width confidence bins. Here confidence is the larger of the two predicted probabilities. Brier is mean squared error for quark probability. See the [score definitions](../standardized-methods-review.md) and [independent implementation](../../src/collider_ml/evaluation/evidence.py).
 
 <!-- BEGIN pythia -->
-Fit pending. The paused B5a prefix is retained separately in the [run matrix](../runs.md).
+The slim model had 2,031,202 parameters (2,014,786 trainable) against 2,327,860 in M4a. Its original YAML display name is a historical description. At seed 42, all 12,800,000 visits correspond to 8 complete permutations. The first unrounded maximum AUC on the 64,000-jet validation prefix was 0.91310424 at step 95,000 of 100,000. Checkpoint resumes at steps none.
+
+[Fit and telemetry](../../results/qg_followup/fit.json) · [Row order and logits](../../results/qg_followup/trajectory.npz) · [Code at fit](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/bc10096241620177e6103325a7f476c589f97310) · [Weights](https://huggingface.co/BurnyCoder/collider-ml-qg-slim-followup-s42) · [Selected examples and trajectory](../experiments/qg_slim_followup_s42/experiment.md)
+
+![Training progress and the full validation selection grid](../../assets/figures/qg_fit.png)
 <!-- END pythia -->
 
 ## External evaluation
