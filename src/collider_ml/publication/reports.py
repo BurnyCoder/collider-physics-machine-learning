@@ -8,6 +8,8 @@ import yaml
 from . import (
     ablations,
     attribution,
+    early_comparisons,
+    early_reports,
     exposure,
     head_to_head,
     overlap_report,
@@ -587,6 +589,9 @@ def render(d):
     overlap_report.render(d["overlap_loss"])
     qg = d["qg"]
     qg_reports.render(d)
+    early = d["early"]
+    early_reports.render(early)
+    training_section = "## Early Top training in matched seed blocks"
     ab = d["ablations"]
     ablations.render(ab)
     c = d["controls"]
@@ -678,6 +683,20 @@ def render(d):
                 extra += qg_reports.linked(qg, prefix)
             if path.name == "progress.md":
                 extra += "\n\n" + qg_reports.schedule(d)
+            extra += "\n\n#" + training_section + "\n\n"
+            if path.name == "README.md":
+                extra += early_comparisons.readme(early)
+                extra += "\n\n" + early_reports.findings(early)
+                if early["records"]:
+                    extra += "\n\n![Early Top training loss and validation endpoints for every observed arm](assets/figures/early_top.png)"
+                if early.get("replay"):
+                    extra += "\n\n" + early_reports.replay_summary(early) + (
+                        " [Saved and restored scores](reports/reviews/early-factorial.md#release-verification)"
+                    )
+            else:
+                extra += early_reports.linked(early, prefix)
+                if path.name == "progress.md":
+                    extra += "\n\n" + early_reports.progress(early)
             supplement = replay.findings(d, prefix)
             if path.name == "README.md":
                 supplement += (
@@ -702,7 +721,7 @@ def render(d):
                 head_to_head.filtered(d) + "\n\n" + source_report.compact(d["source_overlap"])
                 + "\n\n" + overlap_report.compact(d["overlap_loss"])
             ),
-            "qg": attribution.qg_headline(qg, d),
+            "qg": attribution.qg_headline(qg, d) + "\n\n" + early_comparisons.summary(early),
             "local": attribution.tagged(
                 t.overview(d, credit=True) + "\n\n**Experiment reports**  " + links(d, "reports/experiments/")
             ),
@@ -720,7 +739,10 @@ def render(d):
     update(
         REPORTS / "runs.md",
         {"matrix": matrix, "current": progress(d), "resources": t.resources(d, "../"),
-         "interventions": ablations.schedule(d),
+         "interventions": "\n\n".join((
+             ablations.schedule(d), training_section, early_reports.linked(early, "reviews/"),
+             early_reports.progress(early), early_reports.schedule(early),
+         )),
          "follow-up": status + "\n\n" + controls.matrix(c) + "\n\n" + controls.progress(c)},
     )
     update(REPORTS / "progress.md", {"current": progress(d), "resources": t.resources(d, "../")})
@@ -753,6 +775,7 @@ def render(d):
     summary_text += "\n\n## Fixed-weight interventions\n\n" + ablations.summary(ab)
     summary_text += " [All validation contrasts](reviews/ablations.md)"
     summary_text += "\n\n## QG follow-up\n\n" + qg_reports.linked(qg, "reviews/")
+    summary_text += "\n\n" + training_section + "\n\n" + early_reports.linked(early, "reviews/")
     write(REPORTS / "summary.md", summary_text)
     for key, r in d["runs"].items():
         experiment(d, key, r, files[r["id"]])
@@ -827,5 +850,11 @@ def render(d):
             parts.append(
                 f"[Experiment]({qg_reports.RUN}/experiment.md) · [Learnings]({qg_reports.RUN}/learnings.md)"
             )
+        parts += [training_section, early_reports.linked(early, "../reviews/")]
+        if early["records"]:
+            parts.append(early_reports.schedule(early, "../"))
+            parts.append(" · ".join(
+                f"[Cell {r['cell']} learnings]({r['id']}/learnings.md)" for r in early["records"]
+            ))
         parts.append(f"[Pre-audit {file} archive]({OLD}/reports/experiments/{file}.md)")
         write(EXPERIMENTS / f"{file}.md", "\n\n".join(parts))

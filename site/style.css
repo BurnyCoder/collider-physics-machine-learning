@@ -87,8 +87,9 @@ small,.muted { font-size:.82rem; color:var(--muted) }
 .jet { border-radius:12px; background:var(--ink); padding:14px; align-content:center }
 .jet svg { width:min(100%,442px); margin:auto }
 #eventText p,#checks p,#models p,#history p { font-size:.925rem }
-#curveKeys .chip { display:inline-block; width:12px; height:12px; border-radius:100%; border:1px solid #afc0c9; margin-right:6px; vertical-align:middle }
-#curve svg { width:100%; max-height:380px }
+#curveKeys .chip,#earlyKey .chip { display:inline-block; width:12px; height:12px; border-radius:100%; border:1px solid #afc0c9; margin-right:6px; vertical-align:middle }
+#earlyKey span.series { display:inline-block; margin-right:1em; font-weight:650 }
+#curve svg,#earlyCurve svg { width:100%; max-height:380px }
 #logTable .scroll { max-height:420px }
 footer { padding:3px 0 38px; font-size:.85rem }
 @media(max-width:810px) {

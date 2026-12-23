@@ -653,3 +653,33 @@ class ExtendedLGATrSlim(nn.Module):
         self.last_scalar_features = h_s[:, 0].detach()
         logits = out_s[:, 0]
         return (logits, h_s[:, 0]) if return_features else logits
+
+def apply_training_factors(model: ExtendedLGATrSlim, *, coupling: int, pair: int) -> None:
+    """Fix the two extra contributions for the lifetime of an early-training model.
+
+    Install the same operations in every arm before CUDA graph capture. The factors
+    live in the exported recipe. The weights alone do not specify an intervention.
+    https://docs.pytorch.org/docs/2.11/generated/torch.nn.Module.html#torch.nn.Module.register_forward_hook
+    https://docs.pytorch.org/docs/2.11/notes/cuda.html#cuda-graphs
+    """
+    if (
+        not isinstance(model, ExtendedLGATrSlim) or model.use_class_attn
+        or model.pair_encoder is None or hasattr(model, "training_factors")
+        or any(type(v) is not int or v not in (0, 1) for v in (coupling, pair))
+    ):
+        raise ValueError("Require one binary mask on an unmodified coupled model with pair bias")
+    projections = [
+        layer for block in model.blocks for layer in (block.mlp.s_to_v_gate, block.mlp.v_to_s_out)
+    ]
+    if any(layer is None for layer in projections):
+        raise ValueError("Both additional projections must be present in every block")
+
+    # Multiplication inside autograd also scales the data gradient. Keep all
+    # tensors, optimizer groups, regularization terms and the padding mask intact.
+    def scale(amount):
+        return lambda _layer, _args, output: output * amount
+
+    model.pair_encoder.register_forward_hook(scale(pair))
+    for layer in projections:
+        layer.register_forward_hook(scale(coupling))
+    model.training_factors = (coupling, pair)

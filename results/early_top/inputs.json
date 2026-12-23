@@ -1,0 +1,70 @@
+{
+  "source": {
+    "plan_sha256": "a01c7423a866ef70cfe7d3ecbbbe8324e6144ec7fb34a06099c3b99fa8d1b6f9",
+    "template_sha256": "3a99a0633798b7dc888e921c04799a33d6a5a7915a505aeec53ebd36ff7a8844",
+    "control_inputs": "26052015c9ff08dcbe5e2923fe9b4233af3385a56202bb7295c70dd20afffec0",
+    "start": 102400,
+    "size": 32000,
+    "seeds": [
+      1491883002,
+      1592698377,
+      15324323,
+      2147167773,
+      1403467358,
+      1785332468,
+      1121982622,
+      1285844343
+    ],
+    "visits": 320000
+  },
+  "panels": {
+    "train": "93121d51587191c8864ab5766c4ca818979d3a029e01ebf0783027683a68e661",
+    "val": "ed9b16d7d29e7115653b34d4a1440b412c30f7713ced7fb2c13d371e8b35f586",
+    "selection": "a513e4b4fbc86575d9bf598acdaed8850c823b8e409ffe74fd695078b4929860"
+  },
+  "overlap": {
+    "rounded": {
+      "train_repeats": 7363,
+      "train_retained": 1203637,
+      "val_repeats": 814,
+      "train_val": 4692,
+      "val_retained": 397494
+    },
+    "exact": {
+      "train_repeats": 7363,
+      "train_retained": 1203637,
+      "val_repeats": 814,
+      "train_val": 4692,
+      "val_retained": 397494
+    },
+    "capped_rounded": {
+      "train_repeats": 7363,
+      "train_retained": 1203637,
+      "val_repeats": 814,
+      "train_val": 4692,
+      "val_retained": 397494
+    },
+    "capped_exact": {
+      "train_repeats": 7363,
+      "train_retained": 1203637,
+      "val_repeats": 814,
+      "train_val": 4692,
+      "val_retained": 397494
+    }
+  },
+  "eligible": 1203637,
+  "last": 134761,
+  "class_counts": [
+    15650,
+    16350
+  ],
+  "training_counts": [
+    601790,
+    601847
+  ],
+  "arrays": {
+    "exact": "034542661d15b603d0276351eb735230c58c0dedfa226f2d07715541bae8dc63",
+    "rounded": "5770a70747de915c0f3685ba8d3600c85f0495b1966a62e45ef5997ad8396b55",
+    "inputs": "c2cdfd99635adc149e23ba2cbba8bbac85a9127ccb77e401c7b41ac52bd450c1"
+  }
+}

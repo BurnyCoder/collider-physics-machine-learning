@@ -35,7 +35,7 @@ class SmallClassifier(nn.Module):
         return self.head(x)
 
 
-def fit(directory, mode, run_id, capture=None):
+def fit(directory, mode, run_id, capture=None, schedule_steps=None):
     """Train past an epoch boundary. Always use the same total cosine horizon."""
     torch.manual_seed(14)
     ds = build_synthetic_top_dataset(n_jets=32, seed=18)
@@ -56,6 +56,7 @@ def fit(directory, mode, run_id, capture=None):
     cfg = trainer.TrainConfig(
         run_id=run_id,
         max_steps=6,
+        schedule_steps=schedule_steps,
         warmup_steps=1,
         batch_size=4,
         grad_accum_steps=2,
@@ -76,6 +77,22 @@ def fit(directory, mode, run_id, capture=None):
         on_validation=capture,
     )
     return model
+
+
+def test_short_fit_uses_only_the_prefix_of_the_specified_learning_rates(tmp_path):
+    """Distinguish a truncated run from a compressed schedule that decays to its floor."""
+    import json
+    import math
+
+    fit(tmp_path, "shuffle", "short", schedule_steps=100)
+    events = (tmp_path/"logs"/"short_metrics.jsonl").read_text().splitlines()
+    observed = [e["lr"] for e in map(json.loads, events) if "lr" in e]
+    reference = [0.001] + [
+        .001 * (.01 + .495 * (1 + math.cos(math.pi * index/99))) for index in range(5)
+    ]
+    assert observed == pytest.approx(reference)
+    with pytest.raises(ValueError, match="horizon"):
+        fit(tmp_path, "shuffle", "invalid", schedule_steps=5)
 
 
 @pytest.mark.parametrize("failure", ["gradient", "loss"])

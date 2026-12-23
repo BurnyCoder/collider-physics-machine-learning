@@ -173,16 +173,18 @@ def interpretation(info):
         # Compare the same two target definitions used above. Report both controls
         # on the very same reference target and never choose a target by score.
         s = info["records"]["M2v3"]["scores"]
-        baseline = info["records"]["B2"]["scores"]
+        baseline = info["records"].get("B2", {}).get("scores")
         mass, local, kt = (s[k] for k in ("jet_mass", "tau32", "kt_tau32"))
+        vs_mass = f" versus {baseline['jet_mass']['fixed']['estimate']:.4f} from B2" if baseline else ""
+        vs_local = f" versus {baseline['tau32']['fixed']['estimate']:.4f}" if baseline else ""
+        vs_kt = f" versus {baseline['kt_tau32']['fixed']['estimate']:.4f}" if baseline else ""
         text += (
             f"\n\nAfter excluding repeated jets and matches to earlier splits, a standard "
             f"[ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) "
-            f"on M2v3 features gave test R² {mass['fixed']['estimate']:.4f} for mass "
-            f"versus {baseline['jet_mass']['fixed']['estimate']:.4f} from B2 ({mass['n_test']:,} jets). "
-            f"For τ₃/τ₂ ({kt['n_test']:,} jets), R² was {local['fixed']['estimate']:.4f} versus "
-            f"{baseline['tau32']['fixed']['estimate']:.4f} using local axes and {kt['fixed']['estimate']:.4f} "
-            f"versus {baseline['kt_tau32']['fixed']['estimate']:.4f} "
+            f"on M2v3 features gave test R² {mass['fixed']['estimate']:.4f} for mass"
+            f"{vs_mass} ({mass['n_test']:,} jets). "
+            f"For τ₃/τ₂ ({kt['n_test']:,} jets), R² was {local['fixed']['estimate']:.4f}{vs_local} "
+            f"using local axes and {kt['fixed']['estimate']:.4f}{vs_kt} "
             f"using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). "
             f"For M2v3 on this last target, permuting validation "
             f"targets gave {kt['permuted']['estimate']:.4f} and predicting their mean gave "

@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from . import rank_report, replay
 from .data import REPO, ROOT, write
+from .early_paper import blocked_training
 from .qg_paper import estimate, generator_check
 
 PAPER = ROOT / "paper"
@@ -670,6 +671,7 @@ def render(d, *, skip_pdf=False):
     sections.append(rank_report.appendix(d["controls"]["ranks"]))
     sections.append(direct_comparisons(d))
     sections.append(generator_check(d))
+    sections.append(blocked_training(d["early"]))
     write(GENERATED / "input_diagnostics.tex", "\n".join(filter(None, sections)))
     if not skip_pdf:
         build_pdf()

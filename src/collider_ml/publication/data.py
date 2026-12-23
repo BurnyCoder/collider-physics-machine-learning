@@ -106,6 +106,7 @@ def load_study() -> dict:
     from .ablations import verified_ablations
     from .attribution import CREDIT, ROLES, comparisons
     from .control_reports import verified_controls
+    from .early import verified as verified_early
     from .exposure import verified as verified_exposure
     from .precision import verified_precision
     from .probes import checked_probes
@@ -227,6 +228,7 @@ def load_study() -> dict:
         "paired_readouts": verified_readouts(),
         "ablations": verified_ablations(),
         "qg": verified_qg(),
+        "early": verified_early(),
         "controls": controls,
         "pairs": pairs,
         "splits": splits,

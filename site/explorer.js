@@ -417,13 +417,132 @@ function audit() {
     ${link("https://huggingface.co/datasets/BurnyCoder/collider-ml-reproduction","Reproduction data ↗")}</p>`;
 }
 
+// Keep both sets of unsmoothed learning curves on the same drawing code.
+function tracePlot(node, entries, name, palette) {
+  const pts=entries.flatMap(e=>e.segment);
+  // Adapt the viewBox to keep labels legible without sideways page scrolling.
+  const w=Math.min(1050,Math.max(282,node.clientWidth)), h=w<550?250:330;
+  const xmax=Math.max(...pts.map(v=>v[0])), ys=pts.map(v=>v[1]);
+  const min=Math.min(...ys), max=Math.max(...ys);
+  const pad=Math.max((max-min)*.09,.00001);
+  const x = v=>63+(w-85)*v/xmax, y = v=>h-42-(h-62)*(v-min+pad)/(max-min+2*pad);
+  const digitsY = max-min>20?0:max-min<.01?5:3;
+  let svg="";
+  for(let i=0;i<5;i++){
+    const ny=min+(max-min)*i/4;
+    if (max===min && i>0) break;
+    svg+=`<path d="M63 ${y(ny)}H${w-22}" stroke="#d4dee8"/>
+      <text x="55" y="${y(ny)+4}" text-anchor="end">${fmt(ny,digitsY)}</text>`;
+  }
+  const steps=w<550?2:5;
+  for(let i=0;i<=steps;i++){
+    const t=Math.round(xmax*i/steps);
+    svg+=`<text x="${x(t)}" y="${h-21}" text-anchor="middle">${count(t)}</text>`;
+  }
+  for(const {id,label,segment} of entries) {
+    const line=segment.map(([a,b])=>x(a)+","+y(b)).join(" ");
+    svg+=`<polyline points="${line}" fill="none" stroke="${palette[id]}" stroke-width="2"/>`;
+    if (segment.length<=80) svg+=segment.map(([a,b])=>
+      `<circle cx="${x(a)}" cy="${y(b)}" r="3" fill="${palette[id]}"><title>${esc(label||id)} · step ${count(a)} · ${b}</title></circle>`).join("");
+  }
+  node.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(name)} by optimizer step" font-size="11" fill="#435875">
+     ${svg}<text x="${w/2}" y="${h-3}" text-anchor="middle">Optimizer step</text></svg>`;
+}
+
+// Use the schedule for block and arm order, even while the latest block has missing cells.
+function earlyComparison() {
+  const d=data.early;
+  if (!d) return;
+  const n=Number($("earlyBlock").value);
+  const rows=d.records.filter(r=>r.block===n);
+  const arms=["11","00","10","01"], byArm=new Map(rows.map(r=>[r.arm,r]));
+  const labels=arms.map(k=>d.labels[k]);
+  const base=byArm.get("00")?.values.nll;
+  const check=d.sensitivity,x=check.exposure,sample=x.seeds[n-1];
+  const subset=new Map(check.cells.filter(r=>r.seed===sample.seed).map(r=>[r.arm,r.retained]));
+  const difference=(key,loss,reference)=>!isNum(loss)?"—":key==="00"?"Reference":
+    isNum(reference)?signed(loss-reference,6):"Pending";
+  const endpoints=arms.map((k,i)=>{
+    const r=byArm.get(k);
+    if (!r) return [esc(labels[i]),"Pending","—","Pending","—","—","—","—","—"];
+    const v=r.values;
+    return [link(evidence(r),labels[i]),fmt(v.nll,6),difference(k,v.nll,base),
+      fmt(subset.get(k),6),difference(k,subset.get(k),subset.get("00")),
+      pct(v.accuracy),fmt(v.roc_auc,6),fmt(v.r50,2),fmt(v.r30,2)];
+  });
+  $("earlySummary").innerHTML=table(
+    ["Enabled","Raw loss ↓","vs 00","Stricter loss ↓","vs 00","Accuracy ↑","AUC ↑","R50 ↑","R30 ↑"],endpoints,"Validation at the fixed early endpoint"
+  );
+  $("earlySubset").textContent=`Stricter loss uses the same ${count(x.kept[0]+x.kept[1])} jets for all seeds. We exclude signal momenta seen earlier in training or validation. For this seed, ${count(sample.shared)} original panel jets match the sampled order, which itself contains ${count(sample.train_repeats)} extra copies of signal momenta. Other metrics use the original panel.`;
+  $("earlyReplay").hidden=!rows.length||!d.replay;
+  if (!$("earlyReplay").hidden) {
+    const checks=rows.map(r=>{
+      const x=d.replay.runs[r.id];
+      return [esc(d.labels[r.arm]),fmt(x.saved_auc,6),fmt(x.replayed_auc,6),
+        count(x.same_rows)+" / "+count(x.n),count(x.changed_decisions),count(x.inspect_rows.length)];
+    });
+    $("earlyReplay").innerHTML=table(
+      ["Enabled","Saved AUC","Restored AUC","Both logits exact","Flips","Flagged"],checks,"Release verification"
+    )+noData("Same jets and weights. Flags cover changed decisions or absolute probability changes above 0.0001.");
+  }
+  $("earlyTraces").hidden=!rows.length;
+  if (!rows.length) {
+    for (const id of ["earlyCurve","earlyCases","earlyKey"]) $(id).replaceChildren();
+    return;
+  }
+  const palette={"11":colors.M2v3,"00":colors.M2v2,"10":colors.B1,"01":colors.B2};
+  $("earlyKey").innerHTML=arms.filter(k=>byArm.has(k)).map(k=>
+    `<span class="series"><span class="chip" style="background:${palette[k]}"></span>${esc(d.labels[k])}</span>`
+  ).join("");
+  tracePlot($("earlyCurve"),rows.map(r=>({
+    id:r.arm, label:d.labels[r.arm], segment:r.log.map(p=>[p.step,p.loss_total])
+  })),"Training loss in nats per jet",palette);
+  const cases=rows[0].examples.map((e,i)=>[
+    count(e.row),e.label?"Top":"QCD",count(e.n),fmt(e.mass,1),
+    ...arms.map(k=>fmt(byArm.get(k)?.examples[i].p,5))
+  ]);
+  $("earlyCases").innerHTML=`<p>First examples in each class, interleaved by source order within class.
+    The last four columns show the uncalibrated probability of a top jet. Dashes mark missing fits.</p>`+
+    table(["Source row","Label","Particles","Mass (GeV)",...labels],cases,"Matched validation examples and P(top)");
+}
+
+function earlyResults() {
+  const d=data.early;
+  if (!d) return;
+  $("earlyLink").hidden=$("early").hidden=false;
+  const a=d.analysis, picker=$("earlyBlock");
+  picker.innerHTML=options(d.seeds.map((s,i)=>[i+1,`Block ${i+1} · ${s}`]));
+  picker.value=String(d.records.at(-1)?.block||1);
+  picker.onchange=earlyComparison;
+  $("earlyText").textContent=`${d.records.length}/${d.total} fits, ${a.complete_blocks} complete seed blocks. We measure raw log loss once at step ${count(d.steps)} on the same ${count(d.panel.source.size)} validation jets. Lower loss is better.`;
+  earlyComparison();
+  const box=$("earlyEffects");
+  if (!a.tests) {
+    box.innerHTML=noData("Formal tests are withheld until all seed blocks are complete.");
+    return;
+  }
+  const tests=["C","P","CP"].map(k=>{
+    const t=a.tests[k], v=a.contrasts[k], sub=d.sensitivity.contrasts[k];
+    return [esc(d.effects[k]),signed(v.mean,6),sub?signed(sub.retained_mean,6):"—",
+      isNum(sub?.changes)?String(sub.changes):"—",fmt(v.sd,6),v.jet.ci95.map(x=>signed(x,6)).join(" to "),
+      t.negative+"/"+t.nonzero,fmt(t.p_holm,6),esc(t.direction||"Unresolved")+(sub?.changed_mean?" · original panel only":"")];
+  });
+  box.innerHTML=`<h3>How consistent is the change in loss?</h3>
+    <p>Main effects average the change from enabling one component with the other on and off. Negative favors enabling it. The interaction is the coupling effect with pair bias minus that without it.</p>`+
+    table(["Effect","Mean","Stricter mean","Sign changes","Seed SD","Jet 95% interval","Negative / non-tied","Holm p","Direction"],tests,"Differences over training seeds")+
+    noData("The stricter means and counts of changed seed signs are descriptive. All tests use the original panel. We test signs across seeds, adjusting for three comparisons. A direction also requires agreement with the mean. Intervals describe jet sampling for fixed fits. They omit seed uncertainty.");
+}
+
 // Keep short driver windows separate from allocator peaks in the optimizer logs.
 function observations() {
   const u=data.resources;
   if (!u) { $("resourceDetails").hidden=true;return; }
   const names={"qg-interrupted":"QG interrupted · prior","qg-start":"QG first quarter · prior",
     "qg-fit":"QG training · prior","qg-eval":"QG assessment · prior","qg-m4a":"M4a transfer · ours",
-    "qg-slim":"Slim transfer · prior"};
+    "qg-slim":"Slim transfer · prior","top-replay":"Early validation replay · all released Top fits"};
+  for (const r of data.early?.records||[]) {
+    names["early-"+String(r.cell).padStart(2,"0")]="Top "+r.seed+" · "+data.early.labels[r.arm];
+  }
   const rows=Object.entries(u.traces).map(([k,r])=>[
     esc(names[k]||k),count(r.count),fmt(r.span/60,1),fmt(r.gpu.mean,1),fmt(r.used_gib.mean,2),fmt(r.used_gib.max,2),
     fmt(r.process_cpu.mean,1),fmt(r.host_cpu.mean,1),fmt(r.rss_gib.mean,2),fmt(r.host_ram_gib.mean,2)]);
@@ -454,11 +573,11 @@ function curves() {
     for (const [x,y] of points) {
       if (!isNum(y)) continue;
       if (segment.length && x<=segment.at(-1)[0]) {
-        entries.push({id,segment}); segment=[];
+        entries.push({id,label:runName(id),segment}); segment=[];
       }
       segment.push([x,y]);
     }
-    if (segment.length) entries.push({id,segment});
+    if (segment.length) entries.push({id,label:runName(id),segment});
   }
   const pts=entries.flatMap(e=>e.segment);
   if (!pts.length) {
@@ -467,34 +586,8 @@ function curves() {
     $("logTable").replaceChildren();
     return;
   }
-  // Adapt the viewBox to keep labels legible without sideways page scrolling.
-  const w=Math.min(1050,Math.max(282,$("curve").clientWidth)), h=w<550?250:330;
-  const xmax=Math.max(...pts.map(v=>v[0])), ys=pts.map(v=>v[1]);
-  const min=Math.min(...ys), max=Math.max(...ys);
-  const pad=Math.max((max-min)*.09,.00001);
-  const x = v=>63+(w-85)*v/xmax, y = v=>h-42-(h-62)*(v-min+pad)/(max-min+2*pad);
-  const digitsY = max-min>20?0:max-min<.01?5:3;
-  let svg="";
-  for(let i=0;i<5;i++){
-    const ny=min+(max-min)*i/4;
-    if (max===min && i>0) break;
-    svg+=`<path d="M63 ${y(ny)}H${w-22}" stroke="#d4dee8"/>
-      <text x="55" y="${y(ny)+4}" text-anchor="end">${fmt(ny,digitsY)}</text>`;
-  }
-  const steps=w<550?2:5;
-  for(let i=0;i<=steps;i++){
-    const t=Math.round(xmax*i/steps);
-    svg+=`<text x="${x(t)}" y="${h-21}" text-anchor="middle">${count(t)}</text>`;
-  }
-  for(const {id,segment} of entries) {
-    const line=segment.map(([a,b])=>x(a)+","+y(b)).join(" ");
-    svg+=`<polyline points="${line}" fill="none" stroke="${colors[id]}" stroke-width="2"/>`;
-    if (segment.length<=80) svg+=segment.map(([a,b])=>
-      `<circle cx="${x(a)}" cy="${y(b)}" r="3" fill="${colors[id]}"><title>${esc(runName(id))} · step ${count(a)} · ${b}</title></circle>`).join("");
-  }
   const name = $("curveMetric").selectedOptions[0].textContent;
-  $("curve").innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(name)} by optimizer step" font-size="11" fill="#435875">
-     ${svg}<text x="${w/2}" y="${h-3}" text-anchor="middle">Optimizer step</text></svg>`;
+  tracePlot($("curve"),entries,name,colors);
   $("curveNote").textContent = `${name} · unsmoothed logged values, vertical axis zoomed. Prefix sizes and recipes differ. Historical losses are sampled optimizer steps. M1 and B5a are paused. C1b reused M2v2.`;
   if (entries.length>ids.length) $("curveNote").textContent+=" Separate segments retain repeated updates across restarts.";
   if (ids.includes("M2v3")) {
@@ -767,7 +860,7 @@ function render() {
   $("content").hidden = false;
   $("status").hidden = true;
   paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves(); observations(); inputComparison();
-  simResults();
+  simResults(); earlyResults();
   const edits = Object.keys(data.ablations?.records||{});
   if (edits.length) {
     $("ablation").hidden = $("ablationLink").hidden = false;
@@ -799,7 +892,7 @@ function render() {
     curves();
   };
   $("curveMetric").onchange=curves;
-  window.addEventListener("resize",curves);
+  window.addEventListener("resize",()=>{curves();earlyComparison();});
 }
 
 // Revalidate the exact release linked in the footer. See https://developer.mozilla.org/en-US/docs/Web/API/Request/cache

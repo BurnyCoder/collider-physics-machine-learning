@@ -13,20 +13,17 @@ from time import perf_counter
 import numpy as np
 import torch
 from huggingface_hub import hf_hub_download
-from sklearn.metrics import roc_auc_score
-from torch.utils.data import DataLoader
 
-from collider_ml.data.datasets import CSRJetDataset, LengthSortedBatchSampler
+from collider_ml.data.datasets import CSRJetDataset
 from collider_ml.evaluation.control_records import DIRECTORY, inputs, load_arrays, save_arrays
 from collider_ml.evaluation.control_replay import compare_step, eager_step, prepare_batch
 from collider_ml.evaluation.controls import CELLS, SIZE, STEPS
-from collider_ml.evaluation.evidence import binary_scores, digest
-from collider_ml.evaluation.reproduction import compare, ordered_outputs
+from collider_ml.evaluation.evidence import digest
+from collider_ml.evaluation.reproduction import replay_panel
 from collider_ml.pipeline import _panel_digest, build_model_phase
 from collider_ml.publication.control_reports import MODEL, verified_controls
 from collider_ml.release import release_inputs
 from collider_ml.training.control_fit import state_hash
-from collider_ml.training.cuda_graphs import BucketedCUDAGraphEvalRunner
 from collider_ml.utils import atomic_write_json, load_project_env, setup_logger
 
 
@@ -94,30 +91,6 @@ def first_step(model, r, train, collate, device):
         "logged": {k: event[k] for k in ("loss_ce", "grad_norm")},
         **compare_step(event, values),
     }
-
-
-def replay_panel(model, ds, reference, bs, collate, device):
-    """Keep row order explicit and compare the logit, probability, AUC and decision scales."""
-    loader = DataLoader(
-        ds, batch_sampler=LengthSortedBatchSampler(ds.jet_lengths(), bs),
-        pin_memory=device.type == "cuda", collate_fn=collate,
-    )
-    model.eval()
-    graph = None
-    if device.type == "cuda":
-        graph = BucketedCUDAGraphEvalRunner(model, bs, 4, device)
-    try:
-        observed = ordered_outputs(model, loader, len(ds), device, graph)["logits"]
-    finally:
-        if graph is not None:
-            graph.clear()
-    check = compare(reference, observed)
-    for key, raw in (("saved_auc", reference), ("replayed_auc", observed)):
-        check[key] = float(roc_auc_score(ds.labels, binary_scores(raw)))
-    # Retain exact changed logits so a public reconstruction can verify every
-    # summary, including small changes below the investigation thresholds.
-    rows = np.flatnonzero((reference != observed).any(axis=1))
-    return check, rows, observed[rows]
 
 
 def verify_cell(r, source, train, panels, device, logger, deltas):

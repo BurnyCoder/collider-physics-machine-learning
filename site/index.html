@@ -6,8 +6,8 @@
   <title>Jet tagging · Hypercurious Lab</title>
   <meta name="description" content="Compare jet taggers on the same simulated jets, examine uncertainty and inspect the negative controls.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=189eb8623cb7c07e024e">
-  <script defer src="explorer.js?v=189eb8623cb7c07e024e"></script>
+  <link rel="stylesheet" href="style.css?v=885f83b43f4988831e68">
+  <script defer src="explorer.js?v=885f83b43f4988831e68"></script>
 </head>
 <body>
 <header>
@@ -32,7 +32,7 @@
         <p>We added rest-frame particle pairs and coupled gates to Petitjean et al.’s L-GATr-slim. We compared our extension with two local fits of that prior architecture.</p>
         <p id="verdict"></p>
         <nav class="tabs" aria-label="Explore results">
-          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#inputs">Inputs</a><a id="ablationLink" href="#ablation" hidden>Ablations</a><a href="#generators">Simulations</a><a href="#supplement">Audit</a>
+          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#inputs">Inputs</a><a id="ablationLink" href="#ablation" hidden>Ablations</a><a href="#early" id="earlyLink" hidden>Seed comparisons</a><a href="#generators">Simulations</a><a href="#supplement">Audit</a>
         </nav>
       </div>
       <a class="hero-jet" href="#events" aria-label="Inspect the highlighted test jet">
@@ -176,6 +176,27 @@
       <p>These observations concern fixed models on validation data. Checkpoint selection already used validation. Turning off a pathway can create unusual internal states. A model trained without it could behave differently.</p>
       <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/ablations.md">All interventions, interactions and control checks ↗</a>
     </section>
+    <section class="card" id="early" hidden>
+      <div class="section-top">
+        <div><div class="eyebrow">Early Top training &nbsp; / &nbsp; validation only</div><h2>Which components help during learning?</h2></div>
+        <label>Block and training seed<select id="earlyBlock"></select></label>
+      </div>
+      <p id="earlyText"></p>
+      <p class="note">We start four versions of our extension of <a href="https://arxiv.org/abs/2512.17011">Petitjean et al.’s L-GATr-slim</a> from the same weights within each seed. They see the same training jets in the same order. We switch our additional coupling (first digit) and pair bias (second digit) on or off throughout. Our control (00) masks both. Negative loss differences favor the additions.</p>
+      <div id="earlySummary" aria-live="polite"></div>
+      <div id="earlyReplay" hidden></div>
+      <p class="note" id="earlySubset"></p>
+      <div id="earlyTraces" hidden>
+        <h3>Training loss at logged steps</h3>
+        <p id="earlyKey"></p>
+        <div id="earlyCurve"></div>
+        <p>Each point is one recorded update in nats per jet. The vertical range adapts to the selected block. No smoothing.</p>
+        <details><summary>Same validation jets across arms</summary><div id="earlyCases"></div></details>
+      </div>
+      <div id="earlyEffects"></div>
+      <p class="note">A short run cannot predict what happens after full training. These are development jets. They were outside the original checkpoint selection prefixes, but the wider validation split was already used.</p>
+      <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/early-factorial.md">All fits, contrasts, methods and checks ↗</a>
+    </section>
     <section class="card" id="generators">
       <div class="section-top">
         <div><div class="eyebrow">Quark vs gluon &nbsp; / &nbsp; external evaluation</div><h2>Do fixed classifiers generalize across simulations?</h2></div>
@@ -218,7 +239,7 @@
 <footer class="wrap">
   <p>Libor “Burny” Burian · Hypercurious Lab</p>
   <nav aria-label="Evidence">
-    <a id="rawResults" href="data.json?v=189eb8623cb7c07e024e">Explorer data</a><a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/runs.md">All runs</a>
+    <a id="rawResults" href="data.json?v=885f83b43f4988831e68">Explorer data</a><a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/runs.md">All runs</a>
     <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/reproducibility.md">Reproduction</a>
   </nav>
 </footer>

@@ -21,6 +21,8 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 The Pythia result contradicts our prediction that M4a (ours) would beat the same-width baseline. Moving from Pythia to Herwig changed loss by **+0.239453 [+0.234955, +0.243910]** for M4a (ours) versus **+0.233547 [+0.229268, +0.237904]** for L-GATr-slim (prior). The change for M4a (ours) agrees with our prediction of higher loss. The gap between models changed by +0.005906 [+0.005161, +0.006631] nats per jet.
 
 The pointwise 95% intervals hold both fits fixed. They exclude training variation and uncertainty about how well either simulation describes real jets. [QG predictions and results](reports/reviews/qg-comparison.md) · [Paired estimates](results/qg_followup/generator_slim.json)
+
+**Early Top training.** 0/32 fits at 2,500 updates. No seed has all four settings yet. [Matched validation scores and tests](#early-top-training-in-matched-seed-blocks)
 <!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
@@ -384,6 +386,29 @@ Each cut is a fixed quark minus gluon logit threshold chosen on Pythia validatio
 ![Training histories and validation choices on Pythia](assets/figures/qg_fit.png)
 
 ![Fixed classifiers and transfer of validation thresholds](assets/figures/qg_transfer.png)
+
+### Early Top training in matched seed blocks
+
+We modified [Petitjean et al.’s L-GATr-slim](https://arxiv.org/abs/2512.17011) for M2v3 (ours). Can it learn a substitute if a component is unavailable throughout training? In our [matched fits](reports/reviews/early-factorial-plan.md) the first digit turns our extra scalar–vector coupling on or off. The second does the same for our pair bias. Our control (00) masks both additions in the same code. It retains their parameter arrays and differs from a standalone fit of the prior architecture.
+
+Within a seed all fits start from the same weights and see the same 320,000 training jets in the same order. At update 2,500 we measure raw log loss on the same 32,000 validation jets. Lower is better. Parentheses show changes from our control (00) in the same row. A negative change in loss favors the additions. Bold marks the best point estimate in a complete row with unequal results.
+
+| Seed · loss ↓ | 11 both (ours) | 00 neither (our control) | 10 coupling (ours) | 01 pair bias (ours) |
+| --- | ---: | ---: | ---: | ---: |
+| 1491883002 | Pending | Pending | Pending | Pending |
+| 1592698377 | Pending | Pending | Pending | Pending |
+| 15324323 | Pending | Pending | Pending | Pending |
+| 2147167773 | Pending | Pending | Pending | Pending |
+| 1403467358 | Pending | Pending | Pending | Pending |
+| 1785332468 | Pending | Pending | Pending | Pending |
+| 1121982622 | Pending | Pending | Pending | Pending |
+| 1285844343 | Pending | Pending | Pending | Pending |
+
+**Do the comparisons change if we exclude repeated signal momenta?** Original panel 32,000 jets (15,650 QCD, 16,350 top). Stricter panel 31,675 jets (15,650 QCD, 16,025 top). We drop 299 signal jets matching a stored top four-momentum in training and 26 first seen in earlier validation rows. Only signal has this key. Difficulty and class balance can change. We re-score the same predictions without refitting. [Subset and per-seed results](reports/reviews/early-factorial.md#repeated-signal-momenta)
+
+The tests compare each of our additions with it disabled, averaging equally over the two settings of the other. The interaction measures how much the effect of our coupling changes when our pair bias is on. The simple differences from our control above are descriptive. [All fits, effects and limitations](reports/reviews/early-factorial.md) · [Run matrix](reports/runs.md#early-top-training-in-matched-seed-blocks)
+
+**Early Top training.** 0/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics

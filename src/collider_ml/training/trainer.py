@@ -73,6 +73,8 @@ class TrainConfig:
     logs_dir: str = "logs"
     device: str = "cuda"
     recipe_sha256: str | None = None
+    # An early endpoint can share a longer recipe's initial learning-rate trajectory.
+    schedule_steps: int | None = None
 
 
 def build_warmup_cosine_scheduler(
@@ -456,10 +458,13 @@ def train_model(
     model.to(device)
     amp_dtype = torch.bfloat16 if cfg.amp_dtype == "bfloat16" else torch.float16
 
+    horizon = cfg.max_steps if cfg.schedule_steps is None else cfg.schedule_steps
+    if type(horizon) is not int or horizon < cfg.max_steps:
+        raise ValueError("Learning-rate horizon must cover every requested update")
     scheduler = build_warmup_cosine_scheduler(
         optimizer,
         warmup_steps=cfg.warmup_steps,
-        max_steps=cfg.max_steps,
+        max_steps=horizon,
         min_lr_ratio=cfg.min_lr_ratio,
     )
 

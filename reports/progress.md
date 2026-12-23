@@ -2,9 +2,9 @@
 
 ## Stopping point
 
-**23 December 2026 · Training and new model evaluation are paused.** The [QG follow-up](reviews/qg-comparison.md) is complete. The [independent calculation](../scripts/verify_qg_scores.py) reproduced the differences, bootstrap draws, validation cuts, passing counts and intervals for [both frozen classifiers](../results/qg_followup/generator_slim.json). The original paused checkpoints were left untouched. There is no active run, scheduled restart, waiting period or completion estimate for deferred work.
+**23 December 2026 · Resuming validation-only early Top training.** The [QG follow-up](reviews/qg-comparison.md) is complete. The [independent calculation](../scripts/verify_qg_scores.py) reproduced the differences, bootstrap draws, validation cuts, passing counts and intervals for [both frozen classifiers](../results/qg_followup/generator_slim.json). The original paused checkpoints and the original full-horizon training queue remain untouched.
 
-The [early Top training design](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/378264c1988f60ff86c14e0bbcdb7d116b28b3c0/results/early_top) has prepared input groups and no fitted cells. The [validation layout diagnostic](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/54299ab545be2f4bcd497f334d4aac2119028e32/reports/reviews/validation-layout-plan.md) has fixed the [selected cases](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/54299ab545be2f4bcd497f334d4aac2119028e32/results/qg_followup/layout.json). Its planned controlled predictions have not run. Neither design supplies evidence of a training effect.
+The [early Top training design](reviews/early-factorial-plan.md) is integrated with verified input groups and truth sensitivity masks (`0/32` fitted cells before starting Cell 1). The [validation layout diagnostic](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/54299ab545be2f4bcd497f334d4aac2119028e32/reports/reviews/validation-layout-plan.md) remains separate on its development branch with fixed [selected cases](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/54299ab545be2f4bcd497f334d4aac2119028e32/results/qg_followup/layout.json) and no controlled predictions run yet.
 
 <!-- BEGIN current -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
@@ -121,6 +121,12 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior),
 | [QG transfer · prior](../results/resources/qg-slim.json.gz) | 187 | 6.2 | 32.4% | 2.98 / 3.48 | 16.9% / 30.1% | 1.60 / 22.95 |
 
 The stage timer for Herwig measures input loading, checks and prediction. It excludes Pythia replay and bootstrap calculations. The separate observation windows can include both. The Pythia assessment timer includes validation, test prediction and diagnostics through readout fitting. The paired analysis follows that timer. Host totals cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
+
+### Early Top training in matched seed blocks
+
+**Early Top training.** 0/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
+
+0/32 validation endpoints retained. 32 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, both. No timing measurements yet for this recipe. No wait is scheduled by the code.
 <!-- END supplement -->
 
 [Historical progress and estimates](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/progress.md) · [Outstanding scientific questions](plan.md)

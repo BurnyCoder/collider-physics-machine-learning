@@ -975,6 +975,57 @@ def ablation(records):
     save(fig, "ablation")
 
 
+def early_training(d):
+    """Keep all sampled updates separate and align endpoints within the same seed."""
+    if not d["records"]:
+        return
+    fig, axes = plt.subplots(1, 5, figsize=(14.6, 4.65), width_ratios=(1, 1, 1, 1, 2.45))
+    fig.subplots_adjust(left=.06, right=.985, bottom=.22, top=.66, wspace=.28)
+    title(
+        fig, "Top tagging after a fixed number of updates",
+        f"Lines join sampled training steps  ·  one line per fit  ·  dots show raw validation loss after {d['steps']:,} "
+        "updates  ·  lower is better",
+    )
+    styles = [(TEAL, "o"), (VIOLET, "s"), (ORANGE, "^"), (BLUE, "D")]
+    end = axes[-1]
+    for i, (arm, label) in enumerate(d["arms"].items()):
+        color, marker = styles[i]
+        ax = axes[i]
+        if i:
+            ax.sharey(axes[0])
+            ax.tick_params(labelleft=False)
+        fits = [r for r in d["records"] if r["arm"] == arm]
+        ax.set_title(label, loc="left", fontsize=11, weight="bold", color=color, pad=10)
+        for r in fits:
+            ax.plot(
+                [x["step"]/1000 for x in r["log"]], [x["loss_total"] for x in r["log"]],
+                color=color, lw=1.2, alpha=.68 if len(fits) > 1 else 1.,
+            )
+            # A small offset separates the four treatments at each discrete block.
+            end.scatter(
+                r["block"]+.16*(i-1.5), r["values"]["nll"], s=51,
+                marker=marker, color=color, edgecolor="white", lw=.65, zorder=3,
+            )
+        if not fits:
+            ax.text(.5, .5, "Pending", ha="center", color=SLATE, transform=ax.transAxes)
+        ax.set_xlim(0, d["steps"]/1000)
+        ax.set_xticks([0., d["steps"]/2000, d["steps"]/1000])
+        ax.grid(axis="y", color=LINE)
+        ax.set_xlabel(f"{len(fits)} fit" + ("" if len(fits) == 1 else "s"))
+        ax.scatter(.5, 1.24, transform=ax.transAxes, marker=marker, color=color, clip_on=False, s=48)
+    axes[0].set_ylabel("Training loss (nats / jet)")
+    fig.text(.333, .044, "Optimizer updates (thousands)", ha="center", color=SLATE)
+    # Keep the independent validation scale explicit and leave missing blocks empty.
+    end.set_title("Validation loss (nats / jet)", fontsize=11, weight="bold", pad=10)
+    end.set_xticks(range(1, len(d["seeds"])+1))
+    end.set_xlim(.5, len(d["seeds"])+.5)
+    end.set_xlabel("Seed block in execution order")
+    end.grid(axis="y", color=LINE)
+    for block in range(2, len(d["seeds"])+1, 2):
+        end.axvspan(block-.5, block+.5, color=LINE, alpha=.28, zorder=-1)
+    save(fig, "early_top")
+
+
 def render(data):
     """Generate all scientific graphics. The dashboard screenshot is a captured UI record."""
     from . import qg_figures
@@ -1005,3 +1056,4 @@ def render(data):
         probe_controls(data["probe_check"]["records"])
         ablation(data["ablations"]["records"])
         qg_figures.render(data)
+        early_training(data["early"])

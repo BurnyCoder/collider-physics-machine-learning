@@ -65,7 +65,7 @@ from collider_ml.models.baselines import (
     UpstreamLLoCaWrapper,
     UpstreamParTWrapper,
 )
-from collider_ml.models.coupled_slim import ExtendedLGATrSlim
+from collider_ml.models.coupled_slim import ExtendedLGATrSlim, apply_training_factors
 from collider_ml.models.omnilearned_wrapper import OmniLearnedHybrid
 from collider_ml.training.cuda_graphs import BucketedCUDAGraphEvalRunner, model_supports_cuda_graphs
 from collider_ml.training.losses import CompositeJetLoss
@@ -122,6 +122,8 @@ def load_yaml_config(path: str | Path) -> dict[str, Any]:
 def training_identity(cfg: dict, data: dict) -> str:
     """Bind a new real training trajectory to the recipe and ordered train/val inputs."""
     settings = {key: cfg.get(key) for key in ("dataset", "seed", "data", "model", "optimizer", "loss", "training")}
+    if "factorial" in cfg:
+        settings["factorial"] = cfg["factorial"]
     material = {
         "settings": settings,
         "train": _panel_digest(data["train_ds"]),
@@ -494,6 +496,8 @@ def build_model_phase(
     else:
         raise ValueError(f"Unknown model type '{mtype}'")
 
+    if "factorial" in cfg:
+        apply_training_factors(model, **cfg["factorial"])
     n_params = sum(p.numel() for p in model.parameters())
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
     logger.info("Built model '%s' | total_params=%d | trainable_params=%d", mtype, n_params, n_train)
@@ -937,6 +941,7 @@ def train_phase(
         eval_batch_size=bs_eval,
         in_s_channels=int(data_bundle["in_s_channels"]),
         max_steps=int(tcfg_raw.get("max_steps", 200_000)),
+        schedule_steps=tcfg_raw.get("schedule_steps"),
         warmup_steps=int(tcfg_raw.get("warmup_steps", 5_000)),
         grad_accum_steps=int(tcfg_raw.get("grad_accum_steps", 4)),
         grad_clip_norm=float(tcfg_raw.get("grad_clip_norm", 1.0)),
@@ -978,6 +983,8 @@ def run_experiment(
     if overrides:
         cfg.update(overrides)
 
+    if "factorial" in cfg or cfg.get("evaluation", {}).get("validation_only"):
+        raise ValueError("Use scripts/audit_factorial.py for the prescribed training order and validation panel")
     if not eval_only and (cfg.get("eval_checkpoint") or cfg.get("evaluation_source") or cfg["data"].get("shuffle_test_features")):
         raise ValueError("Use scripts/evaluate.py for transformations of a frozen checkpoint.")
     source = evaluation_source(cfg)

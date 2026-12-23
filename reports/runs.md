@@ -1,6 +1,6 @@
 # Run matrix and resource record
 
-**Paused after the completed QG follow-up.** See the [stopping point](progress.md#stopping-point) for prepared experiments with no measured training outcome. No fit or evaluation is queued.
+**Original full-horizon queue paused; validation-only early Top factorial matrix ready.** See [study status](progress.md#stopping-point) and the [early Top schedule](reviews/early-factorial.md) for the active validation-only design. Historical paused checkpoints stay untouched.
 
 <!-- BEGIN current -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
@@ -12,6 +12,47 @@ This is an inventory of [configuration files](../configs/), not a queue. Only a 
 
 <!-- BEGIN interventions -->
 The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 52 of 52 passes. Recorded pass time 162.8 min on local hardware. No retraining or cloud billing.
+
+## Early Top training in matched seed blocks
+
+**Early Top training.** 0/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
+
+0/32 validation endpoints retained. 32 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, both. No timing measurements yet for this recipe. No wait is scheduled by the code.
+
+| Cell | Seed | CP | Enabled | Raw NLL | Accuracy | AUC | R50 | R30 | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1491883002 | 11 | Both | Pending | — | — | — | — | — |
+| 2 | 1491883002 | 00 | Neither | Pending | — | — | — | — | — |
+| 3 | 1491883002 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 4 | 1491883002 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 5 | 1592698377 | 00 | Neither | Pending | — | — | — | — | — |
+| 6 | 1592698377 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 7 | 1592698377 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 8 | 1592698377 | 11 | Both | Pending | — | — | — | — | — |
+| 9 | 15324323 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 10 | 15324323 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 11 | 15324323 | 11 | Both | Pending | — | — | — | — | — |
+| 12 | 15324323 | 00 | Neither | Pending | — | — | — | — | — |
+| 13 | 2147167773 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 14 | 2147167773 | 11 | Both | Pending | — | — | — | — | — |
+| 15 | 2147167773 | 00 | Neither | Pending | — | — | — | — | — |
+| 16 | 2147167773 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 17 | 1403467358 | 11 | Both | Pending | — | — | — | — | — |
+| 18 | 1403467358 | 00 | Neither | Pending | — | — | — | — | — |
+| 19 | 1403467358 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 20 | 1403467358 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 21 | 1785332468 | 00 | Neither | Pending | — | — | — | — | — |
+| 22 | 1785332468 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 23 | 1785332468 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 24 | 1785332468 | 11 | Both | Pending | — | — | — | — | — |
+| 25 | 1121982622 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 26 | 1121982622 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 27 | 1121982622 | 11 | Both | Pending | — | — | — | — | — |
+| 28 | 1121982622 | 00 | Neither | Pending | — | — | — | — | — |
+| 29 | 1285844343 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 30 | 1285844343 | 11 | Both | Pending | — | — | — | — | — |
+| 31 | 1285844343 | 00 | Neither | Pending | — | — | — | — | — |
+| 32 | 1285844343 | 10 | Coupling only | Pending | — | — | — | — | — |
 <!-- END interventions -->
 
 ## Configured jobs

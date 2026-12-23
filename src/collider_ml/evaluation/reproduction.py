@@ -143,6 +143,36 @@ def ordered_outputs(model, loader, n, device, graph=None, probe_limit=0):
     return result
 
 
+def replay_panel(model, ds, reference, bs, collate, device):
+    """Keep row order explicit and compare the logit, probability, AUC and decision scales."""
+    from sklearn.metrics import roc_auc_score
+    from torch.utils.data import DataLoader
+
+    from collider_ml.data.datasets import LengthSortedBatchSampler
+    from collider_ml.training.cuda_graphs import BucketedCUDAGraphEvalRunner
+
+    loader = DataLoader(
+        ds, batch_sampler=LengthSortedBatchSampler(ds.jet_lengths(), bs),
+        pin_memory=device.type == "cuda", collate_fn=collate,
+    )
+    model.eval()
+    graph = None
+    if device.type == "cuda":
+        graph = BucketedCUDAGraphEvalRunner(model, bs, 4, device)
+    try:
+        observed = ordered_outputs(model, loader, len(ds), device, graph)["logits"]
+    finally:
+        if graph is not None:
+            graph.clear()
+    check = compare(reference, observed)
+    for key, raw in (("saved_auc", reference), ("replayed_auc", observed)):
+        check[key] = float(roc_auc_score(ds.labels, binary_scores(raw)))
+    # Retain exact changed logits so a public reconstruction can verify every
+    # summary, including small changes below the investigation thresholds.
+    rows = np.flatnonzero((reference != observed).any(axis=1))
+    return check, rows, observed[rows]
+
+
 @torch.no_grad()
 def replay_boosts(model, batches, device, dtype, joint):
     """Match the original pure boosts and retain both logits at their evaluation precision.

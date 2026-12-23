@@ -16,7 +16,7 @@ from collider_ml.evaluation.metrics import background_rejection_at_tpr
 from collider_ml.publication.data import COHORT, RESULTS, read
 
 
-def lookup(folder, hashes):
+def lookup(folder, hashes, parts=("train", "val", "test")):
     """Use Python tuple equality and a single pass in source order.
 
     This path reads the exact Zenodo files but does not sort, hash raw float
@@ -25,7 +25,7 @@ def lookup(folder, hashes):
     """
     seen = {}
     distances = []
-    for split in ("train", "val", "test"):
+    for split in parts:
         path = folder / (split+".h5")
         if digest(path, "md5") != hashes[path.name]:
             raise ValueError(f"{path.name} checksum differs")

@@ -1,6 +1,6 @@
 # Research plan and amendments
 
-**23 December 2026.** The [two-simulation QG comparison](reviews/qg-comparison.md) is complete. All further training and new model evaluations are [postponed](progress.md#stopping-point) until explicitly resumed.
+**23 December 2026.** The [two-simulation QG comparison](reviews/qg-comparison.md) is complete. The original full-horizon training queue stays paused, while the separate validation-only [early Top factorial comparison](reviews/early-factorial-plan.md) is prepared to run in fixed block order.
 
 ## Scientific question
 
@@ -41,3 +41,7 @@ The [same-width comparison](reviews/qg-comparison-plan.md) uses the already chos
 <!-- BEGIN qg -->
 On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. On Herwig, M4a minus slim was +0.006863 [+0.006260, +0.007466] nats. The change in this gap was +0.005906 [+0.005161, +0.006631] nats. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reviews/qg-comparison.md)
 <!-- END qg -->
+
+## Separating dependence from learning
+
+The [early Top training comparison](reviews/early-factorial-plan.md) changes two components independently throughout optimization, in addition to the earlier [fixed-weight interventions](reviews/ablation-plan.md). The [results and schedule](reviews/early-factorial.md) keep every combination visible by seed. The prior benchmark results are already known. No future checkpoint is selected on these jets. The blocked comparisons address early optimization under the fixed recipe. They leave the original multi-seed test open.
