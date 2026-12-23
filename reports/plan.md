@@ -30,3 +30,12 @@ On simulated jets, do explicit interactions between scalar and vector channels a
 - Publish failed runs, resource ceilings and negative results. The [matrix](runs.md) distinguishes tested implementations from plans. This is a design for future work, not a change to the original decision rule.
 
 [NeurIPS reporting guidance](https://neurips.cc/public/guides/PaperChecklist) · [Avoiding ML pitfalls](https://arxiv.org/abs/2108.02497) · [Study progress](progress.md)
+
+
+## Additional QG checks during review
+
+The [same-width comparison](reviews/qg-comparison-plan.md) uses the already chosen B5a recipe on a new trajectory. The separate [generalization check](reviews/generator-plan.md) freezes both Pythia fits and changes the evaluation simulation, holding features, training, calibration and numerical cuts fixed. These leave architectural attribution, repeated seeds, JetClass and detector validation open.
+
+<!-- BEGIN qg -->
+The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
+<!-- END qg -->

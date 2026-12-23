@@ -11,7 +11,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from scipy.optimize import minimize_scalar
 from scipy.special import expit
 from scipy.stats import spearmanr
 
@@ -20,6 +19,7 @@ from collider_ml.evaluation.evidence import (
     binary_scores,
     bootstrap,
     digest,
+    fitted_temperature,
     independent_metrics,
     interval,
 )
@@ -41,20 +41,6 @@ def checked_archive(name, sha):
         raise ValueError(f"{name}: mismatched archive")
     with np.load(path, allow_pickle=False) as data:
         return dict(data)
-
-
-def fitted_temperature(y, z):
-    """Independently optimize inverse temperature on the validation rows."""
-    signed = np.where(y, -z, z)
-    opt = minimize_scalar(
-        lambda t: np.logaddexp(0, signed * t).mean(),
-        method="bounded",
-        bounds=(0.001, 1000),
-        options={"xatol": 1e-10},
-    )
-    if not opt.success:
-        raise RuntimeError(opt.message)
-    return float(1 / opt.x)
 
 
 def max_error(reference, observed):

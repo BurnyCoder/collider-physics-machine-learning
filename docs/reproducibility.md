@@ -248,6 +248,8 @@ The [display](../src/collider_ml/dashboard/static/monitor.js) polls the latest e
 
 [GPU peak allocation](https://docs.pytorch.org/docs/main/generated/torch.cuda.memory.max_memory_allocated.html) measures live tensor memory at its process peak. [Reserved memory](https://docs.pytorch.org/docs/stable/notes/cuda.html#memory-management) includes the allocator cache. [Host RAM](https://psutil.readthedocs.io/en/latest/) is system-wide. Values use GiB. The [gradient ratio](../src/collider_ml/training/optimizers.py) compares the lower medians of post-clipping spectral norms of selected vector and scalar projection gradients. The old PFN placeholder for an absent ratio is suppressed. No fixed device-wide memory cap or live process detection is implied.
 
+When supported, [NVIDIA's NVML bindings](https://pypi.org/project/nvidia-ml-py/) supply the device-wide [busy fraction](https://docs.pytorch.org/docs/2.11/generated/torch.cuda.utilization.html) and [memory in use](https://docs.pytorch.org/docs/2.11/generated/torch.cuda.device_memory_used.html) via PyTorch. The former counts the fraction of a short driver sampling window with a kernel running. These readings cover all processes and are collected at log events. We [report the median](../src/collider_ml/publication/usage.py) over available training snapshots, with coverage. It cannot measure run-average utilization or energy. Missing fields are left out, including on historical runs. The first nonblocking [CPU sample](https://psutil.readthedocs.io/en/latest/#psutil.cpu_percent) can be uninformative. Host and device sampling may miss peaks.
+
 ## Training, evaluation and restart
 
 ```powershell
@@ -263,13 +265,17 @@ uv run --frozen python scripts/train.py --config configs/t1_m2_c3_top_muon_reg.y
 uv run --frozen python scripts/train.py --config configs/t1_m4a_qg_exp.yaml --run-id replication_m4a_s42
 ```
 
-[The pipeline](../src/collider_ml/pipeline.py) reads YAML, prepares data, builds the network and optimizer, applies a warm-up and cosine schedule, checkpoints on validation ROC AUC, restores the selected model, fits temperature on validation, and evaluates on test. `CHECKPOINT_DIR/<run-id>` contains training state and optional prediction archives. `RESULTS_DIR/<run-id>.json` records metrics, configuration and examples. `LOGS_DIR` receives logs and telemetry. Use a fresh ID for a different recipe or seed. A real result already on disk blocks a second write. For a trusted full training checkpoint **without an existing evaluation**, use the matching configuration and run ID with `scripts/evaluate.py --config ... --run-id ... --checkpoint .../best.pt`. A plain Hub state dictionary requires the model builder and `load_state_dict`, as shown on the [model cards](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb). Never load untrusted pickled training state.
+[The pipeline](../src/collider_ml/pipeline.py) reads YAML, prepares data, builds the network and optimizer, applies a warm-up and cosine schedule, checkpoints on validation ROC AUC, restores the selected model, fits temperature on validation, and evaluates on test. `CHECKPOINT_DIR/<run-id>` contains training state and optional prediction archives. `RESULTS_DIR/<run-id>.json` records metrics, configuration and examples. `LOGS_DIR` receives logs and telemetry. Use a fresh ID for a different recipe or seed. A result JSON or a saved `predictions.npz` for the same target ID [stops the pipeline before data preparation](../tests/test_pipeline_smoke.py), even after an interruption between prediction and reporting. Preserve both files when present and investigate an incomplete report from its saved arrays. For a trusted full training checkpoint **without an existing evaluation**, use the matching configuration and run ID with `scripts/evaluate.py --config ... --run-id ... --checkpoint .../best.pt`. A plain Hub state dictionary requires the model builder and `load_state_dict`, as shown on the [model cards](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb). Never load untrusted pickled training state.
 
 The [evaluation checks](../tests/test_frozen_source.py) compare the declared run, selected step and training recipe hash including the ordered training and validation inputs. For original releases lacking that hash, the fallback requires the original YAML content, selected step and the exact local file digest in the [provenance record](../results/_provenance.json). Those full-state hashes were measured during this audit and cannot certify the original training order. To reproduce the releases on another machine use the [tensor-only replay](../scripts/audit_release.py). A file hash detects substitution relative to a trusted record. It does not make deserializing an unknown training checkpoint safe.
 
 The [planned reflection comparison](../configs/t2_b1_top_omni_s_tta.yaml) is evaluation only. It references the [unaugmented recipe](../configs/t2_b1_top_omni_s.yaml) and expects its selected `best.pt` under `CHECKPOINT_DIR`. The two recipes share training settings. No additional fit is performed by `uv run --frozen python scripts/evaluate.py --config configs/t2_b1_top_omni_s_tta.yaml`. For the proposed adapter, training-time validation also uses the original view before any reflection averaging at final evaluation. Passing the test-input permutation recipe selects the M2v2 source, with an explicit `--checkpoint` taking precedence over the historical local path. These interventions need their own result IDs.
 
-Repeat a training command after interruption to continue from `latest.pt`. `--no-resume` starts fresh and can replace training state, so use a new ID. New checkpoints store a recipe and ordered-data identity, RNG state and iterator position. [Restart tests](../tests/test_resume_order.py) exercise CPU dropout, batch order and recovery. No exact GPU replay is assumed. Historical checkpoints lack some of these fields. M1 changed accumulation across training segments and M2v2 resumed with an older sampler path. Their original trajectories cannot be recreated from a seed alone. Leave paused runs untouched when reproducing the paper.
+Repeat a training command after interruption to continue from `latest.pt`. `--no-resume` starts fresh and can replace training state, so use a new ID. New checkpoints store a recipe and ordered-data identity, RNG state and iterator position. [Restart tests](../tests/test_resume_order.py) exercise CPU dropout, batch order and recovery. The [synthetic QG recovery test](../tests/test_qg_fit.py) compares all saved states, input orders, validation logits and selected weights on the same machine. No cross-device or full-run identity is assumed.
+
+**CUDA graph warm-up.** The [failing revision](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/bb13c86) produced different fitted states after reloading the same step on the local GPU. Rebuilding the validation graph after restart [advanced the random stream](../tests/test_cuda_graphs.py) used for dropout. A [private generator](https://docs.pytorch.org/docs/2.11/generated/torch.Generator.html) now supplies [synthetic warm-up momenta](../src/collider_ml/training/cuda_graphs.py) via [torch.randn](https://docs.pytorch.org/docs/2.11/generated/torch.randn.html). The same recovery test then passed on CPU and CUDA. To repeat, run `uv run --frozen pytest -q tests/test_cuda_graphs.py tests/test_qg_fit.py tests/test_resume_order.py` on a CUDA machine. This repair can change subsequent stochastic updates even in a fresh fit because the first validation previously consumed training randomness. The original weights and frozen scores are preserved.
+
+**Historical scope.** Historical checkpoints lack some of these fields. M1 changed accumulation across training segments and M2v2 resumed with an older sampler path. Their original trajectories cannot be recreated from a seed alone. Leave paused runs untouched when reproducing the paper.
 
 ## Provenance and monitoring
 
@@ -308,3 +314,73 @@ uv run --frozen python scripts/audit_readout_permutations.py
 ```
 
 The original, single shuffled predictions must agree with the archive before additional fits. The [calculation](../src/collider_ml/evaluation/probe_permutations.py) uses the centered validation design $X$. It solves $(X^\top X + I)A=X^\top$ once per row set and multiplies $A$ by each matrix of permuted, centered validation targets. This is ridge regression with penalty one. The validation target mean supplies the unpenalized intercept after centering. Each test prediction is evaluated both directly and by the expanded sum-of-squares identity in the plan.
+
+
+## Fresh same-width QG model and generator shift
+
+The [design](../reports/reviews/qg-comparison-plan.md), [external protocol](../reports/reviews/generator-plan.md) and [evidence dictionary](../results/qg_followup/README.md) distinguish the original Pythia fit from the new comparison and the independent Herwig sample.
+
+The [source check](../src/collider_ml/evaluation/qg_records.py) compares the bytes of [the split audit](../results/_split_audit.json) against [the pre-fit digest](../results/qg_followup/inputs.json). When upgrading an existing Windows checkout, `git ls-files --eol results/_split_audit.json` should show `w/lf`. An older copy can have `w/crlf` even with an empty Git diff. See [the line-ending rules](../.gitattributes) and [Git's working-tree documentation](https://git-scm.com/docs/git-ls-files#Documentation/git-ls-files.txt---eol). A clean checkout at the same commit provides the original bytes without replacing local edits. Investigate any other mismatch before continuing. Never change the expected digest to accept a different file.
+
+### Verify published arrays on CPU
+
+The first command reconstructs all cross-sample matches from archived keys. The second requires a completed fit. When present it also recalculates both models' Pythia scores, the paired differences and every bootstrap draw. The third checks the available external results. Before external testing it checks only input identities, overlap and the original Pythia reference.
+
+```powershell
+uv run --frozen python scripts/verify_generator_inputs.py
+if (Test-Path results/qg_followup/fit.json) {
+    uv run --frozen python scripts/audit_qg.py recompute
+}
+uv run --frozen python scripts/audit_generator.py
+```
+
+The [sampler replay](../src/collider_ml/evaluation/qg_order.py) uses the captured CPU state immediately before each training epoch. It reproduces the [DataLoader base-seed draw](https://github.com/pytorch/pytorch/blob/v2.11.0/torch/utils/data/dataloader.py) with a private [PyTorch generator](https://docs.pytorch.org/docs/2.11/generated/torch.Generator.html), then the epoch permutation and stable length ordering within each optimizer batch. It requires the complete row sequence to agree. The [source checks](../results/qg_followup/training_columns.json) verify the label and capped constituent count of every training row independently of class totals. These checks cover what was supplied to the training loop. Exact repetition of all GPU operations remains a separate question.
+
+
+### Reconstruct source data and repeat the training design
+
+Choose a storage location with enough space for raw Pythia and Herwig files as well as both converted datasets. The first call uses the `DATA_DIR` configured above. Keep the downloaded originals in `qg_exp/raw` or supply their location explicitly with `--raw-dir` to `verify_qg_inputs.py`. A complete existing CSR cache suppresses downloads. Use an empty data root for a new download. The source checks include labels and all splits, with no fitting or prediction.
+
+```powershell
+uv run --frozen python -c "from collider_ml.data.download import prepare_qg_exp_dataset; from collider_ml.utils import load_project_env; prepare_qg_exp_dataset(load_project_env()['DATA_DIR'])"
+uv run --frozen python scripts/verify_qg_inputs.py
+uv run --frozen python scripts/verify_generator_inputs.py --prepare
+```
+
+The training procedure requires CUDA. Use an isolated output directory plus **new checkpoint and log roots** to preserve the published fit. Keep these environment variables, checkout, device and files unchanged for a restart. Rerun `fit` using the same paths to resume at a saved validation boundary. The trainer checks the complete recipe and sampler state. Inspect an interruption before the first checkpoint or any trace disagreement. A new run can have different logits. Report that difference without choosing the closest result.
+
+```powershell
+$trial = Join-Path (Get-Location) ("tmp/qg-" + [guid]::NewGuid())
+$env:CHECKPOINT_DIR = Join-Path $trial "checkpoints"
+$env:LOGS_DIR = Join-Path $trial "logs"
+$out = Join-Path $trial "measurements"
+uv run --frozen python scripts/audit_qg.py fit --out $out
+uv run --frozen python scripts/audit_qg.py recompute --out $out
+```
+
+Here `fit` substitutes only the [new identifier](../src/collider_ml/evaluation/qg_followup.py) in the B5a recipe. It uses no test loader. It checks every submitted target against its input row. `trajectory.npz` and `fit.json` are written under `$out`. For the reported study we use the default `results/qg_followup` and publish the selected state, telemetry and input identities before assessment. After freezing the winning state, use the same environment for its single assessment.
+
+```powershell
+uv run --frozen python scripts/audit_qg.py evaluate --out $out
+uv run --frozen python scripts/audit_qg.py recompute --out $out
+```
+
+The second command recomputes statistics without running the network. The first preserves logits before auxiliary diagnostics. If the assessment and predictions already exist but their derived comparison is missing, `score` writes only the analysis. Keep incomplete recordings. The training scripts accept only trusted locally created optimizer checkpoints.
+
+The new assessment keeps the exact [boost responses and scalar readouts](../src/collider_ml/evaluation/qg_diagnostics.py) in `diagnostics.npz`. In the automatic checks we compare the probabilities, relative logit errors, flips, AUC, accuracy and background rejection from each recorded sweep. The distinct flip count counts each jet once across all boost factors. The canonical test prefix is checked at input. The [global token's final scalar features](../src/collider_ml/models/baselines.py) are identical under both names for this wrapper. We check the equality and store one copy for each split.
+
+The full `recompute` command also repeats the [ridge readouts](../src/collider_ml/evaluation/diagnostics.py) against the [archived targets](../results/probes/observables.json), recalculates mass diagnostics against [source-checked test masses](../results/frozen/README.md) and compares the two marginal bootstrap summaries against the same draws used for pairing. The ordinary publication build verifies archive digests and recorded metrics and does not fit readouts.
+
+### Replay the published external evaluation
+
+This uses the **public** Pythia assessments and their immutable states in the [collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb). It does not evaluate a replication fit. Once both original external receipts exist, use the verified data directories above and a separate output location.
+
+```powershell
+$external = Join-Path (Get-Location) ("tmp/herwig-" + [guid]::NewGuid())
+$revision = (Get-Content results/qg_followup/herwig_slim.json -Raw | ConvertFrom-Json).release.revision
+uv run --frozen python scripts/audit_generator.py --infer m4a --out $external
+uv run --frozen python scripts/audit_generator.py --infer slim --slim-revision $revision --out $external
+uv run --frozen python scripts/audit_generator.py --out $external
+```
+
+`--infer m4a` requires the [earlier complete replay](../results/replay/M4a.json). `--infer slim` replays all Pythia validation and test predictions before touching the external scores. Both check input hashes and load tensors strictly. A discrepancy stops scoring. `--score m4a` or `--score slim` can recover an analysis from an existing inference receipt and predictions. Compare the derived estimates, arrays and source identities, excluding execution-specific fields such as timestamps. The [full report](../reports/reviews/qg-comparison.md) distinguishes Pythia versus Herwig from the same-generator differences between classifiers.

@@ -4,7 +4,11 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 
 We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compared it with a wider version of the original network. **For these fitted models, the extension ranked jets better and gave lower log loss.** The larger [resampling check](reports/reviews/precision.md) favors it over the wider model at one background rejection cut. That result does not extend to the other cut or the original-width model. We have one benchmark training seed, repeated jets across splits, and a shuffled-label check that missed its target. The study cannot establish a general advantage or identify which change improved learning.
 
-We also trained from scratch to separate quark and gluon jets using particle identities. That comparison still lacks a completed local baseline. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
+We also trained from scratch to separate quark and gluon jets using particle identities. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
+
+<!-- BEGIN qg -->
+The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reports/reviews/qg-comparison.md)
+<!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
@@ -88,6 +92,12 @@ For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new respo
 Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. At the same zero logit-difference cut the edited network predicted class one on 0 of 397,494 jets, with AUC 0.900184. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [All edits and checks](reports/reviews/ablations.md)
 
 ![Changes in raw validation loss after removing or halving a contribution. Each panel has its own marked scale.](assets/figures/ablation.png)
+
+### Quark and gluon jets across simulations
+
+The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reports/reviews/qg-comparison.md)
+
+![Constituent counts for quark and gluon jets from each simulation](assets/figures/qg_counts.png)
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics
@@ -181,6 +191,13 @@ Top uses the $(+,-,-,-)$ metric, particle four-momenta scaled by 20 GeV for the 
 
 The local [SplitBlockMuon implementation](src/collider_ml/training/optimizers.py) separates selected fused matrix projections before a Newton–Schulz update and uses AdamW on other parameters. Matrix partitioning is a design choice motivated by [equivariant optimization](https://arxiv.org/abs/2609.08381). The separate BlockNorm-AdamW alternative, detector-frame pair ablation, partial-AUC surrogate and pretrained fusion lack full comparisons. The [method review](reports/standardized-methods-review.md) distinguishes these variants from the cited algorithms.
 
+### Why these checks?
+
+[Explicit or Implicit?](https://arxiv.org/abs/2603.08802) compares ways to encode physics in networks. To test the value of our explicit additions we need matched comparisons and separate [component checks](reports/reviews/ablations.md). [Work on top spin and CP](https://arxiv.org/abs/2611.05463) motivated the [early normalization screen](reports/experiments/t1_stage1_screening/experiment.md) on a different task. [Agarwal et al.](https://arxiv.org/abs/2606.21790) motivate our [readout checks](reports/reviews/probe-sensitivity.md). Predicting a jet property from hidden features shows it is accessible. Whether a classifier relies on that property is a separate question.
+
+[SURF](https://arxiv.org/abs/2511.15779) estimates performance limits with a surrogate distribution. Its likelihood ratio supplies a reference for that distribution. It cannot tell us how much room remains for improvement on these simulated jets or in detector data.
+
+
 ## Published baseline landscape
 
 <!-- BEGIN references -->
@@ -210,7 +227,7 @@ Stars are retained from source model names. Each paper uses its own training, ev
 ## Runs and resources
 
 <!-- BEGIN progress -->
-**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+**Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
 | Fit | Best | Saved | Last log | Resumes | Hours | GPU alloc. | GPU reserved | CPU % | RAM |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -291,5 +308,5 @@ The original capture below records an earlier interface. Its “live” badge me
 - [x] Archive the validation screens, local comparisons and two shuffle controls. Recompute the fixed-checkpoint evidence and document split overlap.
 - [ ] Resolve the shuffled-label failure and check duplicate groups before fitting any confirmatory models. Predefine new disjoint evaluation data, multiplicity rules and matched training budgets.
 - [ ] Run paired training seeds and single-component ablations for the coupling, pair map, numerical floors, normalization, pooling, precision and optimizer. Include Lion, LLoCa, ParT and the tail-loss comparison.
-- [ ] Complete the matched QG study and a separately validated JetClass pipeline. Distinguish transfer from retraining.
+- [ ] Replicate the [same-width QG comparison](reports/reviews/qg-comparison.md) across training seeds and complete a separately validated JetClass pipeline. Distinguish transfer from retraining.
 - [ ] Verify checkpoint preprocessing for OmniLearned, then test coordinate reflections, residual adaptation and fusion against standalone models and validation-only logistic stacking. Publish all outcomes, including negative ones.

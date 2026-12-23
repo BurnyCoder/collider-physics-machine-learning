@@ -78,6 +78,28 @@ def fit(directory, mode, run_id, capture=None):
     return model
 
 
+@pytest.mark.parametrize("failure", ["gradient", "loss"])
+def test_nonfinite_fit_never_reaches_optimizer(tmp_path, monkeypatch, failure):
+    """Even a nonfinite loss with a finite derivative must stop the update."""
+    original = CompositeJetLoss.forward
+
+    def broken(*args, **kwargs):
+        loss, parts = original(*args, **kwargs)
+        if failure == "loss":
+            parts["loss_total"] = float("inf")
+            return loss + float("inf"), parts
+        loss.register_hook(lambda grad: grad * float("inf"))
+        return loss, parts
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("The invalid batch reached the optimizer")
+
+    monkeypatch.setattr(CompositeJetLoss, "forward", broken)
+    monkeypatch.setattr(torch.optim.AdamW, "step", forbidden)
+    with pytest.raises((FloatingPointError, RuntimeError), match="non[- ]?finite"):
+        fit(tmp_path, "shuffle", "invalid")
+
+
 def test_observation_leaves_updates_and_row_order_unchanged(tmp_path):
     states = {}
 

@@ -70,6 +70,10 @@ Relative error uses each logit, which can be close to zero. Absolute probability
 
 [All definitions and intervals](../../reviews/probe-sensitivity.md#m4a) · [Validation and test matrices](../../../results/probes/M4a.npz) · [Predictions](../../../results/probes/M4a-predictions.npz)
 
+## Same-width baseline and external evaluation
+
+The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](../../reviews/qg-comparison.md)
+
 ## Fixed-weight interventions
 
 M4a used 200,000 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.141026, S→V +0.003243, V→S +0.110627 nats per jet. Positive changes mean worse predictions. Removing all three changed 60,965 class decisions. At the same zero logit-difference cut the edited network predicted class one on 37,186 of 200,000 jets, with AUC 0.841498.

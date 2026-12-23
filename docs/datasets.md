@@ -58,3 +58,30 @@ On [the verified archive](https://zenodo.org/records/6619768), the [source check
 The [official preprocessing](https://github.com/jet-universe/particle_transformer/blob/2925bdb249e8ef78560cc2b9b651eda3615da8c7/data/JetClass/JetClass_full.yaml) applies tanh to the signed transverse and longitudinal track displacements and clips their errors to [0, 1]. The cache keeps these transformed values, charge, particle identification indicators and four-momenta. It does not duplicate the full particle transformer architecture or certify that another model expects these inputs. A separate [NumPy reader](../src/collider_ml/evaluation/jetclass.py) scatters source values to the predicted positions in the cache using the raw particle counts. Other than the tanh comparison it requires exact equality after conversion to float32. The duplicate check examines only the retained validation rows, with all particles before capping, excluding particle identity from the match. It cannot test train–validation or train–test independence.
 
 [Reproduce the source check](reproducibility.md#check-jetclass-validation-data) · [Metric definitions](../reports/standardized-methods-review.md#jetclass-metrics) · [Original documentation](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/docs/datasets.md)
+
+
+## Generator comparison on light-flavor jets
+
+Use [Pythia 8.226](https://doi.org/10.5281/zenodo.3164691) and the separate [Herwig 7.1.4](https://doi.org/10.5281/zenodo.3066475) test sample. The records specify proton collisions at 14 TeV, quark or gluon recoil against a Z decaying to neutrinos, anti-$k_t$ radius 0.4, transverse momentum 500–550 GeV and absolute jet rapidity below 1.7. Neither sample includes the `withbc` files. These labels denote the hard parton, with u, d and s as the light flavors. They do not identify a unique flavor observable for detector data. See [Gras et al.](https://arxiv.org/pdf/1704.03878).
+
+Both use the same [EnergyFlow format](https://energyflow.network/docs/datasets/) and [conversion](../src/collider_ml/data/download.py). Columns are transverse momentum, **rapidity**, azimuth and particle ID. The [external input check](../scripts/verify_generator_inputs.py) uses `QG_jets_herwig_18.npz` then `QG_jets_herwig_19.npz`. Neither the file number nor the generator reaches the network. The numerical source checks compare [every converted vector, flag and charge](../scripts/audit_splits.py). No additional PID mapping was required. The measured multiplicities and pT ranges below are from the [checked numerical release](../results/qg_followup/README.md).
+
+<!-- BEGIN generators -->
+| Test generator | All | Kept | >128 | Gluon mean / median | Quark mean / median | Count AUC | pT range (GeV) | Outside | Max abs(y) | At or above 1.7 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pythia | 200,000 | 200,000 | 7 | 53.185 / 52 | 33.471 / 31 | 0.839723 | 500.0005 to 549.9999 | 0 | 1.700207 | 3 |
+| Herwig | 200,000 | 200,000 | 7 | 48.634 / 47 | 33.398 / 31 | 0.789509 | 500.0001 to 549.9999 | 0 | 1.700367 | 1 |
+
+Ranges and exceedances use all constituents in the massless reconstruction. A few reconstructed rapidities cross the nominal generator boundary. The reconstructed four-vectors need not equal the original massive inputs to clustering. We applied no further cuts. Counts describe particles before truncation. Count AUC ranks the retained jets by the negative count after truncation, breaking ties with half credit. This comparison alone cannot establish what features the classifiers use.
+
+| Momentum check | Within Herwig | Train matches | Val matches | Test matches | Herwig retained |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| exact | 0 | 0 | 0 | 0 | 200,000 |
+| rounded | 0 | 0 | 0 | 0 | 200,000 |
+| capped_exact | 0 | 0 | 0 | 0 | 200,000 |
+| capped_rounded | 0 | 0 | 0 | 0 | 200,000 |
+
+Identity checks ignore particle IDs. The full rule takes the union of exclusions across these checks. No row match under these definitions would still leave possible correlations through shared events.
+<!-- END generators -->
+
+The [external analysis](../reports/reviews/qg-comparison.md) preserves the Pythia calibration. This design addresses simulated distribution shift. The Herwig recordings serve only for evaluation. All jet-derived material attribution and transformations are listed in the [evidence guide](../results/qg_followup/README.md).

@@ -1,0 +1,110 @@
+{
+  "record": 3066475,
+  "source": {
+    "QG_jets_herwig_18.npz": [
+      100725770,
+      "6339009c2f5e06ac3c7b2ddade3b3e68"
+    ],
+    "QG_jets_herwig_19.npz": [
+      100986663,
+      "efdec3aa9194e835f2773be6fb424054"
+    ]
+  },
+  "pythia": {
+    "train": "0f305af63c5ac0d90ac9a0aa2341e3e1f73ba9a37c80e04282a85492fc15f3b0",
+    "val": "af948d9c6d4776ccd565a902ea21ddf3751b56aad5619288897c17c1997efeb4",
+    "test": "2a98ade9b80a8528998ee9231918921994551507621812b6d2f383e7b7edb642"
+  },
+  "particle_counts": {
+    "-2212": 95783,
+    "-2112": 94327,
+    "-321": 150017,
+    "-211": 1699650,
+    "-13": 1847,
+    "-11": 25714,
+    "11": 25669,
+    "13": 1805,
+    "22": 3909051,
+    "130": 148771,
+    "211": 1706547,
+    "321": 153238,
+    "2112": 94017,
+    "2212": 96741
+  },
+  "herwig": "68f3abc12937c3484f4cb9e5f2f70729b1ca7ab891f8b47f78221a20ca024e40",
+  "overlap": {
+    "exact": {
+      "train_repeats": 0,
+      "train_retained": 1600000,
+      "val_repeats": 0,
+      "train_val": 0,
+      "val_retained": 200000,
+      "test_repeats": 0,
+      "train_test": 0,
+      "val_test": 0,
+      "test_retained": 200000,
+      "herwig_repeats": 0,
+      "train_herwig": 0,
+      "val_herwig": 0,
+      "test_herwig": 0,
+      "herwig_retained": 200000
+    },
+    "rounded": {
+      "train_repeats": 0,
+      "train_retained": 1600000,
+      "val_repeats": 0,
+      "train_val": 0,
+      "val_retained": 200000,
+      "test_repeats": 0,
+      "train_test": 0,
+      "val_test": 0,
+      "test_retained": 200000,
+      "herwig_repeats": 0,
+      "train_herwig": 0,
+      "val_herwig": 0,
+      "test_herwig": 0,
+      "herwig_retained": 200000
+    },
+    "capped_exact": {
+      "train_repeats": 0,
+      "train_retained": 1600000,
+      "val_repeats": 0,
+      "train_val": 0,
+      "val_retained": 200000,
+      "test_repeats": 0,
+      "train_test": 0,
+      "val_test": 0,
+      "test_retained": 200000,
+      "herwig_repeats": 0,
+      "train_herwig": 0,
+      "val_herwig": 0,
+      "test_herwig": 0,
+      "herwig_retained": 200000
+    },
+    "capped_rounded": {
+      "train_repeats": 0,
+      "train_retained": 1600000,
+      "val_repeats": 0,
+      "train_val": 0,
+      "val_retained": 200000,
+      "test_repeats": 0,
+      "train_test": 0,
+      "val_test": 0,
+      "test_retained": 200000,
+      "herwig_repeats": 0,
+      "train_herwig": 0,
+      "val_herwig": 0,
+      "test_herwig": 0,
+      "herwig_retained": 200000
+    }
+  },
+  "class_counts": [
+    100000,
+    100000
+  ],
+  "arrays": {
+    "exact": "b9776eccf50491111e60f0478d410f6360ea42fe18ca6247a2fa91e621244177",
+    "rounded": "274536d68fc7083f1ef681f76c3a3e29f7f29841546efae4e3923fedb2002287",
+    "herwig_inputs": "eac7793c0e6f74220440c7ce08f4e4e229d62918d3f388066faa1405622ce122"
+  }
+}

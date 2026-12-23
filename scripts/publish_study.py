@@ -47,10 +47,29 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT)
 
 
+def qg_rows(data):
+    """Keep the original M4a row just once and add only assessed models on each test panel."""
+    from collider_ml.evaluation.qg_followup import REFERENCE, RUN
+
+    qg = data["qg"]
+    out = []
+    if "comparison" in qg:
+        c = qg["comparison"]
+        out.append(["Slim", RUN, "qg_exp", "full", c["n"], *(c["slim"][k] for k in METRICS)])
+    for model, run_id, label in (("m4a", REFERENCE, "M4a"), ("slim", RUN, "Slim")):
+        if model in qg["receipts"]:
+            h = qg["transfer"]["herwig"]
+            out.append([label, run_id, "qg_herwig", "retained", h["n"], *(h[model]["values"][k] for k in METRICS)])
+    return out
+
+
 def content(revision):
     """Materialize an allowlisted Git tree and one machine-readable measurements table."""
     out = {}
-    with zipfile.ZipFile(io.BytesIO(git("archive", "--format=zip", revision))) as tree:
+    # Most payloads are already compressed NPZ files. Git's store-only option
+    # avoids recompressing them to immediately extract the same bytes in memory.
+    # https://git-scm.com/docs/git-archive
+    with zipfile.ZipFile(io.BytesIO(git("archive", "--format=zip", "-0", revision))) as tree:
         for path in tree.namelist():
             if path.endswith("/") or (
                 path not in ROOT_FILES and path.split("/")[0] not in DIRECTORIES
@@ -72,6 +91,8 @@ def content(revision):
             table.writerow(
                 [key, run_id, r["dataset"], group, r[f"{group}_n"], *(r[group][k] for k in METRICS)]
             )
+    site = json.loads(out["study/site/data.json"])
+    table.writerows(qg_rows(site))
     out["scores.csv"] = buf.getvalue().encode()
     origin = f"{REPO}/blob/{revision}"
     out["README.md"] = f"""---
@@ -91,11 +112,13 @@ configs:
 
 [Study at this revision]({REPO}/tree/{revision}) · [Paper]({origin}/reports/paper.pdf) · [Model collection]({COLLECTION}) · [Independent review]({origin}/reports/reviews/independent-review.md)
 
-Libor “Burny” Burian, Hypercurious Lab. The study compares classifiers for simulated hadronic top versus QCD jets and separately reports a light-quark versus gluon run. The data are derived measurements. Detector and generator shifts, related events and training variability can change performance.
+Libor “Burny” Burian, Hypercurious Lab. The study compares classifiers for simulated hadronic top versus QCD jets and separately studies light-quark versus gluon tagging. The data are derived measurements. Detector and generator shifts, related events and training variability can change performance.
 
 ## Reading the files
 
-The viewer exposes [scores.csv](scores.csv), one row per model or control and test sample definition. The source of all rows is the [frozen score analysis]({origin}/results/_score_audit.json). Full rows include repeats. Filtered rows remove rounded matches to train and validation and later duplicates, and use calibration fitted on filtered validation. AUC measures ranking, accuracy is a fraction, NLL is mean natural log loss and R50 and R30 are inverse background efficiencies at the stated signal efficiencies. Raw and temperature-scaled NLL use separate columns. The samples share inputs and must not be treated as independent measurements. [Definitions and limits]({origin}/reports/standardized-methods-review.md)
+The viewer exposes [scores.csv](scores.csv), one row per model or control and reported test sample definition. The [frozen score analysis]({origin}/results/_score_audit.json) contains the original evaluations. Full rows include any repeats. Filtered rows remove rounded matches to train and validation and later duplicates, and use calibration fitted on filtered validation. AUC measures ranking, accuracy is a fraction, NLL is mean natural log loss and R50 and R30 are inverse background efficiencies at the stated signal efficiencies. Raw and temperature-scaled NLL use separate columns. Rows on overlapping samples share inputs and cannot be treated as independent measurements. [Definitions and limits]({origin}/reports/standardized-methods-review.md)
+
+The [QG follow-up]({origin}/reports/reviews/qg-comparison.md) distinguishes a fresh same-width slim classifier on Pythia (`qg_exp`) from a change of evaluation generator (`qg_herwig`). The [evidence guide]({origin}/results/qg_followup/README.md) defines the prediction arrays and retention rule. New test rows appear only after assessment. B5a remains an independent historical run that stopped early. Validation-only checks never enter the test table.
 
 C1a shuffled training labels and failed its original control band. C1b reused M2v2 with permuted inputs. Refer to corrected C1b mass and exclusion results in the score analysis. QG uses a local file split. The original classifier runs have one training seed and repeated test exposure during development. Any later validation-only controls are separate. No formal claim of an architectural gain follows from the ranking.
 
@@ -107,7 +130,7 @@ The [precision analysis]({origin}/reports/reviews/precision.md) reports all orig
 
 ## Sources and attribution
 
-Data adapted from [Top Tagging Reference Dataset]({origin}/docs/datasets.md) by Kasieczka, Plehn, Thompson and Russel ([Zenodo](https://doi.org/10.5281/zenodo.2603256)) and [quark–gluon jets](https://doi.org/10.5281/zenodo.3164691) by Komiske, Metodiev and Thaler under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived quantities include scores, jet summaries, sampled constituents, predictions, observable targets, frozen representations and overlap masks. Consult the respective sources for software, paper and model terms.
+Data adapted from [Top Tagging Reference Dataset]({origin}/docs/datasets.md) by Kasieczka, Plehn, Thompson and Russel ([Zenodo](https://doi.org/10.5281/zenodo.2603256)), [Pythia jets](https://doi.org/10.5281/zenodo.3164691) by Komiske, Metodiev and Thaler and [Herwig jets](https://doi.org/10.5281/zenodo.3066475) by Pathak, Komiske, Metodiev and Schwartz under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived quantities include scores, jet summaries, sampled constituents, predictions, observable targets, frozen representations and overlap masks. Consult the respective sources for software, paper and model terms.
 """.encode()
     out["source_revision.txt"] = (revision + "\n").encode()
     return out
@@ -170,7 +193,63 @@ def control_release(payload):
     return objects, weights
 
 
-def checked_state(file, expected):
+def qg_release(payload):
+    """Allow only the previously selected QG state, with examples for the reported phases."""
+    import re
+
+    import yaml
+
+    from collider_ml.evaluation.qg_followup import RUN, STEPS, configuration
+
+    prefix = "study/results/qg_followup/"
+    fit = payload.get(prefix+"fit.json")
+    evaluated = payload.get(prefix+"assessment.json")
+    comparison = payload.get(prefix+"comparison.json")
+    if (evaluated is None) != (comparison is None) or (evaluated and not fit):
+        raise ValueError("Incomplete QG assessment")
+    if fit is None:
+        return {}, {}
+    record = json.loads(fit)
+    scores = record["validation_aucs"]
+    if (
+        record["config"] != configuration() or record["total_steps"] != STEPS[-1]
+        or len(scores) != len(STEPS) or len(record["states"]) != len(STEPS)
+        or not all(0 <= x <= 1 for x in scores)
+        or STEPS[scores.index(max(scores))] != record["best_step"]
+        or record["states"][scores.index(max(scores))] != record["selected_state"]
+        or not all(re.fullmatch(r"[a-f0-9]{64}", record[k]) for k in ("weights_sha256", "selected_state"))
+        or len(record["samples"]) != 8
+        or record["trajectory_sha256"] != hashlib.sha256(payload[prefix+"trajectory.npz"]).hexdigest()
+    ):
+        raise ValueError("Unverified QG selection or trajectory")
+    examples = {"validation": record["samples"]}
+    cfg = record["config"]
+    objects = {
+        "fit.json": fit,
+        "config.json": (json.dumps(cfg, indent=2)+"\n").encode(),
+        "config.yaml": yaml.safe_dump(cfg, sort_keys=False).encode(),
+        "README.md": payload[f"study/reports/model-cards/{RUN}.md"],
+        "source_revision.txt": payload["source_revision.txt"],
+    }
+    if evaluated is not None:
+        result, paired = json.loads(evaluated), json.loads(comparison)
+        if (
+            result["config"] != cfg or result["best_step"] != record["best_step"]
+            or result["provenance"]["checkpoint_sha256"] != record["checkpoint_sha256"]
+            or result["provenance"]["predictions_sha256"] != hashlib.sha256(payload[prefix+"predictions.npz"]).hexdigest()
+            or paired["assessment_sha256"] != hashlib.sha256(evaluated).hexdigest()
+            or paired["selection_sha256"] != hashlib.sha256(fit).hexdigest()
+            or paired["draws_sha256"] != hashlib.sha256(payload[prefix+"draws.npz"]).hexdigest()
+            or len(result["samples"]) != 8
+        ):
+            raise ValueError("Unverified QG assessment or paired comparison")
+        examples["test"] = result["samples"]
+        objects.update({"assessment.json": evaluated, "comparison.json": comparison})
+    objects["examples.json"] = (json.dumps(examples, indent=2)+"\n").encode()
+    return objects, {"model_weights.pt": record["weights_sha256"]}
+
+
+def checked_state(file, expected, *, expected_state=None):
     """Allow only the digest-bound tensor dictionary. No optimizer or executable objects."""
     import torch
 
@@ -187,36 +266,39 @@ def checked_state(file, expected):
         )
     ):
         raise ValueError("Invalid tensor-only state")
+    if expected_state is not None:
+        from collider_ml.training.control_fit import tensor_hash
+
+        if tensor_hash(state) != expected_state:
+            raise ValueError("Exported tensors differ from the selected state")
     return data
 
 
-def sync_controls(api, payload, publish):
+def sync_model(api, model_id, release, message, publish, *, run="", state=None):
     """Publish immutable weights for all states, then check every model repository entry."""
     from pathlib import Path
 
-    from collider_ml.publication.control_reports import MODEL
-
-    objects, weights = control_release(payload)
+    objects, weights = release
     if not weights:
         return
-    if not api.repo_exists(MODEL, repo_type="model"):
+    if not api.repo_exists(model_id, repo_type="model"):
         if not publish:
-            raise ValueError("The validation control model repository is missing")
-        api.create_repo(MODEL, repo_type="model", private=False, exist_ok=False)
-    info = api.model_info(MODEL, files_metadata=True)
+            raise ValueError(f"Missing model repository {model_id}")
+        api.create_repo(model_id, repo_type="model", private=False, exist_ok=False)
+    info = api.model_info(model_id, files_metadata=True)
     remote = {f.rfilename: f for f in info.siblings if f.rfilename != ".gitattributes"}
     if (
         info.private
         or (remote and "source_revision.txt" not in remote)
         or remote.keys() - objects.keys() - weights.keys()
     ):
-        raise ValueError("Unexpected validation control repository")
+        raise ValueError(f"Unexpected model repository contents or visibility at {model_id}")
     if remote:
-        mark = hf_hub_download(MODEL, "source_revision.txt", revision=info.sha)
+        mark = hf_hub_download(model_id, "source_revision.txt", revision=info.sha)
         old = Path(mark).read_text().strip()
         if len(old) != 40 or not all(c in "0123456789abcdef" for c in old):
             raise ValueError("Unexpected model source revision")
-        git("merge-base", "--is-ancestor", old, payload["source_revision.txt"].decode().strip())
+        git("merge-base", "--is-ancestor", old, objects["source_revision.txt"].decode().strip())
 
     def weight_matches(name, sha):
         obj = remote.get(name)
@@ -225,7 +307,7 @@ def sync_controls(api, payload, publish):
         if obj.lfs is not None:
             return sha == obj.lfs.sha256
         # The Hub can choose regular Git storage for small files.
-        path = hf_hub_download(MODEL, name, revision=info.sha)
+        path = hf_hub_download(model_id, name, revision=info.sha)
         return hashlib.sha256(Path(path).read_bytes()).hexdigest() == sha
 
     changes = {p: v for p, v in objects.items() if not matches(remote.get(p), v)}
@@ -233,49 +315,58 @@ def sync_controls(api, payload, publish):
         if weight_matches(path, digest):
             continue
         if path in remote or not publish:
-            raise ValueError(f"Missing or changed control weights {path}")
+            raise ValueError(f"Missing or changed weights {path}")
         from collider_ml.utils import load_project_env
 
         folder = Path(load_project_env()["CHECKPOINT_DIR"])
-        changes[path] = checked_state(folder / path, digest)
+        changes[path] = checked_state(folder / run / path, digest, expected_state=state)
     if changes and publish:
         operations = [
             CommitOperationAdd(path_in_repo=p, path_or_fileobj=v) for p, v in changes.items()
         ]
         commit = api.create_commit(
-            MODEL,
+            model_id,
             repo_type="model",
             operations=operations,
             parent_commit=info.sha,
-            commit_message="Publish the verified validation controls, all training states and examples",
+            commit_message=message,
         )
-        info = api.model_info(MODEL, revision=commit.oid, files_metadata=True)
+        info = api.model_info(model_id, revision=commit.oid, files_metadata=True)
         remote = {f.rfilename: f for f in info.siblings if f.rfilename != ".gitattributes"}
     if (
         remote.keys() != objects.keys() | weights.keys()
         or any(not matches(remote.get(p), obj) for p, obj in objects.items())
         or any(not weight_matches(name, digest) for name, digest in weights.items())
     ):
-        raise ValueError("Published control files do not match the source evidence")
+        raise ValueError(f"Published files in {model_id} do not match the source evidence")
     if publish:
-        api.add_collection_item(SLUG, item_id=MODEL, item_type="model", exists_ok=True)
+        api.add_collection_item(SLUG, item_id=model_id, item_type="model", exists_ok=True)
     if not any(
-        i.item_type == "model" and i.item_id == MODEL for i in api.get_collection(SLUG).items
+        i.item_type == "model" and i.item_id == model_id for i in api.get_collection(SLUG).items
     ):
-        raise ValueError("Validation controls missing from the collection")
+        raise ValueError(f"Missing {model_id} in the collection")
     logging.info(
-        "Verified %d files at https://huggingface.co/%s/tree/%s", len(remote), MODEL, info.sha
+        "Verified %d files at https://huggingface.co/%s/tree/%s", len(remote), model_id, info.sha
     )
 
 
 def sync(publish):
     """Check all remote files and update changed paths in one parent-bound commit."""
+    from collider_ml.evaluation.qg_followup import RUN, WEIGHTS
+    from collider_ml.publication.control_reports import MODEL
+
     sha = git("rev-parse", "HEAD").decode().strip()
     if sha != git("ls-remote", GITHUB, "refs/heads/main").decode().split()[0]:
         raise ValueError("This checkout does not point to the public main revision")
     payload = content(sha)
     api = HfApi()
-    sync_controls(api, payload, publish)
+    qg = qg_release(payload)
+    sync_model(api, MODEL, control_release(payload),
+               "Publish the verified validation controls, all training states and examples", publish)
+    if qg[1]:
+        state = json.loads(qg[0]["fit.json"])["selected_state"]
+        sync_model(api, WEIGHTS, qg, "Publish the validation-selected slim QG baseline and verified examples",
+                   publish, run=RUN, state=state)
     if not api.repo_exists(DATASET, repo_type="dataset"):
         if not publish:
             raise ValueError("No public study mirror")

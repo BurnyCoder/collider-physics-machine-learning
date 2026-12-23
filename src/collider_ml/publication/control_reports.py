@@ -129,7 +129,7 @@ def progress(c):
     fits, b = c["records"], finished(c)
     remaining = len(CELLS) - len(b)
     if not remaining:
-        return "The follow-up matrix is complete. There are no scheduled fits or waits."
+        return "The validation-only shuffled-label matrix is complete. No more runs are scheduled for that control."
     if not b:
         return "Assessment time is unmeasured. The runs are local and serial. No cloud instance is scheduled."
     seconds = (len(CELLS) - len(fits)) * median(r["fit_wall_seconds"] for r in fits)

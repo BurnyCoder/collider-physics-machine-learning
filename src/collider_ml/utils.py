@@ -100,6 +100,26 @@ def setup_logger(name: str, log_dir: str | Path = "logs", run_id: str = "run") -
     return logger, log_file
 
 
+def device_usage(index: int) -> dict[str, float]:
+    """Query device-wide usage without treating unavailable driver readings as zero.
+
+    https://docs.pytorch.org/docs/2.11/generated/torch.cuda.utilization.html
+    https://docs.pytorch.org/docs/2.11/generated/torch.cuda.device_memory_used.html
+    """
+    try:
+        from pynvml import NVMLError
+    except ImportError:
+        return {}
+    try:
+        busy = torch.cuda.utilization(index)
+        used = torch.cuda.device_memory_used(index)
+    except (RuntimeError, NVMLError, OSError):
+        return {}
+    if not (0 <= busy <= 100 and 0 < used < math.inf):
+        return {}
+    return {"gpu_percent": busy, "device_used_gib": round(used / 2**30, 3)}
+
+
 def get_hardware_telemetry(device: torch.device | str = "cuda") -> dict[str, Any]:
     """Capture current GPU VRAM, system RAM, and CPU utilization metrics.
 
@@ -126,6 +146,7 @@ def get_hardware_telemetry(device: torch.device | str = "cuda") -> dict[str, Any
         idx = dev.index if dev.index is not None else torch.cuda.current_device()
         props = torch.cuda.get_device_properties(idx)
         stats["gpu_name"] = props.name
+        stats.update(device_usage(idx))
         stats["vram_allocated_gb"] = round(torch.cuda.memory_allocated(idx) / (1024**3), 3)
         stats["vram_reserved_gb"] = round(torch.cuda.memory_reserved(idx) / (1024**3), 3)
         stats["vram_peak_gb"] = round(torch.cuda.max_memory_allocated(idx) / (1024**3), 3)

@@ -195,8 +195,14 @@ def prepare_data_phase(
     cfg: dict[str, Any],
     env: dict[str, str],
     logger: logging.Logger,
+    *,
+    fit_only: bool = False,
 ) -> dict[str, Any]:
-    """Phase 1: Load or generate canonical datasets, audit split disjointness, and build loaders."""
+    """Build loaders for the full pipeline or an isolated fit on prepared train/val files.
+
+    The complete overlap audit runs independently, before the fit. In fit-only
+    mode even a missing file cannot cause a test download or access.
+    """
     ds_name = cfg.get("dataset", "top").lower()
     data_cfg = cfg.get("data", {})
     max_const = int(data_cfg.get("max_constituents", 128))
@@ -214,7 +220,9 @@ def prepare_data_phase(
         n_te = int(max_test or 256)
         train_ds = build_synthetic_top_dataset(n_jets=n_tr, seed=101, max_constituents=min(max_const, 48))
         val_ds = build_synthetic_top_dataset(n_jets=n_va, seed=202, max_constituents=min(max_const, 48))
-        test_ds = build_synthetic_top_dataset(n_jets=n_te, seed=303, max_constituents=min(max_const, 48))
+        test_ds = None if fit_only else build_synthetic_top_dataset(
+            n_jets=n_te, seed=303, max_constituents=min(max_const, 48)
+        )
         if shuffle_labels or shuffle_features:
             train_ds = CSRJetDataset(
                 train_ds.offsets,
@@ -231,20 +239,24 @@ def prepare_data_phase(
     else:
         data_dir = env["DATA_DIR"]
         if ds_name == "top":
-            paths = prepare_top_dataset(data_dir)
+            prepare = prepare_top_dataset
             num_classes = 2
             class_names = ("QCD", "Top")
         elif ds_name == "qg_exp":
-            paths = prepare_qg_exp_dataset(data_dir)
+            prepare = prepare_qg_exp_dataset
             num_classes = 2
             class_names = ("Gluon", "Quark")
         elif ds_name == "jetclass_10m":
-            paths = prepare_jetclass_10m_dataset(data_dir)
+            prepare = prepare_jetclass_10m_dataset
             num_classes = 10
             class_names = JETCLASS_CLASSES
         else:
             raise ValueError(f"Unknown dataset '{ds_name}'")
 
+        if fit_only:
+            paths = {s: Path(data_dir) / ds_name / "csr" / (s + ".csr.h5") for s in ("train", "val")}
+        else:
+            paths = prepare(data_dir)
         train_ds = CSRJetDataset.from_csr_h5(
             paths["train"],
             max_jets=max_train,
@@ -254,7 +266,7 @@ def prepare_data_phase(
             control_seed=control_seed,
         )
         val_ds = CSRJetDataset.from_csr_h5(paths["val"], max_jets=max_val, max_constituents=max_const)
-        test_ds = CSRJetDataset.from_csr_h5(
+        test_ds = None if fit_only else CSRJetDataset.from_csr_h5(
             paths["test"],
             max_jets=max_test,
             max_constituents=max_const,
@@ -263,18 +275,18 @@ def prepare_data_phase(
         )
 
     # Prefix screen only. The full audit is in scripts/audit_splits.py.
-    if train_ds.p4_flat is not None and test_ds.p4_flat is not None:
+    if test_ds is not None and train_ds.p4_flat is not None and test_ds.p4_flat is not None:
         tr_fp = compute_jet_fingerprints(train_ds.offsets, train_ds.p4_flat, max_jets=5_000)
         te_fp = compute_jet_fingerprints(test_ds.offsets, test_ds.p4_flat, max_jets=5_000)
         overlap = len(tr_fp & te_fp)
     else:
         overlap = -1
     logger.info(
-        "Prepared dataset '%s' | train=%d, val=%d, test=%d | extra_dim=%d | overlap_audit=%d",
+        "Prepared dataset '%s' | train=%d, val=%d, test=%s | extra_dim=%d | overlap_audit=%d",
         ds_name,
         len(train_ds),
         len(val_ds),
-        len(test_ds),
+        "omitted" if test_ds is None else len(test_ds),
         train_ds.extra_scalar_dim,
         overlap,
     )
@@ -334,7 +346,6 @@ def prepare_data_phase(
 
     if use_sorted_eval:
         val_sampler = LengthSortedBatchSampler(val_ds.jet_lengths(), batch_size=eval_bs)
-        test_sampler = LengthSortedBatchSampler(test_ds.jet_lengths(), batch_size=eval_bs)
         raw_val_loader: Any = DataLoader(
             val_ds,
             batch_sampler=val_sampler,
@@ -342,9 +353,9 @@ def prepare_data_phase(
             pin_memory=pin,
             collate_fn=collator,
         )
-        raw_test_loader: Any = DataLoader(
+        raw_test_loader: Any = None if test_ds is None else DataLoader(
             test_ds,
-            batch_sampler=test_sampler,
+            batch_sampler=LengthSortedBatchSampler(test_ds.jet_lengths(), batch_size=eval_bs),
             num_workers=num_workers,
             pin_memory=pin,
             collate_fn=collator,
@@ -374,7 +385,7 @@ def prepare_data_phase(
             pin_memory=pin,
             collate_fn=collator,
         )
-        raw_test_loader = DataLoader(
+        raw_test_loader = None if test_ds is None else DataLoader(
             test_ds,
             batch_size=eval_bs,
             shuffle=False,
@@ -385,9 +396,8 @@ def prepare_data_phase(
         raw_val_train_loader = raw_val_loader
 
     # Deterministic canonical prefix. Its representativeness is not guaranteed.
-    boost_n = min(len(test_ds), 1024)
-    boost_loader = DataLoader(
-        Subset(test_ds, list(range(boost_n))),
+    boost_loader = None if test_ds is None else DataLoader(
+        Subset(test_ds, list(range(min(len(test_ds), 1024)))),
         batch_size=min(eval_bs, 64),
         shuffle=False,
         num_workers=0,
@@ -403,7 +413,9 @@ def prepare_data_phase(
             if raw_val_train_loader is raw_val_loader
             else ThreadedPrefetchLoader(raw_val_train_loader, prefetch_count=prefetch_count)
         )
-        test_loader: Any = ThreadedPrefetchLoader(raw_test_loader, prefetch_count=prefetch_count)
+        test_loader: Any = None if raw_test_loader is None else ThreadedPrefetchLoader(
+            raw_test_loader, prefetch_count=prefetch_count
+        )
     else:
         train_loader = raw_train_loader
         val_loader = raw_val_loader
@@ -496,6 +508,7 @@ def run_lorentz_boost_sweep(
     gammas: tuple[float, ...] = (1.0, 1.5, 2.0, 3.0, 5.0),
     max_batches: int = 16,
     joint_spurions: bool = True,
+    keep_logits: list[np.ndarray] | None = None,
 ) -> dict[str, dict[str, float]]:
     """Evaluate counterfactual pure Lorentz-boost sweep across gamma in {1, 1.5, 2, 3, 5} (M8).
 
@@ -514,6 +527,10 @@ def run_lorentz_boost_sweep(
         for b_idx, batch in enumerate(loader):
             if b_idx >= max_batches:
                 break
+            if keep_logits is not None:
+                # The archived diagnostic uses the unsorted canonical test prefix.
+                start = sum(map(len, targets_all))
+                np.testing.assert_array_equal(batch["indices"].numpy(), np.arange(start, start+len(batch["labels"])))
             p4 = batch["fourmomenta"].clone()
             if g > 1.0 + 1e-9:
                 lam = random_lorentz_transform(
@@ -540,6 +557,8 @@ def run_lorentz_boost_sweep(
             targets_all.append(batch["labels"].numpy())
         y_np = np.concatenate(targets_all, axis=0)
         l_np = np.concatenate(logits_all, axis=0)
+        if keep_logits is not None:
+            keep_logits.append(l_np)
         if ref_logits is None:
             ref_logits = l_np
         rel_err = np.abs(l_np - ref_logits) / (np.abs(ref_logits) + 1e-8)
@@ -598,6 +617,7 @@ def evaluate_and_diagnose_phase(
     logger: logging.Logger,
     train_summary: dict[str, Any] | None = None,
     checkpoint_dir: str | Path | None = None,
+    diagnostics: dict[str, np.ndarray] | None = None,
 ) -> dict[str, Any]:
     """Phase 4: Evaluate frozen `best.pt` on `val` (for T-scaling) & once on `test` + diagnostics."""
     tcfg = cfg.get("training", {})
@@ -609,6 +629,13 @@ def evaluate_and_diagnose_phase(
     num_classes = int(data_bundle["num_classes"])
     class_names = data_bundle["class_names"]
 
+    run_id = cfg["run_id"]
+    archive = None
+    if bool(ecfg.get("save_predictions", True)):
+        root = Path(checkpoint_dir) if checkpoint_dir is not None else Path(cfg.get("checkpoint_dir", "checkpoints"))
+        archive = root / run_id / "predictions.npz"
+        if archive.exists():
+            raise FileExistsError(f"Keep the frozen predictions at {archive}. Use a separate directory for a replay.")
     if checkpoint_path is None or not Path(checkpoint_path).is_file():
         raise FileNotFoundError("A frozen evaluation requires a selected checkpoint")
     logger.info("Loading frozen checkpoint for evaluation: %s", checkpoint_path)
@@ -684,6 +711,40 @@ def evaluate_and_diagnose_phase(
     )
     if eval_graph_runner is not None:
         eval_graph_runner.clear()
+    # A failed bootstrap or diagnostic must not require another test pass.
+    # Check row identity and save the complete ordered outputs first.
+    for split, output in (("val", val_out), ("test", test_out)):
+        check_indices(output["indices"], len(data_bundle[f"{split}_ds"]))
+        np.testing.assert_array_equal(output["targets"], data_bundle[f"{split}_ds"].labels)
+    if digest(checkpoint_path) != checkpoint_hash:
+        raise ValueError("Selected checkpoint changed during evaluation")
+    provenance = {
+        "val_panel_sha256": _panel_digest(data_bundle["val_ds"]),
+        "test_panel_sha256": _panel_digest(data_bundle["test_ds"]),
+        "checkpoint_sha256": checkpoint_hash,
+        "source_run_id": source["run_id"],
+        "source_recipe_sha256": source_recipe,
+    }
+    if archive is not None:
+        from collider_ml.evaluation.control_records import save_arrays
+
+        save_arrays(
+            archive,
+            val_logits=val_out["logits"],
+            val_targets=val_out["targets"],
+            test_logits=test_out["logits"],
+            test_targets=test_out["targets"],
+            test_indices=test_out["indices"],
+            val_indices=val_out["indices"],
+            val_temperature=np.asarray(val_temp),
+            val_panel_sha256=np.asarray(provenance["val_panel_sha256"]),
+            test_panel_sha256=np.asarray(provenance["test_panel_sha256"]),
+            checkpoint_sha256=np.asarray(checkpoint_hash),
+            run_id=np.asarray(run_id),
+        )
+        provenance["predictions_sha256"] = digest(archive)
+        logger.info("Saved ordered validation and test predictions before diagnostics at %s", archive)
+
     if num_classes == 2:
         test_metrics = compute_binary_metrics(test_out["targets"], test_out["logits"], temperature=val_temp)
     else:
@@ -759,6 +820,11 @@ def evaluate_and_diagnose_phase(
         jet_r0 = 0.4 if ds_name_eval == "qg_exp" else 0.8
         val_obs = probe_targets(val_ds, max_probe, jet_r0)
         test_obs = probe_targets(test_ds, max_probe, jet_r0)
+        if diagnostics is not None:
+            for split, result in (("val", val_out), ("test", test_out)):
+                diagnostics[split] = result["features"]
+                if "scalar_features" in result:
+                    diagnostics[split+"_scalar"] = result["scalar_features"]
         probe_results = run_linear_probes(val_out["features"], val_obs, test_out["features"], test_obs)
         if "scalar_features" in val_out and "scalar_features" in test_out:
             probe_results_scalar = run_linear_probes(
@@ -769,39 +835,13 @@ def evaluate_and_diagnose_phase(
     boost_sweep: dict[str, Any] = {}
     if bool(ecfg.get("run_boost_sweep", True)):
         b_loader = data_bundle.get("boost_loader", data_bundle["test_loader"])
-        boost_sweep = {
-            "joint_spurions": run_lorentz_boost_sweep(model, b_loader, device, joint_spurions=True),
-            "fixed_lab_spurions": run_lorentz_boost_sweep(model, b_loader, device, joint_spurions=False),
-        }
-
-    # Optionally save raw test logits to configured checkpoint_dir for exact paired bootstrap & Dual-Paradigm Fusion
-    run_id = cfg["run_id"]
-    for split, output in (("val", val_out), ("test", test_out)):
-        check_indices(output["indices"], len(data_bundle[f"{split}_ds"]))
-    if digest(checkpoint_path) != checkpoint_hash:
-        raise ValueError("Selected checkpoint changed during evaluation")
-    provenance = {
-        "test_panel_sha256": _panel_digest(data_bundle["test_ds"]),
-        "checkpoint_sha256": checkpoint_hash,
-        "source_run_id": source["run_id"],
-        "source_recipe_sha256": source_recipe,
-    }
-    if bool(ecfg.get("save_predictions", True)):
-        base_ckpt = Path(checkpoint_dir) if checkpoint_dir is not None else Path(cfg.get("checkpoint_dir", "checkpoints"))
-        pred_dir = base_ckpt / run_id
-        pred_dir.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(
-            pred_dir / "predictions.npz",
-            val_logits=val_out["logits"],
-            val_targets=val_out["targets"],
-            test_logits=test_out["logits"],
-            test_targets=test_out["targets"],
-            test_indices=test_out["indices"],
-            val_indices=val_out["indices"],
-            test_panel_sha256=provenance["test_panel_sha256"],
-            run_id=run_id,
-        )
-        provenance["predictions_sha256"] = digest(pred_dir / "predictions.npz")
+        for key, joint in (("joint_spurions", True), ("fixed_lab_spurions", False)):
+            raw = [] if diagnostics is not None else None
+            boost_sweep[key] = run_lorentz_boost_sweep(
+                model, b_loader, device, joint_spurions=joint, keep_logits=raw,
+            )
+            if diagnostics is not None:
+                diagnostics[key] = np.stack(raw)
 
     result_payload: dict[str, Any] = {
         "run_id": run_id,
@@ -844,6 +884,87 @@ def evaluate_and_diagnose_phase(
     return result_payload
 
 
+def train_phase(
+    cfg: dict[str, Any],
+    data_bundle: dict[str, Any],
+    model: nn.Module,
+    env: dict[str, str],
+    logger: logging.Logger,
+    resume: bool = True,
+    on_validation=None,
+) -> dict[str, Any]:
+    """Fit the specified model and return a validation selection without test inference.
+
+    A caller may record validation states before checkpointing. The QG follow-up
+    supplies only training and validation inputs and saves all prefix logits.
+    """
+    run_id = cfg["run_id"]
+    tcfg_raw = cfg.get("training", {})
+    ocfg = cfg.get("optimizer", {})
+    lcfg = cfg.get("loss", {})
+    ckpt_root = cfg.get("checkpoint_dir", env["CHECKPOINT_DIR"])
+    if isinstance(model, OmniLearnedHybrid):
+        # Keep validation selection identical across PET2 variants. Apply averaging
+        # only after the winning checkpoint has been frozen.
+        model.use_tta = False
+    optimizer = build_optimizer(
+        model,
+        name=str(ocfg.get("name", "lion")),
+        lr=float(ocfg.get("lr", 3e-5)),
+        weight_decay=float(ocfg.get("weight_decay", 2.0)),
+        adamw_lr=ocfg.get("adamw_lr"),
+        adamw_wd=float(ocfg.get("adamw_wd", 0.01)),
+        betas=tuple(ocfg["betas"]) if "betas" in ocfg else None,
+        body_lr_factor=float(ocfg.get("body_lr_factor", 1.0)),
+    )
+    loss_fn = CompositeJetLoss(
+        num_classes=int(data_bundle["num_classes"]),
+        pauc_weight=float(lcfg.get("pauc_weight", 0.0)),
+        pauc_top_q=float(lcfg.get("pauc_top_q", 0.10)),
+        pauc_tau=float(lcfg.get("pauc_tau", 0.5)),
+        pauc_margin=float(lcfg.get("pauc_margin", 1.0)),
+        label_smoothing=float(lcfg.get("label_smoothing", 0.0)),
+    )
+    bs_train = int(tcfg_raw.get("batch_size", 32))
+    bs_eval = int(tcfg_raw.get("eval_batch_size", max(bs_train, 64)))
+    dev_str = str(tcfg_raw.get("device", env["DEVICE"]))
+    default_cg = (dev_str == "cuda") and torch.cuda.is_available() and (float(lcfg.get("pauc_weight", 0.0)) <= 0.0)
+    train_cfg = TrainConfig(
+        run_id=run_id,
+        recipe_sha256=training_identity(cfg, data_bundle) if cfg["dataset"] != "synthetic_top" else None,
+        num_classes=int(data_bundle["num_classes"]),
+        batch_size=bs_train,
+        eval_batch_size=bs_eval,
+        in_s_channels=int(data_bundle["in_s_channels"]),
+        max_steps=int(tcfg_raw.get("max_steps", 200_000)),
+        warmup_steps=int(tcfg_raw.get("warmup_steps", 5_000)),
+        grad_accum_steps=int(tcfg_raw.get("grad_accum_steps", 4)),
+        grad_clip_norm=float(tcfg_raw.get("grad_clip_norm", 1.0)),
+        use_amp=bool(tcfg_raw.get("use_amp", False)),
+        amp_dtype=str(tcfg_raw.get("amp_dtype", "bfloat16")),
+        use_cuda_graphs=bool(tcfg_raw.get("use_cuda_graphs", default_cg)),
+        val_interval_steps=int(tcfg_raw.get("val_interval_steps", 2_000)),
+        log_interval_steps=int(tcfg_raw.get("log_interval_steps", 100)),
+        max_val_batches=tcfg_raw.get("max_val_batches"),
+        min_lr_ratio=float(tcfg_raw.get("min_lr_ratio", 0.01)),
+        class_names=data_bundle["class_names"],
+        checkpoint_dir=ckpt_root,
+        logs_dir=env["LOGS_DIR"],
+        device=dev_str,
+    )
+    return train_model(
+        model=model,
+        train_loader=data_bundle["train_loader"],
+        val_loader=data_bundle.get("val_train_loader", data_bundle["val_loader"]),
+        optimizer=optimizer,
+        loss_fn=loss_fn,
+        cfg=train_cfg,
+        logger=logger,
+        resume=resume,
+        on_validation=on_validation,
+    )
+
+
 def run_experiment(
     config_path: str | Path,
     eval_only: bool = False,
@@ -862,8 +983,12 @@ def run_experiment(
     source = evaluation_source(cfg)
     run_id = str(cfg["run_id"])
     res_path = Path(env["RESULTS_DIR"]) / f"{run_id}.json"
-    if res_path.exists() and cfg.get("dataset") != "synthetic_top":
-        raise FileExistsError(f"Preserving {res_path}. Use a distinct --run-id for an independent replication.")
+    ckpt_root = cfg.get("checkpoint_dir", env["CHECKPOINT_DIR"])
+    # A crash can leave complete test predictions without a result document.
+    # Protect both before a retry can modify the selected training checkpoint.
+    for existing in (res_path, Path(ckpt_root) / run_id / "predictions.npz"):
+        if existing.exists():
+            raise FileExistsError(f"Preserving {existing}. Use a distinct --run-id for an independent replication.")
     seed = int(cfg.get("seed", env["SEED"]))
     seed_everything(seed)
 
@@ -876,75 +1001,10 @@ def run_experiment(
     # Phase 2: Build model architecture
     model = build_model_phase(cfg, data_bundle, env, logger)
 
-    tcfg_raw = cfg.get("training", {})
-    ocfg = cfg.get("optimizer", {})
-    lcfg = cfg.get("loss", {})
-    ckpt_root = cfg.get("checkpoint_dir", env["CHECKPOINT_DIR"])
-
-    train_summary: dict[str, Any] | None = None
+    train_summary = None
     best_ckpt = Path(ckpt_root) / source["run_id"] / "best.pt"
-
     if not eval_only:
-        # Phase 3: Train with atomic resumability & live telemetry
-        if isinstance(model, OmniLearnedHybrid):
-            # Keep validation selection identical across PET2 variants. Apply averaging
-            # only after the winning checkpoint has been frozen.
-            model.use_tta = False
-        optimizer = build_optimizer(
-            model,
-            name=str(ocfg.get("name", "lion")),
-            lr=float(ocfg.get("lr", 3e-5)),
-            weight_decay=float(ocfg.get("weight_decay", 2.0)),
-            adamw_lr=ocfg.get("adamw_lr"),
-            adamw_wd=float(ocfg.get("adamw_wd", 0.01)),
-            betas=tuple(ocfg["betas"]) if "betas" in ocfg else None,
-            body_lr_factor=float(ocfg.get("body_lr_factor", 1.0)),
-        )
-        loss_fn = CompositeJetLoss(
-            num_classes=int(data_bundle["num_classes"]),
-            pauc_weight=float(lcfg.get("pauc_weight", 0.0)),
-            pauc_top_q=float(lcfg.get("pauc_top_q", 0.10)),
-            pauc_tau=float(lcfg.get("pauc_tau", 0.5)),
-            pauc_margin=float(lcfg.get("pauc_margin", 1.0)),
-            label_smoothing=float(lcfg.get("label_smoothing", 0.0)),
-        )
-        bs_train = int(tcfg_raw.get("batch_size", 32))
-        bs_eval = int(tcfg_raw.get("eval_batch_size", max(bs_train, 64)))
-        dev_str = str(tcfg_raw.get("device", env["DEVICE"]))
-        default_cg = (dev_str == "cuda") and torch.cuda.is_available() and (float(lcfg.get("pauc_weight", 0.0)) <= 0.0)
-        train_cfg = TrainConfig(
-            run_id=run_id,
-            recipe_sha256=training_identity(cfg, data_bundle) if cfg["dataset"] != "synthetic_top" else None,
-            num_classes=int(data_bundle["num_classes"]),
-            batch_size=bs_train,
-            eval_batch_size=bs_eval,
-            in_s_channels=int(data_bundle["in_s_channels"]),
-            max_steps=int(tcfg_raw.get("max_steps", 200_000)),
-            warmup_steps=int(tcfg_raw.get("warmup_steps", 5_000)),
-            grad_accum_steps=int(tcfg_raw.get("grad_accum_steps", 4)),
-            grad_clip_norm=float(tcfg_raw.get("grad_clip_norm", 1.0)),
-            use_amp=bool(tcfg_raw.get("use_amp", False)),
-            amp_dtype=str(tcfg_raw.get("amp_dtype", "bfloat16")),
-            use_cuda_graphs=bool(tcfg_raw.get("use_cuda_graphs", default_cg)),
-            val_interval_steps=int(tcfg_raw.get("val_interval_steps", 2_000)),
-            log_interval_steps=int(tcfg_raw.get("log_interval_steps", 100)),
-            max_val_batches=tcfg_raw.get("max_val_batches"),
-            min_lr_ratio=float(tcfg_raw.get("min_lr_ratio", 0.01)),
-            class_names=data_bundle["class_names"],
-            checkpoint_dir=ckpt_root,
-            logs_dir=env["LOGS_DIR"],
-            device=dev_str,
-        )
-        train_summary = train_model(
-            model=model,
-            train_loader=data_bundle["train_loader"],
-            val_loader=data_bundle.get("val_train_loader", data_bundle["val_loader"]),
-            optimizer=optimizer,
-            loss_fn=loss_fn,
-            cfg=train_cfg,
-            logger=logger,
-            resume=resume,
-        )
+        train_summary = train_phase(cfg, data_bundle, model, env, logger, resume=resume)
         best_ckpt = Path(train_summary["best_checkpoint"])
 
     if isinstance(model, OmniLearnedHybrid):

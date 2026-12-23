@@ -1,10 +1,10 @@
 # Study status
 
 <!-- BEGIN current -->
-**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+**Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 <!-- END current -->
 
-The original training queue remains on hold. M2v3 has better observed ranking and lower log loss than B1 and B2. The [larger resampling calculation](reviews/precision.md) also resolves a positive conditional R50 difference against B2. R30 and both rejection comparisons against B1 remain uncertain. M4a has no finished local QG comparator. C1a fails the registered control criterion, and Top has split overlap. [All scores and intervals](summary.md) · [Independent review](reviews/independent-review.md)
+The original training queue remains on hold. M2v3 has better observed ranking and lower log loss than B1 and B2. The [larger resampling calculation](reviews/precision.md) also resolves a positive conditional R50 difference against B2. R30 and both rejection comparisons against B1 remain uncertain. The original M4a study lacked a completed local QG comparator. See the [separate follow-up](reviews/qg-comparison.md). C1a fails the registered control criterion, and Top has split overlap. [All scores and intervals](summary.md) · [Independent review](reviews/independent-review.md)
 
 The [readout check](reviews/probe-sensitivity.md) uses existing representations. The [ablation protocol](reviews/ablation-plan.md) adds validation-only interventions on fixed classifiers. Both are implementation checks. Neither changes the original checkpoint selections or completes a registered training contrast.
 
@@ -17,7 +17,9 @@ The original training queue remains paused. The supplemental work has a separate
 - **QG comparison** uses a [fresh same-width slim fit](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/58ff3a6/reports/reviews/qg-comparison-plan.md), one frozen assessment on Pythia and a [separate evaluation of both classifiers on Herwig](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/0f06fc6/reports/reviews/generator-plan.md). The earlier B5a checkpoint stays untouched.
 - **Early learning on Top** has a separate [validation-only factorial design](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/f268364/reports/reviews/early-factorial-plan.md) with both additions, each alone and neither within each seed. The fixed endpoint differs from the original full training horizon. Only a complete matrix permits the planned tests.
 
-Timing estimates are conditional on throughput and verification. Each published phase includes its measured runtime where available. Hardware readings distinguish peak tensor allocation, sampled reservation and whole-host CPU and RAM. Host electricity costs are unmeasured.
+Timing estimates are conditional on throughput and verification. Each published phase includes its measured runtime where available. Hardware readings distinguish peak tensor allocation, sampled reservation and whole-host CPU and RAM. New training records also include [device-wide snapshots](../docs/reproducibility.md#reading-the-training-monitor) when the driver supports them. Host electricity costs are unmeasured. There is no planned idle wait between checked releases.
+
+The [restart check](../tests/test_qg_fit.py) recovered the same synthetic CPU and CUDA training trajectories after isolating graph warm-up from the dropout generator. See the [failure and correction](../docs/reproducibility.md#training-evaluation-and-restart). The [end-to-end test](../tests/test_pipeline_smoke.py) also checks that a surviving prediction archive blocks repeated evaluation before a retry can change training state.
 
 
 ## What is available
@@ -48,7 +50,7 @@ The interrupted M1 and B5a states are local training checkpoints. Published weig
 
 ## Audit and next decision
 
-The source checks, score replay and publication corrections are separate from the historical experiments. The audit’s [analysis plan](reviews/independent-protocol.md) specifies how it treats the existing results. Further study requires disjoint development and evaluation groups, replicated training, fixed comparisons and a prespecified stopping rule. No reliable completion time follows from the historical schedule. There is no scheduled wait.
+The source checks, score replay and publication corrections are separate from the historical experiments. The audit’s [analysis plan](reviews/independent-protocol.md) specifies how it treats the existing results. A confirmatory study still requires disjoint development and evaluation groups, replicated training, fixed comparisons and a prespecified stopping rule. The original queue has no completion date.
 
 <!-- BEGIN supplement -->
 Replayed **8 of 8** archived evaluations from pinned parameters. Of 6,049,000 validation and test predictions, 6,049,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. On M4a, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 198/1,024 with fixed lab references. M2v2 changed class on 3 distinct jets under joint FP32 boosts. The largest absolute probability change under a joint FP32 boost was 0.176 (M2v2). For the same model the FP64 maximum was 7.902e-08. Stable accuracy can hide both probability drift and offsetting class changes. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reviews/released-weights.md) · [Follow-up protocol](reviews/validation-control-protocol.md)
@@ -57,7 +59,7 @@ Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At 
 
 On the first optimizer batch, only the shuffled labels matched both logged loss and gradient norm within tolerance in 9/9 fits. Both assignments matched in 0, and the shuffled targets missed at least one tolerance in 0. Replaying the released states on A and B reproduced both logits exactly for 1,728,000 of 1,728,000 predictions with 0 class changes. Jets recur across states. This check cannot certify the targets of every update or the historical fit. [Validation control study](reviews/validation-controls.md)
 
-The follow-up matrix is complete. There are no scheduled fits or waits.
+The validation-only shuffled-label matrix is complete. No more runs are scheduled for that control.
 
 ### How stable are the rejection intervals?
 
@@ -76,6 +78,21 @@ For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new respo
 Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. At the same zero logit-difference cut the edited network predicted class one on 0 of 397,494 jets, with AUC 0.900184. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [All edits and checks](reviews/ablations.md)
 
 The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 52 of 52 passes. Recorded pass time 162.8 min on local hardware. No retraining or cloud billing.
+
+### Quark and gluon jets across simulations
+
+The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
+
+**QG follow-up** · 0/4 stages archived, 4 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
+
+| Stage | Elapsed or estimate | Resources or constraint |
+| --- | ---: | ---: |
+| New slim fit on Pythia | Plan around 5.9 h from M4a, throughput may differ | FP32, local GPU |
+| Slim on Pythia, one selected state | Pending | Freeze and publish first |
+| M4a on Herwig | Pending | No adaptation |
+| Slim on Herwig | Pending | No adaptation |
+
+Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END supplement -->
 
 [Historical progress and estimates](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/progress.md) · [Outstanding scientific questions](plan.md)

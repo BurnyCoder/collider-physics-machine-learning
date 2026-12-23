@@ -1,7 +1,7 @@
 # Run matrix and resource record
 
 <!-- BEGIN current -->
-**8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+**Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 <!-- END current -->
 
 This is an inventory of [configuration files](../configs/), not a queue. Only a link in the Evidence column denotes a frozen test record. Each such YAML mapping is checked against the complete configuration in the corresponding raw JSON during the [rebuild](../src/collider_ml/publication/reports.py). A separate [Stage 1 transcription](experiments/t1_stage1_screening/experiment.md) documents the short screens. A recipe alone proves neither execution nor feasibility.
@@ -72,7 +72,7 @@ The M2v2 schedule was stopped before the configured horizon. C1a used the smooth
 [Telemetry](../results/_provenance.json) from local runs. Hours are reported elapsed training time, including validation where timed. Dashes indicate no recorded value or no restart. Memory in GiB shows peak PyTorch allocation, maximum sampled GPU reservation and maximum sampled system RAM. CPU is the mean of system samples. These are neither total GPU usage nor dedicated process CPU/RAM. C1b reused M2v2. M1 and B5a are paused. No cloud training charge was reported. Electricity, energy, GPU utilization and total search cost were not measured.
 <!-- END resources -->
 
-See the [training history](../results/_provenance.json) and [model-by-model details](experiments/experiments.md). Peak allocation covers logged process peaks, including the earlier settings of M1. A paused run's last log can be beyond the last recoverable state. Resume skips neither the partial epoch deterministically nor reconstructs its exact minibatch order. There is no live estimate for a paused queue.
+See the [training history](../results/_provenance.json) and [model-by-model details](experiments/experiments.md). Peak allocation covers logged process peaks, including the earlier settings of M1. A paused run's last log can be beyond the last recoverable state. Historical checkpoints lack the sampler information needed for exact mid-epoch recovery. See the [restart checks and limits](../docs/reproducibility.md#training-evaluation-and-restart) for new runs. The paused queue has no completion date.
 
 ## Post hoc training controls
 
@@ -95,7 +95,7 @@ On the first optimizer batch, only the shuffled labels matched both logged loss 
 | [8](experiments/validation_c1a_s2_p1337/experiment.md) | 2 | 1337 | Assessed | 1000 | 515.1 | 76.9 | 0.316607 [0.310785, 0.322543] |
 | [9](experiments/validation_c1a_s3_p1337/experiment.md) | 3 | 1337 | Assessed | 1000 | 513.3 | 77.1 | 0.407009 [0.400872, 0.412908] |
 
-The follow-up matrix is complete. There are no scheduled fits or waits.
+The validation-only shuffled-label matrix is complete. No more runs are scheduled for that control.
 <!-- END follow-up -->
 
 ## Planned comparisons beyond individual recipes
@@ -114,3 +114,19 @@ The follow-up matrix is complete. There are no scheduled fits or waits.
 [Original budget and grouped schedule](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/runs.md) · [Preregistration](preregistration.md) · [Plan](plan.md)
 
 The historical 34-core and 46-total figures were planning labels. That schedule groups multiple configurations, counts tests separately in some places, and assigns twelve extra fits while naming four models with four new seeds each in the S1 description. Its denominator cannot support an exact fraction completed. The old time and memory forecasts are retained in the linked archive as estimates only. No deferred experiment is currently scheduled.
+
+
+## New QG baseline and external evaluation
+
+<!-- BEGIN qg -->
+**QG follow-up** · 0/4 stages archived, 4 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
+
+| Stage | Elapsed or estimate | Resources or constraint |
+| --- | ---: | ---: |
+| New slim fit on Pythia | Plan around 5.9 h from M4a, throughput may differ | FP32, local GPU |
+| Slim on Pythia, one selected state | Pending | Freeze and publish first |
+| M4a on Herwig | Pending | No adaptation |
+| Slim on Herwig | Pending | No adaptation |
+
+Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
+<!-- END qg -->

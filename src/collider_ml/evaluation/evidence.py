@@ -7,13 +7,32 @@ reports/reviews/independent-protocol.md. Keys omit labels and PID on purpose.
 from __future__ import annotations
 
 import hashlib
+from math import cos, pi
 from pathlib import Path
 
 import numpy as np
+from scipy.optimize import minimize_scalar
 from scipy.special import expit
 from scipy.stats import rankdata
 
 SPLITS = ("train", "val", "test")
+
+
+def optimizer_rate(cfg, step):
+    """Reconstruct the first group's applied learning rate for an audit fit.
+
+    An update uses the schedule index preceding scheduler.step(). The early
+    experiment runs just the first segment of the original schedule.
+    https://docs.pytorch.org/docs/2.11/generated/torch.optim.lr_scheduler.LambdaLR.html
+    """
+    t = cfg["training"]
+    warm, floor = t["warmup_steps"], t["min_lr_ratio"]
+    horizon = t.get("schedule_steps", t["max_steps"])
+    if not 0 <= warm < horizon or not 1 <= step <= horizon:
+        raise ValueError("Invalid warm-up, horizon or update")
+    phase = (step - 1 - warm) / (horizon - warm)
+    scale = step/warm if step <= warm else floor + (1.-floor)*(1.+cos(pi*phase))/2
+    return cfg["optimizer"]["lr"] * scale
 
 
 def check_indices(rows: np.ndarray, size: int) -> None:
@@ -70,6 +89,23 @@ def binary_scores(logits: np.ndarray) -> np.ndarray:
     if a.ndim != 1:
         raise ValueError("Expected one score or two logits per event")
     return a
+
+
+def fitted_temperature(y, z):
+    """Independently optimize inverse temperature on validation. Bound T to the local range.
+
+    https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize_scalar.html
+    """
+    signed = np.where(y, -z, z)
+    opt = minimize_scalar(
+        lambda t: np.logaddexp(0, signed * t).mean(),
+        method="bounded",
+        bounds=(0.001, 1000),
+        options={"xatol": 1e-10},
+    )
+    if not opt.success:
+        raise RuntimeError(opt.message)
+    return float(1 / opt.x)
 
 
 def independent_metrics(y: np.ndarray, z: np.ndarray, temperature: float) -> dict[str, float]:

@@ -10,7 +10,7 @@ Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At 
 
 Of 9 fixed endpoints, 5 fell below the AUC band and 4 above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent.
 
-The follow-up matrix is complete. There are no scheduled fits or waits.
+The validation-only shuffled-label matrix is complete. No more runs are scheduled for that control.
 
 ## Fixed design
 

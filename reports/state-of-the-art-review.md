@@ -112,3 +112,8 @@ The arrows indicate changes reported after compiler, kernel and geometric-produc
 [Primary transcription](../results/_literature.json) · [Additional tables](../results/_comparison_tables.json) · [Pre-audit landscape with historical forecasts and interpretations](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/state-of-the-art-review.md)
 
 The local publication intentionally separates published examples, local test scores and future plans. Implied budgets, architecture speedups and rejection forecasts from other hardware have no status as local measurements.
+
+
+## Comparability under a generator change
+
+[Butter et al., Fig. 5](https://arxiv.org/pdf/2212.10493) give four combinations of training and testing simulation. The [local comparison](reviews/qg-comparison.md) fixes training to the light-flavor Pythia sample and changes only the test generator. Their Bayesian ParticleNet-Lite and our slim transformer differ in inputs, architecture, batching and learning procedure. The data sources [Pythia](https://zenodo.org/records/3164691) and [Herwig](https://zenodo.org/records/3066475) contain multiple flavor choices. Even using the same source does not establish row alignment. Keep the across-paper comparison qualitative. No leaderboard ranking or detector-performance bound follows.
