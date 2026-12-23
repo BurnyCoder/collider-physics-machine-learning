@@ -17,14 +17,14 @@ The new slim fit completed 100,000 updates. Step 95,000 had the highest validati
 
 An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](../../reviews/qg-precheckpoint.md)
 
-Through validation at update 25,000 of 100,000 in the fresh QG baseline, median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. CPU and RAM show sample means for the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](../../experiments/resource-use.md)
+Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](../../experiments/resource-use.md)
 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Interrupted QG attempt · prior](../../../results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
 | QG training · prior [start](../../../results/resources/qg-start.json.gz) + [rest](../../../results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
 
-Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
+The stage timer for Herwig measures input loading, checks and prediction. It excludes Pythia replay and bootstrap calculations. The separate observation windows can include both. The Pythia assessment timer includes validation, test prediction and diagnostics through readout fitting. The paired analysis follows that timer. Host totals cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 
 ## Learning and selection
 

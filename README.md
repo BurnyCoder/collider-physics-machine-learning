@@ -534,7 +534,7 @@ Stars are retained from source model names. Each paper uses its own training, ev
 
 ### Follow-up hardware measurements
 
-Through validation at update 25,000 of 100,000 in the fresh QG baseline, median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. CPU and RAM show sample means for the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](reports/experiments/resource-use.md)
+Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](reports/experiments/resource-use.md)
 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -20,6 +20,36 @@ def examples():
     ]
 
 
+def test_observer_attaches_to_the_interpreter_running_the_script(monkeypatch, tmp_path):
+    """On Windows the venv redirector can remain alive for the entire worker lifetime."""
+    from scripts import sample_resources
+
+    script = tmp_path / "short worker.py"
+    proof = tmp_path / "identity.txt"
+    script.write_text(
+        "import os, sys, pathlib, time\n"
+        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+        "time.sleep(0.5)\n"
+        "sys.exit(7)\n"
+    )
+    seen = []
+    monkeypatch.setattr(sample_resources, "observe", lambda pid, out: seen.append(pid))
+    assert sample_resources.run(tmp_path/"samples", [str(script), str(proof)]) == 7
+    assert seen == [int(proof.read_text())]
+
+
+def test_observation_notes_do_not_claim_startup_or_exclusive_inference():
+    from collider_ml.publication.resource_report import context
+
+    r = dict(through=10, steps=20, logged={"median": 25, "count": 6},
+             regular={"gpu": {"median": 81}, "count": 77}, traces={})
+    assert "partway" not in context({"resources": r})
+    r["traces"]["qg-eval"] = {}
+    note = context({"resources": r})
+    assert "partway through validation" in note
+    assert "assessment" in note and "bootstrap" in note
+
+
 def test_regular_samples_are_unweighted_with_reported_gaps():
     from collider_ml.publication.resources import summarize
 

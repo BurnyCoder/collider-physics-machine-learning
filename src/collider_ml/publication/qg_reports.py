@@ -136,8 +136,10 @@ def schedule(d, prefix="reviews/"):
             resource_report.samples(d, "../"+root),
         ]
     parts.append(
-        "Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap "
-        "calculations. Host measurements cover all processes. Local hardware, no cloud charge. "
+        "The stage timer for Herwig measures input loading, checks and prediction. It excludes Pythia replay "
+        "and bootstrap calculations. The separate observation windows can include both. The Pythia assessment "
+        "timer includes validation, test prediction and diagnostics through readout fitting. The paired "
+        "analysis follows that timer. Host totals cover all processes. Local hardware, no cloud charge. "
         "Energy and monetary cost on the host were not measured."
     )
     return "\n\n".join(parts)
@@ -438,7 +440,7 @@ def card(q):
         "particle categories and charge, plus fixed beam and time vectors. "
         "At most 128 constituents are kept. Output is two logits. Raw probabilities use softmax. "
         "Quark scores rank by the second logit minus the first.",
-        conclusion(q),
+        conclusion(q) if "comparison" in q else "Frozen test assessment pending. External predictions on Herwig are pending.",
         "## First validation examples", validation_examples(q),
         f"[Method and results]({base}/reports/reviews/{REVIEW}) · [Reproduction]({base}/docs/reproducibility.md) · "
         f"[Original architecture](https://arxiv.org/abs/2512.17011) · [Upstream](https://github.com/heidelberg-hepml/lgatr)",
