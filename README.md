@@ -22,7 +22,7 @@ The Pythia result contradicts our prediction that M4a (ours) would beat the same
 
 The pointwise 95% intervals hold both fits fixed. They exclude training variation and uncertainty about how well either simulation describes real jets. [QG predictions and results](reports/reviews/qg-comparison.md) · [Paired estimates](results/qg_followup/generator_slim.json)
 
-**Early Top training.** 28/32 fits at 2,500 updates. Over 7 complete seed blocks, enabling both additions (ours) gave lower mean validation loss than our same-width control with both off (0.176498 vs 0.177407 nats per jet). This describes these short fits. No mean changes sign on the stricter panel. This does not establish equivalence. [Matched validation scores and tests](#early-top-training-in-matched-seed-blocks)
+**Early Top training.** 32/32 fits at 2,500 updates. Over 8 complete seed blocks, enabling both additions (ours) gave lower mean validation loss than our same-width control with both off (0.175872 vs 0.177133 nats per jet). This describes these short fits. No mean changes sign on the stricter panel. This does not establish equivalence. [Matched validation scores and tests](#early-top-training-in-matched-seed-blocks)
 <!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
@@ -402,18 +402,18 @@ Within a seed all fits start from the same weights and see the same 320,000 trai
 | 1403467358 | 0.176364<br>(−0.002035) | 0.178399 | **0.176254**<br>(−0.002144) | 0.178686<br>(+0.000287) |
 | 1785332468 | 0.175290<br>(+0.000396) | **0.174894** | 0.175624<br>(+0.000730) | 0.178626<br>(+0.003732) |
 | 1121982622 | 0.174464<br>(−0.000896) | 0.175360 | **0.171832**<br>(−0.003528) | 0.184685<br>(+0.009325) |
-| 1285844343 | Pending | Pending | Pending | Pending |
+| 1285844343 | **0.171490**<br>(−0.003730) | 0.175220 | 0.172281<br>(−0.002939) | 0.182299<br>(+0.007079) |
 
-Means over 7 complete seed blocks only. Arrows mark the preferred direction. Accuracy changes are percentage points. Time includes loading through the validation endpoint. Only raw log loss enters the planned tests.
+Means over 8 complete seed blocks only. Arrows mark the preferred direction. Accuracy changes are percentage points. Time includes loading through the validation endpoint. Only raw log loss enters the planned tests.
 
 | Mean | 11 both (ours) | 00 neither (our control) | 10 coupling (ours) | 01 pair bias (ours) |
 | --- | ---: | ---: | ---: | ---: |
-| NLL ↓ | **0.176498**<br>(−0.000909) | 0.177407 | 0.176952<br>(−0.000455) | 0.180771<br>(+0.003364) |
-| Accuracy ↑ | **92.908%**<br>(+0.061 pp) | 92.847% | 92.896%<br>(+0.050 pp) | 92.739%<br>(−0.108 pp) |
-| AUC ↑ | 0.980446<br>(+0.000150) | 0.980296 | **0.980464**<br>(+0.000167) | 0.979478<br>(−0.000819) |
-| R50 ↑ | 201.05<br>(+0.91) | 200.14 | **204.57**<br>(+4.43) | 184.87<br>(−15.27) |
-| R30 ↑ | **636.80**<br>(+12.55) | 624.26 | 565.64<br>(−58.61) | 545.69<br>(−78.57) |
-| ECE ↓ | 0.007921<br>(+0.001299) | **0.006623** | 0.010042<br>(+0.003420) | 0.009060<br>(+0.002437) |
+| NLL ↓ | **0.175872**<br>(−0.001262) | 0.177133 | 0.176368<br>(−0.000765) | 0.180962<br>(+0.003828) |
+| Accuracy ↑ | **92.934%**<br>(+0.079 pp) | 92.855% | 92.918%<br>(+0.062 pp) | 92.722%<br>(−0.133 pp) |
+| AUC ↑ | 0.980508<br>(+0.000160) | 0.980348 | **0.980508**<br>(+0.000161) | 0.979455<br>(−0.000893) |
+| R50 ↑ | 201.66<br>(−0.64) | 202.29 | **205.08**<br>(+2.79) | 185.91<br>(−16.38) |
+| R30 ↑ | **635.45**<br>(+10.98) | 624.47 | 570.18<br>(−54.30) | 549.93<br>(−74.54) |
+| ECE ↓ | 0.008038<br>(+0.001050) | **0.006988** | 0.009576<br>(+0.002588) | 0.009789<br>(+0.002801) |
 | Time ↓ | 0.246 h<br>(+0.002 h) | **0.244 h** | 0.245 h<br>(+0.001 h) | 0.245 h<br>(+0.001 h) |
 
 **Do the comparisons change if we exclude repeated signal momenta?** Original panel 32,000 jets (15,650 QCD, 16,350 top). Stricter panel 31,675 jets (15,650 QCD, 16,025 top). We drop 299 signal jets matching a stored top four-momentum in training and 26 first seen in earlier validation rows. Only signal has this key. Difficulty and class balance can change. We re-score the same predictions without refitting. [Subset and per-seed results](reports/reviews/early-factorial.md#repeated-signal-momenta)
@@ -422,14 +422,14 @@ Mean loss over the same complete blocks, with differences from our control in pa
 
 | Loss ↓ | 11 both (ours) | 00 neither (our control) | 10 coupling (ours) | 01 pair bias (ours) |
 | --- | ---: | ---: | ---: | ---: |
-| Original | **0.176498**<br>(−0.000909) | 0.177407 | 0.176952<br>(−0.000455) | 0.180771<br>(+0.003364) |
-| Stricter | **0.176839**<br>(−0.001014) | 0.177853 | 0.177380<br>(−0.000474) | 0.181192<br>(+0.003339) |
+| Original | **0.175872**<br>(−0.001262) | 0.177133 | 0.176368<br>(−0.000765) | 0.180962<br>(+0.003828) |
+| Stricter | **0.176212**<br>(−0.001333) | 0.177545 | 0.176783<br>(−0.000762) | 0.181346<br>(+0.003801) |
 
 No mean changes sign on the stricter panel. This does not establish equivalence.
 
 The tests compare each of our additions with it disabled, averaging equally over the two settings of the other. The interaction measures how much the effect of our coupling changes when our pair bias is on. The simple differences from our control above are descriptive. [All fits, effects and limitations](reports/reviews/early-factorial.md) · [Run matrix](reports/runs.md#early-top-training-in-matched-seed-blocks)
 
-**Early Top training.** 28/32 fits at 2,500 updates, 7 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
+**Early Top training.** 32/32 fits at 2,500 updates, 8 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Our coupling (−0.002928 mean, 7/8 negative among non-ties, Holm p = 0.1406) — direction unresolved. Our pair bias (+0.001666 mean, 1/8 negative among non-ties, Holm p = 0.1406) — direction unresolved, and the mean contradicts the predicted reduction. Interaction (−0.004325 mean, 8/8 negative among non-ties, Holm p = 0.02344) — negative interaction. No mean changes sign on the stricter panel. This does not establish equivalence. The sign tests address consistency across seeds on fixed data. These short fits cannot establish a gain after full training or settle the original hypotheses.
 
 ![Early Top training loss and validation endpoints for every observed arm](assets/figures/early_top.png)
 <!-- END supplement -->
