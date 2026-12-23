@@ -30521,6 +30521,644 @@
           }
         },
         "predictions_sha256": "8f24bead93827fdaab7e1cf2c3463fb01c67674d787e071c31febcb16ee9619e"
+      },
+      "M2v2": {
+        "source": {
+          "task": "top",
+          "run_id": "t1_m2_c2_top_muon_s42",
+          "release": {
+            "repo": "BurnyCoder/collider-ml-t1-m2-c2-top-muon-s42",
+            "revision": "8c0e563245f4757484773d0bf89c790bd84458be",
+            "tensors": 234,
+            "weights_sha256": "1fe7dc76c02973e30a4e309694576412207f10225904c98b5b3937630a1168e7"
+          },
+          "logits_sha256": "bf8320e9bc54f04a99b35eae281bf3b20be339d6a026026ff787e7644f6d6e7c",
+          "panel_sha256": "ed9b16d7d29e7115653b34d4a1440b412c30f7713ced7fb2c13d371e8b35f586",
+          "mask_sha256": "ccdcafa772393e018964dae6fddbd3fe0d51fc5aa71b142efcedd7152fba49db",
+          "batch_size": 64,
+          "graph": true,
+          "n_raw": 403000,
+          "factors": {
+            "intact": [
+              1,
+              1,
+              1
+            ],
+            "pair": [
+              0,
+              1,
+              1
+            ],
+            "sv": [
+              1,
+              0,
+              1
+            ],
+            "vs": [
+              1,
+              1,
+              0
+            ],
+            "pair+sv": [
+              0,
+              0,
+              1
+            ],
+            "pair+vs": [
+              0,
+              1,
+              0
+            ],
+            "sv+vs": [
+              1,
+              0,
+              0
+            ],
+            "pair+sv+vs": [
+              0,
+              0,
+              0
+            ],
+            "half_pair": [
+              0.5,
+              1,
+              1
+            ],
+            "half_sv": [
+              1,
+              0.5,
+              1
+            ],
+            "half_vs": [
+              1,
+              1,
+              0.5
+            ]
+          },
+          "structural_checks": [
+            "last_pair",
+            "last_sv"
+          ]
+        },
+        "start": "cfc5f94c2235f6abe450f0d08b75ff82e8a26de7bba3b505ab1d3c097a1f01fe",
+        "recipe": "64c2725a7a243123e508c956888c2ca93e5567cad54ab4c6ce990722c2dce1df",
+        "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "torch": "2.11.0+cu128",
+        "cuda": "12.8",
+        "numpy": "2.5.5",
+        "probe_prefix": 10000,
+        "steps": {
+          "intact": {
+            "seconds": 214.761,
+            "hardware": {
+              "timestamp": "2026-12-23T01:24:25",
+              "cpu_percent": 26.7,
+              "ram_used_gb": 25.39,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.084,
+              "vram_reserved_gb": 3.258,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "cfc5f94c2235f6abe450f0d08b75ff82e8a26de7bba3b505ab1d3c097a1f01fe",
+            "logits_sha256": "d0e0cb29453b156fceb617b508fda9bca5e0bebe4bd43a6b73033665cebaccb9"
+          },
+          "last_pair": {
+            "seconds": 211.494,
+            "hardware": {
+              "timestamp": "2026-12-23T01:27:57",
+              "cpu_percent": 26.9,
+              "ram_used_gb": 24.71,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.085,
+              "vram_reserved_gb": 3.268,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "6a79bee17802e77fc59168619de768b9488a84c30940b9015511c9dc562b24b3",
+            "logits_sha256": "d0e0cb29453b156fceb617b508fda9bca5e0bebe4bd43a6b73033665cebaccb9"
+          },
+          "last_sv": {
+            "seconds": 209.751,
+            "hardware": {
+              "timestamp": "2026-12-23T01:31:27",
+              "cpu_percent": 18.6,
+              "ram_used_gb": 24.73,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.085,
+              "vram_reserved_gb": 3.268,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "8d554db78c9b93e4816d0591b1af82b7eb3338acb450f189048858fad2f5bce7",
+            "logits_sha256": "d0e0cb29453b156fceb617b508fda9bca5e0bebe4bd43a6b73033665cebaccb9"
+          },
+          "pair": {
+            "seconds": 207.798,
+            "hardware": {
+              "timestamp": "2026-12-23T01:34:55",
+              "cpu_percent": 19.5,
+              "ram_used_gb": 23.45,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.085,
+              "vram_reserved_gb": 3.268,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "5d90c819ffa17647cbd753b9087c0592463f857d98c76c9b958b5252fb5ceb14",
+            "logits_sha256": "ca0b0c99d9ec75c18a8b34a7920826f557925b92921f4fbf6227ded79e3099fc"
+          },
+          "sv": {
+            "seconds": 212.326,
+            "hardware": {
+              "timestamp": "2026-12-23T01:38:27",
+              "cpu_percent": 26.2,
+              "ram_used_gb": 21.26,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.086,
+              "vram_reserved_gb": 3.27,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "aca64495c8c1aee171a6074cdbada4d7201a7cd78dbe66916d1b834f497bbb68",
+            "logits_sha256": "f98ef2700b0d1e476ffb0050726a2143a861afb9955c270599ca15ae3cf4a63a"
+          },
+          "vs": {
+            "seconds": 221.624,
+            "hardware": {
+              "timestamp": "2026-12-23T01:42:09",
+              "cpu_percent": 24.6,
+              "ram_used_gb": 20.12,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.086,
+              "vram_reserved_gb": 3.27,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "fd5ee9bdb82c95f8d62f6ca8c206b80b2afe81e3413b71dd0f62444f7a4bb346",
+            "logits_sha256": "d63e173c4e39100782921584daf42730956b4a66fd3e2971d3207fb72d4d4b9e"
+          },
+          "pair+sv": {
+            "seconds": 220.447,
+            "hardware": {
+              "timestamp": "2026-12-23T01:45:50",
+              "cpu_percent": 23.3,
+              "ram_used_gb": 20.0,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.086,
+              "vram_reserved_gb": 3.27,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "f6086da595295f19aab772b0003f2067850db05d35aba894ee7d6489525a14ed",
+            "logits_sha256": "ef47c06c63ce7e496cfa76226f5cb51098526c5ff514e5e74896dacb7e53da84"
+          },
+          "pair+vs": {
+            "seconds": 221.354,
+            "hardware": {
+              "timestamp": "2026-12-23T01:49:32",
+              "cpu_percent": 25.9,
+              "ram_used_gb": 19.62,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.086,
+              "vram_reserved_gb": 3.27,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "b085d017939dadc4f4ce38d8a9ef506853d1b6dfa4a959bcd33ba78380761663",
+            "logits_sha256": "aa7b9071f808b7b3c0052cfa2f3d93a381024424f945648ecf06f279f300f07a"
+          },
+          "sv+vs": {
+            "seconds": 222.114,
+            "hardware": {
+              "timestamp": "2026-12-23T01:53:15",
+              "cpu_percent": 25.8,
+              "ram_used_gb": 19.71,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.087,
+              "vram_reserved_gb": 3.27,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "0387c3b0d5b8aa47f8707a2dd878d093263b0ea2571b8efe897d75ae2e3b9911",
+            "logits_sha256": "e807891c8855d3c249a237cca765f7d7e39a0200e269a3422fac26ab12b77c19"
+          },
+          "pair+sv+vs": {
+            "seconds": 220.904,
+            "hardware": {
+              "timestamp": "2026-12-23T01:56:56",
+              "cpu_percent": 24.0,
+              "ram_used_gb": 19.64,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.087,
+              "vram_reserved_gb": 3.27,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "44904332ad6511010338f51bbb9845dab11e92d979e9840b3e651582c3692f8e",
+            "logits_sha256": "2c9a41ea681aaaf3225ba9c30c1ab510fe14dd0286728fba786618fca6311aa1"
+          },
+          "half_pair": {
+            "seconds": 221.345,
+            "hardware": {
+              "timestamp": "2026-12-23T02:00:37",
+              "cpu_percent": 22.4,
+              "ram_used_gb": 19.77,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.085,
+              "vram_reserved_gb": 3.27,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "721df4c010a4b53e07d78970ab52268d88ea2647e4fa0f6a86b862c5c7877323",
+            "logits_sha256": "2ee899faff4be4c75d018bbf1aac69716d34db06d11fbc6c995e7de3af6e4657"
+          },
+          "half_sv": {
+            "seconds": 220.163,
+            "hardware": {
+              "timestamp": "2026-12-23T02:04:18",
+              "cpu_percent": 20.2,
+              "ram_used_gb": 19.82,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.086,
+              "vram_reserved_gb": 3.27,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "37d8164070a5e77567edfcdba0a735b4ba506cc4ce34751a2c691f349614fed5",
+            "logits_sha256": "5a238468181de05c095a0f4622262680363ca785b0753b28c0b7d3a5d0ab0853"
+          },
+          "half_vs": {
+            "seconds": 222.18,
+            "hardware": {
+              "timestamp": "2026-12-23T02:08:01",
+              "cpu_percent": 23.2,
+              "ram_used_gb": 20.13,
+              "ram_total_gb": 31.31,
+              "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+              "vram_allocated_gb": 0.086,
+              "vram_reserved_gb": 3.27,
+              "vram_peak_gb": 0.544,
+              "vram_total_gb": 7.933
+            },
+            "parameter_sha256": "6fedf88dcad76983cc0479042847adf64e43b3e6e5ecde0bcdbb424620875124",
+            "logits_sha256": "55de696463f7566b77113878ace0c571bdd135917882f0d5bb3f7759ae6f0355"
+          }
+        },
+        "scores": {
+          "n": 397494,
+          "class_counts": [
+            198766,
+            198728
+          ],
+          "states": {
+            "intact": {
+              "difference": {
+                "estimate": 0.0,
+                "se": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "nll": 0.1498282003221507,
+              "roc_auc": 0.9862287033679052,
+              "accuracy": 0.9407362123705012,
+              "same_rows": 397494,
+              "changed_decisions": 0,
+              "improved": 0,
+              "harmed": 0,
+              "mean_probability_error": 0.0,
+              "max_probability_error": 0.0,
+              "above_threshold": 0
+            },
+            "last_pair": {
+              "difference": {
+                "estimate": 0.0,
+                "se": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "nll": 0.1498282003221507,
+              "roc_auc": 0.9862287033679052,
+              "accuracy": 0.9407362123705012,
+              "same_rows": 397494,
+              "changed_decisions": 0,
+              "improved": 0,
+              "harmed": 0,
+              "mean_probability_error": 0.0,
+              "max_probability_error": 0.0,
+              "above_threshold": 0
+            },
+            "last_sv": {
+              "difference": {
+                "estimate": 0.0,
+                "se": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "nll": 0.1498282003221507,
+              "roc_auc": 0.9862287033679052,
+              "accuracy": 0.9407362123705012,
+              "same_rows": 397494,
+              "changed_decisions": 0,
+              "improved": 0,
+              "harmed": 0,
+              "mean_probability_error": 0.0,
+              "max_probability_error": 0.0,
+              "above_threshold": 0
+            },
+            "pair": {
+              "difference": {
+                "estimate": 0.4082567114602192,
+                "se": 0.0013900346989713988,
+                "ci95": [
+                  0.40553229351297426,
+                  0.4109811294074641
+                ]
+              },
+              "nll": 0.55808491178237,
+              "roc_auc": 0.9507656542374036,
+              "accuracy": 0.7520541190558852,
+              "same_rows": 1,
+              "changed_decisions": 98464,
+              "improved": 11732,
+              "harmed": 86732,
+              "mean_probability_error": 0.23525832437314126,
+              "max_probability_error": 0.9988279238709796,
+              "above_threshold": 340827
+            },
+            "sv": {
+              "difference": {
+                "estimate": 0.008770574417098649,
+                "se": 0.00028856508064013396,
+                "ci95": [
+                  0.00820499725184809,
+                  0.009336151582349208
+                ]
+              },
+              "nll": 0.15859877473924935,
+              "roc_auc": 0.9852128539123792,
+              "accuracy": 0.9360946328749616,
+              "same_rows": 0,
+              "changed_decisions": 10381,
+              "improved": 4268,
+              "harmed": 6113,
+              "mean_probability_error": 0.02904476459195334,
+              "max_probability_error": 0.7683565956212367,
+              "above_threshold": 281927
+            },
+            "vs": {
+              "difference": {
+                "estimate": 0.5312292965354033,
+                "se": 0.0007564604352778698,
+                "ci95": [
+                  0.5297466613265291,
+                  0.5327119317442774
+                ]
+              },
+              "nll": 0.681057496857554,
+              "roc_auc": 0.9571050747600841,
+              "accuracy": 0.5019421676805185,
+              "same_rows": 0,
+              "changed_decisions": 203066,
+              "improved": 14324,
+              "harmed": 188742,
+              "mean_probability_error": 0.3532946103481496,
+              "max_probability_error": 0.9723194316037019,
+              "above_threshold": 396063
+            },
+            "pair+sv": {
+              "difference": {
+                "estimate": 0.7802545849236058,
+                "se": 0.0020800911725767854,
+                "ci95": [
+                  0.7761776811407956,
+                  0.784331488706416
+                ]
+              },
+              "nll": 0.9300827852457565,
+              "roc_auc": 0.9478079013469591,
+              "accuracy": 0.6497079201195489,
+              "same_rows": 0,
+              "changed_decisions": 141440,
+              "improved": 12879,
+              "harmed": 128561,
+              "mean_probability_error": 0.3213855992826329,
+              "max_probability_error": 0.9999755147727102,
+              "above_threshold": 344332
+            },
+            "pair+vs": {
+              "difference": {
+                "estimate": 1.397523762991203,
+                "se": 0.0017446303443945004,
+                "ci95": [
+                  1.394104350349854,
+                  1.4009431756325519
+                ]
+              },
+              "nll": 1.547351963313354,
+              "roc_auc": 0.8796951564416409,
+              "accuracy": 0.5000477994636398,
+              "same_rows": 0,
+              "changed_decisions": 203823,
+              "improved": 14326,
+              "harmed": 189497,
+              "mean_probability_error": 0.4614955212701873,
+              "max_probability_error": 0.9998769381505046,
+              "above_threshold": 382188
+            },
+            "sv+vs": {
+              "difference": {
+                "estimate": 0.689334662242363,
+                "se": 0.0008676295563506116,
+                "ci95": [
+                  0.6876341395599933,
+                  0.6910351849247326
+                ]
+              },
+              "nll": 0.8391628625645138,
+              "roc_auc": 0.9537260411918057,
+              "accuracy": 0.5005584989962113,
+              "same_rows": 0,
+              "changed_decisions": 203622,
+              "improved": 14327,
+              "harmed": 189295,
+              "mean_probability_error": 0.3887129152013763,
+              "max_probability_error": 0.9910825453593127,
+              "above_threshold": 383594
+            },
+            "pair+sv+vs": {
+              "difference": {
+                "estimate": 3.2069395843810606,
+                "se": 0.0029403750175570225,
+                "ci95": [
+                  3.2011765552456075,
+                  3.2127026135165138
+                ]
+              },
+              "nll": 3.356767784703211,
+              "roc_auc": 0.7864830539395462,
+              "accuracy": 0.5000477994636398,
+              "same_rows": 0,
+              "changed_decisions": 203823,
+              "improved": 14326,
+              "harmed": 189497,
+              "mean_probability_error": 0.5000798345183847,
+              "max_probability_error": 0.9999979997484666,
+              "above_threshold": 366838
+            },
+            "half_pair": {
+              "difference": {
+                "estimate": 0.08636698085412109,
+                "se": 0.000775320992745195,
+                "ci95": [
+                  0.08484737963188267,
+                  0.0878865820763595
+                ]
+              },
+              "nll": 0.23619518117627178,
+              "roc_auc": 0.9737040679300937,
+              "accuracy": 0.9037645851258133,
+              "same_rows": 1,
+              "changed_decisions": 30484,
+              "improved": 7894,
+              "harmed": 22590,
+              "mean_probability_error": 0.08288969702706327,
+              "max_probability_error": 0.9748031819423059,
+              "above_threshold": 327037
+            },
+            "half_sv": {
+              "difference": {
+                "estimate": 0.0012552067853888215,
+                "se": 0.00011634157239933328,
+                "ci95": [
+                  0.001027181493581369,
+                  0.001483232077196274
+                ]
+              },
+              "nll": 0.15108340710753954,
+              "roc_auc": 0.9860382672259898,
+              "accuracy": 0.9405676563671401,
+              "same_rows": 0,
+              "changed_decisions": 3609,
+              "improved": 1771,
+              "harmed": 1838,
+              "mean_probability_error": 0.010108947150089316,
+              "max_probability_error": 0.5239960656792955,
+              "above_threshold": 253366
+            },
+            "half_vs": {
+              "difference": {
+                "estimate": 0.04200205728477004,
+                "se": 0.0004800584791353277,
+                "ci95": [
+                  0.04106115995519173,
+                  0.042942954614348355
+                ]
+              },
+              "nll": 0.19183025760692074,
+              "roc_auc": 0.9843637739088532,
+              "accuracy": 0.9196994168465435,
+              "same_rows": 0,
+              "changed_decisions": 23452,
+              "improved": 7545,
+              "harmed": 15907,
+              "mean_probability_error": 0.07413282701874525,
+              "max_probability_error": 0.8732599522747089,
+              "above_threshold": 324728
+            }
+          },
+          "interactions": {
+            "pair+sv": {
+              "estimate": 0.363227299046288,
+              "se": 0.0010582588567647525,
+              "ci95": [
+                0.3611531498007085,
+                0.36530144829186745
+              ]
+            },
+            "pair+vs": {
+              "estimate": 0.4580377549955805,
+              "se": 0.0011958394636862977,
+              "ci95": [
+                0.4556939527154637,
+                0.46038155727569735
+              ]
+            },
+            "sv+vs": {
+              "estimate": 0.14933479128986096,
+              "se": 0.0003655901704173006,
+              "ci95": [
+                0.14861824772274118,
+                0.15005133485698074
+              ]
+            },
+            "pair+sv+vs": {
+              "estimate": 1.2880831566366098,
+              "se": 0.0017358435361386313,
+              "ci95": [
+                1.2846809658229814,
+                1.2914853474502381
+              ]
+            }
+          },
+          "examples": {
+            "0": {
+              "row": 0,
+              "probabilities": {
+                "intact": 6.369671078510805e-06,
+                "last_pair": 6.369671078510805e-06,
+                "last_sv": 6.369671078510805e-06,
+                "pair": 1.370746524962737e-05,
+                "sv": 1.6653762304783292e-06,
+                "vs": 0.00019181491101217022,
+                "pair+sv": 2.4323934251749635e-06,
+                "pair+vs": 0.002113817662197012,
+                "sv+vs": 3.889615332467797e-05,
+                "pair+sv+vs": 1.4141154548925417e-05,
+                "half_pair": 5.7504032368767735e-06,
+                "half_sv": 3.161622550344269e-06,
+                "half_vs": 1.0356103885826044e-05
+              }
+            },
+            "1": {
+              "row": 10,
+              "probabilities": {
+                "intact": 0.9884066248869472,
+                "last_pair": 0.9884066248869472,
+                "last_sv": 0.9884066248869472,
+                "pair": 0.8486465187587668,
+                "sv": 0.9828005274248922,
+                "vs": 0.3225696143139554,
+                "pair+sv": 0.7563271849501354,
+                "pair+vs": 0.2545871666439632,
+                "sv+vs": 0.3546450348969107,
+                "pair+sv+vs": 0.1483011817093079,
+                "half_pair": 0.9347343683724378,
+                "half_sv": 0.9869839426146767,
+                "half_vs": 0.9762468167647657
+              }
+            }
+          }
+        },
+        "predictions_sha256": "928fc07d364bc2a8e9392977be3d046b8b225990cf8bc50d3577fb3388a5892d"
       }
     },
     "labels": {

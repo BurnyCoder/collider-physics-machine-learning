@@ -79,6 +79,12 @@ Relative error uses each logit, which can be close to zero. Absolute probability
 
 [All definitions and intervals](../../reviews/probe-sensitivity.md#m2v2) · [Validation and test matrices](../../../results/probes/M2v2.npz) · [Predictions](../../../results/probes/M2v2-predictions.npz)
 
+## Fixed-weight interventions
+
+M2v2 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.408257, S→V +0.008771, V→S +0.531229 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,823 class decisions.
+
+[Interpretation and controls](../../reviews/ablations.md) · [All validation contrasts](../../../results/ablations/M2v2.json)
+
 ## Example outputs
 
 | Row | Target | Prediction | Raw P(class 1) | pT (GeV) | Mass (GeV) | N | Shown |
