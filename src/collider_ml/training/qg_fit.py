@@ -67,10 +67,18 @@ def new_rows(rows, n, history):
     return rows[skipped:]
 
 
+def device_name():
+    """Make any silent CPU substitution fail before constructing the real data loaders."""
+    if not torch.cuda.is_available():
+        raise ValueError("This fit requires the designated CUDA device")
+    return torch.cuda.get_device_name()
+
+
 def fit(env, logger, out=DIRECTORY):
     """Run the standard training phase on training and validation only, then freeze."""
-    if (out / "fit.json").exists() or not torch.cuda.is_available():
-        raise ValueError("Use the designated CUDA device and a new fit directory")
+    if (out / "fit.json").exists():
+        raise ValueError("Use a new fit directory")
+    device = device_name()
     cfg = configuration()
     seed_everything(cfg["seed"])
     data = prepare_data_phase(cfg, env, logger, fit_only=True)
@@ -92,7 +100,7 @@ def fit(env, logger, out=DIRECTORY):
     source = {
         "config": cfg, "code": code_version(), "inputs": inputs, "initial_state": initial,
         "torch": str(torch.__version__), "cuda": torch.version.cuda, "numpy": str(np.__version__),
-        "system": platform.platform(), "gpu": torch.cuda.get_device_name(),
+        "system": platform.platform(), "gpu": device,
     }
     # Keep one record per validation event. A restart may replay only the current
     # sampler prefix. It must match the order already supplied to the earlier loss.
