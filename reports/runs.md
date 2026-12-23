@@ -72,7 +72,7 @@ The M2v2 schedule was stopped before the configured horizon. C1a used the smooth
 [Telemetry](../results/_provenance.json) from local runs. Hours are reported elapsed training time, including validation where timed. Dashes indicate no recorded value or no restart. Memory in GiB shows peak PyTorch allocation, maximum sampled GPU reservation and maximum sampled system RAM. CPU is the mean of system samples. These are neither total GPU usage nor dedicated process CPU/RAM. C1b reused M2v2. M1 and B5a are paused. No cloud training charge was reported. Electricity, energy, GPU utilization and total search cost were not measured.
 <!-- END resources -->
 
-See the [training history](../results/_provenance.json) and [model-by-model details](experiments/experiments.md). Peak allocation covers logged process peaks, including the earlier settings of M1. A paused run's last log can be beyond the last recoverable state. Resume skips neither the partial epoch deterministically nor reconstructs its exact minibatch order. There is no live estimate for a paused queue.
+See the [training history](../results/_provenance.json) and [model-by-model details](experiments/experiments.md). Peak allocation covers logged process peaks, including the earlier settings of M1. A paused run's last log can be beyond the last recoverable state. Historical checkpoints lack the sampler information needed for exact mid-epoch recovery. See the [restart checks and limits](../docs/reproducibility.md#training-evaluation-and-restart) for new runs. The paused queue has no completion date.
 
 ## Post hoc training controls
 
