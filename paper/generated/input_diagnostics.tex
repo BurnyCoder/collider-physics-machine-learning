@@ -131,7 +131,7 @@ We do not refit temperature or vary cuts on Herwig. Wilson intervals condition o
 \begingroup\small\setlength{\parskip}{3pt}The \repo{reports/reviews/early-factorial-plan.md}{post hoc protocol} fixed a \href{https://www.itl.nist.gov/div898/handbook/pri/section3/pri3331.htm}{two-factor design} before these fits. Within each seed, the M2v3 variants share starting tensors and the order of 320,000 distinct jets drawn from 1,203,637 retained training rows. The extra scalar--vector coupling ($C$) and the additional pair bias ($P$) are multiplied by zero or one throughout. Effective capacity varies.
 At update 2,500 we measure mean raw log loss $L_{CP}$ on the same 32,000 validation jets, starting at index 102,400 and excluding repeated constituent sets. We predict lower loss for each component averaged equally over settings of the other. The interaction is the full difference of differences.
 \[D_C=(L_{10}-L_{00}+L_{11}-L_{01})/2,\quad D_P=(L_{01}-L_{00}+L_{11}-L_{10})/2,\quad D_{CP}=L_{11}-L_{10}-L_{01}+L_{00}.\]
-\results{early_seeds}{Raw validation loss in nats per jet. 2 of 32 fits complete. A dash indicates a pending run.}{\footnotesize}
+\results{early_seeds}{Raw validation loss in nats per jet. 3 of 32 fits complete. A dash indicates a pending run.}{\footnotesize}
 \plot{early_top}{Unsmoothed training traces at sampled updates and one validation loss per fit on a separate shared scale. Seed blocks appear in the order above.}{early}
 There are 0 complete seed blocks. We withhold formal tests until all 8 blocks are complete. No early validation score selects a model.
 This \repo{reports/reviews/early-factorial.md}{early comparison} on development data cannot establish gains after full training or resolve the original hypotheses.\par\endgroup
