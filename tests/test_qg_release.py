@@ -61,3 +61,26 @@ def test_only_the_announced_qg_fit_can_be_released(tmp_path):
         contents({**source, prefix+"assessment.json": b"{}"})
     # Preserve the committed files exactly, including their newline representation.
     assert objects["fit.json"] == source[prefix+"fit.json"]
+
+
+
+def test_qg_test_rows_are_not_repeated_in_the_public_table():
+    from collider_ml.evaluation.qg_followup import REFERENCE, RUN
+    from collider_ml.publication.data import METRICS
+
+    entries = runpy.run_path(ROOT / "scripts/publish_study.py")["qg_rows"]
+    raw = {"qg": {"transfer": None, "receipts": {}, "stages": ["fit"]}}
+    assert entries(raw) == []
+    a, b = [{k: float(i) for k in METRICS} for i in [1, 2]]
+    q = raw["qg"]
+    q["comparison"] = {"n": 50, "slim": b}
+    q["stages"].append("comparison")
+    assert entries(raw) == [["Slim", RUN, "qg_exp", "full", 50, *b.values()]]
+    q.update(receipts={"m4a": {}}, transfer={"herwig": {"n": 48, "m4a": {"values": a}}})
+    q["stages"].append("generator_m4a")
+    assert entries(raw)[-1] == ["M4a", REFERENCE, "qg_herwig", "retained", 48, *a.values()]
+    q["receipts"]["slim"] = {}
+    q["transfer"]["herwig"]["slim"] = {"values": b}
+    q["stages"].append("generator_slim")
+    assert len(entries(raw)) == 3
+    assert entries(raw)[-1] == ["Slim", RUN, "qg_herwig", "retained", 48, *b.values()]

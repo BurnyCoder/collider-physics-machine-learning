@@ -47,6 +47,22 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT)
 
 
+def qg_rows(data):
+    """Keep the original M4a row just once and add only assessed models on each test panel."""
+    from collider_ml.evaluation.qg_followup import REFERENCE, RUN
+
+    qg = data["qg"]
+    out = []
+    if "comparison" in qg:
+        c = qg["comparison"]
+        out.append(["Slim", RUN, "qg_exp", "full", c["n"], *(c["slim"][k] for k in METRICS)])
+    for model, run_id, label in (("m4a", REFERENCE, "M4a"), ("slim", RUN, "Slim")):
+        if model in qg["receipts"]:
+            h = qg["transfer"]["herwig"]
+            out.append([label, run_id, "qg_herwig", "retained", h["n"], *(h[model]["values"][k] for k in METRICS)])
+    return out
+
+
 def content(revision):
     """Materialize an allowlisted Git tree and one machine-readable measurements table."""
     out = {}
@@ -72,6 +88,8 @@ def content(revision):
             table.writerow(
                 [key, run_id, r["dataset"], group, r[f"{group}_n"], *(r[group][k] for k in METRICS)]
             )
+    site = json.loads(out["study/site/data.json"])
+    table.writerows(qg_rows(site))
     out["scores.csv"] = buf.getvalue().encode()
     origin = f"{REPO}/blob/{revision}"
     out["README.md"] = f"""---
@@ -91,11 +109,13 @@ configs:
 
 [Study at this revision]({REPO}/tree/{revision}) · [Paper]({origin}/reports/paper.pdf) · [Model collection]({COLLECTION}) · [Independent review]({origin}/reports/reviews/independent-review.md)
 
-Libor “Burny” Burian, Hypercurious Lab. The study compares classifiers for simulated hadronic top versus QCD jets and separately reports a light-quark versus gluon run. The data are derived measurements. Detector and generator shifts, related events and training variability can change performance.
+Libor “Burny” Burian, Hypercurious Lab. The study compares classifiers for simulated hadronic top versus QCD jets and separately studies light-quark versus gluon tagging. The data are derived measurements. Detector and generator shifts, related events and training variability can change performance.
 
 ## Reading the files
 
-The viewer exposes [scores.csv](scores.csv), one row per model or control and test sample definition. The source of all rows is the [frozen score analysis]({origin}/results/_score_audit.json). Full rows include repeats. Filtered rows remove rounded matches to train and validation and later duplicates, and use calibration fitted on filtered validation. AUC measures ranking, accuracy is a fraction, NLL is mean natural log loss and R50 and R30 are inverse background efficiencies at the stated signal efficiencies. Raw and temperature-scaled NLL use separate columns. The samples share inputs and must not be treated as independent measurements. [Definitions and limits]({origin}/reports/standardized-methods-review.md)
+The viewer exposes [scores.csv](scores.csv), one row per model or control and reported test sample definition. The [frozen score analysis]({origin}/results/_score_audit.json) contains the original evaluations. Full rows include any repeats. Filtered rows remove rounded matches to train and validation and later duplicates, and use calibration fitted on filtered validation. AUC measures ranking, accuracy is a fraction, NLL is mean natural log loss and R50 and R30 are inverse background efficiencies at the stated signal efficiencies. Raw and temperature-scaled NLL use separate columns. Rows on overlapping samples share inputs and cannot be treated as independent measurements. [Definitions and limits]({origin}/reports/standardized-methods-review.md)
+
+The [QG follow-up]({origin}/reports/reviews/qg-comparison.md) distinguishes a fresh same-width slim classifier on Pythia (`qg_exp`) from a change of evaluation generator (`qg_herwig`). The [evidence guide]({origin}/results/qg_followup/README.md) defines the prediction arrays and retention rule. New test rows appear only after assessment. B5a remains an independent historical run that stopped early. Validation-only checks never enter the test table.
 
 C1a shuffled training labels and failed its original control band. C1b reused M2v2 with permuted inputs. Refer to corrected C1b mass and exclusion results in the score analysis. QG uses a local file split. The original classifier runs have one training seed and repeated test exposure during development. Any later validation-only controls are separate. No formal claim of an architectural gain follows from the ranking.
 
@@ -107,7 +127,7 @@ The [precision analysis]({origin}/reports/reviews/precision.md) reports all orig
 
 ## Sources and attribution
 
-Data adapted from [Top Tagging Reference Dataset]({origin}/docs/datasets.md) by Kasieczka, Plehn, Thompson and Russel ([Zenodo](https://doi.org/10.5281/zenodo.2603256)) and [quark–gluon jets](https://doi.org/10.5281/zenodo.3164691) by Komiske, Metodiev and Thaler under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived quantities include scores, jet summaries, sampled constituents, predictions, observable targets, frozen representations and overlap masks. Consult the respective sources for software, paper and model terms.
+Data adapted from [Top Tagging Reference Dataset]({origin}/docs/datasets.md) by Kasieczka, Plehn, Thompson and Russel ([Zenodo](https://doi.org/10.5281/zenodo.2603256)), [Pythia jets](https://doi.org/10.5281/zenodo.3164691) by Komiske, Metodiev and Thaler and [Herwig jets](https://doi.org/10.5281/zenodo.3066475) by Pathak, Komiske, Metodiev and Schwartz under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived quantities include scores, jet summaries, sampled constituents, predictions, observable targets, frozen representations and overlap masks. Consult the respective sources for software, paper and model terms.
 """.encode()
     out["source_revision.txt"] = (revision + "\n").encode()
     return out
