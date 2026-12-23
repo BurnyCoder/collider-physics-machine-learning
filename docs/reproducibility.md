@@ -386,3 +386,17 @@ uv run --frozen python scripts/audit_generator.py --out $external
 ```
 
 `--infer m4a` requires the [earlier complete replay](../results/replay/M4a.json). `--infer slim` replays all Pythia validation and test predictions before touching the external scores. Both check input hashes and load tensors strictly. A discrepancy stops scoring. `--score m4a` or `--score slim` can recover an analysis from an existing inference receipt and predictions. Compare the derived estimates, arrays and source identities, excluding execution-specific fields such as timestamps. The [full report](../reports/reviews/qg-comparison.md) distinguishes Pythia versus Herwig from the same-generator differences between classifiers.
+
+
+
+## Reconstruct the pooled AUC reference
+
+The [panel B analysis](../reports/reviews/control-ranking.md) uses archived validation labels and scores. The first command recomputes all moments without a network or GPU and exports round-trip decimal inputs. Run the independent second calculation with [R](https://www.r-project.org/), [pROC](https://cran.r-project.org/package=pROC) and [coin](https://cran.r-project.org/package=coin) including its [libcoin dependency](https://cran.r-project.org/package=libcoin). The [checked table](../results/controls/rank_crosscheck.tsv) records versions. The R script rewrites that table after validating every state, group, mean and SD.
+
+```sh
+uv run --frozen python scripts/audit_control_ranks.py --reference-dir tmp/control-ranks
+Rscript --vanilla scripts/verify_control_ranks.R tmp/control-ranks
+uv run --frozen python -m pytest -q tests/test_control_ranks.py
+```
+
+Add `--prepare` to the first command to rebuild the input archive with the original Top validation CSR file. The [archive loader](../src/collider_ml/evaluation/rank_records.py) checks the assessment IDs, labels, score lengths and mass bins. No test logits are read for this analysis.

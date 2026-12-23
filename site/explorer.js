@@ -420,6 +420,30 @@ function controls() {
   controlDetail();
 }
 
+// Compare all three states on the same panel. SD describes random reassignments of labels.
+function rankReference(record) {
+  const {steps,ranks}=data.controls;
+  if (!ranks) return "";
+  const group=ranks.groups.joint;
+  const keys=steps.map(s=>[count(s)+" steps","cell"+record.cell+"_"+s]);
+  keys.push(["Our control C1a","C1a"],["Our M2v3","M2v3"]);
+  const rows=keys.map(([label,key])=>{
+    const r=ranks.states[key];
+    return [label,fmt(r.observed,6), ...["global","mass","count","joint"].map(k=>fmt(r[k].mean,6)),
+      fmt(r.joint.sd,6),signed(r.joint.residual,6)];
+  });
+  return `<h3>Shuffle the evaluation labels · cell ${record.cell}</h3>
+    <p>Keep scores fixed on B. Each reference mean preserves the class counts within its bins.
+    Mass uses 10 GeV bins, count uses exact multiplicity and joint uses 10 GeV by 5 particles.
+    Only ${count(group.exchangeable_rows)} jets can switch labels in the joint calculation.</p>
+    ${table(["State","Observed AUC","Unrestricted","Mass","Count","Joint","Joint SD","Observed − joint"],
+      rows,"Pooled AUC and permutation means")}
+    <p>The SD describes possible label assignments at fixed scores. The last two rows reuse archived
+    predictions. Our true-label M2v3 selection overlapped B. A remaining difference has several possible
+    explanations and cannot establish or exclude leakage.
+    ${link(root+"reports/reviews/control-ranking.md","All states, assumptions and checks ↗")}</p>`;
+}
+
 // Compare eager first-batch statistics with the log and count all prediction mismatches.
 function controlReplay(r) {
   const x = data.controls.replay?.runs[r.run_id];
@@ -473,6 +497,7 @@ function controlDetail() {
     <p>The reference is the central 95% of AUCs after randomly reassigning B labels to fixed scores. Loss is raw negative log likelihood in nats. Small scores can still order jets.</p>
     ${prevalence}
     ${controlReplay(r)}
+    ${rankReference(r)}
     <div class="two-col"><div class="jet">${jet(sample,null,ex[0])}</div><div>
     <h3>First ${label} jet · #${count(sample.index)}</h3>
     <p>True class ${esc(sample.true_name)} · ${fmt(sample.jet_mass,2)} GeV · ${count(sample.constituents.length)} of ${count(sample.multiplicity)} particles shown. Area follows transverse momentum.</p>

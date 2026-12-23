@@ -49,6 +49,19 @@ This \repo{reports/reviews/ablation-plan.md}{post hoc protocol} tests reliance i
 \textbf{Single threshold versus ranking.} A post hoc check of M2v3 after all three removals found 0 positive predictions at the original cut. Its largest logit difference was -1.950. Its AUC was 0.900184. AUC uses ranks, so even scores entirely below zero can retain discrimination.
 
 \textbf{Limits.} Validation was used for checkpoint selection. Removing a learned path can also create unusual hidden states. These changes do not estimate the effect of training an alternative architecture. See the \repo{reports/reviews/ablations.md}{full contrasts, nonadditivity checks and examples} for all conditions.
+\clearpage\section{Restricted permutations on the validation panel}
+
+We asked whether preserving the association of class with mass and multiplicity moves the permutation mean closer to the observed AUC. This post hoc diagnostic uses fixed scores and full-panel ranks. The earlier conditional comparison ranks only within eligible bins. We retain even pure bins. Each contributes its fixed positive ranks and zero variance.
+
+Write $r_i$ for the ascending global midrank, $n_1,n_0$ for the two class counts, $D=n_1n_0$, $b=n_1(n_1+1)/2$. The pooled AUC is $(\sum_i y_i r_i-b)/D$. Within bin $g$ choose $k_g$ positives uniformly from $n_g$ jets without replacement, independently across bins. For bin mean rank $\bar r_g$, the \href{https://www.jstatsoft.org/article/view/v028i08}{linear permutation statistic} gives
+
+\[\mathbb E_\pi A=\frac{\sum_g k_g\bar r_g-b}{D},\qquad \mathrm{Var}_\pi A=\frac{1}{D^2}\sum_{g:n_g>1}\frac{k_g(n_g-k_g)}{n_g(n_g-1)}\sum_{i\in g}(r_i-\bar r_g)^2.\]
+
+On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. Our original label control C1a still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage.
+
+\plot{rank_reference}{Observed and expected AUC on B. The SD quantifies variation over label assignments, distinct from sampling uncertainty. Historical M2v3 selection used a prefix overlapping this panel.}{rankreference}
+
+See the \repo{reports/reviews/control-ranking.md}{complete results and derivation}, \repo{results/controls/rank_crosscheck.tsv}{independent R checks} and \href{https://arxiv.org/abs/1911.05139}{interpretation limits}.
 \clearpage\section{Same-width QG baseline and generator dependence}\label{sec:qgshift}
 \paragraph{Two different comparisons.}
 We specified a \repo{reports/reviews/qg-comparison-plan.md}{new fit} after observing M4a on Pythia and the interrupted B5a validation history. Reusing the B5a settings with a fresh start matches the widths, regularization, optimizer recipe and update budget of M4a. Slim omits both added pathways. The models can differ in capacity, compute, historical tuning, optimization noise and code. The primary contrast is raw mean test loss, M4a minus slim. Negative favors M4a.

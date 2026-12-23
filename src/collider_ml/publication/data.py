@@ -81,6 +81,7 @@ def load_study() -> dict:
     from .precision import verified_precision
     from .probes import checked_probes
     from .qg import verified as verified_qg
+    from .rank_report import verified as verified_ranks
     from .replay import verified_replays
     from .sensitivity import verified_inputs
 
@@ -186,6 +187,8 @@ def load_study() -> dict:
                     or not ci["ci95_low"] <= ci["ci95_high"]
                 ):
                     raise ValueError(f"Check contrast direction and endpoints for {key} {metric}")
+    controls = verified_controls()
+    controls["ranks"] = verified_ranks(controls["records"])
     return {
         "runs": runs,
         "replay": verified_replays(runs),
@@ -194,7 +197,7 @@ def load_study() -> dict:
         "probe_check": checked_probes(),
         "ablations": verified_ablations(),
         "qg": verified_qg(),
-        "controls": verified_controls(),
+        "controls": controls,
         "pairs": pairs,
         "splits": splits,
         "seed": scores["seed"],

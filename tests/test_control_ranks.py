@@ -82,3 +82,40 @@ def test_fixed_partitions_use_capped_counts_and_mass_bin_edges():
         assert m["sd"] == pytest.approx(n["sd"])
     with pytest.raises(ValueError):
         analyze(y, mass, count+1, {"a": z})
+
+
+
+@pytest.mark.parametrize("defect", ["omission", "duplicate", "changed", "nan", "wrong_partition", "bad_max"])
+def test_reference_must_cover_every_result_once(defect):
+    from csv import DictReader
+
+    from collider_ml.publication.data import RESULTS, read
+    from collider_ml.publication.rank_report import crosscheck
+
+    report = read("controls/ranks")
+    with (RESULTS / "controls/rank_crosscheck.tsv").open() as stream:
+        values = list(DictReader(stream, delimiter="\t"))
+    assert crosscheck(report, values)["checks"] == len(report["states"]) * len(report["groups"])
+    if defect == "omission":
+        values.pop()
+    elif defect == "duplicate":
+        values[-1] = values[0]
+    else:
+        key, value = {"changed": ("observed", "0.5"), "nan": ("mean", "nan"),
+                      "wrong_partition": ("scheme", "strange"), "bad_max": ("max_abs_error", "-1")}[defect]
+        values[0][key] = value
+    with pytest.raises(ValueError):
+        crosscheck(report, values)
+
+
+def test_prediction_must_preserve_misses_and_ties():
+    from collider_ml.publication.data import read
+    from collider_ml.publication.rank_report import final_rows, summary
+
+    report = read("controls/ranks")
+    rows = final_rows(report)
+    assert len(rows) == 9
+    for i, row in enumerate(rows):
+        row["joint"]["residual"] = (row["observed"]-.5) * (1 if i == 2 else 1.1 if i == 3 else .5)
+    assert "7 of 9" in summary(report)
+    assert "3, 4" in summary(report)

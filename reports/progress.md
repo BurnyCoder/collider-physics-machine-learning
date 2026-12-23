@@ -59,6 +59,10 @@ Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At 
 
 On the first optimizer batch, only the shuffled labels matched both logged loss and gradient norm within tolerance in 9/9 fits. Both assignments matched in 0, and the shuffled targets missed at least one tolerance in 0. Replaying the released states on A and B reproduced both logits exactly for 1,728,000 of 1,728,000 predictions with 0 class changes. Jets recur across states. This check cannot certify the targets of every update or the historical fit. [Validation control study](reviews/validation-controls.md)
 
+### Why can shuffled training labels still yield a ranking?
+
+On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. Our original label control C1a still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage. [All assignments and checks](reviews/control-ranking.md)
+
 The validation-only shuffled-label matrix is complete. No more runs are scheduled for that control.
 
 ### How stable are the rejection intervals?
