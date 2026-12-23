@@ -1,0 +1,58 @@
+{
+  "sha256": "5213a1686216cda3db48649a0eda50b1a15d2ca71315b7e35e3bd98dcc5006af",
+  "scores": {
+    "groups": {
+      "Fixed": {
+        "n": 54176,
+        "changed": 0,
+        "flips": 0,
+        "maximum": 0.0,
+        "mean": 0.0,
+        "selected": 32
+      },
+      "References": {
+        "n": 2723,
+        "changed": 2723,
+        "flips": 0,
+        "maximum": 0.0019787816610871145,
+        "mean": 5.190469944755098e-05,
+        "selected": 32
+      },
+      "Length (<32)": {
+        "n": 1173,
+        "changed": 1173,
+        "flips": 0,
+        "maximum": 0.002661913175739161,
+        "mean": 4.657407918975823e-05,
+        "selected": 32
+      },
+      "Length (\u226532)": {
+        "n": 5507,
+        "changed": 0,
+        "flips": 0,
+        "maximum": 0.0,
+        "mean": 0.0,
+        "selected": 32
+      },
+      "Both": {
+        "n": 421,
+        "changed": 421,
+        "flips": 0,
+        "maximum": 0.0010498070166586881,
+        "mean": 2.457418840377732e-05,
+        "selected": 32
+      }
+    },
+    "n": 160,
+    "full": {
+      "n": 64000,
+      "changed": 4317,
+      "flips": 0,
+      "maximum": 0.002661913175739161,
+      "mean": 3.223650387550906e-06
+    },
+    "panel": "af948d9c6d4776ccd565a902ea21ddf3751b56aad5619288897c17c1997efeb4",
+    "best_step": 95000,
+    "width": 64
+  }
+}
