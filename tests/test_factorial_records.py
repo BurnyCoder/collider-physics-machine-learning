@@ -26,7 +26,7 @@ def test_matching_requires_same_initialization_order_and_validation_inputs():
 
     info = {"initial_state": "a", "trace": {"a": 2}, "inputs_sha256": "b",
             "params": 50, "trainable": 49, "gpu": "x", "torch": "test", "cuda": "test",
-            "rng_sha256": "rng", "software_sha256": "code"}
+            "rng_sha256": "rng", "software_sha256": "code", "numpy": "test", "system": "test"}
     logits = np.array([[-1., 1.]])
     compare_initial(info, logits, copy.deepcopy(info), logits.copy())
     for k in info:
@@ -34,6 +34,30 @@ def test_matching_requires_same_initialization_order_and_validation_inputs():
             compare_initial(info, logits, {**info, k: "changed"}, logits)
     with pytest.raises(ValueError):
         compare_initial(info, logits, info, np.nextafter(logits, 0.))
+
+
+def test_seed_blocks_must_change_random_draws_and_preserve_implementation():
+    """A copied start must not supply a second independent sign for the sign test."""
+    from collider_ml.evaluation.factorial_records import check_new_block
+
+    first = {
+        "software_sha256": "abc", "gpu": "gpu", "numpy": "np", "torch": "pt", "cuda": "cu",
+        "system": "sys", "inputs_sha256": "rows", "params": 50, "trainable": 49,
+        "initial_state": "weights1", "rng_sha256": "rng1", "trace": {"order_sha256": "order1"},
+    }
+
+    def fresh(i):
+        return {**first, "initial_state": f"weights{i}", "rng_sha256": f"rng{i}",
+                "trace": {"order_sha256": f"order{i}"}, "code": f"release{i}"}
+
+    prior = [first, fresh(2)]
+    check_new_block(prior, fresh(3))
+    for k in first:
+        wrong = first[k] if k in {"initial_state", "rng_sha256", "trace"} else "changed"
+        with pytest.raises(ValueError):
+            check_new_block(prior, {**fresh(3), k: wrong})
+    with pytest.raises(ValueError):
+        check_new_block(prior, fresh(2))
 
 
 def test_endpoint_includes_all_rows_and_no_additional_selection():

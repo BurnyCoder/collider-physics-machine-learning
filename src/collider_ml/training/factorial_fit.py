@@ -15,6 +15,7 @@ from collider_ml.evaluation.evidence import check_indices, digest
 from collider_ml.evaluation.factorial import CODES, DIRECTORY, SEEDS, SIZE, UPDATES, config
 from collider_ml.evaluation.factorial_inputs import verified_inputs
 from collider_ml.evaluation.factorial_records import (
+    check_new_block,
     check_panel,
     compare_initial,
     name,
@@ -183,6 +184,9 @@ def fit(cell, env, logger, out=DIRECTORY):
     if first != cell:
         prior, z0, _ = verify_cell(first, locked, out)
         compare_initial(prior, z0, info, init)
+    else:
+        # All previous blocks must use the same implementation and different random starts.
+        check_new_block((verify_cell(i, locked, out)[0] for i in range(1, first, len(CODES))), info)
     root = Path(env["CHECKPOINT_DIR"])/run
     log = Path(env["LOGS_DIR"])/(run+"_metrics.jsonl")
     bind_source(root, info, log)

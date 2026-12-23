@@ -15,6 +15,12 @@ from .factorial_truth import sensitivity
 from .factorial_truth import verified as truth_subset
 from .qg_records import check_examples
 
+# Result-only Git commits advance between fits. Compare the training source digest
+# and environment recorded by training.factorial_fit.start_record instead.
+COMMON = (
+    "inputs_sha256", "software_sha256", "gpu", "torch", "cuda", "numpy", "system", "params", "trainable",
+)
+
 
 def trace(order, y):
     """Digest the actual optimizer input sequence with the full verified assignment."""
@@ -34,12 +40,22 @@ def trace(order, y):
 
 def compare_initial(first, initial, record, logits):
     """Reject different starting weights, responses, inputs, software or devices within a seed."""
-    keys = (
-        "initial_state", "trace", "inputs_sha256", "params", "trainable", "gpu", "torch", "cuda",
-        "rng_sha256", "software_sha256",
-    )
+    keys = (*COMMON, "initial_state", "trace", "rng_sha256")
     if any(first[k] != record[k] for k in keys) or not np.array_equal(initial, logits):
         raise ValueError("Mismatch within a matched initialization")
+
+
+def check_new_block(previous, record):
+    """Detect reuse across seeds before counting signs. Distinct states alone cannot prove independence."""
+    for prior in previous:
+        if any(prior[k] != record[k] for k in COMMON):
+            raise ValueError("Implementation or environment changed between seed blocks")
+        if (
+            prior["initial_state"] == record["initial_state"]
+            or prior["rng_sha256"] == record["rng_sha256"]
+            or prior["trace"]["order_sha256"] == record["trace"]["order_sha256"]
+        ):
+            raise ValueError("Repeated start or order across seed blocks")
 
 
 def check_panel(data, y, ids):
@@ -141,6 +157,7 @@ def verify(directory=DIRECTORY, *, recheck_keys=False):
         seed, code = cell_spec(cell)
         item, init, nll = verify_cell(cell, locked, directory)
         if (cell-1) % len(CODES) == 0:
+            check_new_block(cells[::len(CODES)], item)
             first, start, block = item, init, {}
         else:
             compare_initial(first, start, item, init)
