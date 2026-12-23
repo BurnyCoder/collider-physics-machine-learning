@@ -9,7 +9,7 @@ This is an inventory of [configuration files](../configs/), not a queue. Only a 
 ## Fixed classifiers on validation data
 
 <!-- BEGIN interventions -->
-The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 39 of 52 passes. Recorded pass time 139.9 min on local hardware. No retraining or cloud billing. Remaining classifiers include M4a. Budget roughly 0.5 h for those complete sets, using half the earlier [validation plus test replay time](../results/replay/) per pass. That proxy includes loading and diagnostics. Actual time can differ. The counter advances only after checking a complete classifier.
+The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 52 of 52 passes. Recorded pass time 162.8 min on local hardware. No retraining or cloud billing.
 <!-- END interventions -->
 
 ## Configured jobs
