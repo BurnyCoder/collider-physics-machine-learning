@@ -3,7 +3,8 @@
 import numpy as np
 import pytest
 
-from collider_ml.evaluation.overlap_loss import decompose, match_ids, slope, strata
+from collider_ml.evaluation.overlap_loss import decompose, match_ids, profiles, slope, strata
+from collider_ml.evaluation.overlap_records import check
 
 
 def test_standardization_weights_original_classes_and_accounts_for_every_row():
@@ -57,3 +58,18 @@ def test_stages_use_the_actual_order_and_also_include_never_seen_rows():
     }
     with pytest.raises(ValueError):
         strata(ids, np.array([1, 3, 7, 1]), 10)
+
+
+def test_mismatched_starts_and_changed_sensitivity_cannot_be_published():
+    q = np.array([[0, 0, 1], [1, 1, 0], [1, 0, 1]])
+    values = np.stack([np.full_like(q, .3, dtype=float), .1+.5*q])
+    groups = {"used": np.array([True, True, True])}
+    out = profiles(q, values, groups)
+    assert out["used"]["states"][1]["estimate"] == pytest.approx(50.)
+    check(out, profiles(q, values, groups))
+    out["used"]["states"][1]["omit"][0] *= -1
+    with pytest.raises(ValueError):
+        check(out, profiles(q, values, groups))
+    values[0, 0, 2] += .2
+    with pytest.raises(ValueError, match="initial"):
+        profiles(q, values, groups)
