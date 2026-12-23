@@ -121,4 +121,9 @@ The fresh slim model had 2,031,202 parameters, versus 2,327,860 for M4a. The \re
 \paragraph{Observed difference on Pythia.}
 The raw loss gap was $ +0.000957\;[+0.000538,+0.001411]$. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. The analytic paired standard error was 0.000224. Only M4a was correct on 2,371 cases and only slim on 2,386. Brackets use the 2,000 paired bootstrap replicates, seed 42. The loss gap was \(-0.001210\) for gluons and \(+0.003125\) for quarks, with equal class weights. Secondary differences and examples appear in the \repo{reports/reviews/qg-comparison.md}{QG follow-up}.
 This comparison uses one fit per architecture and a test set that was previously visible. It cannot isolate one architectural change or establish repeatability over training seeds.
-\par External evaluation is pending.
+\clearpage\subsection{Changing the evaluation simulation}
+Both M4a logits matched on all 400,000 Pythia validation and test jets in the weight replay. Its change in raw loss was $ +0.239453\;[+0.234955,+0.243910]$. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia.
+The external slim assessment is pending.
+\plot{qg_transfer}{Loss and efficiencies under simulation shift. Intervals condition on the fitted models and the indicated validation cuts. Some intervals may be smaller than the markers.}{qgShift}
+\results{qg_cuts}{Percent passing by generator and class. Set the logit difference cut at descending rank $\lceil e n_q\rceil$ on Pythia validation quarks for target $e$. Include all ties at the threshold. Calculations use unrounded cuts.}{\footnotesize}
+We do not refit temperature or vary cuts on Herwig. Wilson intervals condition on the numerical threshold. Class counts, calibration, all paired intervals and examples are in the \repo{reports/reviews/qg-comparison.md}{QG follow-up}. These results test a simulation change. They cannot isolate shower or hadronization effects or estimate an uncertainty for detector data.
