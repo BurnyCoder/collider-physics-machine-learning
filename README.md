@@ -11,7 +11,7 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 **A different task.** We trained M4a (ours) from scratch to separate [quark and gluon jets](https://zenodo.org/records/3164691) using particle identities. Our proposed second track would adapt [Bhimji et al.’s OmniLearned](https://arxiv.org/abs/2510.24066). That proposal has no measured outcome here.
 
 <!-- BEGIN qg -->
-On 200,000 Pythia jets, raw log loss was 0.370976 for M4a (ours) and 0.370019 for the fresh same-width L-GATr-slim (prior) model. M4a (ours) minus L-GATr-slim (prior) was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for L-GATr-slim (prior) contradicts the directional prediction. Both endpoints favor L-GATr-slim (prior). External predictions on Herwig are pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reports/reviews/qg-comparison.md)
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a (ours) and 0.370019 for the fresh same-width L-GATr-slim (prior) model. M4a (ours) minus L-GATr-slim (prior) was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for L-GATr-slim (prior) contradicts the directional prediction. Both endpoints favor L-GATr-slim (prior). M4a (ours) raw loss was 0.370976 on Pythia and 0.610429 on Herwig. Applying the same M4a (ours) weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. The L-GATr-slim (prior) Herwig evaluation is pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reports/reviews/qg-comparison.md)
 <!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
@@ -302,6 +302,22 @@ Mean raw loss by true class, in nats per jet. The two classes have equal weight 
 | Gluon | 0.355200 | 0.356410 | -0.001210 | M4a (ours) |
 | Quark | 0.386752 | 0.383627 | +0.003125 | L-GATr-slim (prior) |
 
+#### Same models on independently simulated jets
+
+The change subtracts Pythia from Herwig. Lower NLL and higher AUC are better. Within a simulation, the models use the same jets. Across simulations the samples are independent.
+
+| Fit | Measure | Pythia | Herwig | Change and 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| M4a (ours) | NLL | 0.370976 | 0.610429 | +0.239453 [+0.234955, +0.243910] |
+| M4a (ours) | AUC | 0.914528 | 0.809190 | -0.105338 [-0.107603, -0.103042] |
+
+Each cut is a fixed quark minus gluon logit threshold chosen on Pythia validation jets. At a similar quark pass rate, fewer passing gluons are better. The actual quark pass rates can change, so the two columns must be read together. [Pass counts and Wilson intervals](reports/reviews/qg-comparison.md)
+
+| Fit | Target | Cut | Quarks · Pythia | Quarks · Herwig | Gluons · Pythia | Gluons · Herwig |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4a (ours) | 50% | 2.40134 | 49.427% | 48.690% | 2.330% | 7.208% |
+| M4a (ours) | 30% | 3.20742 | 29.699% | 28.985% | 0.931% | 2.413% |
+
 **Pythia examples.** Raw quark probabilities for the same simulated jets. Larger favors a true quark, smaller a true gluon.
 
 | Source row | Simulation label | Constituents | Mass (GeV) | M4a (ours) P(quark) | L-GATr-slim (prior) P(quark) |
@@ -318,6 +334,8 @@ Mean raw loss by true class, in nats per jet. The two classes have equal weight 
 ![Constituent counts for quark and gluon jets from each simulation](assets/figures/qg_counts.png)
 
 ![Training histories and validation choices on Pythia](assets/figures/qg_fit.png)
+
+![Fixed classifiers and transfer of validation thresholds](assets/figures/qg_transfer.png)
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics
@@ -590,6 +608,7 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior),
 | [Interrupted QG attempt · prior](results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
 | QG training · prior [start](results/resources/qg-start.json.gz) + [rest](results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
 | [QG assessment · prior](results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
+| [M4a (ours) transfer · ours](results/resources/qg-m4a.json.gz) | 100 | 3.3 | 36.3% | 3.09 / 4.69 | 16.2% / 28.5% | 1.89 / 23.36 |
 <!-- END progress -->
 
 [Run matrix with configurations](reports/runs.md) · [Progress](reports/progress.md) · [All experiments](reports/experiments/experiments.md) · [Learnings](reports/experiments/learnings.md)

@@ -2,17 +2,17 @@
 
 Pythia light-quark versus gluon tagging with the same input features, widths, update budget and regularization as M4a. We chose the archived B5a recipe to control these settings before training. Starting anew avoids a mixed trajectory across implementations. Model capacity and cost can differ. The [warm-up correction](../../../docs/reproducibility.md#training-evaluation-and-restart) can change the dropout sequence even at the same seed.
 
-On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. External predictions on Herwig are pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty.
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. The slim Herwig evaluation is pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty.
 
 [Analysis](../../reviews/qg-comparison.md) · [Plan](../../reviews/qg-comparison-plan.md) · [Source YAML](../../../configs/t1_b5a_qg_exp.yaml) · [Learnings](learnings.md) · [Fit](../../../results/qg_followup/fit.json) · [Weights](https://huggingface.co/BurnyCoder/collider-ml-qg-slim-followup-s42)
 
-**QG follow-up** · 2/4 stages archived, 2 outstanding. [Protocol](../../reviews/qg-comparison-plan.md) · [Generator test](../../reviews/generator-plan.md) · [Evidence](../../reviews/qg-comparison.md). The original B5a run stays paused.
+**QG follow-up** · 3/4 stages archived, 1 outstanding. [Protocol](../../reviews/qg-comparison-plan.md) · [Generator test](../../reviews/generator-plan.md) · [Evidence](../../reviews/qg-comparison.md). The original B5a run stays paused.
 
 | Stage | Elapsed or estimate | Resources or constraint |
 | --- | ---: | ---: |
 | New slim fit on Pythia | 4.28 h | 1.68 GiB peak allocation, 3.04 GiB max sampled reservation, sampled maxima of 27.6 GiB host RAM and 71.7% host CPU. Whole GPU at 501/501 training logs had median activity 31% and maximum sampled memory use 5.18 GiB. |
 | Slim on Pythia, one selected state | 3.3 min | 0.33 GiB peak allocation |
-| M4a on Herwig | Pending | No adaptation |
+| M4a on Herwig | 1.5 min | 0.53 GiB peak allocation, 23.6 GiB host RAM |
 | Slim on Herwig | Pending | No adaptation |
 
 An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](../../reviews/qg-precheckpoint.md)
@@ -24,6 +24,7 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior),
 | [Interrupted QG attempt · prior](../../../results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
 | QG training · prior [start](../../../results/resources/qg-start.json.gz) + [rest](../../../results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
 | [QG assessment · prior](../../../results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
+| [M4a transfer · ours](../../../results/resources/qg-m4a.json.gz) | 100 | 3.3 | 36.3% | 3.09 / 4.69 | 16.2% / 28.5% | 1.89 / 23.36 |
 
 The stage timer for Herwig measures input loading, checks and prediction. It excludes Pythia replay and bootstrap calculations. The separate observation windows can include both. The Pythia assessment timer includes validation, test prediction and diagnostics through readout fitting. The paired analysis follows that timer. Host totals cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 
