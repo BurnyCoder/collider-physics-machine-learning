@@ -115,7 +115,10 @@ class VerifiedBatches:
 def loader(ds, sampler, collate):
     """Use the same pinned-memory and prefetch settings as the original GPU run."""
     return ThreadedPrefetchLoader(
-        DataLoader(ds, batch_sampler=sampler, pin_memory=DEVICE.type == "cuda", collate_fn=collate)
+        DataLoader(
+            ds, batch_sampler=sampler, pin_memory=DEVICE.type == "cuda" and torch.cuda.is_available(),
+            collate_fn=collate,
+        )
     )
 
 
