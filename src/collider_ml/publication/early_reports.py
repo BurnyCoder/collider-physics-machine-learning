@@ -7,6 +7,7 @@ from collider_ml.utils import atomic_write_json
 from .data import HUB, REPO, ROOT, update, write
 from .early import ARMS, EFFECT, findings, resource_summary, signed
 from .tables import table
+from .usage import device_text
 
 REPORTS = ROOT/"reports"
 TITLE = "Does enabling each component help during early training?"
@@ -29,11 +30,13 @@ def progress(d):
     info = resource_summary(d)
     if not info:
         return text + " No timing measurements yet for this recipe. No wait is scheduled by the code."
+    last = d["records"][-1]
     text += (
         f" Completed cells took {info['seconds']/60:.1f} minutes through endpoint capture. "
         f"The highest recorded GPU allocation was {info['peak']:.2f} GiB and sampled host usage "
         f"reached {info['ram']:.2f} GiB. "
-        "Local hardware, no cloud charges. Energy was not metered."
+        f"Local hardware, no cloud charges. Energy was not metered. Latest cell {last['cell']}. "
+        + device_text(last.get("device"))
     )
     if n < d["total"]:
         text += (
@@ -65,9 +68,11 @@ def schedule(d, prefix=""):
 def resources(d):
     """The device allocation maximum and host snapshots have different sampling semantics."""
     return table(
-        ["Cell", "Time (s)", "GPU peak (GiB)", "Reserved (GiB)", "CPU (%)", "RAM (GiB)", "Restarts"],
+        ["Cell", "Time (s)", "Peak allocated (GiB)", "Reserved (GiB)", "CPU (%)", "RAM (GiB)",
+         "Restarts", "Device-wide samples"],
         ([str(r["cell"]), f"{r['seconds']:.1f}", f"{r['peak']:.3f}", f"{r['reserved']:.3f}",
-          f"{r['cpu']:.1f}", f"{r['ram']:.2f}", str(r["restarts"])] for r in d["records"]),
+          f"{r['cpu']:.1f}", f"{r['ram']:.2f}", str(r["restarts"]),
+          device_text(r.get("device"))] for r in d["records"]),
     )
 
 
@@ -173,7 +178,8 @@ def experiment(d, r):
         "[Fixed design](../../reviews/early-factorial-plan.md) · "
         "[Matched analysis and definitions](../../reviews/early-factorial.md) · [Learnings](learnings.md)",
         lead, numbers, trial + f" · [Code]({REPO}/tree/{r['revision']}) · [Weights]({HUB}{WEIGHTS}/tree/main/{r['id']})",
-        f"Wall time to capture {r['seconds']:.1f} s on {r['gpu']}. Device peak {r['peak']:.2f} GiB. "
+        f"Wall time to capture {r['seconds']:.1f} s on {r['gpu']}. Peak allocated {r['peak']:.2f} GiB. "
+        f"{device_text(r.get('device'))} "
         f"Sampled maxima for host CPU and RAM were {r['cpu']:.1f}% and {r['ram']:.2f} GiB. "
         f"Retained {r['restarts']} interrupted training logs. No cloud billing.",
         "## Examples from the same validation panel",

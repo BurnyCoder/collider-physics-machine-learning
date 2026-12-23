@@ -3,6 +3,8 @@
 from collider_ml.evaluation.factorial import SEEDS, UPDATES, VISITS, cell_spec, schedule
 from collider_ml.evaluation.factorial_records import name, verify
 
+from .usage import sampled_usage
+
 ARMS = {"11": "Both", "00": "Neither", "10": "Coupling only", "01": "Pair bias only"}
 EFFECT = {
     "C": "Coupling", "P": "Pair bias", "CP": "Interaction",
@@ -33,6 +35,7 @@ def summary(item, panel):
         "seconds": item["seconds_to_capture"], "restarts": len(item["interruptions"]),
         "peak": max(r["vram_peak_gb"] for r in history), "reserved": max(r["vram_reserved_gb"] for r in history),
         "ram": max(r["ram_used_gb"] for r in history), "cpu": max(r["cpu_percent"] for r in history),
+        "device": sampled_usage(history),
         "log": [{k: r[k] for k in ("step", "lr", "grad_norm", "loss_total", "elapsed_sec")}
                 for r in history if "loss_total" in r],
     }
