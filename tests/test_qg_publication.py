@@ -25,6 +25,21 @@ def test_decision_is_loss_specific_and_does_not_turn_ties_into_support(
     assert decision(row, transport=True)["contradicts"] == (estimate <= 0)
 
 
+def test_slim_card_distinguishes_frozen_parameters(monkeypatch, tmp_path):
+    """A model can have fixed reference tensors in addition to the learned parameters."""
+    from collider_ml.publication import qg_reports
+
+    f = {
+        "params": 1301, "trainable": 1190, "seed": 1, "total_steps": 8, "best_step": 4,
+        "validation_aucs": [.7, .6], "prefix": 16, "samples": [], "weights_sha256": "a"*64, "code": "b"*40,
+    }
+    monkeypatch.setattr(qg_reports, "ROOT", tmp_path)
+    qg_reports.card({"fit": f, "transfer": None, "receipts": {}})
+    text = (tmp_path/f"reports/model-cards/{qg_reports.RUN}.md").read_text(encoding="utf-8")
+    assert "1,190 trainable" in text and "1,301 total" in text
+    assert "assessment pending" in text and "1,301 parameters were trained" not in text
+
+
 def test_all_partial_releases_are_explicit_and_in_order():
     from collider_ml.publication.qg import phases
 
