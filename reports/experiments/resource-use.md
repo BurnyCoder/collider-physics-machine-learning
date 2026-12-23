@@ -5,7 +5,7 @@
 ## Which readings describe the training job?
 
 <!-- BEGIN summary -->
-Through validation at update 25,000 of 100,000 in the fresh QG baseline, median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. CPU and RAM show sample means for the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling.
+Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling.
 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -20,6 +20,10 @@ The [optimizer log](../../results/resources/qg-progress.json) records readings a
 * Means are unweighted across observations. Maxima are sampled maxima. Neither summary fills gaps. Sample span runs from the first to last reading, including the gaps. The [interrupted fit](../reviews/qg-precheckpoint.md) has only partial coverage. The repeated prefix costs additional wall time, and counts as the same initialization. Later transfer commands can include replay and statistics on CPU, so compare like phases. There was no cloud training charge. Electricity cost was not logged.
 
 ## Coverage and sampled peaks
+
+The first attempt to observe the Pythia test command followed the [Windows virtual environment launcher](https://github.com/python/cpython/blob/v3.12.13/PC/launcher.c#L810-L817). That small process waits for the interpreter. Its CPU and memory readings cannot represent evaluation. We excluded that trace, attached the observer directly to the running interpreter during validation and kept the original evaluation running. The resulting window omits startup and part of validation. Training used direct attachment from the start of the reported observation window.
+
+The [observer](../../scripts/sample_resources.py) now checks the executable and arguments of the direct child when it encounters a different Windows launcher. If no worker can be identified, it skips the measurements and still waits for the command's exit status. The [process test](../../tests/test_resource_trace.py) checks the selected process against the interpreter's own ID.
 
 <!-- BEGIN coverage -->
 | Run | From (UTC) | Through (UTC) | Longest gap (s) | Logical CPUs | Max process RAM | Max host RAM |

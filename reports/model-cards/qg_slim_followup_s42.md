@@ -13,7 +13,7 @@ Experimental same-width baseline `qg_slim_followup_s42`, trained from scratch. T
 
 [Pythia 8.226](https://doi.org/10.5281/zenodo.3164691) light-flavor sample, locally split by file. Gluon = 0 and quark = 1 are simulation labels. The model uses massless constituent momenta, particle categories and charge, plus fixed beam and time vectors. At most 128 constituents are kept. Output is two logits. Raw probabilities use softmax. Quark scores rank by the second logit minus the first.
 
-The new slim fit completed 100,000 updates. Step 95,000 had the highest validation AUC (0.913104). Frozen test assessment pending. External predictions on Herwig are pending.
+Frozen test assessment pending. External predictions on Herwig are pending.
 
 ## First validation examples
 
