@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from . import rank_report, replay
 from .data import REPO, ROOT, write
 from .early_paper import blocked_training
-from .qg_paper import generator_check
+from .qg_paper import estimate, generator_check
 
 PAPER = ROOT / "paper"
 GENERATED = PAPER / "generated"
@@ -93,6 +93,9 @@ def metrics(d):
         "SampleCap": str(max(len(s["constituents"]) for s in main["samples"])),
         "Samples": str(len(main["samples"])),
     }
+    if "comparison" in d["qg"]:
+        gap = d["qg"]["comparison"]["paired"]["nll"]
+        values["QGLossComparison"] = estimate(gap)
     write(
         GENERATED / "metrics_macros.tex",
         "\n".join(f"\\newcommand{{\\{key}}}{{{text}}}" for key, text in values.items()),
@@ -102,23 +105,24 @@ def metrics(d):
 def performance(d):
     """Preserve both calibrated and original loss and show the full control panel."""
     runs = d["runs"]
-    rows = []
-    for k in TOP + ("M4a",):
-        r = runs[k]
-        m = r["full"]
-        link = r"\href{" + f"{REPO}/blob/main/results/{r['id']}.json" + "}{" + k + "}"
-        rows.append(
-            [
-                link,
-                f"{r['params'] / 1e6:.3f}",
-                f"{m['accuracy']:.3%}".replace("%", ""),
-                *(f"{m[s]:.6f}" for s in KEYS[1:4]),
-                *(f"{m[s]:.2f}" for s in KEYS[4:]),
-            ]
-        )
+
+    def row(name, source, params, m):
+        return [
+            r"\href{" + f"{REPO}/blob/main/results/{source}.json" + "}{" + name + "}",
+            f"{params / 1e6:.3f}",
+            f"{m['accuracy']:.3%}".replace("%", ""),
+            *(f"{m[s]:.6f}" for s in KEYS[1:4]),
+            *(f"{m[s]:.2f}" for s in KEYS[4:]),
+        ]
+
+    rows = [row(k, runs[k]["id"], runs[k]["params"], runs[k]["full"]) for k in TOP + ("M4a",)]
     header = ["Run", "M", r"Acc.\,\%", "AUC", "NLL", "NLL($T$)", "$R_{50}$", "$R_{30}$"]
     tabular("main", "lrrrrrrr", header, rows[:-1])
-    tabular("qg", "lrrrrrrr", header, [rows[-1]])
+    qg = d["qg"]
+    qg_rows = [rows[-1]]
+    if "comparison" in qg:
+        qg_rows.append(row("Slim", "qg_followup/comparison", qg["fit"]["params"], qg["comparison"]["slim"]))
+    tabular("qg", "lrrrrrrr", header, qg_rows)
 
     def difference(pair, metric):
         ci = pair[metric]

@@ -101,7 +101,9 @@ def comparison(q):
         rf"The analytic paired standard error was {c['loss']['se']:.6f}. "
         rf"Only M4a was correct on {c['m4a_only_correct']:,} cases and only slim on {c['slim_only_correct']:,}. "
         rf"Brackets use the {c['draws']:,} paired bootstrap replicates, seed {c['seed']}. "
-        r"All secondary differences, both classes and event examples appear in the " + REPORT + ".",
+        rf"The loss gap was \({c['classes']['gluon']['loss_delta']:+.6f}\) for gluons and "
+        rf"\({c['classes']['quark']['loss_delta']:+.6f}\) for quarks, with equal class weights. "
+        r"Secondary differences and examples appear in the " + REPORT + ".",
         r"This comparison uses one fit per architecture and a test set that was previously visible. "
         r"It cannot isolate one architectural change or establish repeatability over training seeds.",
     ]

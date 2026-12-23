@@ -108,6 +108,7 @@ def test_quark_gluon_stages_handle_negative_results_and_partial_transfer():
     paired = dict.fromkeys(METRICS, row)
     slim = dict(ours["full"], nll=ours["full"]["nll"] - .1)
     q["comparison"] = {"n": 100, "slim": slim, "m4a": ours["full"], "paired": paired}
+    q["comparison"]["classes"] = {k: {"m4a": ours["full"], "slim": slim} for k in ("gluon", "quark")}
     headline = qg_headline(q)
     assert "contradicts" in headline and f"favor {SLIM}" in headline
     assert "Pythia" in comparison_table(d) and "Herwig" not in comparison_table(d)
@@ -117,6 +118,9 @@ def test_quark_gluon_stages_handle_negative_results_and_partial_transfer():
     }
     assert label("M4a") in qg_details(q) and "Herwig" not in comparison_table(d)
     q["transfer"]["herwig"].update(slim={"values": slim}, paired={"intervals": paired})
+    for key in ("m4a", "slim"):
+        model = q["transfer"]["herwig"][key]
+        model["class_loss"] = dict.fromkeys(("gluon", "quark"), model["values"]["nll"])
     q["transfer"]["changes"]["paired"] = {"intervals": paired}
     assert len([r for r in comparison_table(d).splitlines() if SLIM in r and "NLL, Time" in r]) == 1
     assert "#### Herwig test" in qg_details(q)
@@ -176,3 +180,35 @@ def test_compact_tables_retain_method_source_cost_and_every_score():
             assert number(d["runs"][key]["full"][field], field) in line
             assert f"{item[field]:g}" in line
         assert line.count(" vs ") == 4
+
+
+@pytest.mark.parametrize("gap,winner", [(.10, "L-GATr-slim (prior)"), (-.10, "M4a (ours)"), (0., "Equal")])
+def test_both_simulations_put_loss_next_to_the_same_width_baseline(gap, winner):
+    """The generator change and a classifier comparison are different estimands."""
+    from collider_ml.publication.attribution import qg_headline
+
+    def ci(x):
+        return {"estimate": x, "ci95_low": x-.03, "ci95_high": x+.03}
+
+    def sample(b, x):
+        return {
+            "n": 200,
+            "m4a": {"values": {"nll": b+x}}, "slim": {"values": {"nll": b}},
+            "paired": {"intervals": {"nll": ci(x)}},
+        }
+
+    q = {
+        "comparison": {"n": 200, "m4a": {"nll": .6}, "slim": {"nll": .5}, "paired": {"nll": ci(.1)}},
+        "transfer": {"pythia": sample(.5, .1), "herwig": sample(.8, gap),
+                     "changes": {"m4a": {"intervals": {"nll": ci(.2+gap)}},
+                                 "slim": {"intervals": {"nll": ci(.3)}},
+                                 "paired": {"intervals": {"nll": ci(gap-.1)}}}},
+    }
+    text = qg_headline(q)
+    assert "| Test jets | M4a (ours) | L-GATr-slim (prior) |" in text
+    assert "| Pythia | 0.600000 | **0.500000** |" in text
+    rows = [r for r in text.splitlines() if r.startswith("| Herwig |")]
+    assert len(rows) == 1 and rows[0].endswith(f"{winner} |")
+    assert f"{.8+gap:.6f}" in rows[0] and "0.800000" in rows[0]
+    assert f"{gap:+.6f}" in rows[0]
+    assert "Left − right" in text and "lower loss" in text.lower()

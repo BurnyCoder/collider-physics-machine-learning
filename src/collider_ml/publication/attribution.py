@@ -129,6 +129,45 @@ def comparison_table(d):
 
 
 
+def qg_loss_overview(t):
+    """Distinguish a same-test loss gap from evaluating one model on another simulation."""
+    from .tables import interval
+
+    rows = []
+    for key in ("pythia", "herwig"):
+        cohort = t[key]
+        a, b = [cohort[m]["values"]["nll"] for m in ("m4a", "slim")]
+        gap = cohort["paired"]["intervals"]["nll"]
+        if not math.isclose(a-b, gap["estimate"], abs_tol=1e-12):
+            raise ValueError("Loss contrast does not match the model order")
+        winner = "M4a" if a < b else SLIM if b < a else "Equal"
+        left, right = f"{a:.6f}", f"{b:.6f}"
+        rows.append([
+            key.capitalize(), f"**{left}**" if a < b else left, f"**{right}**" if b < a else right,
+            interval(gap, "nll", signed=True), winner,
+        ])
+    changes = {key: interval(row["intervals"]["nll"], "nll", signed=True)
+               for key, row in t["changes"].items()}
+    p, h = t["pythia"], t["herwig"]
+    narrow = p["paired"]["intervals"]["nll"]
+    direction = "contradicts" if narrow["estimate"] >= 0 else "agrees with"
+    transport = "contradicts" if t["changes"]["m4a"]["intervals"]["nll"]["estimate"] <= 0 else "agrees with"
+    return "\n\n".join([
+        "**Which model made smaller probability errors?** Lower raw log loss is better. "
+        f"We compared the same two fitted models on {p['n']:,} Pythia jets and {h['n']:,} independent "
+        "Herwig jets. Bold marks the lower observed loss in nats per jet.",
+        table(["Test jets", "M4a", SLIM, "Left − right [95% interval]", "Lower loss"], rows),
+        f"The Pythia result {direction} our prediction that M4a would beat the same-width baseline. "
+        f"Moving from Pythia to Herwig changed loss by **{changes['m4a']}** for M4a versus "
+        f"**{changes['slim']}** for {SLIM}. The change for M4a {transport} our prediction of higher loss. "
+        f"The gap between models changed by {changes['paired']} nats per jet.",
+        "The pointwise 95% intervals hold both fits fixed. They exclude training variation and uncertainty "
+        "about how well either simulation describes real jets. "
+        "[QG predictions and results](reports/reviews/qg-comparison.md) · "
+        "[Paired estimates](results/qg_followup/generator_slim.json)",
+    ])
+
+
 def qg_headline(q, study=None):
     """Preserve signed loss contrasts and avoid counting the paused attempt as a comparator."""
     from .qg_reports import linked
@@ -142,13 +181,12 @@ def qg_headline(q, study=None):
         text = text.replace("Frozen test assessment", f"The best logged M4a validation AUC was {m:.6f}. Frozen test assessment")
     if q["transfer"] and "pythia" in q["transfer"]:
         a = q["transfer"]
+        if "paired" in a["herwig"]:
+            return tagged(qg_loss_overview(a))
         p = a["pythia"]["m4a"]["values"]["nll"]
         h = a["herwig"]["m4a"]["values"]["nll"]
         text = text.replace("Applying the same M4a weights", f"M4a raw loss was {p:.6f} on Pythia "
                             f"and {h:.6f} on Herwig. Applying the same M4a weights")
-        if "paired" in a["herwig"]:
-            b = a["herwig"]["slim"]["values"]["nll"]
-            text = text.replace("On Herwig, M4a minus slim", f"On Herwig the slim loss was {b:.6f}. M4a minus slim")
     return tagged(re.sub(r"\bslim\b", SLIM, text))
 
 
@@ -181,6 +219,15 @@ def transfer_table(t):
         table(["Fit", "Target", "Cut", "Quarks · Pythia", "Quarks · Herwig",
                "Gluons · Pythia", "Gluons · Herwig"], cuts),
     ])
+
+
+def class_losses(rows):
+    """Keep the per-class comparison descriptive. A smaller conditional raw loss is preferable."""
+    data = []
+    for kind, a, b in rows:
+        winner = "M4a" if a < b else SLIM if b < a else "Equal"
+        data.append([kind.capitalize(), f"{a:.6f}", f"{b:.6f}", f"{a-b:+.6f}", winner])
+    return table(["Class", "M4a", SLIM, "Left − right", "Lower loss"], data)
 
 
 def qg_details(q, study=None):
@@ -218,9 +265,19 @@ def qg_details(q, study=None):
             "The [extra Brier and ECE ranges](reports/reviews/paired-diagnostics-plan.md) use the "
             "same draws. ECE spread is descriptive because binning can bias calibration estimates.",
             qg_comparison(q),
+            "Mean raw loss by true class, in nats per jet. The two classes have equal weight in "
+            "the overall result. These are descriptive breakdowns. "
+            "[Paired predictions and scores](results/qg_followup/comparison.json)",
+            class_losses((k, row["m4a"]["nll"], row["slim"]["nll"]) for k, row in q["comparison"]["classes"].items()),
         ])
         if q["transfer"] and "paired" in q["transfer"]["herwig"]:
-            info.extend(["#### Herwig test with frozen Pythia weights", qg_comparison(q, True)])
+            h = q["transfer"]["herwig"]
+            info.extend([
+                "#### Herwig test with frozen Pythia weights", qg_comparison(q, True),
+                "Mean raw loss by true class, in nats per jet. "
+                "[Frozen predictions and scores](results/qg_followup/generator_slim.json)",
+                class_losses((k, h["m4a"]["class_loss"][k], h["slim"]["class_loss"][k]) for k in ("gluon", "quark")),
+            ])
         if q["transfer"] and "cuts" in q["transfer"]:
             info.append(transfer_table(q["transfer"]))
         for panel, source in (("Pythia", q["comparison"]), ("Herwig", q["transfer"])):

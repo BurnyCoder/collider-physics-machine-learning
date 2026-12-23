@@ -29,7 +29,35 @@ The model separates simulated light quark and gluon jets on the local file split
 
 The fresh L-GATr-slim baseline uses the same particle identity inputs as M4a (ours). The earlier paused B5a (prior, paused) fit has no test score. [Protocol and release stages](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-comparison.md)
 
-The new between-model test comparison is pending.
+**Bold** marks the better point estimate. Each difference subtracts the right model from the left. Intervals use 2,000 paired class-stratified bootstrap draws per simulation at fixed temperatures. Accuracy differences are percentage points. ECE spread is descriptive. Raw log loss is the primary comparison.
+
+### Pythia test jets
+
+| Metric | M4a (ours) | L-GATr-slim (prior) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | 84.301% | **84.309%** | -0.008 pp | [-0.076 pp, +0.058 pp] | Unresolved |
+| AUC ↑ | 0.914528 | **0.914699** | -0.000171 | [-0.000372, +0.000013] | Unresolved |
+| NLL ↓ | 0.370976 | **0.370019** | +0.000957 | [+0.000538, +0.001411] | L-GATr-slim (prior) |
+| NLL(T) ↓ | 0.370205 | **0.369864** | +0.000341 | [-0.000046, +0.000752] | Unresolved |
+| R50 ↑ | 41.88 | **42.00** | -0.12 | [-0.96, +0.71] | Unresolved |
+| R30 ↑ | 105.15 | **109.29** | -4.14 | [-7.72, -0.56] | L-GATr-slim (prior) |
+| Brier ↓ | 0.114686 | **0.114503** | +0.000182 | [+0.000020, +0.000351] | L-GATr-slim (prior) |
+| ECE ↓ | 0.011986 | **0.006288** | +0.005698 | [+0.004773, +0.006229] | Descriptive |
+| ECE(T) ↓ | 0.003101 | **0.002675** | +0.000427 | [-0.001022, +0.001501] | Descriptive |
+
+### Herwig test jets with frozen weights
+
+| Metric | M4a (ours) | L-GATr-slim (prior) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **71.376%** | 71.310% | +0.066 pp | [-0.019 pp, +0.145 pp] | Unresolved |
+| AUC ↑ | 0.809190 | **0.809370** | -0.000181 | [-0.000499, +0.000122] | Unresolved |
+| NLL ↓ | 0.610429 | **0.603566** | +0.006863 | [+0.006260, +0.007466] | L-GATr-slim (prior) |
+| NLL(T) ↓ | **0.596302** | 0.596615 | -0.000314 | [-0.000882, +0.000255] | Unresolved |
+| R50 ↑ | 12.92 | **12.93** | -0.01 | [-0.18, +0.13] | Unresolved |
+| R30 ↑ | 39.11 | **39.79** | -0.68 | [-1.62, +0.16] | Unresolved |
+| Brier ↓ | 0.200418 | **0.199314** | +0.001105 | [+0.000897, +0.001321] | L-GATr-slim (prior) |
+| ECE ↓ | 0.102902 | **0.098744** | +0.004158 | [+0.003560, +0.005187] | Descriptive |
+| ECE(T) ↓ | **0.091409** | 0.092838 | -0.001429 | [-0.002046, -0.000424] | Descriptive |
 
 ## Test results
 

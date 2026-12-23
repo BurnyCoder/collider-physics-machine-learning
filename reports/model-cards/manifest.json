@@ -32,6 +32,6 @@
   "BurnyCoder/collider-ml-t1-m4a-qg-exp-muon-reg-s42": {
     "run": "t1_m4a_qg_exp_muon_reg_s42",
     "weight_revision": "bb44f756683371bc8a7bd8c8006e7dfe4fba1bd8",
-    "card_sha256": "e1da58847a04657d413bc6b7849e55970cac37137b462015c0473a52d8ff9612"
+    "card_sha256": "7855905c863f874510eca129b705cb66b75710e7ccd3906b2e32e92d8b58a0fd"
   }
 }

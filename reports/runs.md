@@ -1,5 +1,7 @@
 # Run matrix and resource record
 
+**Original full-horizon queue paused; validation-only early Top factorial matrix ready.** See [study status](progress.md#stopping-point) and the [early Top schedule](reviews/early-factorial.md) for the active validation-only design. Historical paused checkpoints stay untouched.
+
 <!-- BEGIN current -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 <!-- END current -->
@@ -10,6 +12,47 @@ This is an inventory of [configuration files](../configs/), not a queue. Only a 
 
 <!-- BEGIN interventions -->
 The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 52 of 52 passes. Recorded pass time 162.8 min on local hardware. No retraining or cloud billing.
+
+## Early Top training in matched seed blocks
+
+**Early Top training.** 0/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
+
+0/32 validation endpoints retained. 32 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, both. No timing measurements yet for this recipe. No wait is scheduled by the code.
+
+| Cell | Seed | CP | Enabled | Raw NLL | Accuracy | AUC | R50 | R30 | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1491883002 | 11 | Both | Pending | — | — | — | — | — |
+| 2 | 1491883002 | 00 | Neither | Pending | — | — | — | — | — |
+| 3 | 1491883002 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 4 | 1491883002 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 5 | 1592698377 | 00 | Neither | Pending | — | — | — | — | — |
+| 6 | 1592698377 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 7 | 1592698377 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 8 | 1592698377 | 11 | Both | Pending | — | — | — | — | — |
+| 9 | 15324323 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 10 | 15324323 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 11 | 15324323 | 11 | Both | Pending | — | — | — | — | — |
+| 12 | 15324323 | 00 | Neither | Pending | — | — | — | — | — |
+| 13 | 2147167773 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 14 | 2147167773 | 11 | Both | Pending | — | — | — | — | — |
+| 15 | 2147167773 | 00 | Neither | Pending | — | — | — | — | — |
+| 16 | 2147167773 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 17 | 1403467358 | 11 | Both | Pending | — | — | — | — | — |
+| 18 | 1403467358 | 00 | Neither | Pending | — | — | — | — | — |
+| 19 | 1403467358 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 20 | 1403467358 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 21 | 1785332468 | 00 | Neither | Pending | — | — | — | — | — |
+| 22 | 1785332468 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 23 | 1785332468 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 24 | 1785332468 | 11 | Both | Pending | — | — | — | — | — |
+| 25 | 1121982622 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 26 | 1121982622 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 27 | 1121982622 | 11 | Both | Pending | — | — | — | — | — |
+| 28 | 1121982622 | 00 | Neither | Pending | — | — | — | — | — |
+| 29 | 1285844343 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 30 | 1285844343 | 11 | Both | Pending | — | — | — | — | — |
+| 31 | 1285844343 | 00 | Neither | Pending | — | — | — | — | — |
+| 32 | 1285844343 | 10 | Coupling only | Pending | — | — | — | — | — |
 <!-- END interventions -->
 
 ## Configured jobs
@@ -119,23 +162,26 @@ The historical 34-core and 46-total figures were planning labels. That schedule 
 ## New QG baseline and external evaluation
 
 <!-- BEGIN qg -->
-**QG follow-up** · 0/4 stages archived, 4 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
+**QG follow-up** · 4/4 stages archived, 0 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
 
 | Stage | Elapsed or estimate | Resources or constraint |
 | --- | ---: | ---: |
-| New slim fit on Pythia | At 25,000/100,000 updates, extrapolated fit time 4.4 h from the first quarter. Excludes interrupted prefix, throughput may change | FP32, local GPU |
-| Slim on Pythia, one selected state | Pending | Freeze and publish first |
-| M4a on Herwig | Pending | No adaptation |
-| Slim on Herwig | Pending | No adaptation |
+| New slim fit on Pythia | 4.28 h | 1.68 GiB peak allocation, 3.04 GiB max sampled reservation, sampled maxima of 27.6 GiB host RAM and 71.7% host CPU. Whole GPU at 501/501 training logs had median activity 31% and maximum sampled memory use 5.18 GiB. |
+| Slim on Pythia, one selected state | 3.3 min | 0.33 GiB peak allocation |
+| M4a on Herwig | 1.5 min | 0.53 GiB peak allocation, 23.6 GiB host RAM |
+| Slim on Herwig | 1.0 min | 0.23 GiB peak allocation, 22.6 GiB host RAM |
 
 An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](reviews/qg-precheckpoint.md)
 
-Through validation at update 25,000 of 100,000 in the fresh QG baseline, median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. CPU and RAM show sample means for the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](experiments/resource-use.md)
+Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. For the Pythia assessment, direct sampling of the interpreter began partway through validation. The observation window includes bootstrap calculations. [Timing, hardware and validation scores](experiments/resource-use.md)
 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Interrupted QG attempt · prior](../results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
-| [QG through first quarter · prior](../results/resources/qg-start.json.gz) | 1,989 | 66.4 | 76.6% | 4.46 / 5.00 | 31.5% / 49.3% | 5.05 / 26.05 |
+| QG training · prior [start](../results/resources/qg-start.json.gz) + [rest](../results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
+| [QG assessment · prior](../results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
+| [M4a transfer · ours](../results/resources/qg-m4a.json.gz) | 100 | 3.3 | 36.3% | 3.09 / 4.69 | 16.2% / 28.5% | 1.89 / 23.36 |
+| [QG transfer · prior](../results/resources/qg-slim.json.gz) | 187 | 6.2 | 32.4% | 2.98 / 3.48 | 16.9% / 30.1% | 1.60 / 22.95 |
 
-Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
+The stage timer for Herwig measures input loading, checks and prediction. It excludes Pythia replay and bootstrap calculations. The separate observation windows can include both. The Pythia assessment timer includes validation, test prediction and diagnostics through readout fitting. The paired analysis follows that timer. Host totals cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END qg -->

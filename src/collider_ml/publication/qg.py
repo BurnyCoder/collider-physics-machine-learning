@@ -111,6 +111,27 @@ def recovery(fit):
     return record
 
 
+def class_summary(contrasts, original, new):
+    """Derive both class means from the frozen logits and verify the saved paired differences."""
+    labels = new["test_targets"]
+    result = {}
+    for i, label in enumerate(("gluon", "quark")):
+        rows = labels == i
+        row = dict(contrasts[label])
+        if int(rows.sum()) != row["n"]:
+            raise ValueError(f"Different {label} denominators")
+        for key, source in zip(MODELS, (original, new), strict=True):
+            scores = binary_scores(source["test_logits"][rows])
+            row[key] = {
+                "nll": float(np.logaddexp(0., (1 - 2*i)*scores).mean()),
+                "accuracy": float(((scores >= 0) == i).mean()),
+            }
+        for metric, delta in (("nll", "loss_delta"), ("accuracy", "accuracy_delta")):
+            np.testing.assert_allclose(row["m4a"][metric] - row["slim"][metric], row[delta], atol=1e-12, rtol=0)
+        result[label] = row
+    return result
+
+
 def verified():
     """Build the public evidence in sequence. Unobserved phases have no scores."""
     stages = phases({p.name for p in DIRECTORY.iterdir()})
@@ -131,6 +152,10 @@ def verified():
     }
     data["comparison"] = {
         **scores, "decision": decision(scores["paired"]["nll"]),
+        "classes": class_summary(scores["classes"], original, new),
+        "slim_intervals": {
+            k: {**v, "estimate": scores["slim"][k]} for k, v in result["bootstrap"]["model_a"].items()
+        },
         "slim_mass": result["mass_sculpting"], "slim_probes": result["linear_probes"],
         "slim_boost": result["boost_sweep"],
         "seconds": result["assessment_seconds"], "peak_gib": result["assessment_peak_gib"],
