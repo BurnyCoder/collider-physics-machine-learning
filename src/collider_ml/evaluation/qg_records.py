@@ -1,6 +1,7 @@
 """Verify the frozen QG training evidence without reading test responses."""
 
 import json
+from math import isclose
 from pathlib import Path
 
 import numpy as np
@@ -9,7 +10,7 @@ from scipy.special import expit
 from collider_ml.publication.data import RESULTS
 
 from .control_records import load_arrays
-from .evidence import binary_scores, digest, independent_metrics
+from .evidence import binary_scores, digest, independent_metrics, optimizer_rate
 from .qg_followup import DIRECTORY, PREFIX, STEPS, check_epochs, choose_winner, configuration
 from .qg_order import check_columns, replay_order
 
@@ -94,17 +95,34 @@ def verify_fit(directory: Path = DIRECTORY, *, replay_sampler=False):
     expected = [1, *range(train["log_interval_steps"], STEPS[-1]+1, train["log_interval_steps"])]
     if [r["step"] for r in train_log] != expected or len(train_log) + len(val_log) != len(fit["history"]):
         raise ValueError("Incomplete or repeated training log")
+    per_epoch = size // (train["batch_size"] * train["grad_accum_steps"])
+    if any(row["epoch"] != 1+(row["step"]-1)//per_epoch for row in fit["history"]):
+        raise ValueError("Wrong epoch for an optimizer update")
     for row in train_log:
-        if not np.isfinite([row[k] for k in ("loss_total", "loss_ce", "grad_norm", "lr")]).all():
-            raise ValueError("Nonfinite training log")
+        # This experiment has just one objective. The rate was recorded before stepping.
+        if (
+            not np.isfinite([row[k] for k in ("loss_total", "loss_ce", "grad_norm", "lr")]).all()
+            or min(row["loss_total"], row["grad_norm"]) < 0 or row["loss_ce"] != row["loss_total"]
+            or not isclose(row["lr"], optimizer_rate(cfg, row["step"]), rel_tol=1e-12)
+        ):
+            raise ValueError("Training telemetry differs from the prescribed schedule or objective")
     reconcile(val_log, PREFIX, STEPS, aucs, fit["states"], choice, fit["selected_state"])
     check_examples(fit["samples"], labels, sample["logits"][STEPS.index(choice)])
     for row, logits in zip(val_log, sample["logits"], strict=True):
         v = independent_metrics(labels, logits, 1.)
         for metric, digits in (("accuracy", 5), ("r50", 2), ("r30", 2), ("ece_raw", 5)):
-            if abs(row["val_"+metric] - v[metric]) > .50001 * 10**(-digits):
+            if not abs(row["val_"+metric] - v[metric]) <= .50001 * 10**(-digits):
                 raise ValueError(f"{metric} differs from validation telemetry")
         # The logged loss averages batch reductions in FP32, not exact individual losses.
-        if abs(row["val_loss"] - v["nll"]) > 6e-6:
+        if not abs(row["val_loss"] - v["nll"]) <= 6e-6:
             raise ValueError("Validation losses do not reproduce")
+        if row["step"] == choice:
+            best = fit["best_metrics"]
+            fields = ("accuracy", "roc_auc", "nll", "brier", "ece_raw", "r30", "r50")
+            if (
+                best["primary_val_score"] != max(aucs)
+                or not abs(best["loss"] - v["nll"]) <= 1e-6
+                or any(not isclose(best[k], v[k], rel_tol=1e-11, abs_tol=1e-12) for k in fields)
+            ):
+                raise ValueError("Selected validation metrics differ from the raw predictions")
     return fit

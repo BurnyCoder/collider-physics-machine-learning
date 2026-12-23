@@ -80,3 +80,24 @@ def test_qg_only_consumes_train_and_validation_and_restarts(tmp_path, monkeypatc
         assert recovered[key] == original[key]
     with pytest.raises(ValueError):
         fit(partial)
+    # A correct selection step is insufficient if the record gives a different
+    # learning rate or an invented validation metric. Try independent alterations.
+    path = partial / "out/fit.json"
+    archived = path.read_bytes()
+    accepted = []
+    for field in ("lr", "epoch", "loss_ce", "val_loss", "val_ece_raw", "primary_val_score"):
+        altered = json.loads(archived)
+        if field == "primary_val_score":
+            altered["best_metrics"][field] = 0.
+        else:
+            row = next(r for r in altered["history"] if field in r)
+            row[field] = float("nan") if field.startswith("val_") else row[field] + 1
+        path.write_text(json.dumps(altered))
+        try:
+            qg_records.verify_fit(partial/"out")
+        except ValueError:
+            pass
+        else:
+            accepted.append(field)
+    path.write_bytes(archived)
+    assert not accepted

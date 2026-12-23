@@ -7,6 +7,7 @@ reports/reviews/independent-protocol.md. Keys omit labels and PID on purpose.
 from __future__ import annotations
 
 import hashlib
+from math import cos, pi
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,23 @@ from scipy.special import expit
 from scipy.stats import rankdata
 
 SPLITS = ("train", "val", "test")
+
+
+def optimizer_rate(cfg, step):
+    """Reconstruct the first group's applied learning rate for an audit fit.
+
+    An update uses the schedule index preceding scheduler.step(). The early
+    experiment runs just the first segment of the original schedule.
+    https://docs.pytorch.org/docs/2.11/generated/torch.optim.lr_scheduler.LambdaLR.html
+    """
+    t = cfg["training"]
+    warm, floor = t["warmup_steps"], t["min_lr_ratio"]
+    horizon = t.get("schedule_steps", t["max_steps"])
+    if not 0 <= warm < horizon or not 1 <= step <= horizon:
+        raise ValueError("Invalid warm-up, horizon or update")
+    phase = (step - 1 - warm) / (horizon - warm)
+    scale = step/warm if step <= warm else floor + (1.-floor)*(1.+cos(pi*phase))/2
+    return cfg["optimizer"]["lr"] * scale
 
 
 def check_indices(rows: np.ndarray, size: int) -> None:
