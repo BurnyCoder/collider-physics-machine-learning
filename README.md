@@ -99,6 +99,19 @@ M2v3 (ours) keeps lower raw loss and higher AUC than B1 (prior) and B2 (prior, w
 | NLL ↓ | **0.143280** | 0.146301 | -0.003021 | [-0.003428, -0.002614] | M2v3 (ours) |
 | R50 ↑ | **571.71** | 530.44 | +41.27 | — | Descriptive |
 | R30 ↑ | **2390.17** | 2306.79 | +83.38 | — | Descriptive |
+
+#### How much of the loss gap comes from repeated training inputs?
+
+Exactly 4,727 Top test jets match a complete training input. Lower raw log loss is better. Each difference subtracts the indicated prior baseline from M2v3 (ours). Negative values favor our model. To restore the original class mix, weight each unmatched class by its share of the full test sample.
+
+| Test rows | M2v3 (ours) | B2 (prior, widened here) | B1 (prior) | Δ vs B2 (prior, widened here) | Δ vs B1 (prior) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Matching training | 0.143778 | 0.149365 | 0.147459 | -0.005587 | -0.003681 |
+| No training match | 0.142848 | 0.145908 | 0.145357 | -0.003060 | -0.002509 |
+| No match, original mix | 0.142850 | 0.145910 | 0.145359 | -0.003060 | -0.002509 |
+| Full test | 0.142859 | 0.145948 | 0.145382 | -0.003089 | -0.002523 |
+
+Including training matches changes the M2v3 (ours) minus B2 (prior, widened here) gap by -0.0000296 and the M2v3 (ours) minus B1 (prior) gap by -0.0000138 nats per jet at that class mix. The advantage remains with training matches removed. This comparison still includes validation matches and within-test copies. It cannot undo exposure during training or selection. [Class breakdown and label controls](reports/reviews/overlap-loss.md)
 <!-- END headline -->
 
 ![Observed full and filtered test differences with paired intervals and an explicit zero line. Both full-sample rejection intervals in the original resampling calculation touch or cross zero.](assets/figures/paired_intervals.png)

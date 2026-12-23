@@ -432,6 +432,17 @@ The first command verifies the archive, input order, observed differences, earli
 
 
 
+## Decompose performance on training matches
+
+These two offline commands use only the [frozen Top groups](../results/frozen/top_source_groups.npz), labels, classifier scores and the stored shuffled-label fits.
+
+```powershell
+uv run --frozen python scripts/audit_overlap_loss.py
+uv run --frozen python scripts/verify_overlap_loss.py
+```
+
+The first calculation reconstructs which rows entered training and [compares like with like](../reports/reviews/overlap-loss.md). The second reweights individual test rows and checks the validation regressions using explicit input and fit indicators. The training indices are known for the newer controls. No historical per-batch trace is inferred from them.
+
 ## Check partial Top input matches
 
 The [additional source grouping](../reports/reviews/top-source-overlap.md) uses the original HDF5 tables for an optional reconstruction. The CPU-only default needs just the public [group indices](../results/frozen/top_source_groups.npz), labels and saved scores. The second command reads the source files and checks every array against the released copy. Point it to the folder containing `train.h5`, `val.h5` and `test.h5` from [Zenodo](https://zenodo.org/records/2603256).

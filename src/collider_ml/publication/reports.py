@@ -10,6 +10,7 @@ from . import (
     attribution,
     exposure,
     head_to_head,
+    overlap_report,
     paired_readouts,
     precision,
     probes,
@@ -503,6 +504,8 @@ Repeat rows count later copies within one split. Cross-split counts include ever
 
 {source_report.finding(d["source_overlap"])} {source_report.conclusion(d["source_overlap"])} [Additional exclusions](reviews/top-source-overlap.md)
 
+{overlap_report.finding(d["overlap_loss"])} [Repeated-input comparisons](reviews/overlap-loss.md)
+
 ## Negative controls
 
 {control(d)}
@@ -558,7 +561,8 @@ def review_evidence(d):
             "[All Top comparisons including calibration and earlier fits](direct-comparisons.md)"
         ),
         "splits": t.splits(d) + "\n\n" + source_report.finding(d["source_overlap"]) + " "
-        + source_report.conclusion(d["source_overlap"]) + " [Source groups and scores](top-source-overlap.md)",
+        + source_report.conclusion(d["source_overlap"]) + " [Source groups and scores](top-source-overlap.md)"
+        + "\n\n" + overlap_report.finding(d["overlap_loss"]) + " [Matched rows](overlap-loss.md)",
         "controls": control(d) + (
             f"\n\nC1a still scores {a['filtered']['roc_auc']:.6f} AUC after exclusions. Its log-odds "
             f"standard deviation was {a['test_log_odds_sd']:.6f}. Spearman correlations of its score "
@@ -580,6 +584,7 @@ def render(d):
     head_to_head.render(d)
     resource_report.render(d)
     source_report.render(d["source_overlap"])
+    overlap_report.render(d["overlap_loss"])
     qg = d["qg"]
     qg_reports.render(d)
     ab = d["ablations"]
@@ -695,6 +700,7 @@ def render(d):
             "verdict": attribution.comparison_table(d),
             "headline": attribution.tagged(
                 head_to_head.filtered(d) + "\n\n" + source_report.compact(d["source_overlap"])
+                + "\n\n" + overlap_report.compact(d["overlap_loss"])
             ),
             "qg": attribution.qg_headline(qg, d),
             "local": attribution.tagged(
