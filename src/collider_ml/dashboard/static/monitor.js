@@ -97,7 +97,11 @@ function render(data) {
   put("kAcc", `Accuracy ${pct(val.val_accuracy)} · ${val.auc_definition ?? "ROC"}${val.val_n ? " · n = " + val.val_n : ""}`);
   put("kRej", `${fmt(val.val_r50)} / ${fmt(val.val_r30)}`);
   put("kVram", last.gpu_name ? `${fmt(last.vram_peak_gb, 3)} GiB` : "—");
-  put("kRam", `GPU reserved ${last.gpu_name ? fmt(last.vram_reserved_gb) : "—"} GiB · System RAM ${fmt(last.ram_used_gb)} GiB`);
+  // The driver samples all processes. Keep these fields separate from the
+  // allocator and do not invent readings for historical or unsupported runs.
+  const activity = has(last.gpu_percent) && has(last.device_used_gib)
+    ? ` · Whole GPU ${fmt(last.gpu_percent, 0)}% busy, ${fmt(last.device_used_gib)} GiB used` : "";
+  put("kRam", `GPU reserved ${last.gpu_name ? fmt(last.vram_reserved_gb) : "—"} GiB · System RAM ${fmt(last.ram_used_gb)} GiB${activity}`);
   // Older logs store 1.0 when neither gradient block existed. Suppress this sentinel.
   put("kRatio", train.sigma_s_median > 0 ? fmt(train.irrep_spectral_ratio, 3) : "—");
   plot("lossChart", rows, [["loss_total", "#38bdf8"], ["val_loss", "#fbbf24"]]);

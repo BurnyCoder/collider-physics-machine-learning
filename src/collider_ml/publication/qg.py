@@ -13,6 +13,7 @@ from collider_ml.evaluation.qg_followup import DIRECTORY, PREFIX, STEPS
 from collider_ml.evaluation.qg_records import verify_fit
 
 from .data import RESULTS, read
+from .usage import sampled_usage
 
 LABELS = {"m4a": "M4a", "slim": "Slim", "paired": "M4a − slim"}
 DOMAINS = {"pythia": "Pythia", "herwig": "Herwig", "changes": "Herwig − Pythia"}
@@ -85,6 +86,7 @@ def fit_summary(fit):
     return {
         **{k: fit[k] for k in keys},
         "validation": val, "prefix": PREFIX, "seed": fit["config"]["seed"],
+        "device": sampled_usage(rows),
         "visits": STEPS[-1] * train["batch_size"] * train["grad_accum_steps"],
         "train": [[r["step"], r["loss_total"]] for r in rows if "loss_total" in r],
         "peaks": {k: max(r[k] for r in rows) for k in (

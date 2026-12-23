@@ -5,6 +5,7 @@ from collider_ml.evaluation.qg_followup import RUN, WEIGHTS
 from .data import COLLECTION, HUB, METRICS, REPO, ROOT, update, write
 from .qg import DOMAINS, LABELS, MODELS
 from .tables import interval, number, table
+from .usage import device_text
 
 REVIEW = "qg-comparison.md"
 
@@ -88,7 +89,8 @@ def schedule(d, prefix="reviews/"):
         duration = f"{f['elapsed_sec']/3600:.2f} h"
         telemetry = (
             f"{peaks['vram_peak_gb']:.2f} GiB peak allocation, {peaks['vram_reserved_gb']:.2f} GiB max "
-            f"sampled reservation, {peaks['ram_used_gb']:.1f} GiB host RAM, {peaks['cpu_percent']:.1f}% host CPU"
+            f"sampled reservation, sampled maxima of {peaks['ram_used_gb']:.1f} GiB host RAM and "
+            f"{peaks['cpu_percent']:.1f}% host CPU. " + device_text(f["device"])
         )
     else:
         duration = f"Plan around {d['runs']['M4a']['seconds']/3600:.1f} h from M4a, throughput may differ"
