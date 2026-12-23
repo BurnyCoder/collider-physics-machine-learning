@@ -10,6 +10,8 @@ NAMES = {
     "qg-eval": "QG assessment · prior",
     "qg-m4a": "M4a transfer · ours",
     "qg-slim": "QG transfer · prior",
+    "layout-m4a": "M4a validation layouts · ours",
+    "layout-slim": "Slim validation layouts · prior",
 }
 
 

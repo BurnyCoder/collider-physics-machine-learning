@@ -139,3 +139,25 @@ def test_validation_sources_refer_to_the_same_canonical_inputs():
     assert logits["selection"].shape == (PREFIX, 2)
     assert len(labels) == len(logits["m4a"]) == len(logits["slim"])
     assert fit["inputs"]["val"] != fit["inputs"]["test"]
+
+
+@pytest.mark.parametrize("done", [0, 1, 2])
+def test_reporting_must_retain_archive_failures_and_compare_models(done):
+    from collider_ml.publication.layout_report import compact, interpretation, manuscript
+
+    observed = dict(maximum=1e-4, mean=2e-6, flips=3, changed=16, n=160)
+    record = dict.fromkeys(("slot", "move", "extend", "shrink", "complete"), observed)
+    model = {"fp32": dict(record, slot_range=.04), "fp64": dict(record, slot_range=.05),
+             "archive": {"full": observed}}
+    keys = ("m4a", "slim")[:done]
+    data = {"n": 160, "full": observed, "models": dict.fromkeys(keys, model)}
+    text = compact(data)
+    if done < 2:
+        assert "pending" in text.lower()
+    if done:
+        assert "mismatch" in interpretation(data).lower()
+        assert "mismatch" in manuscript(data).lower()
+    if done == 2:
+        assert "M4a (ours)" in text and "L-GATr-slim (prior)" in text
+        assert text.count("0.0001") >= 4
+        assert "smaller" not in interpretation(data)

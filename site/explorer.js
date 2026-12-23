@@ -423,7 +423,8 @@ function observations() {
   if (!u) { $("resourceDetails").hidden=true;return; }
   const names={"qg-interrupted":"QG interrupted · prior","qg-start":"QG first quarter · prior",
     "qg-fit":"QG training · prior","qg-eval":"QG assessment · prior","qg-m4a":"M4a transfer · ours",
-    "qg-slim":"Slim transfer · prior"};
+    "qg-slim":"Slim transfer · prior","layout-m4a":"M4a validation layouts · ours",
+    "layout-slim":"Slim validation layouts · prior"};
   const rows=Object.entries(u.traces).map(([k,r])=>[
     esc(names[k]||k),count(r.count),fmt(r.span/60,1),fmt(r.gpu.mean,1),fmt(r.used_gib.mean,2),fmt(r.used_gib.max,2),
     fmt(r.process_cpu.mean,1),fmt(r.host_cpu.mean,1),fmt(r.rss_gib.mean,2),fmt(r.host_ram_gib.mean,2)]);
@@ -696,7 +697,39 @@ function simThreshold() {
     "<p>Use the score of the quark at the requested descending rank in Pythia validation. Include all ties. The score is the quark logit minus the gluon logit. Brackets give pointwise 95% Wilson intervals at this cut.</p>";
 }
 
+function validationLayout(study) {
+  if (!study) return;
+  const steps = {complete:"Both endpoints", slot:"Change row slot", extend:"Extend with masked zeros",
+    move:"Move the three references", shrink:"Remove masked padding"};
+  const rows = Object.entries(study.groups).map(([k,r])=>[k,count(r.n),count(r.changed),
+    count(r.flips),r.maximum.toPrecision(5),count(r.selected)]);
+  $("simLayout").hidden = false;
+  $("layoutCounts").innerHTML =
+    "<p>The prior slim model scored the same validation jets during training and after selection. Sorting different numbers of jets changes batch membership. The three reference vectors can move, and batches collecting features can use shorter tensors. Fixed means both length and references stayed in place. The slot can change in any row.</p>"+
+    table(["What changed","Jets","Different logits","Flips","Max ∣Δp∣","Selected"],rows,"Observed differences after regrouping validation jets")+
+    "<p>We chose difficult cases and random controls from each row, then copied each jet into every slot to replace its neighbors. The controlled replay keeps the jet fixed. A flip changes the predicted class. Smaller absolute changes in quark probability mean less sensitivity. These selected cases cannot estimate a population rate.</p>";
+  const pick = $("layoutStep");
+  pick.innerHTML = options(Object.entries(steps));
+  pick.onchange = ()=>{
+    const readings=[];
+    for (const precision of ["fp32","fp64"]) for (const k of ["m4a","slim"]) {
+      const e = study.models[k]?.[precision][pick.value];
+      readings.push([precision.toUpperCase(),simNames[k],...(e ?
+        [e.maximum.toPrecision(5), e.mean.toPrecision(5), count(e.flips)+" / "+count(e.n)] : ["Pending","—","—"])]);
+    }
+    const verified=Object.values(study.models).flatMap(m=>Object.values(m.archive));
+    const status = verified.length ? verified.some(v=>v.changed) ?
+      "A logit mismatch remains at fixed layout." : "All available comparisons matched the archived logits at fixed layout." :
+      "Both controlled replays are pending.";
+    $("layoutEffects").innerHTML = table(["Precision","Model","Max ∣Δp∣","Mean ∣Δp∣","Flips"],readings,steps[pick.value])+
+      "<p>FP32 is single precision. FP64 is double precision. "+status+" "+
+      link(root+"reports/reviews/validation-layout.md","Design, selection and archived checks ↗")+"</p>";
+  };
+  pick.onchange();
+}
+
 function simResults() {
+  validationLayout(data.qg?.layout);
   if (!data.qg) {
     $("generators").hidden = true;
     return;

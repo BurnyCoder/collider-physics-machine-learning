@@ -242,6 +242,18 @@ def qg_details(q, study=None):
             ])
         if q["transfer"] and "cuts" in q["transfer"]:
             info.append(transfer_table(q["transfer"]))
+        if "layout" in q:
+            from .layout_report import compact
+
+            info.extend([
+                "#### How much can padding and the batch order change the answer?",
+                "We repeated the same Pythia validation jets in different layouts. The comparison below "
+                "uses the largest absolute probability change between the two layouts. Smaller means less "
+                "change. FP32 uses single precision and FP64 uses double precision. A flip changes the "
+                "predicted class. These deliberately selected examples cannot estimate a population rate. "
+                "[Validation batch check](reports/reviews/validation-layout.md)",
+                compact(q["layout"]),
+            ])
         for panel, source in (("Pythia", q["comparison"]), ("Herwig", q["transfer"])):
             if source and source.get("examples") and "slim" in source["examples"][0]["quark"]:
                 info.extend([

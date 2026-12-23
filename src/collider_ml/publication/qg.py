@@ -167,6 +167,10 @@ def verified():
             for i, r in enumerate(result["samples"])
         ],
     }
+    if (DIRECTORY / "layout.json").exists() or (DIRECTORY / "layout.npz").exists():
+        from collider_ml.evaluation.layout_records import verified as layouts
+
+        data["layout"] = layouts()
     for key in MODELS:
         if f"generator_{key}" not in stages:
             break

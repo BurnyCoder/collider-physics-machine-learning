@@ -463,3 +463,9 @@ The [supplementary comparisons](../reports/reviews/paired-diagnostics-plan.md) r
 uv run --frozen python scripts/audit_paired_readouts.py
 uv run --frozen python scripts/verify_paired_readouts.py
 ```
+
+## Validation layout
+
+The [post hoc numerical check](../reports/reviews/validation-layout-plan.md) is paused before new predictions. Recheck the locked input selection and any available outputs with `uv run --frozen python scripts/audit_validation_layout.py`. The [validation panel](../results/qg_followup/inputs.json) and the [earlier replay](../results/replay/M4a.json) bind row order and acquired weights.
+
+To reconstruct the input selection in a separate checkout, keep all published evidence except the `layout*.npz` and `layout*.json` destinations, point `DATA_DIR` to the verified Pythia validation inputs and use `--prepare` once. Compare the NPZ members elementwise. The script refuses to overwrite an existing destination. No inference is needed to verify the selected rows. If resumed later, the two additional modes are `--infer m4a` and `--infer slim --slim-revision REVISION` with the immutable slim revision from the [release receipt](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/fbe2b1e731b7d623df7ea3b1b0620a9df6582f36/results/qg_followup/herwig_slim.json). Elapsed time, GPU measurements and source revisions can differ.

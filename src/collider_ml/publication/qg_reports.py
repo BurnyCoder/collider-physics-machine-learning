@@ -83,7 +83,10 @@ def conclusion(q):
 
 
 def linked(q, prefix):
-    return conclusion(q) + f" [Design, data and contrasts]({prefix}{REVIEW})"
+    text = conclusion(q) + f" [Design, data and contrasts]({prefix}{REVIEW})"
+    if "layout" in q:
+        text += f" · [Validation layout and precision]({prefix}validation-layout.md)"
+    return text
 
 
 def schedule(d, prefix="reviews/"):
@@ -472,6 +475,10 @@ def card(q):
 def render(d):
     """One regeneration command serves every release stage."""
     q = d["qg"]
+    if "layout" in q:
+        from . import layout_report
+
+        layout_report.render(q["layout"])
     update(ROOT/"reports/reviews/qg-precheckpoint.md", {"replay": recovery_note(q)})
     update(ROOT/"reports/reviews"/REVIEW, {
         "finding": conclusion(q), "status": schedule(d, ""),

@@ -195,6 +195,12 @@
         <summary>Compare raw probabilities on matched jets</summary>
         <div id="simCases"></div>
       </details>
+      <details id="simLayout" hidden>
+        <summary>Can changing the batch change a validation prediction?</summary>
+        <div id="layoutCounts"></div>
+        <label>Change to the input layout<select id="layoutStep"></select></label>
+        <div id="layoutEffects" aria-live="polite"></div>
+      </details>
       <p class="note">These labels describe the simulated hard process. Changing the generator can change many features at once. The result cannot identify a single physical cause or validate a detector application.</p>
       <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-comparison.md">Design, source checks, measured scores and limitations ↗</a>
     </section>

@@ -150,4 +150,8 @@ def comparison(q):
         r"These results test a simulation change. They cannot isolate shower or hadronization effects "
         r"or estimate an uncertainty for detector data.",
     ]
+    if "layout" in q:
+        from .layout_report import manuscript
+
+        lines.append(manuscript(q["layout"]))
     return lines
