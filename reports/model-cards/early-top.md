@@ -1,0 +1,44 @@
+---
+library_name: pytorch
+tags:
+- jet-tagging
+- collider-physics
+- ablation-study
+---
+
+# Top tagging · early training checkpoints
+
+**Early Top training.** 1/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
+
+The separate release verification will follow the last fit.
+
+The models classify simulated jets as QCD background (0) or hadronic top (1) on the [Top Tagging Reference Dataset](https://doi.org/10.5281/zenodo.2603256). Use these weights to study optimization at the fixed early endpoint. They are unsuitable for detector data, discovery claims or choosing hyperparameters on this panel. Earlier validation access, the short horizon, the original training-label control failure and dependence between related jets limit generalization.
+
+[Protocol](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/early-factorial-plan.md) · [Results and conditions](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/early-factorial.md) · [Data and usage](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/reproducibility.md)
+
+Original panel 32,000 jets (15,650 QCD, 16,350 top). Stricter panel 31,675 jets (15,650 QCD, 16,025 top). We drop 299 signal jets matching a stored top four-momentum in training and 26 first seen in earlier validation rows. Only signal has this key. Difficulty and class balance can change. We calculate the stricter losses from recorded logits. [Both panels for every model](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/early-factorial.md#repeated-signal-momenta)
+
+The first digit controls both additional scalar–vector projections. The second controls the extra attention bias. The model builder installs the prescribed multipliers, which are not part of the tensor state. Keep each config with its own weight file. The first column below is the folder containing `config.json`, `fit.json`, `model_weights.pt` and `examples.json`. Examples interleave the first four jets in each class on the filtered panel. Example indices are panel-local. Use the indices in the linked logits file for source rows.
+
+| Folder | Cell | CP | Validation NLL | AUC | Logits |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `top_early_1491883002_11` | 1 | 11 | 0.175161 | 0.980491 | [NPZ](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/early_top/cell-01.npz) |
+
+To restore, use the [project environment](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/reproducibility.md) and a local download of one run folder. The SHA-256 of every tensor archive appears in its fit record.
+
+```python
+import hashlib, json, logging, torch
+from pathlib import Path
+from collider_ml.pipeline import build_model_phase
+from collider_ml.release import release_inputs
+
+folder = Path('top_early_1491883002_11')
+cfg = json.loads((folder/'config.json').read_bytes())
+fit = json.loads((folder/'fit.json').read_bytes())
+weights = folder/'model_weights.pt'
+assert cfg == fit['config'] and hashlib.sha256(weights.read_bytes()).hexdigest() == fit['weights_sha256']
+spec, collate = release_inputs(cfg)
+model = build_model_phase(cfg, spec, {}, logging.getLogger())
+model.load_state_dict(torch.load(weights, map_location='cpu', weights_only=True), strict=True)
+model.eval()
+```

@@ -1,0 +1,65 @@
+{
+  "exposure": {
+    "original": [
+      15650,
+      16350
+    ],
+    "kept": [
+      15650,
+      16025
+    ],
+    "removed_train": 299,
+    "removed_val": 26,
+    "seeds": [
+      {
+        "seed": 1491883002,
+        "train_repeats": 375,
+        "shared": 89
+      },
+      {
+        "seed": 1592698377,
+        "train_repeats": 455,
+        "shared": 69
+      },
+      {
+        "seed": 15324323,
+        "train_repeats": 421,
+        "shared": 84
+      },
+      {
+        "seed": 2147167773,
+        "train_repeats": 426,
+        "shared": 74
+      },
+      {
+        "seed": 1403467358,
+        "train_repeats": 364,
+        "shared": 65
+      },
+      {
+        "seed": 1785332468,
+        "train_repeats": 425,
+        "shared": 68
+      },
+      {
+        "seed": 1121982622,
+        "train_repeats": 367,
+        "shared": 78
+      },
+      {
+        "seed": 1285844343,
+        "train_repeats": 421,
+        "shared": 78
+      }
+    ]
+  },
+  "cells": [
+    {
+      "seed": 1491883002,
+      "arm": "11",
+      "full": 0.1751606644269357,
+      "retained": 0.17526173159538402
+    }
+  ],
+  "contrasts": {}
+}

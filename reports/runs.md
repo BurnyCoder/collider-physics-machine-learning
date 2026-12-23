@@ -15,13 +15,13 @@ The [interventions](reviews/ablation-plan.md) use 13 validation passes per class
 
 ## Early Top training in matched seed blocks
 
-**Early Top training.** 0/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
+**Early Top training.** 1/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
 
-0/32 validation endpoints retained. 32 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, both. No timing measurements yet for this recipe. No wait is scheduled by the code.
+1/32 validation endpoints retained. 31 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, neither. Completed cells took 15.1 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 17.79 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 1. Whole GPU at 14/14 training logs had median activity 34.5% and maximum sampled memory use 4.55 GiB. At the running mean this leaves about 7.81 hours of fitting and validation. This excludes upload, rebuild and interruption time.
 
 | Cell | Seed | CP | Enabled | Raw NLL | Accuracy | AUC | R50 | R30 | Source |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1491883002 | 11 | Both | Pending | — | — | — | — | — |
+| 1 | 1491883002 | 11 | Both | [0.175161](experiments/top_early_1491883002_11/experiment.md) | 0.927687 | 0.980491 | 205.92 | 745.24 | [Record](../results/early_top/cell-01.json) · [Logits](../results/early_top/cell-01.npz) |
 | 2 | 1491883002 | 00 | Neither | Pending | — | — | — | — | — |
 | 3 | 1491883002 | 10 | Coupling only | Pending | — | — | — | — | — |
 | 4 | 1491883002 | 01 | Pair bias only | Pending | — | — | — | — | — |

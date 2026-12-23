@@ -124,9 +124,9 @@ The stage timer for Herwig measures input loading, checks and prediction. It exc
 
 ### Early Top training in matched seed blocks
 
-**Early Top training.** 0/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
+**Early Top training.** 1/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
 
-0/32 validation endpoints retained. 32 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, both. No timing measurements yet for this recipe. No wait is scheduled by the code.
+1/32 validation endpoints retained. 31 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, neither. Completed cells took 15.1 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 17.79 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 1. Whole GPU at 14/14 training logs had median activity 34.5% and maximum sampled memory use 4.55 GiB. At the running mean this leaves about 7.81 hours of fitting and validation. This excludes upload, rebuild and interruption time.
 <!-- END supplement -->
 
 [Historical progress and estimates](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/progress.md) · [Outstanding scientific questions](plan.md)

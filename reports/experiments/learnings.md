@@ -94,6 +94,43 @@ On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the f
 
 ## Early Top training in matched seed blocks
 
-**Early Top training.** 0/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](../reviews/early-factorial.md)
+**Early Top training.** 1/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](../reviews/early-factorial.md)
+
+| Cell | Seed | CP | Enabled | Raw NLL | Accuracy | AUC | R50 | R30 | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1491883002 | 11 | Both | [0.175161](../experiments/top_early_1491883002_11/experiment.md) | 0.927687 | 0.980491 | 205.92 | 745.24 | [Record](../../results/early_top/cell-01.json) · [Logits](../../results/early_top/cell-01.npz) |
+| 2 | 1491883002 | 00 | Neither | Pending | — | — | — | — | — |
+| 3 | 1491883002 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 4 | 1491883002 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 5 | 1592698377 | 00 | Neither | Pending | — | — | — | — | — |
+| 6 | 1592698377 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 7 | 1592698377 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 8 | 1592698377 | 11 | Both | Pending | — | — | — | — | — |
+| 9 | 15324323 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 10 | 15324323 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 11 | 15324323 | 11 | Both | Pending | — | — | — | — | — |
+| 12 | 15324323 | 00 | Neither | Pending | — | — | — | — | — |
+| 13 | 2147167773 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 14 | 2147167773 | 11 | Both | Pending | — | — | — | — | — |
+| 15 | 2147167773 | 00 | Neither | Pending | — | — | — | — | — |
+| 16 | 2147167773 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 17 | 1403467358 | 11 | Both | Pending | — | — | — | — | — |
+| 18 | 1403467358 | 00 | Neither | Pending | — | — | — | — | — |
+| 19 | 1403467358 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 20 | 1403467358 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 21 | 1785332468 | 00 | Neither | Pending | — | — | — | — | — |
+| 22 | 1785332468 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 23 | 1785332468 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 24 | 1785332468 | 11 | Both | Pending | — | — | — | — | — |
+| 25 | 1121982622 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 26 | 1121982622 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 27 | 1121982622 | 11 | Both | Pending | — | — | — | — | — |
+| 28 | 1121982622 | 00 | Neither | Pending | — | — | — | — | — |
+| 29 | 1285844343 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 30 | 1285844343 | 11 | Both | Pending | — | — | — | — | — |
+| 31 | 1285844343 | 00 | Neither | Pending | — | — | — | — | — |
+| 32 | 1285844343 | 10 | Coupling only | Pending | — | — | — | — | — |
+
+[Cell 1 learnings](top_early_1491883002_11/learnings.md)
 
 [Pre-audit learnings archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/learnings.md)

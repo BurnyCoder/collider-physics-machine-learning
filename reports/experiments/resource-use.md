@@ -14,6 +14,7 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior),
 | [QG assessment · prior](../../results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
 | [M4a transfer · ours](../../results/resources/qg-m4a.json.gz) | 100 | 3.3 | 36.3% | 3.09 / 4.69 | 16.2% / 28.5% | 1.89 / 23.36 |
 | [QG transfer · prior](../../results/resources/qg-slim.json.gz) | 187 | 6.2 | 32.4% | 2.98 / 3.48 | 16.9% / 30.1% | 1.60 / 22.95 |
+| [Top 1491883002 · 11 both (ours)](../../results/resources/early-01.json.gz) | 464 | 15.4 | 83.1% | 4.40 / 6.44 | 5.2% / 15.1% | 3.18 / 17.65 |
 <!-- END summary -->
 
 The [optimizer log](../../results/resources/qg-progress.json) records readings at a specific point in the computation. A separate process samples approximately every two seconds across training, checkpoint I/O, validation and other work within the observation window. Both include other applications on the device. Their difference motivates reporting both. Neither measures exclusive training occupancy or energy. A GPU performing several overlapping operations still counts as busy only once per unit time.
@@ -31,6 +32,7 @@ The [observer](../../scripts/sample_resources.py) now checks the executable and 
 <!-- BEGIN coverage -->
 | Run | From (UTC) | Through (UTC) | Longest gap (s) | Logical CPUs | Max process RAM | Max host RAM |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Top 1491883002 · 11 both (ours) | 2026-12-23T13:50:03 | 2026-12-23T14:05:30 | 2.047 | 16 | 3.42 | 17.81 |
 | QG assessment · prior | 2026-12-23T07:18:09 | 2026-12-23T07:22:47 | 2.016 | 16 | 4.96 | 26.93 |
 | Interrupted QG attempt · prior | 2026-12-23T02:46:49 | 2026-12-23T02:50:45 | 3.922 | 16 | 4.96 | 27.19 |
 | M4a transfer · ours | 2026-12-23T07:39:56 | 2026-12-23T07:43:14 | 2.016 | 16 | 2.25 | 23.91 |
