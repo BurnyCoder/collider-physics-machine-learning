@@ -208,10 +208,13 @@ def check_record(cell, out=DIRECTORY, *, resample=False):
 
 
 def check_numbers(expected, saved):
-    """Compare nested numerical results ignoring only floating-point roundoff."""
+    """Compare nested results with exact provenance strings and numerical roundoff tolerance."""
     for key, value in expected.items():
         if isinstance(value, dict):
             check_numbers(value, saved[key])
+        elif isinstance(value, str):
+            if value != saved[key]:
+                raise ValueError(f"Different identifier for {key}")
         elif value is None:
             if saved[key] is not None:
                 raise ValueError(f"Undefined statistic reported for {key}")

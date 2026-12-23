@@ -22,6 +22,8 @@ def evaluate(env, logger, out, record):
     import torch
 
     from collider_ml.evaluation.control_records import save_arrays
+    from collider_ml.evaluation.paired_probes import slim_predictions
+    from collider_ml.evaluation.reproduction import replay_boosts
     from collider_ml.pipeline import (
         build_model_phase,
         evaluate_and_diagnose_phase,
@@ -62,6 +64,16 @@ def evaluate(env, logger, out, record):
     )
     result["best_checkpoint"] = "best.pt"
     result["evaluation_code"] = code
+    # This comes last because converting the model to double changes the in-memory dtype.
+    # Compare against a separately computed FP32 sweep on the same prefix before conversion.
+    batches = list(data["boost_loader"])
+    device = torch.device("cuda")
+    logger.info("Checking the original Pythia joint sweep and its double precision counterpart")
+    single, _ = replay_boosts(model, batches, device, torch.float32, True)
+    np.testing.assert_array_equal(single, diagnostics["joint_spurions"])
+    diagnostics["joint_double"], result["joint_double"] = replay_boosts(model, batches, device, torch.float64, True)
+    logger.info("Checking the original Pythia readouts and fitting their fixed-penalty controls")
+    diagnostics.update(slim_predictions(diagnostics, result["linear_probes"]))
     result["assessment_seconds"] = round(perf_counter() - start, 3)
     result["assessment_peak_gib"] = torch.cuda.max_memory_allocated() / 2**30
     predictions = home / "predictions.npz"

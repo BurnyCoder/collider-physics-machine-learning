@@ -9,6 +9,7 @@ from . import (
     ablations,
     attribution,
     head_to_head,
+    paired_readouts,
     precision,
     probes,
     qg_reports,
@@ -580,6 +581,7 @@ def render(d):
         "precis": precision.headline(d), "intervals": precision.comparisons(d), "power": precision.design(d),
     })
     pc = d["probe_check"]
+    write(REPORTS / "reviews/paired-readouts.md", paired_readouts.full(d))
     update(REPORTS / "reviews/probe-sensitivity.md", {
         "shapes": probes.shapes(pc), "readouts": probes.readouts(pc),
     })
@@ -638,6 +640,7 @@ def render(d):
                     "The next three use retained rows and fixed penalty one. **Shuffled** and **Mean** "
                     "are our controls for the same FastJet ratio. Compare within each target and task. "
                     "Dashes indicate missing checks.\n\n" + diag.readouts(d)
+                    + "\n\n" + paired_readouts.compact(d)
                 )
                 extra += "\n\n![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)"
             extra += "\n\n### What happens if an added component is switched off?\n\n"

@@ -67,10 +67,12 @@ def symmetry(d):
     if "comparison" in d["qg"]:
         c = d["qg"]["comparison"]
         joint, lab = (c["diagnostics"]["boost"][k] for k in ("joint_spurions", "fixed_lab_spurions"))
+        fp64 = c["diagnostics"]["boost"]["joint_double"]
         gamma = c["slim_boost"]["joint_spurions"]["gamma_5.0"]
         rows.append([SLIM + " · QG", f"{gamma['rel_logit_err_mean']:.5g}",
                      f"{joint['any_flips']:,}/{joint['n']:,}", f"{lab['any_flips']:,}/{lab['n']:,}",
-                     "—", f"{joint['max_change']:.5g}", "—"])
+                     f"{fp64['any_flips']:,}/{fp64['n']:,}", f"{joint['max_change']:.5g}",
+                     f"{fp64['max_change']:.5g}"])
     return table(
         ["Classifier", "Joint error · γ=5 ↓", "Joint FP32", "Fixed lab FP32", "Joint FP64",
          "Max joint Δp (FP32)", "Max joint Δp (FP64)"], rows,
@@ -96,21 +98,20 @@ def rankings(d):
 
 def readouts(d):
     """Compare the historical prefix with its own peers and the retained subset separately."""
+    from .probes import score_text
+
     rows = []
     records = d["probe_check"]["records"]
-    for k in (*TOP, "M4a"):
-        old = d["runs"][k]["probes"]
-        scores = records[k]["scores"]
-        rows.append([
-            k, *(f"{old[x]['r2']:.4f}" for x in ("jet_mass", "multiplicity", "tau3")),
-            *(f"{scores[x]['fixed']['estimate']:.4f}" for x in ("jet_mass", "tau32", "kt_tau32")),
-            f"{scores['kt_tau32']['permuted']['estimate']:.4f}",
-            f"{scores['kt_tau32']['constant']['estimate']:.4f}",
-        ])
+    items = [(k, d["runs"][k]["probes"], records[k]["scores"]) for k in (*TOP, "M4a")]
     if "comparison" in d["qg"]:
-        old = d["qg"]["comparison"]["slim_probes"]
-        rows.append([SLIM + " · QG", *(f"{old[x]['r2']:.4f}" for x in ("jet_mass", "multiplicity", "tau3")),
-                     *["—"]*5])
+        q = d["qg"]["comparison"]
+        items.append((SLIM + " · QG", q["slim_probes"], q["diagnostics"]["readout_comparison"]["slim"]))
+    for k, old, scores in items:
+        rows.append([
+            k, *(score_text(old[x]["r2"]) for x in ("jet_mass", "multiplicity", "tau3")),
+            *(score_text(scores[x]["fixed"]["estimate"]) for x in ("jet_mass", "tau32", "kt_tau32")),
+            *(score_text(scores["kt_tau32"][m]["estimate"]) for m in ("permuted", "constant")),
+        ])
     return table(
         ["Test R² ↑", "Original mass", "Count", "Approx. τ₃", "Retained mass", "Local τ₃/τ₂",
          "FastJet τ₃/τ₂", "Shuffled", "Mean"], rows,

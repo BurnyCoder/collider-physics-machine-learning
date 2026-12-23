@@ -77,6 +77,7 @@ def update(path: Path, sections: dict[str, str]):
 def load_study() -> dict:
     """Cross-check identities, panel bindings and contrasts, keeping raw files immutable."""
     from collider_ml.evaluation.direct import verified as verified_direct
+    from collider_ml.evaluation.paired_probes import verified as verified_readouts
     from collider_ml.evaluation.source_records import verified as verified_source
     from collider_ml.publication.resources import verified as verified_resources
 
@@ -200,6 +201,7 @@ def load_study() -> dict:
         "inputs": verified_inputs(splits, scores["runs"]),
         "precision": verified_precision(),
         "probe_check": checked_probes(),
+        "paired_readouts": verified_readouts(),
         "ablations": verified_ablations(),
         "qg": verified_qg(),
         "controls": controls,

@@ -197,11 +197,11 @@ On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273
 
 ### Which jet properties can a linear model read out?
 
-On 2,000 Top and 2,000 QG test jets, the rank correlations between local and [FastJet (Cacciari et al.)](https://arxiv.org/abs/1111.6097) versions of [Thaler & Van Tilburg’s τ₃/τ₂](https://arxiv.org/abs/1011.2268) were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and [FastJet (Cacciari et al.)](https://arxiv.org/abs/1111.6097) versions of [Thaler & Van Tilburg’s τ₃/τ₂](https://arxiv.org/abs/1011.2268) were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 original taggers with probes.
 
-After excluding repeated jets and matches to earlier splits, a standard [ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) on M2v3 (ours) features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
+After excluding repeated jets and matches to earlier splits, a standard [ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) on M2v3 (ours) features gave test R² 0.9785 for mass versus 0.9748 from B2 (prior, widened here) (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 versus 0.6107 using local axes and 0.6152 versus 0.6460 using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). For M2v3 (ours) on this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
 
-For mass the original shuffled M2v3 (ours) regression scored 0.0245. Of 2,000 new response permutations, 601 gave positive test R² and 88 reached or exceeded that first shuffled value. This conditional reference describes the effect of reassigning validation targets. It cannot establish that the classification experiment is free of leakage. [Targets and controls](reports/reviews/probe-sensitivity.md)
+For M2v3 (ours), mass R² was 0.9785 versus 0.0245 after shuffling the validation targets. Of 2,000 further shuffles, 601 gave positive test R² and 88 reached or exceeded that first shuffled value. For B2 (prior, widened here), mass R² was 0.9748 versus 0.0249 after shuffling the validation targets. Of 2,000 further shuffles, 585 gave positive test R² and 76 reached or exceeded that first shuffled value. These counts describe the effect of reassigning validation targets. They cannot establish that the classification experiment is free of leakage. [Targets and controls](reports/reviews/probe-sensitivity.md)
 
 The first three columns use the original prefixes and validation-selected ridge penalty. The next three use retained rows and fixed penalty one. **Shuffled** and **Mean** are our controls for the same FastJet ratio. Compare within each target and task. Dashes indicate missing checks.
 
@@ -212,7 +212,17 @@ The first three columns use the original prefixes and validation-selected ridge 
 | B1 (prior) | 0.9669 | 0.9421 | 0.8454 | 0.9669 | 0.6167 | 0.6395 | 0.0223 | -0.0007 |
 | M2v2 (ours, earlier) | 0.9214 | 0.8056 | 0.7138 | 0.9214 | 0.5417 | 0.5745 | -0.0250 | -0.0007 |
 | C2 (prior, adapted here) | 0.9685 | 0.8925 | 0.7276 | 0.9681 | 0.4055 | 0.4506 | -0.0095 | -0.0007 |
-| M4a (ours) | 0.8896 | 0.9398 | 0.8811 | 0.8896 | 0.2279 | 0.2096 | -0.0809 | -0.0000 |
+| M4a (ours) | 0.8896 | 0.9398 | 0.8811 | 0.8896 | 0.2279 | 0.2096 | -0.0809 | -9.47e-06 |
+
+**Which properties are easier to read out?** We fit the same [scikit-learn ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) to each representation on the retained validation rows, with penalty one. Higher test R² is better. Bold marks the better point estimate. Each interval below resamples the same test jets for both models. It omits refitting and training variation. [All properties and matched comparisons](reports/reviews/paired-readouts.md)
+
+| Top · R² ↑ | Jets | M2v3 (ours) | B2 (prior, widened here) | Left − right | Paired 95% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mass | 9,839 | **0.978491** | 0.974803 | +0.003688 | [+0.002249, +0.004925] |
+| Count | 9,839 | 0.944177 | **0.949069** | -0.004892 | [-0.007368, -0.002401] |
+| Local τ₃ | 1,987 | **0.852172** | 0.829388 | +0.022785 | [+0.010377, +0.035690] |
+| Local τ₃/τ₂ | 1,987 | 0.589700 | **0.610695** | -0.020995 | [-0.038383, -0.002384] |
+| FastJet τ₃/τ₂ | 1,987 | 0.615171 | **0.646040** | -0.030869 | [-0.047006, -0.014368] |
 
 ![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)
 
