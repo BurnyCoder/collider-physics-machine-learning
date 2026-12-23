@@ -11,6 +11,7 @@ from collider_ml.utils import atomic_write_json
 
 from .control_records import check_numbers, load_arrays, save_arrays
 from .evidence import binary_scores, check_indices, digest, fitted_temperature, independent_metrics
+from .qg_diagnostics import diagnostics
 from .qg_followup import DIRECTORY, PREFIX, REFERENCE, RUN, STEPS, pair_scores
 from .qg_records import check_examples, verify_fit
 
@@ -78,8 +79,10 @@ def assess(directory: Path = DIRECTORY, *, write=False, recompute=False, fit=Non
     temperature = raw["test_metrics"]["val_temperature"]
     scores, new = pair_scores(
         yt, main["test_logits"], arrays["test_logits"], original["val_temperature"], temperature,
-        stored=None if recompute else draws,
+        stored=None if recompute or write else draws,
+        marginals=(read(REFERENCE)["bootstrap"], raw["bootstrap"]),
     )
+    scores["diagnostics"] = diagnostics(directory, raw, arrays, recompute or write)
     for source_metrics, key in ((original, "m4a"), (raw["test_metrics"], "slim")):
         check_numbers(scores[key], source_metrics)
     # The full assessment groups validation jets by length across a larger set.

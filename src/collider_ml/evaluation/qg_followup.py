@@ -82,7 +82,9 @@ def choose_winner(labels, states, steps):
     return steps[int(np.argmax(scores))], scores
 
 
-def pair_scores(labels, main, baseline, main_temperature, baseline_temperature, *, repeats=2000, stored=None):
+def pair_scores(
+    labels, main, baseline, main_temperature, baseline_temperature, *, repeats=2000, stored=None, marginals=None,
+):
     """M4a minus the unfused slim baseline at the same jet indices and class counts."""
     if main.shape != baseline.shape or main.shape != (len(labels), 2) or repeats < 2:
         raise ValueError("Both models must have two logits on the same panel")
@@ -96,6 +98,11 @@ def pair_scores(labels, main, baseline, main_temperature, baseline_temperature, 
     if stored is None:
         x = bootstrap(labels, a, main_temperature, repeats, 42)
         y = bootstrap(labels, b, baseline_temperature, repeats, 42)
+        if marginals is not None:
+            from .qg_diagnostics import check_marginal
+
+            check_marginal(x, marginals[0])
+            check_marginal(y, marginals[1])
         draws = {k: x[k] - y[k] for k in x}
     else:
         draws = stored
