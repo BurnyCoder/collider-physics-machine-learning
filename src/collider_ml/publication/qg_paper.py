@@ -51,8 +51,15 @@ def generator_check(d):
         r"Pointwise intervals condition on the trained checkpoints, temperatures and simulation samples. "
         r"See the " + REPORT + " for sources, masks, design and limitations.",
     ]
+    r = q["recovery"]
+    lines.append(
+        rf"\paragraph{{Interruption.}} Before the first checkpoint, an app restart stopped training. "
+        rf"The \repo{{reports/reviews/qg-precheckpoint.md}}{{replayed prefix}} matched {r['rows']} "
+        rf"logged updates through step {r['last']:,} at stored precision. We count the initialization once. "
+        rf"The interrupted prefix took at least {r['interrupted_seconds']:.2f} additional seconds."
+    )
     if "fit" not in q:
-        lines.append(r"\par\textbf{Status.} New training and external predictions are pending.")
+        lines.append(r"\par\textbf{Status.} Training has begun. Selection and external predictions are pending.")
         return "\n".join(lines)
     f = q["fit"]
     lines += [

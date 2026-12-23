@@ -72,7 +72,7 @@ Relative error uses each logit, which can be close to zero. Absolute probability
 
 ## Same-width baseline and external evaluation
 
-The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](../../reviews/qg-comparison.md)
+The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](../../reviews/qg-comparison.md)
 
 ## Fixed-weight interventions
 
