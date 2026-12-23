@@ -72,7 +72,7 @@ Relative error uses each logit, which can be close to zero. Absolute probability
 
 ## Fixed-weight interventions
 
-M4a used 200,000 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.141026, S→V +0.003243, V→S +0.110627 nats per jet. Positive changes mean worse predictions. Removing all three changed 60,965 class decisions.
+M4a used 200,000 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.141026, S→V +0.003243, V→S +0.110627 nats per jet. Positive changes mean worse predictions. Removing all three changed 60,965 class decisions. At the same zero logit-difference cut the edited network predicted class one on 37,186 of 200,000 jets, with AUC 0.841498.
 
 [Interpretation and controls](../../reviews/ablations.md) · [All validation contrasts](../../../results/ablations/M4a.json)
 

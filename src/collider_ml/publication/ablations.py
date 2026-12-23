@@ -25,7 +25,7 @@ def verified_ablations():
     checked = {}
     for model in MODELS:
         if (DIRECTORY / (model+".json")).exists():
-            checked[model] = verify(model)
+            checked[model] = verify(model, include_decisions=True)
     return {"records": checked, "labels": {k: label(k) for k in CONDITIONS}}
 
 
@@ -73,10 +73,14 @@ def finding(key, item):
     group = item["scores"]
     rows = group["states"]
     contrast = ", ".join(f"{label(k)} {number(rows[k]['difference']['estimate'])}" for k in DIRECTIONS)
+    joint = "pair+sv+vs"
+    cut = item["decisions"][joint]
     return (
         f"{key} used {group['n']:,} retained validation jets. Turning off each addition separately "
         f"changed raw log loss by {contrast} nats per jet. Positive changes mean worse predictions. "
-        f"Removing all three changed {rows['pair+sv+vs']['changed_decisions']:,} class decisions."
+        f"Removing all three changed {rows[joint]['changed_decisions']:,} class decisions. "
+        f"At the same zero logit-difference cut the edited network predicted class one on "
+        f"{cut['positive']:,} of {group['n']:,} jets, with AUC {rows[joint]['roc_auc']:.6f}."
     )
 
 
@@ -100,6 +104,14 @@ def measurements(checked):
         return rows[0]
     rows.extend([
         "![Effect of removing or halving each added term on raw validation loss](../../assets/figures/ablation.png)",
+        "**Additional descriptive check after seeing M2v3.** We decomposed every condition's existing "
+        "decisions at the original threshold into true negatives (TN), false positives (FP), false negatives "
+        "(FN) and true positives (TP). Exact ties count as positive. We independently check the rank sum "
+        "against AUC and the confusion matrix against accuracy. The three score summaries are logit differences "
+        "for class one minus class zero. AUC depends on order. If even the largest difference is below zero, "
+        "every prediction is negative at this cut, regardless of how well the scores rank jets. No threshold "
+        "was refitted. [Decision thresholds](https://scikit-learn.org/stable/modules/classification_threshold.html) "
+        "· [Calculation](../../src/collider_ml/evaluation/ablation_cuts.py)",
         "Brackets give approximate pointwise 95% intervals. For the last pair control and last S→V "
         "identity, both logits must match before exclusions as well. Half means half strength "
         "with the other paths present. All other edited terms are removed. A positive interaction "
@@ -131,6 +143,12 @@ def measurements(checked):
                 ([label(k), f"{x['same_rows']:,}", f"{x['changed_decisions']:,}",
                   f"{x['mean_probability_error']:.6g}", f"{x['max_probability_error']:.6g}",
                   f"{x['above_threshold']:,}"] for k, x in states.items()),
+            ),
+            table(
+                ["Edit", "TN", "FP", "FN", "TP", "Ties", "Min", "Median", "Max"],
+                ([label(k), *(f"{x[cat]:,}" for cat in ("tn", "fp", "fn", "tp", "ties")),
+                  *(f"{x[stat]:+.5g}" for stat in ("min", "median", "max"))]
+                 for k, x in record["decisions"].items()),
             ),
             table(["Joint removal", "Interaction [95% CI]", "Standard error"],
                   ([label(k), ci(x), f"{x['se']:.6g}"] for k, x in s["interactions"].items())),
