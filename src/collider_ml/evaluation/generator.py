@@ -12,7 +12,8 @@ from .evidence import binary_scores, bootstrap, independent_metrics, interval
 STREAMS = {"pythia": 42, "herwig": 20261224}
 MODELS = ("m4a", "slim")
 CLASSES = ("gluon", "quark")
-FIELDS = ("accuracy", "roc_auc", "nll", "nll_temp_scaled", "r50", "r30")
+# Last three quantities follow reports/reviews/paired-diagnostics-plan.md.
+FIELDS = ("accuracy", "roc_auc", "nll", "nll_temp_scaled", "r50", "r30", "brier", "ece_raw", "ece_temp_scaled")
 
 
 def scores(y, values):
@@ -80,7 +81,7 @@ def within(y, domain, models, temperatures, arrays, repeats):
         statistics[model] = independent_metrics(y, z, t)
         loss_vectors[model] = np.logaddexp(0., np.where(y, -z, z))
         if arrays is None:
-            draws[model] = bootstrap(y, z, t, repeats, STREAMS[domain])
+            draws[model] = bootstrap(y, z, t, repeats, STREAMS[domain], calibration=True)
         else:
             draws[model] = {k: arrays[f"{domain}_{model}_{k}"] for k in FIELDS}
     if len(models) == 2:

@@ -457,3 +457,12 @@ uv run --frozen python scripts/verify_truth_groups.py --source data/top/raw
 ```
 
 The [stored table](../results/_source_overlap.json) includes raw classification metrics and paired conditional log-loss intervals for every exclusion policy. This is a separate sensitivity calculation on the original test results. The [last command](../scripts/verify_truth_groups.py) independently locates every signal truth group using a Python dictionary. It checks the raw metrics using scikit-learn and SciPy on the retained rows. Omit `--source` for the metric checks alone.
+
+## Paired diagnostic comparisons
+
+The [supplementary comparisons](../reports/reviews/paired-diagnostics-plan.md) reuse all existing validation scalers and fitted taggers for their specified settings. The added QG readouts fit only validation targets after the new Pythia assessment. The [Top calculation](../scripts/audit_paired_readouts.py) reconstructs all paired estimates from stored readout predictions, matching both marginal intervals. [A second implementation](../scripts/verify_paired_readouts.py) uses [SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html) to resample jets by index instead of multiplying by their draw counts. It checks every paired difference, both bounds and the mean and standard deviation of each resampling distribution. It also checks the QG readouts when the new Pythia comparison exists. No downloaded data, network evaluation or refitting is required by these commands.
+
+```powershell
+uv run --frozen python scripts/audit_paired_readouts.py
+uv run --frozen python scripts/verify_paired_readouts.py
+```

@@ -187,9 +187,12 @@ def point_table(domain, models):
 
 
 def deltas(items):
-    return table(
-        ["Contrast", *METRICS.values()],
-        ([name, *(interval(rows[k], k, signed=True) for k in METRICS)] for name, rows in items),
+    """Keep calibration spread separate from the original interval metrics."""
+    extra = {"brier": "Brier", "ece_raw": "ECE", "ece_temp_scaled": "ECE(T)"}
+    return "\n\n".join(
+        table(["Contrast", *fields.values()],
+              ([name, *(interval(rows[k], k, signed=True) for k in fields)] for name, rows in items))
+        for fields in (METRICS, extra)
     )
 
 
@@ -247,11 +250,12 @@ def pythia(d):
             f"{c['slim_only_correct']:,}. Examples are the first four jets from each simulation class "
             "in original order within class. Mass and constituent count use the capped input.",
             example_table(c["examples"]),
-            "The two rows below use the same test prefix. A joint boost transforms all four-vectors, "
+            "The rows below use the same test prefix. A joint boost transforms all four-vectors, "
             "including reference vectors. Holding references fixed changes the problem. A flip is a jet "
             "whose binary decision changed for at least one tested boost.",
             table(["Transformation", "Jets", "Distinct flips", "Max absolute ΔP(quark)"],
-                  (["Joint" if k == "joint_spurions" else "Fixed references", f"{r['n']:,}",
+                  ([{"joint_spurions": "Joint FP32", "fixed_lab_spurions": "Fixed references FP32",
+                     "joint_double": "Joint FP64"}[k], f"{r['n']:,}",
                     f"{r['any_flips']:,}", f"{r['max_change']:.6g}"]
                    for k, r in c["diagnostics"]["boost"].items())),
             f"The slim wrapper returns one scalar representation for both feature labels. Its "
@@ -452,9 +456,12 @@ def card(q):
     if "recovery" in q:
         body.append(recovery_note(q) + f" [Recovery evidence]({base}/reports/reviews/qg-precheckpoint.md)")
     if "comparison" in q:
-        body.append(point_table("Pythia", {"slim": q["comparison"]["slim"]}))
+        body.append("M4a is our extension. Slim is our local fit of the prior L-GATr-slim architecture. "
+                    f"[All paired intervals]({base}/reports/reviews/{REVIEW}) · "
+                    f"[Matched readouts]({base}/reports/reviews/paired-readouts.md)")
+        body.append(point_table("Pythia", {k: q["comparison"][k] for k in MODELS}))
     if "slim" in q["receipts"]:
-        body.append(point_table("Herwig", {"slim": q["transfer"]["herwig"]["slim"]["values"]}))
+        body.append(point_table("Herwig", {k: q["transfer"]["herwig"][k]["values"] for k in MODELS}))
     write(ROOT/f"reports/model-cards/{RUN}.md", "\n\n".join(body))
 
 

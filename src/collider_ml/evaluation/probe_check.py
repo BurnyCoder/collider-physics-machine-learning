@@ -71,7 +71,7 @@ def fixed_fits(x, z, y, train_keep, test_keep):
     }
 
 
-def score_intervals(y, pred, repeats=REPEATS):
+def score_draws(y, pred, repeats=REPEATS):
     """Resample rows jointly across columns and recompute each R² denominator on each draw."""
     # https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html
     if (
@@ -95,7 +95,12 @@ def score_intervals(y, pred, repeats=REPEATS):
         if np.any(denominator <= 0):
             raise ValueError("R² is undefined for a constant resampled target")
         group[:] = 1 - errors / denominator
-    return np.quantile(draws, (0.025, 0.975), axis=0).T
+    return draws
+
+
+def score_intervals(y, pred, repeats=REPEATS):
+    """Keep the original marginal intervals and allow differences before taking quantiles."""
+    return np.quantile(score_draws(y, pred, repeats), (0.025, 0.975), axis=0).T
 
 
 def design_matrices(features):

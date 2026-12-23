@@ -146,6 +146,8 @@ The [verification report]({origin}/reports/reviews/released-weights.md) compares
 
 The [precision analysis]({origin}/reports/reviews/precision.md) reports all original and expanded paired intervals. The extended R50 comparison against the wider control has positive bounds in both samples. This does not hold at R30 or against the original-width baseline. The [input checks]({origin}/reports/reviews/input-sensitivity.md) compare rankings at similar mass and multiplicity. The [probe analysis]({origin}/reports/reviews/probe-sensitivity.md) distinguishes historical and FastJet observables.
 
+The [paired readouts]({origin}/reports/reviews/paired-readouts.md) compare frozen representations on the same retained jets for each target. Their intervals measure test sampling uncertainty conditional on the fitted regressions. [Additional diagnostic protocol]({origin}/reports/reviews/paired-diagnostics-plan.md).
+
 ## Sources and attribution
 
 Data adapted from [Top Tagging Reference Dataset]({origin}/docs/datasets.md) by Kasieczka, Plehn, Thompson and Russel ([Zenodo](https://doi.org/10.5281/zenodo.2603256)), [Pythia jets](https://doi.org/10.5281/zenodo.3164691) by Komiske, Metodiev and Thaler and [Herwig jets](https://doi.org/10.5281/zenodo.3066475) by Pathak, Komiske, Metodiev and Schwartz under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived quantities include scores, jet summaries, sampled constituents, predictions, observable targets, frozen representations and overlap masks. Consult the respective sources for software, paper and model terms.

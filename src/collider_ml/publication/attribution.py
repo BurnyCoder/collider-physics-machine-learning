@@ -215,7 +215,8 @@ def qg_details(q, study=None):
         info.extend([
             "#### Pythia test",
             "Bold marks the better point estimate. Each interval compares the same QG jets. "
-            "No paired range was calculated here for Brier or ECE.",
+            "The [extra Brier and ECE ranges](reports/reviews/paired-diagnostics-plan.md) use the "
+            "same draws. ECE spread is descriptive because binning can bias calibration estimates.",
             qg_comparison(q),
         ])
         if q["transfer"] and "paired" in q["transfer"]["herwig"]:

@@ -48,6 +48,12 @@ Local centroids minimize squared distances at fixed assignments. The observable 
 \plot{probe_controls}{Pointwise intervals from 2,000 shared test resamples per row set and fixed fit. Only validation targets are shuffled. Negative $R^2$ means higher squared error than the test mean.}{readouts}
 
 Filtering changes the sample and fitted validation scaler. Target variances also differ. The \repo{reports/reviews/probe-sensitivity.md}{full results} measure linear access, without identifying causal use. For M2v3 mass, 601 of 2,000 further validation shuffles gave positive test $R^2$ and 88 reached the first shuffled value (0.0245) or higher. These are conditional frequencies.
+\clearpage\subsection{Paired linear readout differences}
+\begingroup\small\setlength{\parskip}{3pt}We use the same test jets and the same observable for each paired comparison. The two regression fits have separate validation scalers and coefficients, each with unit penalty. With $a,b$ the first and second readout and $y$ the test target,
+\[\Delta R^2=\frac{\sum_i((y_i-b_i)^2-(y_i-a_i)^2)}{\sum_i(y_i-\bar y)^2}.\]
+Across 2,000 ordinary row resamples we recompute both scores and the test mean in the same draw. Positive favors the first readout. Pointwise percentile intervals assume independent jets, conditioning on these fits. The \repo{reports/reviews/paired-diagnostics-plan.md}{supplement} was specified after seeing the original marginals and before the additional QG test predictions.
+\results{paired_probes_top}{Top test $R^2$ on retained jets. A stronger readout need not translate to better classification.}{\footnotesize}
+The \repo{reports/reviews/paired-readouts.md}{other model pairs and controls} use the same definitions. Each interval concerns one property. It does not account for training variation or simultaneous comparisons.\par\endgroup
 \newpage
 \section{Component removal in fixed classifiers}
 

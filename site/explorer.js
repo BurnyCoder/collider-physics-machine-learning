@@ -286,6 +286,24 @@ function readout(id,names) {
     plot + `<div class="axis">Test R² · ${fmt(lo,2)} to 1 · pointwise 95% interval</div>
      <p>Ridge uses penalty one. Permuted shuffles the validation targets before the regression fit. Mean always predicts the validation mean. Negative R² indicates more squared error than predicting the test mean. Intervals use ${count(record.repeats)} test resamples with fixed weights and coefficients.</p>
      <p>${link(root+"reports/reviews/probe-sensitivity.md","All definitions and readouts ↗")} · ${link(root+"results/probes/"+encodeURIComponent(id)+".json","Source record ↗")}</p>`;
+  const pairs=id==="M4a"?data.qg.comparison?.diagnostics?.readout_comparison?.pairs:data.paired_readouts?.pairs;
+  const rows=[];
+  for (const [name,items] of Object.entries(pairs||{})) {
+    const [a,b]=name.split("-");
+    if (id!==a && id!==b) continue;
+    for (const key of kt?[old,"kt_"+old]:[old]) {
+      const v=items[key];
+      rows.push([key===old?(kt?"Local":"Retained"):"FastJet",esc(runName(a)),fmt(v.left,6),
+        esc(runName(b)),fmt(v.right,6),signed(v.estimate,6),
+        "["+signed(v.ci95_low,6)+", "+signed(v.ci95_high,6)+"]"]);
+    }
+  }
+  if(rows.length) $("readoutResult").insertAdjacentHTML("beforeend",
+    "<h3>Which representation gives the better readout?</h3>"+
+    "<p>Higher R² is better for the same target. Positive differences favor the left model. " +
+    "The intervals resample the same jets for both fitted regressions. They omit training variation.</p>"+
+    table(["Target","Left","R² ↑","Right","R² ↑","Left − right","Paired 95%"],rows,"Paired readout comparisons")+
+    link(root+"reports/reviews/paired-readouts.md","All matched targets ↗"));
   const shuffled = data.probe_check.randomization;
   if (shuffled) {
     const ref = shuffled.runs[id].scores;
