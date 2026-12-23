@@ -340,7 +340,12 @@ if (Test-Path results/qg_followup/fit.json) {
     uv run --frozen python scripts/audit_qg.py recompute
 }
 uv run --frozen python scripts/audit_generator.py
+if (Test-Path results/qg_followup/generator_slim.json) {
+    uv run --frozen python scripts/verify_qg_scores.py
+}
 ```
+
+The [last check](../scripts/verify_qg_scores.py) requires both models and both generators. It imports no project scoring functions. It draws literal jet rows with replacement within each class, sorts each draw with [scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.roc_curve.html) and compares every resampled score. This is slower than the main implementation. It also recovers log loss with [SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.log_softmax.html), checks both directions of subtraction, combines the class-specific standard errors and compares every interval. It uses [empirical quantiles](https://numpy.org/doc/stable/reference/generated/numpy.quantile.html) on Pythia validation scores to reconstruct the fixed thresholds and the [Wilson formula](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm) to check passing fractions. It introduces no new endpoint or decision rule.
 
 The [sampler replay](../src/collider_ml/evaluation/qg_order.py) uses the captured CPU state immediately before each training epoch. It reproduces the [DataLoader base-seed draw](https://github.com/pytorch/pytorch/blob/v2.11.0/torch/utils/data/dataloader.py) with a private [PyTorch generator](https://docs.pytorch.org/docs/2.11/generated/torch.Generator.html), then the epoch permutation and stable length ordering within each optimizer batch. It requires the complete row sequence to agree. The [source checks](../results/qg_followup/training_columns.json) verify the label and capped constituent count of every training row independently of class totals. These checks cover what was supplied to the training loop. Exact repetition of all GPU operations remains a separate question.
 
