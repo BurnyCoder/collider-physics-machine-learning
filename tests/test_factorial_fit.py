@@ -127,7 +127,19 @@ def test_four_synthetic_fits_restore_saved_weights_and_contrasts(tmp_path, monke
         restored.load_state_dict(torch.load(saved, weights_only=True), strict=True)
         assert state_hash(restored) == row["final_state"]
         assert row["checkpoint_saved"]
-    a = records.verify(out)["analysis"]
+    # Keep one shared sub-panel outside the training path. Test all four raw
+    # losses and verify that the primary test schedule stays untouched.
+    keep = np.arange(12) < 10
+    monkeypatch.setattr(records, "truth_subset", lambda _: (keep, {"kept": [5, 5]}))
+    result = records.verify(out)
+    a = result["analysis"]
+    for k, item in result["sensitivity"]["contrasts"].items():
+        assert item["full"] == a["contrasts"][k]["values"]
+    assert len(result["sensitivity"]["cells"]) == 4
+    monkeypatch.setattr(records, "truth_subset", lambda _: (keep, {"kept": [1, 9]}))
+    limited = records.verify(out)
+    assert limited["analysis"] == a
+    assert not limited["sensitivity"]["cells"] and not limited["sensitivity"]["contrasts"]
     assert a["complete_blocks"] == 1 and a["tests"] is None
     with pytest.raises(ValueError):
         training.fit(4, env, logging.getLogger(), out)

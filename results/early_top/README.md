@@ -8,6 +8,10 @@ See the [design published before the first fit](https://github.com/BurnyCoder/co
 
 Derived from the [Top Tagging Reference Dataset](https://doi.org/10.5281/zenodo.2603256) by Kasieczka, Plehn, Thompson and Russel, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modifications include order-independent keys, duplicate filtering, truncation checks, random training permutations and the fixed validation subset.
 
+## Additional validation exclusion
+
+After the [subset specification](../../reports/reviews/early-truth-plan.md), we fixed [the mask](truth.npz) and [per-seed counts](truth.json) from training and validation only. In source order, `distance` is zero for a signal four-momentum at first occurrence, positive for the number of rows back to its first occurrence, and −1 where the signal identity is unavailable. The Boolean array `keep` selects original panel indices, in the same order, with no earlier such occurrence. [Replay the check](../../scripts/verify_factorial_truth.py) from these arrays or the two sources. No truth fields enter training. After each fit, `truth_sensitivity.json` holds the secondary losses and paired changes of direction computed from recorded outputs.
+
 ## Training records
 
 Each retained cell adds `cell-XX.json` plus `cell-XX.npz` in [execution order](../../reports/reviews/early-factorial.md). The JSON binds configuration, training history, model and software digests, examples, validation metrics and a digest over the ordered training indices and their corresponding targets. The NPZ contains both validation logits in class order (QCD, top), the original validation `indices`, binary `targets` and `initial_logits` from the first training microbatch before learning. The initial evaluation uses no dropout. The example `index` within the JSON is local to the panel. Use `indices[index]` for the original validation row.

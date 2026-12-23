@@ -393,6 +393,8 @@ uv run --frozen python scripts/audit_generator.py --out $external
 
 ## Matched early Top training
 
+Use `uv run --frozen python scripts/verify_factorial_truth.py` to replay the [additional common validation subset](../reports/reviews/early-truth-plan.md) from the [public indices and group distances](../results/early_top/README.md). To repeat both independent scans, append `--source path/to/top/raw` where the directory contains the original `train.h5` and `val.h5`. Neither scan reads test records. The verifier checks the file digests, tuple equality at stored precision, all exclusion reasons and intersections with each fixed training permutation. The ordinary analysis below also checks that the original contrasts are unchanged in the paired comparison.
+
 The [design](../reports/reviews/early-factorial-plan.md) has its own [run matrix](../reports/reviews/early-factorial.md). The default path is a **read-only analysis**. It works before the matrix is complete and never trains a model. From a clone with the locked environment, run
 
 ```powershell

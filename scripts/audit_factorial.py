@@ -31,6 +31,9 @@ def main():
         logging.info("Verified %d fits in %d complete blocks", len(results["cells"]), a["complete_blocks"])
         logging.info("Loss contrasts in nats %s", a["contrasts"])
         logging.info("Two-sided sign tests with Holm correction %s", a["tests"])
+        extra = results["sensitivity"]
+        logging.info("Common subset class counts %s, descriptive contrasts %s",
+                     extra["exposure"]["kept"], extra["contrasts"])
 
 
 if __name__ == "__main__":

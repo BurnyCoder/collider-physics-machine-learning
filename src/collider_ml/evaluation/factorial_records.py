@@ -11,6 +11,8 @@ from .evidence import independent_metrics, optimizer_rate
 from .factorial import CODES, DIRECTORY, SEEDS, SIZE, UPDATES, cell_spec, config, schedule
 from .factorial_estimates import aggregate, losses
 from .factorial_inputs import verified_inputs
+from .factorial_truth import sensitivity
+from .factorial_truth import verified as truth_subset
 from .qg_records import check_examples
 
 
@@ -126,7 +128,8 @@ def verify(directory=DIRECTORY, *, recheck_keys=False):
     locked = verified_inputs(recheck_keys=recheck_keys)
     meta, rows, labels = locked
     y = labels["val"][rows["panel"]]
-    cells, blocks = [], []
+    keep, exposure = truth_subset(locked)
+    cells, blocks, per_jet = [], [], {}
     files = sorted(directory.glob("cell-*.json"))
     if {p.stem for p in directory.glob("cell-*.npz")} != {p.stem for p in files}:
         raise ValueError("Unpaired cell artifacts")
@@ -143,6 +146,14 @@ def verify(directory=DIRECTORY, *, recheck_keys=False):
             compare_initial(first, start, item, init)
         cells.append(item)
         block[code] = nll
+        per_jet[seed, code] = nll
         if len(block) == len(CODES):
             blocks.append(block)
-    return {"panel": meta, "cells": cells, "analysis": aggregate(y, blocks)}
+    analysis = aggregate(y, blocks)
+    extra = {"exposure": exposure, "cells": [], "contrasts": {}}
+    if min(exposure["kept"]) >= 2:
+        extra.update(sensitivity(keep, per_jet))
+        for key, row in extra["contrasts"].items():
+            if row["full"] != analysis["contrasts"][key]["values"]:
+                raise ValueError("The sensitivity check changed the primary contrast")
+    return {"panel": meta, "cells": cells, "analysis": analysis, "sensitivity": extra}

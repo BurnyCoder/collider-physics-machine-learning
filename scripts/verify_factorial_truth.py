@@ -36,6 +36,31 @@ def prepare(folder, locked):
         atomic_write_json(RECORD, {"sha256": digest(ARCHIVE), "source": provenance(meta), "exposure": result})
 
 
+def cross_check(folder, locked, keep, result):
+    """Reconstruct each match from Python tuples, including membership in the actual order."""
+    from verify_truth_groups import lookup
+
+    meta, rows, labels = locked
+    distance = lookup(folder, provenance(meta)["source_md5"], PARTS)
+    with np.load(ARCHIVE, allow_pickle=False) as data:
+        np.testing.assert_array_equal(distance, data["distance"])
+    pos = rows["panel"].astype(int) + len(labels["train"])
+    np.testing.assert_array_equal(keep, distance[pos] <= 0)
+    earlier = [int(i-distance[i]) for i in pos if distance[i] > 0]
+    matches = sum(i < len(labels["train"]) for i in earlier)
+    if matches != result["removed_train"] or len(earlier)-matches != result["removed_val"]:
+        raise ValueError("Wrong validation exclusion reason")
+    for order, record in zip(rows["order"], result["seeds"], strict=True):
+        ids = [i-int(distance[i]) for i in order.tolist() if distance[i] >= 0]
+        groups = set(ids)
+        if (
+            len(ids)-len(groups) != record["train_repeats"]
+            or sum(i in groups for i in earlier) != record["shared"]
+        ):
+            raise ValueError("Training sample exposure differs")
+    logging.info("Independent dictionary grouping and all seed intersections agree")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, help="Directory holding the original train.h5 and val.h5")
@@ -45,6 +70,8 @@ def main():
     if args.source:
         prepare(args.source, locked)
     keep, result = verified(locked)
+    if args.source:
+        cross_check(args.source, locked, keep, result)
     logging.info("Verified %d of %d rows on the common subset, %s", keep.sum(), len(keep), result)
 
 
