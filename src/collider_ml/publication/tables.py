@@ -24,10 +24,10 @@ def number(value: float, key: str, signed=False) -> str:
 def interval(ci, key, *, signed=False, estimate=True):
     """Use the plug-in estimate. Bootstrap means are available separately in the audit."""
     point = number(ci["estimate"], key, signed) + " " if estimate else ""
-    return point + f"[{number(ci['ci95_low'], key)}, {number(ci['ci95_high'], key)}]"
+    return point + f"[{number(ci['ci95_low'], key, signed)}, {number(ci['ci95_high'], key, signed)}]"
 
 
-def overview(study, prefix=""):
+def overview(study, prefix="", *, credit=False):
     """Keep local test rows independent of the literature table."""
     rows = []
     for key, r in study["runs"].items():
@@ -36,7 +36,7 @@ def overview(study, prefix=""):
             [
                 f"[{key}]({prefix}results/{r['id']}.json)",
                 DATASETS[r["dataset"]],
-                r["label"],
+                _method(key) if credit else r["label"],
                 f"{r['params']:,}",
                 f"{m['accuracy']:.3%}",
                 f"{m['roc_auc']:.6f}",
@@ -61,6 +61,20 @@ def overview(study, prefix=""):
         ],
         rows,
     )
+
+
+def _method(key):
+    """Keep the upstream model distinct from the local training recipe or intervention."""
+    return {
+        "M2v3": "Our coupled gates + smooth rest-frame pair bias",
+        "B2": "Petitjean et al. · L-GATr-slim with our width change",
+        "B1": "Petitjean et al. · L-GATr-slim, original width",
+        "M2v2": "Our earlier coupled gates + hard pair floor",
+        "C2": "Komiske et al. · PFN with our detector inputs",
+        "C1a": "Our shuffled training labels",
+        "C1b": "Our permutation of M2v2 inputs",
+        "M4a": "Our coupled gates + smooth pair bias, with particle ID",
+    }[key]
 
 
 def paired(study, *, compact=False):
@@ -131,8 +145,9 @@ def diagnostics(study):
     )
 
 
-def literature(study):
+def literature(study, *, compare_local=False):
     """Retain the reported spread convention of each paper and link its actual table."""
+    from .attribution import CREDIT, published_comparison
 
     def ref(paper, which):
         return f"[{paper} T{which}](https://arxiv.org/pdf/{paper})"
@@ -144,7 +159,8 @@ def literature(study):
         rows.append(
             [
                 DATASETS[r["dataset"]],
-                "`" + r["name"] + "`",
+                "`" + r["name"] + "` · " + CREDIT[r["name"]],
+                *([published_comparison(study, r)] if compare_local else []),
                 r["training"],
                 r["size"],
                 f"{r['accuracy']:g}",
@@ -155,7 +171,8 @@ def literature(study):
             ]
         )
     return table(
-        ["Task", "Published method", "Training", "Size", "Acc.", "AUC", "R50", "R30", "Tables"],
+        ["Task", "Published method & credit", *(["Our point vs paper"] if compare_local else []),
+         "Training", "Size", "Acc.", "AUC", "R50", "R30", "Tables"],
         rows,
     )
 

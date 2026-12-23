@@ -21,12 +21,12 @@ I used the preregistration, source files, experiments, cached data, logs, releas
 ## 1. Quantitative reproduction
 
 <!-- BEGIN contrasts -->
-Across 404,000 Top test jets, M2v3 scored **94.295%** accuracy and **0.987298** AUC, versus **94.168%** and **0.986720** for B2. M2v3 took 6.57 recorded training hours to B2’s 4.59. The following differences use the same test rows for both models. Brackets give 95% percentile intervals over 2,000 class-stratified paired bootstrap draws. They condition on these checkpoints and temperatures.
+Across 404,000 Top test jets, M2v3 scored **94.295%** accuracy and **0.987298** AUC, versus **94.168%** and **0.986720** for B2. M2v3 took 6.57 recorded training hours compared with 4.59 for B2. The following differences use the same test rows for both models. Brackets give 95% percentile intervals over 2,000 class-stratified paired bootstrap draws. They condition on these checkpoints and temperatures.
 
 | M2v3 minus | Sample | NLL | AUC | R50 | R30 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| B2 | full | -0.003089 [-0.003481, -0.002686] | +0.000578 [0.000506, 0.000648] | +42.27 [0.00, 84.35] | +53.36 [-335.91, 506.96] |
-| B2 | filtered | -0.003050 [-0.003439, -0.002643] | +0.000569 [0.000495, 0.000640] | +41.50 [2.62, 83.75] | +83.38 [-315.84, 556.64] |
+| B2 | full | -0.003089 [-0.003481, -0.002686] | +0.000578 [+0.000506, +0.000648] | +42.27 [+0.00, +84.35] | +53.36 [-335.91, +506.96] |
+| B2 | filtered | -0.003050 [-0.003439, -0.002643] | +0.000569 [+0.000495, +0.000640] | +41.50 [+2.62, +83.75] | +83.38 [-315.84, +556.64] |
 
 **How much does the simulation matter?** With 100,000 paired draws per panel, the M2v3 minus B2 R50 interval is [+3.01, +84.67] on the full sample and [+1.47, +84.06] after filtering. In independent batches of 2,000 draws, the respective lower bounds were positive in 47/50 and 39/50 batches. This measures simulation variability on fixed scores. It cannot resolve uncertainty from the original split, training or adaptive selection. R30 against B2 and both rejection intervals against B1 still span zero. [Endpoint precision](precision.md)
 
@@ -146,9 +146,9 @@ Of 4,018,000 jets across the six splits, 20 triggered the identity fallback and 
 
 ### Which jet properties can a linear model read out?
 
-On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and [FastJet (Cacciari et al.)](https://arxiv.org/abs/1111.6097) versions of [Thaler & Van Tilburg’s τ₃/τ₂](https://arxiv.org/abs/1011.2268) were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
 
-After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
+After excluding repeated jets and matches to earlier splits, a standard [ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
 
 For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new response permutations, 601 gave positive test R² and 88 reached or exceeded that first shuffled value. This conditional reference describes the effect of reassigning validation targets. It cannot establish that the classification experiment is free of leakage. [Targets and controls](probe-sensitivity.md)
 

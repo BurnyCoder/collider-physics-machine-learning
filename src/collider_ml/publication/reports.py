@@ -5,9 +5,17 @@ from pathlib import Path
 
 import yaml
 
-from . import ablations, precision, probes, qg_reports, replay, sensitivity
+from . import (
+    ablations,
+    attribution,
+    precision,
+    probes,
+    qg_reports,
+    rank_report,
+    replay,
+    sensitivity,
+)
 from . import control_reports as controls
-from . import rank_report
 from . import tables as t
 from .control_check import replay_summary
 from .data import DATASETS, HUB, OLD, PAUSED, ROOT, read, update, write
@@ -77,7 +85,7 @@ def headline(d, prefix="reports/reviews/"):
         f"Across {r['full_n']:,} Top test jets, M2v3 scored **{r['full']['accuracy']:.3%}** accuracy "
         f"and **{r['full']['roc_auc']:.6f}** AUC, versus **{b['full']['accuracy']:.3%}** and "
         f"**{b['full']['roc_auc']:.6f}** for B2. M2v3 took {r['seconds'] / 3600:.2f} recorded training hours "
-        f"to B2’s {b['seconds'] / 3600:.2f}. The following differences use the same test rows for both models. "
+        f"compared with {b['seconds'] / 3600:.2f} for B2. The following differences use the same test rows for both models. "
         f"Brackets give 95% percentile intervals over {r['replicates']:,} class-stratified paired bootstrap "
         f"draws. They condition on these checkpoints and temperatures.\n\n"
     ) + t.paired(d, compact=True) + (
@@ -612,26 +620,33 @@ def render(d):
                 extra += "\n\n" + ablations.schedule(d)
             if path.name == "README.md" and ab["records"]:
                 extra += "\n\n![Changes in raw validation loss after removing or halving a contribution. Each panel has its own marked scale.](assets/figures/ablation.png)"
-            extra += "\n\n### Quark and gluon jets across simulations\n\n" + qg_reports.linked(qg, prefix)
+            extra += "\n\n### Quark and gluon jets across simulations\n\n"
             if path.name == "README.md":
+                extra += attribution.qg_details(qg)
                 extra += "\n\n" + qg_reports.images(qg)
+            else:
+                extra += qg_reports.linked(qg, prefix)
             if path.name == "progress.md":
                 extra += "\n\n" + qg_reports.schedule(d)
-            update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
+            supplement = replay.findings(d, prefix) + "\n\n" + extra
+            if path.name == "README.md":
+                supplement = attribution.tagged(supplement)
+            update(path, {"supplement": supplement})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
         ROOT / "README.md",
         {
-            "headline": headline(d),
-            "qg": qg_reports.linked(qg, "reports/reviews/"),
-            "local": t.overview(d)
-            + "\n\n**Experiment reports**  "
-            + links(d, "reports/experiments/"),
-            "checks": checks(d),
-            "diagnostics": t.diagnostics(d),
-            "examples": t.examples(d),
-            "references": t.literature(d),
-            "progress": progress(d) + "\n\n" + t.resources(d),
+            "verdict": attribution.comparison_table(d),
+            "headline": attribution.tagged(headline(d)),
+            "qg": attribution.qg_headline(qg),
+            "local": attribution.tagged(
+                t.overview(d, credit=True) + "\n\n**Experiment reports**  " + links(d, "reports/experiments/")
+            ),
+            "checks": attribution.tagged(checks(d)),
+            "diagnostics": attribution.tagged(t.diagnostics(d)),
+            "examples": attribution.tagged(t.examples(d)),
+            "references": t.literature(d, compare_local=True),
+            "progress": attribution.tagged(progress(d) + "\n\n" + t.resources(d)),
         },
     )
     update(
