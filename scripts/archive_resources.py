@@ -7,7 +7,13 @@ from datetime import datetime
 from pathlib import Path
 
 from collider_ml.publication.data import RESULTS
-from collider_ml.publication.resources import archive, read_trace, summarize, through_validation, timestamp
+from collider_ml.publication.resources import (
+    archive,
+    read_trace,
+    summarize,
+    through_validation,
+    timestamp,
+)
 
 
 def progress(path, root):

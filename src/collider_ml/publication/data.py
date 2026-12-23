@@ -77,6 +77,7 @@ def update(path: Path, sections: dict[str, str]):
 def load_study() -> dict:
     """Cross-check identities, panel bindings and contrasts, keeping raw files immutable."""
     from collider_ml.evaluation.direct import verified as verified_direct
+    from collider_ml.publication.resources import verified as verified_resources
 
     from .ablations import verified_ablations
     from .attribution import CREDIT, ROLES, comparisons
@@ -209,6 +210,7 @@ def load_study() -> dict:
         "references": [dict(zip(refs["columns"], row, strict=True)) for row in refs["rows"]],
         "screen": read("_screening"),
         "direct": verified_direct(),
+        "resources": verified_resources(),
     }
     study["attribution"] = {"roles": ROLES, "papers": CREDIT, "directions": comparisons(study)}
     return study

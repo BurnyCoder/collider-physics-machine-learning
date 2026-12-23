@@ -481,7 +481,16 @@ Stars are retained from source model names. Each paper uses its own training, ev
 | M1 (our prototype) | 50,000 | 50,000 | 50,200 | 2,500, 10,000 | — | 3.484 | 6.982 | 44.7 | 31.14 |
 | B5a (prior, paused) | 35,000 | 40,000 | 42,600 | — | — | 1.681 | 3.041 | 50.1 | 27.83 |
 
-[Telemetry](results/_provenance.json) from local runs. Hours are reported elapsed training time, including validation where timed. Dashes indicate no recorded value or no restart. Memory in GiB shows peak PyTorch allocation, maximum sampled GPU reservation and maximum sampled system RAM. CPU is the mean of system samples. These are neither total GPU usage nor dedicated process CPU/RAM. C1b (our input control) reused M2v2 (ours, earlier). M1 (our prototype) and B5a (prior, paused) are paused. No cloud training charge was reported. Electricity, energy, GPU utilization and total search cost were not measured.
+[Telemetry](results/_provenance.json) from local runs. Hours are reported elapsed training time, including validation where timed. Dashes indicate no recorded value or no restart. Memory in GiB shows peak PyTorch allocation, maximum sampled GPU reservation and maximum sampled system RAM. CPU is the mean of system samples. These are neither total GPU usage nor dedicated process CPU/RAM. C1b (our input control) reused M2v2 (ours, earlier). M1 (our prototype) and B5a (prior, paused) are paused. No cloud training charge was reported. The original logs lack electricity, energy, GPU utilization and total search cost measurements.
+
+### Follow-up hardware measurements
+
+Through validation at update 25,000 of 100,000 in the fresh QG baseline, median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. CPU and RAM show sample means for the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](reports/experiments/resource-use.md)
+
+| Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Interrupted QG attempt · prior](results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
+| [QG through first quarter · prior](results/resources/qg-start.json.gz) | 1,989 | 66.4 | 76.6% | 4.46 / 5.00 | 31.5% / 49.3% | 5.05 / 26.05 |
 <!-- END progress -->
 
 [Run matrix with configurations](reports/runs.md) · [Progress](reports/progress.md) · [All experiments](reports/experiments/experiments.md) · [Learnings](reports/experiments/learnings.md)

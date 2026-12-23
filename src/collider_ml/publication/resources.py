@@ -144,5 +144,6 @@ def verified():
     return {
         "traces": usage, "cutoff": prefix["cutoff"], "through": step, "steps": STEPS[-1],
         "rows": val, "logged": sampled_usage(rows), "regular": summarize(raw["qg-start"]),
+        "train": [[r["step"], r["loss_total"]] for r in rows if "loss_total" in r],
         "elapsed": next(r["elapsed_sec"] for r in reversed(rows) if "elapsed_sec" in r),
     }

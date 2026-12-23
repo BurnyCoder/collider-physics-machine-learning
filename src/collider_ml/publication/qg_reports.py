@@ -88,6 +88,8 @@ def linked(q, prefix):
 
 def schedule(d, prefix="reviews/"):
     """Estimate time only for the outstanding work and state the historical basis."""
+    from . import resource_report
+
     q = d["qg"]
     remaining = 4 - len(q["stages"])
     parts = [
@@ -105,7 +107,12 @@ def schedule(d, prefix="reviews/"):
             f"{peaks['cpu_percent']:.1f}% host CPU. " + device_text(f["device"])
         )
     else:
-        duration = f"Plan around {d['runs']['M4a']['seconds']/3600:.1f} h from M4a, throughput may differ"
+        r = d["resources"]
+        duration = (
+            f"At {r['through']:,}/{r['steps']:,} updates, extrapolated fit time "
+            f"{r['elapsed']*r['steps']/r['through']/3600:.1f} h from the first quarter. "
+            "Excludes interrupted prefix, throughput may change"
+        )
         telemetry = "FP32, local GPU"
     rows.append(["New slim fit on Pythia", duration, telemetry])
     c = q.get("comparison")
@@ -122,6 +129,12 @@ def schedule(d, prefix="reviews/"):
         ])
     parts.append(table(["Stage", "Elapsed or estimate", "Resources or constraint"], rows))
     parts.append(recovery_note(q) + f" [Interruption and replay]({prefix}qg-precheckpoint.md)")
+    if "resources" in d:
+        root = prefix.removesuffix("reviews/") if prefix else "../"
+        parts += [
+            resource_report.context(d, root),
+            resource_report.samples(d, "../"+root),
+        ]
     parts.append(
         "Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap "
         "calculations. Host measurements cover all processes. Local hardware, no cloud charge. "

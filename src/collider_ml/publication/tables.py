@@ -259,8 +259,8 @@ def resources(study, prefix=""):
         "restart. Memory in GiB shows peak PyTorch allocation, maximum sampled GPU reservation and "
         "maximum sampled system RAM. CPU is the mean of system samples. These are neither total GPU "
         "usage nor dedicated process CPU/RAM. C1b reused M2v2. M1 and B5a are paused. No cloud "
-        "training charge was reported. Electricity, energy, GPU utilization and total search cost "
-        "were not measured."
+        "training charge was reported. The original logs lack electricity, energy, GPU utilization "
+        "and total search cost measurements."
     )
 
 

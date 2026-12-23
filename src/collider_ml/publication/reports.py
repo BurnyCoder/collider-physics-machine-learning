@@ -14,6 +14,7 @@ from . import (
     qg_reports,
     rank_report,
     replay,
+    resource_report,
     sensitivity,
 )
 from . import control_reports as controls
@@ -561,6 +562,7 @@ def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
     files, matrix = config_tables(d)
     head_to_head.render(d)
+    resource_report.render(d)
     qg = d["qg"]
     qg_reports.render(d)
     ab = d["ablations"]
@@ -682,7 +684,10 @@ def render(d):
             "trajectories": attribution.tagged(diag.trajectory(d)),
             "examples": attribution.tagged(t.examples(d, highlight=True)),
             "references": t.literature(d, compare_local=True),
-            "progress": attribution.tagged(progress(d) + "\n\n" + t.resources(d)),
+            "progress": attribution.tagged("\n\n".join([
+                progress(d), t.resources(d), "### Follow-up hardware measurements",
+                resource_report.context(d), resource_report.samples(d),
+            ])),
         },
     )
     update(
