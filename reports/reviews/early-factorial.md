@@ -3,7 +3,7 @@
 **Post hoc experiment.** The [fixed plan](early-factorial-plan.md) was [committed before this training](https://github.com/BurnyCoder/collider-physics-machine-learning/commit/f268364). The earlier scores and screens were known. This separate experiment leaves [the original decision criteria](../preregistration.md) intact. A model can rely on a path after optimization even if another architecture could have learned a substitute. See the [fixed-weight edits](ablations.md) for the first question.
 
 <!-- BEGIN status -->
-**Early Top training.** 30/32 fits at 2,500 updates, 7 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
+**Early Top training.** 31/32 fits at 2,500 updates, 7 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
 
 ![Early training and all observed cell losses](../../assets/figures/early_top.png)
 
@@ -59,7 +59,7 @@ Raw NLL is mean negative log likelihood, the log loss of the true simulation cla
 | 28 | 1121982622 | 00 | Neither | [0.175360](../experiments/top_early_1121982622_00/experiment.md) | 0.929094 | 0.980041 | 179.89 | 504.84 | [Record](../../results/early_top/cell-28.json) · [Logits](../../results/early_top/cell-28.npz) |
 | 29 | 1285844343 | 01 | Pair bias only | [0.182299](../experiments/top_early_1285844343_01/experiment.md) | 0.926063 | 0.979294 | 193.21 | 579.63 | [Record](../../results/early_top/cell-29.json) · [Logits](../../results/early_top/cell-29.npz) |
 | 30 | 1285844343 | 11 | Both | [0.171490](../experiments/top_early_1285844343_11/experiment.md) | 0.931187 | 0.980940 | 205.92 | 626.00 | [Record](../../results/early_top/cell-30.json) · [Logits](../../results/early_top/cell-30.npz) |
-| 31 | 1285844343 | 00 | Neither | Pending | — | — | — | — | — |
+| 31 | 1285844343 | 00 | Neither | [0.175220](../experiments/top_early_1285844343_00/experiment.md) | 0.929156 | 0.980706 | 217.36 | 626.00 | [Record](../../results/early_top/cell-31.json) · [Logits](../../results/early_top/cell-31.npz) |
 | 32 | 1285844343 | 10 | Coupling only | Pending | — | — | — | — | — |
 <!-- END matrix -->
 
@@ -134,8 +134,8 @@ Raw loss in nats per jet. Parentheses are within-row differences from our contro
 | 1785332468 · Stricter | 0.175815<br>(+0.000426) | **0.175389** | 0.176177<br>(+0.000788) | 0.179456<br>(+0.004067) |
 | 1121982622 · Original | 0.174464<br>(−0.000896) | 0.175360 | **0.171832**<br>(−0.003528) | 0.184685<br>(+0.009325) |
 | 1121982622 · Stricter | 0.174726<br>(−0.000770) | 0.175496 | **0.172114**<br>(−0.003382) | 0.185363<br>(+0.009867) |
-| 1285844343 · Original | 0.171490 | Pending | Pending | 0.182299 |
-| 1285844343 · Stricter | 0.171817 | Pending | Pending | 0.182422 |
+| 1285844343 · Original | 0.171490<br>(−0.003730) | 0.175220 | Pending | 0.182299<br>(+0.007079) |
+| 1285844343 · Stricter | 0.171817<br>(−0.003569) | 0.175386 | Pending | 0.182422<br>(+0.007037) |
 
 Paired effects in nats per jet over complete seed blocks. Each entry gives the original effect followed by the effect on the stricter subset.
 
@@ -170,7 +170,7 @@ The [release check](early-replay-plan.md) follows publication of the matrix.
 Times include loading, initialization, training and the single validation measurement up to capture, excluding subsequent publication. Device peak is the maximum live allocation reported by [PyTorch](https://docs.pytorch.org/docs/2.11/notes/cuda.html#memory-management). Reserved device memory, CPU and host RAM are sampled maxima. Host figures include unrelated programs. The release preserves the training trajectories, hardware snapshots, probabilities and true classes for the same examples in every cell.
 
 <!-- BEGIN costs -->
-30/32 validation endpoints retained. 2 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1285844343, neither. Completed cells took 441.0 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.17 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 30. Whole GPU at 14/14 training logs had median activity 35% and maximum sampled memory use 4.46 GiB. At the running mean this leaves about 0.49 hours of fitting and validation. This excludes upload, rebuild and interruption time.
+31/32 validation endpoints retained. 1 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1285844343, coupling only. Completed cells took 455.7 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.22 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 31. Whole GPU at 14/14 training logs had median activity 34% and maximum sampled memory use 4.47 GiB. At the running mean this leaves about 0.24 hours of fitting and validation. This excludes upload, rebuild and interruption time.
 
 | Cell | Time (s) | Peak allocated (GiB) | Reserved (GiB) | CPU (%) | RAM (GiB) | Restarts | Device-wide samples |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -204,6 +204,7 @@ Times include loading, initialization, training and the single validation measur
 | 28 | 881.9 | 2.315 | 4.588 | 17.7 | 18.13 | 0 | Whole GPU at 14/14 training logs had median activity 33.5% and maximum sampled memory use 4.47 GiB. |
 | 29 | 878.4 | 2.315 | 4.588 | 21.2 | 18.12 | 0 | Whole GPU at 14/14 training logs had median activity 33% and maximum sampled memory use 4.46 GiB. |
 | 30 | 881.0 | 2.315 | 4.588 | 17.6 | 18.15 | 0 | Whole GPU at 14/14 training logs had median activity 35% and maximum sampled memory use 4.46 GiB. |
+| 31 | 878.4 | 2.315 | 4.588 | 17.0 | 18.22 | 0 | Whole GPU at 14/14 training logs had median activity 34% and maximum sampled memory use 4.47 GiB. |
 <!-- END costs -->
 
 ## What could still change the conclusion?
