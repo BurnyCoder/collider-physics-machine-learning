@@ -59,6 +59,7 @@ def verified():
         "records": records, "schedule": [list(x) for x in schedule()], "seeds": list(SEEDS),
         "total": len(schedule()), "steps": UPDATES, "visits": VISITS, "panel": raw["panel"],
         "analysis": raw["analysis"], "arms": ARMS, "labels": LABELS, "effects": EFFECT,
+        "sensitivity": raw["sensitivity"],
     }
 
 
@@ -81,6 +82,8 @@ def signed(v):
 
 def findings(d):
     """Do not issue a sign decision before every planned seed and every arm is present."""
+    from .early_sensitivity import direction_limit
+
     a = d["analysis"]
     count = len(d["records"])
     head = (
@@ -107,6 +110,8 @@ def findings(d):
             f"{name} ({signed(a['contrasts'][key]['mean'])} mean, {test['negative']}/{test['nonzero']} "
             f"negative among non-ties, Holm p = {test['p_holm']:.4g}) — {result}."
         )
+    if limit := direction_limit(d):
+        messages.append(limit)
     messages.append(
         "The sign tests address consistency across seeds on fixed data. These short fits cannot "
         "establish a gain after full training or settle the original hypotheses."

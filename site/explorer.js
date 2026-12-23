@@ -425,16 +425,22 @@ function earlyComparison() {
   const arms=["11","00","10","01"], byArm=new Map(rows.map(r=>[r.arm,r]));
   const labels=arms.map(k=>d.labels[k]);
   const base=byArm.get("00")?.values.nll;
+  const check=d.sensitivity,x=check.exposure,sample=x.seeds[n-1];
+  const subset=new Map(check.cells.filter(r=>r.seed===sample.seed).map(r=>[r.arm,r.retained]));
+  const difference=(key,loss,reference)=>!isNum(loss)?"—":key==="00"?"Reference":
+    isNum(reference)?signed(loss-reference,6):"Pending";
   const endpoints=arms.map((k,i)=>{
     const r=byArm.get(k);
-    if (!r) return [esc(labels[i]),"Pending","—","—","—","—","—"];
+    if (!r) return [esc(labels[i]),"Pending","—","Pending","—","—","—","—","—"];
     const v=r.values;
-    const delta=k==="00"?"Reference":isNum(base)?signed(v.nll-base,6):"Pending";
-    return [link(evidence(r),labels[i]),fmt(v.nll,6),delta,pct(v.accuracy),fmt(v.roc_auc,6),fmt(v.r50,2),fmt(v.r30,2)];
+    return [link(evidence(r),labels[i]),fmt(v.nll,6),difference(k,v.nll,base),
+      fmt(subset.get(k),6),difference(k,subset.get(k),subset.get("00")),
+      pct(v.accuracy),fmt(v.roc_auc,6),fmt(v.r50,2),fmt(v.r30,2)];
   });
   $("earlySummary").innerHTML=table(
-    ["Enabled","Raw loss ↓","Loss vs 00","Accuracy ↑","AUC ↑","R50 ↑","R30 ↑"],endpoints,"Validation at the fixed early endpoint"
+    ["Enabled","Raw loss ↓","vs 00","Stricter loss ↓","vs 00","Accuracy ↑","AUC ↑","R50 ↑","R30 ↑"],endpoints,"Validation at the fixed early endpoint"
   );
+  $("earlySubset").textContent=`Stricter loss uses the same ${count(x.kept[0]+x.kept[1])} jets for all seeds. We exclude signal momenta seen earlier in training or validation. For this seed, ${count(sample.shared)} original panel jets match the sampled order, which itself contains ${count(sample.train_repeats)} extra copies of signal momenta. Other metrics use the original panel.`;
   $("earlyTraces").hidden=!rows.length;
   if (!rows.length) {
     for (const id of ["earlyCurve","earlyCases","earlyKey"]) $(id).replaceChildren();
@@ -472,14 +478,15 @@ function earlyResults() {
     return;
   }
   const tests=["C","P","CP"].map(k=>{
-    const t=a.tests[k], v=a.contrasts[k];
-    return [esc(d.effects[k]),signed(v.mean,6),fmt(v.sd,6),v.jet.ci95.map(x=>signed(x,6)).join(" to "),
-      t.negative+"/"+t.nonzero,fmt(t.p_holm,6),esc(t.direction||"Unresolved")];
+    const t=a.tests[k], v=a.contrasts[k], sub=d.sensitivity.contrasts[k];
+    return [esc(d.effects[k]),signed(v.mean,6),sub?signed(sub.retained_mean,6):"—",
+      isNum(sub?.changes)?String(sub.changes):"—",fmt(v.sd,6),v.jet.ci95.map(x=>signed(x,6)).join(" to "),
+      t.negative+"/"+t.nonzero,fmt(t.p_holm,6),esc(t.direction||"Unresolved")+(sub?.changed_mean?" · original panel only":"")];
   });
   box.innerHTML=`<h3>How consistent is the change in loss?</h3>
     <p>Main effects average the change from enabling one component with the other on and off. Negative favors enabling it. The interaction is the coupling effect with pair bias minus that without it.</p>`+
-    table(["Effect","Mean","Seed SD","Jet 95% interval","Negative / non-tied","Holm p","Direction"],tests,"Differences over training seeds")+
-    noData("We test the sign across seeds, adjusting for three comparisons. A direction also requires agreement with the mean. Intervals describe jet sampling for the fixed fits. They omit seed uncertainty.");
+    table(["Effect","Mean","Stricter mean","Sign changes","Seed SD","Jet 95% interval","Negative / non-tied","Holm p","Direction"],tests,"Differences over training seeds")+
+    noData("The stricter means and counts of changed seed signs are descriptive. All tests use the original panel. We test signs across seeds, adjusting for three comparisons. A direction also requires agreement with the mean. Intervals describe jet sampling for fixed fits. They omit seed uncertainty.");
 }
 
 // Keep short driver windows separate from allocator peaks in the optimizer logs.

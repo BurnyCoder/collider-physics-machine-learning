@@ -22,7 +22,7 @@ def blocked_training(d):
         r"The extra scalar--vector coupling ($C$) and the additional pair bias ($P$) are multiplied by "
         r"zero or one throughout. Effective capacity varies.",
         rf"At update {d['steps']:,} we measure mean raw log loss $L_{{CP}}$ on the same {source['size']:,} "
-        rf"validation jets, starting at index {source['start']:,} and excluding training matches and repeats. "
+        rf"validation jets, starting at index {source['start']:,} and excluding repeated constituent sets. "
         r"We predict lower loss for each component averaged equally over settings of the other. "
         r"The interaction is the full difference of differences.",
         r"\[D_C=(L_{10}-L_{00}+L_{11}-L_{01})/2,\quad D_P=(L_{01}-L_{00}+L_{11}-L_{10})/2,"
@@ -53,7 +53,64 @@ def blocked_training(d):
         r"This \repo{reports/reviews/early-factorial.md}{early comparison} on development data cannot "
         r"establish gains after full training or resolve the original hypotheses.\par\endgroup"
     )
+    lines += subset(d)
     return "\n".join(lines)
+
+
+def subset(d):
+    """Keep the original seed test primary and the signal-only exclusion descriptive."""
+    from .early_sensitivity import direction_limit
+    from .manuscript import tabular
+
+    check = d["sensitivity"]
+    x = check["exposure"]
+    before, after = x["original"], x["kept"]
+    lines = [
+        r"\clearpage\subsection{Early validation outside repeated signal groups}",
+        r"\begingroup\small\setlength{\parskip}{3pt}"
+        r"After finding repeated simulated top momenta, we "
+        r"\repo{reports/reviews/early-truth-plan.md}{specified this additional check} before the short fits. "
+        rf"The original panel contains {before[0]:,} QCD and {before[1]:,} signal jets. "
+        rf"We remove {x['removed_train']:,} signal jets matching an earlier training momentum and "
+        rf"{x['removed_val']:,} matching an earlier validation momentum. "
+        rf"The common subset has {sum(after):,} jets ({after[0]:,} QCD and {after[1]:,} signal). "
+        r"This key exists for signal alone. Its equality at stored precision cannot establish event identity.",
+        r"The rule considers all training and earlier validation rows, including those outside the samples. "
+        r"The training sample can contain more than one copy of a signal momentum. "
+        r"Coverage and pre-existing training overlap differ by seed. The networks never receive the truth vectors.",
+    ]
+    cells = {(r["seed"], r["arm"]): r for r in check["cells"]}
+    tabular(
+        "early_subset", "rrrrrrr",
+        ["Block", "Repeats", "Shared", "Both", "Neither", "Coupling", "Pair bias"],
+        [[str(i+1), str(r["train_repeats"]), str(r["shared"]),
+          *(f"{cells[r['seed'], k]['retained']:.6f}" if (r["seed"], k) in cells else "---" for k in CODES)]
+         for i, r in enumerate(x["seeds"])],
+    )
+    lines.append(
+        r"\results{early_subset}{Within-sample extra copies, original validation jets matching that training "
+        r"sample and loss on the stricter common subset for each available fit in the preceding table's order. "
+        r"The last two columns enable one component at a time.}{\footnotesize}"
+    )
+    if check["contrasts"]:
+        tabular(
+            "early_directions", "lrrrr",
+            ["Contrast", "Original", "Stricter", "Seed signs changed", "Mean sign changed"],
+            [[EFFECT[k], f"${r['full_mean']:+.6f}$", f"${r['retained_mean']:+.6f}$",
+              f"{r['changes']}/{d['analysis']['complete_blocks']}", "Yes" if r["changed_mean"] else "No"]
+             for k, r in check["contrasts"].items()],
+        )
+        lines += [
+            r"\results{early_directions}{Mean paired loss differences in nats per jet over complete blocks. "
+            r"Negative main effects favor enabling the respective component.}{\footnotesize}",
+            direction_limit(d),
+        ]
+    lines.append(
+        r"The same logits support both calculations. The exclusion changes class balance and may change "
+        r"difficulty. The \repo{reports/reviews/early-factorial.md}{per-seed differences} are descriptive. "
+        r"Only the original panel contributes to the sign tests.\par\endgroup"
+    )
+    return lines
 
 
 def decisions(analysis):

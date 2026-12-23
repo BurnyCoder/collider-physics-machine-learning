@@ -71,6 +71,48 @@ For separate pointwise intervals over jets, average the contrast at each jet ove
 Contrasts require all four fits for the same seed. No complete block yet.
 <!-- END effects -->
 
+## Repeated signal momenta
+
+The [source comparison](top-source-overlap.md) found equal generator-level signal four-vectors among otherwise distinct jets. We [fixed a common subset before training](early-truth-plan.md) and [verified the exclusions](../../results/early_top/truth.json) from training and validation alone. We re-score the same predictions. No fit or model selection uses these identifiers. Equality at source precision cannot establish that two records come from the same simulated event. The original measurements and tests remain primary. We make no additional significance tests here.
+
+<!-- BEGIN truth -->
+Original panel 32,000 jets (15,650 QCD, 16,350 top). Stricter panel 31,675 jets (15,650 QCD, 16,025 top). We drop 299 signal jets matching a stored top four-momentum in training and 26 first seen in earlier validation rows. Only signal has this key. Difficulty and class balance can change.
+
+The first count below is the number of extra copies within that seed's training order. The second counts original validation jets with a truth match among those sampled rows. The common exclusion also covers earlier source rows outside the samples. It leaves the training orders unchanged.
+
+| Training seed | Extra signal copies within order | Validation jets matching order |
+| --- | ---: | ---: |
+| 1491883002 | 375 | 89 |
+| 1592698377 | 455 | 69 |
+| 15324323 | 421 | 84 |
+| 2147167773 | 426 | 74 |
+| 1403467358 | 364 | 65 |
+| 1785332468 | 425 | 68 |
+| 1121982622 | 367 | 78 |
+| 1285844343 | 421 | 78 |
+
+Raw loss in nats per jet. Parentheses are within-row differences from our control. Bold marks a lowest loss in a complete row with unequal results.
+
+| Loss ↓ | 11 both (ours) | 00 neither (our control) | 10 coupling (ours) | 01 pair bias (ours) |
+| --- | ---: | ---: | ---: | ---: |
+| 1491883002 · Original | Pending | Pending | Pending | Pending |
+| 1491883002 · Stricter | Pending | Pending | Pending | Pending |
+| 1592698377 · Original | Pending | Pending | Pending | Pending |
+| 1592698377 · Stricter | Pending | Pending | Pending | Pending |
+| 15324323 · Original | Pending | Pending | Pending | Pending |
+| 15324323 · Stricter | Pending | Pending | Pending | Pending |
+| 2147167773 · Original | Pending | Pending | Pending | Pending |
+| 2147167773 · Stricter | Pending | Pending | Pending | Pending |
+| 1403467358 · Original | Pending | Pending | Pending | Pending |
+| 1403467358 · Stricter | Pending | Pending | Pending | Pending |
+| 1785332468 · Original | Pending | Pending | Pending | Pending |
+| 1785332468 · Stricter | Pending | Pending | Pending | Pending |
+| 1121982622 · Original | Pending | Pending | Pending | Pending |
+| 1121982622 · Stricter | Pending | Pending | Pending | Pending |
+| 1285844343 · Original | Pending | Pending | Pending | Pending |
+| 1285844343 · Stricter | Pending | Pending | Pending | Pending |
+<!-- END truth -->
+
 ## Resources
 
 Times include loading, initialization, training and the single validation measurement up to capture, excluding subsequent publication. Device peak is the maximum live allocation reported by [PyTorch](https://docs.pytorch.org/docs/2.11/notes/cuda.html#memory-management). Reserved device memory, CPU and host RAM are sampled maxima. Host figures include unrelated programs. The release preserves the training trajectories, hardware snapshots, probabilities and true classes for the same examples in every cell.

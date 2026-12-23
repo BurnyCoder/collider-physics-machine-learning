@@ -4,6 +4,7 @@ from collider_ml.evaluation.factorial import CODES, DIRECTORY, WEIGHTS, config
 from collider_ml.evaluation.factorial_estimates import PRIMARY
 from collider_ml.utils import atomic_write_json
 
+from . import early_sensitivity
 from .data import HUB, REPO, ROOT, update, write
 from .early import ARMS, EFFECT, findings, resource_summary, signed
 from .tables import table
@@ -222,6 +223,8 @@ def card(d):
         f"[Protocol]({base}reports/reviews/early-factorial-plan.md) · "
         f"[Results and conditions]({base}reports/reviews/early-factorial.md) · "
         f"[Data and usage]({base}docs/reproducibility.md)",
+        early_sensitivity.counts(d) + " We calculate the stricter losses from recorded logits. "
+        f"[Both panels for every model]({base}reports/reviews/early-factorial.md#repeated-signal-momenta)",
         "The first digit controls both additional scalar–vector projections. The second controls "
         "the extra attention bias. The model builder installs the prescribed multipliers, which "
         "are not part of the tensor state. Keep each config with its own weight file. The first "
@@ -262,6 +265,8 @@ def render(d):
             f"[Model archive]({HUB}{WEIGHTS}) · [Computed contrasts](../../results/early_top/analysis.json)"
         )
         atomic_write_json(DIRECTORY/"analysis.json", a)
+        atomic_write_json(DIRECTORY/"truth_sensitivity.json", d["sensitivity"])
+        figures += " · [Stricter subset](../../results/early_top/truth_sensitivity.json)"
     if a["tests"]:
         # Keep the treatment code as a two-character column for base R. Decimal
         # precision preserves all binary64 cell means on the return trip.
@@ -272,5 +277,6 @@ def render(d):
         raise ValueError("A full-matrix result was left behind in a partial study")
     update(REPORTS/"reviews/early-factorial.md", {
         "status": findings(d)+figures, "recipe": recipe(d), "matrix": schedule(d, "../"),
+        "truth": early_sensitivity.report(d),
         "effects": effects(d), "costs": progress(d)+("\n\n"+resources(d) if raw else ""),
     })

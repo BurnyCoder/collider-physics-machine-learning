@@ -102,3 +102,24 @@ def test_observer_labels_preserve_both_seed_and_method():
     assert "M4a" in name("qg-m4a")
     with pytest.raises(ValueError):
         name("early-33")
+
+def test_stricter_panel_retains_all_controls_and_exposes_a_sign_change():
+    from collider_ml.evaluation.factorial_truth import sensitivity
+    from collider_ml.publication.early_sensitivity import compact, direction_limit, paired
+
+    a = np.array([.5, .5, .5, .5, 5.])
+    b = np.ones(5)
+    cells = {(17, "11"): b, (17, "00"): a, (17, "10"): b, (17, "01"): a, (80, "11"): 10*a}
+    extra = sensitivity(np.arange(5) < 4, cells, seeds=(17, 80))
+    extra["exposure"] = {"original": [2, 3], "kept": [2, 2], "removed_train": 1, "removed_val": 0}
+    d = {"seeds": [17, 80], "sensitivity": extra, "analysis": {"complete_blocks": 1}}
+    text = compact(d)
+    assert "00 neither (our control)" in text and "11 both (ours)" in text
+    assert "1.400000" in text and "0.500000" in text and "1.000000" in text
+    assert "−0.400000" in text and "+0.500000" in text
+    assert "14.000000" not in text and "5.000000" not in text
+    assert "original panel only" in direction_limit(d)
+    body = paired(d)
+    assert "14.000000" in body and "5.000000" in body
+    assert "Pending" in body
+    assert "Holm" not in body

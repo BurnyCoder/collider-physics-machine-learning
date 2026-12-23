@@ -79,6 +79,8 @@ def mean_scores(d):
 
 def summary(d):
     """State the paired point result separately from the sign tests of individual components."""
+    from .early_sensitivity import direction_limit
+
     n = d["analysis"]["complete_blocks"]
     intro = (
         f"**Early Top training.** {len(d['records'])}/{d['total']} fits at {d['steps']:,} updates. "
@@ -95,12 +97,14 @@ def summary(d):
         intro + f"Over {n} complete seed {'block' if n == 1 else 'blocks'}, enabling both additions "
         f"(ours) gave {direction} our same-width control with both off "
         f"({value(a, 'nll')} vs {value(b, 'nll')} nats per jet). "
-        "This describes these short fits. " + more
+        "This describes these short fits. " + (direction_limit(d) + " " if d["sensitivity"]["contrasts"] else "") + more
     )
 
 
 def readme(d):
     """Set the correct comparator and spell out what the differences measure."""
+    from .early_sensitivity import compact
+
     sections = [
         "We modified [Petitjean et al.’s L-GATr-slim](https://arxiv.org/abs/2512.17011) for M2v3. "
         "Can it learn a substitute if a component is unavailable throughout training? In our "
@@ -123,6 +127,7 @@ def readme(d):
             "the validation endpoint. Only raw log loss enters the planned tests.",
             means,
         ]
+    sections.append(compact(d))
     sections.append(
         "The tests compare each of our additions with it disabled, averaging equally over the two "
         "settings of the other. The interaction measures how much the effect of our coupling changes "
