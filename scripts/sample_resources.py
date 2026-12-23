@@ -53,6 +53,27 @@ def observe(pid, out):
         nv.nvmlShutdown()
 
 
+def worker_pid(launched, script):
+    """Resolve the Python worker when a Windows virtual environment uses a redirector."""
+    if sys.platform != "win32":
+        return launched.pid
+    # CPython's Windows launcher waits on the actual interpreter and relays its exit code.
+    # https://github.com/python/cpython/blob/v3.12.13/PC/launcher.c#L810-L817
+    # https://psutil.readthedocs.io/stable/#psutil.Process.children
+    parent = psutil.Process(launched.pid)
+    interpreter = Path(psutil.Process().exe())
+    if interpreter.samefile(parent.exe()):
+        return parent.pid
+    # Never choose the largest process or a Python process from another run.
+    deadline = time.monotonic() + 5
+    while launched.poll() is None and time.monotonic() < deadline:
+        for worker in parent.children():
+            if interpreter.samefile(worker.exe()) and worker.cmdline()[1:] == list(script):
+                return worker.pid
+        time.sleep(.025)
+    raise TimeoutError("No matching worker found. Omit process measurements for this invocation.")
+
+
 def run(out, script):
     """Keep the original Python interpreter and exit code. Observation is optional."""
     if out.exists():
@@ -61,7 +82,7 @@ def run(out, script):
     # Inherit stdout and stderr so live logs can be captured without blocking.
     with subprocess.Popen([sys.executable, *script]) as child:
         try:
-            observe(child.pid, out)
+            observe(worker_pid(child, script), out)
         except (OSError, psutil.Error, nv.NVMLError):
             logging.exception("Observation interrupted. Waiting for the study command.")
         return child.wait()

@@ -80,13 +80,19 @@ def context(d, prefix="reports/"):
     """Quantify the effect of using two different sampling schedules."""
     r = d["resources"]
     a, b = r["logged"], r["regular"]
+    scope = (
+        " For the Pythia assessment, direct sampling of the interpreter began partway through validation. "
+        "The observation window includes bootstrap calculations."
+        if "qg-eval" in r["traces"] else ""
+    )
     return (
-        f"Through validation at update {r['through']:,} of {r['steps']:,} in the fresh QG baseline, "
+        f"Through validation at update {r['through']:,} of {r['steps']:,} in the fresh QG baseline (prior), "
         f"median whole-GPU activity was {b['gpu']['median']:g}% at {b['count']:,} regular samples "
         f"versus {a['median']:g}% at {a['count']:,} optimizer logs. The two schedules observe different "
-        "parts of the workload. Memory is in GiB. CPU and RAM show sample means for the model process "
+        "parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. "
+        "CPU and RAM cover the model process "
         "and the whole host. GPU use includes other processes. The observation span omits startup "
-        "or shutdown time outside sampling."
+        f"or shutdown time outside sampling.{scope}"
         + (f" [Timing, hardware and validation scores]({prefix}experiments/resource-use.md)"
            if prefix is not None else "")
     )

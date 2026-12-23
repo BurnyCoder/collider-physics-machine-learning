@@ -430,7 +430,8 @@ function observations() {
   $("resourceTable").innerHTML=`<p>First ${count(u.through)} updates of the fresh QG baseline · median GPU activity
     ${fmt(u.regular.gpu.median,1)}% at regular readings vs ${fmt(u.logged.median,1)}% at training logs.
     The sampling schedules cover different parts of the workload. Table entries are sample means unless labeled.
-    GPU readings include other applications. Memory is in GiB. CPU is a share of all logical CPUs.</p>`+
+    GPU readings include other applications. Memory is in GiB. CPU is a share of all logical CPUs.
+    ${u.traces["qg-eval"] ? "Pythia assessment monitoring began partway through validation. Evaluation windows include statistical calculations." : ""}</p>`+
     table(["Observed run","Samples","Span (min)","GPU %","VRAM","VRAM max","Process CPU %","Host CPU %","Process RAM","Host RAM"],
       rows,"Independent hardware observations");
 }
