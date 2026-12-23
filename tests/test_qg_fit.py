@@ -16,18 +16,22 @@ from collider_ml.training import qg_fit, trainer
 from collider_ml.training.control_fit import tensor_hash
 
 
-def test_qg_only_consumes_train_and_validation_and_restarts(tmp_path, monkeypatch):
+@pytest.mark.parametrize("device", [
+    "cpu", pytest.param("cuda", marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")),
+])
+def test_qg_only_consumes_train_and_validation_and_restarts(tmp_path, monkeypatch, device):
     """Interrupt a fresh fit halfway through an epoch and verify the full public trace."""
     cfg = configuration()
     cfg["model"].update(num_blocks=2, hidden_v_channels=8, hidden_s_channels=24, num_heads=4)
     cfg["training"].update(
-        device="cpu", batch_size=4, grad_accum_steps=2, eval_batch_size=4,
+        device=device, batch_size=4, grad_accum_steps=2, eval_batch_size=4,
         warmup_steps=2, max_steps=8, max_val_batches=4, val_interval_steps=2,
-        log_interval_steps=2, use_cuda_graphs=False,
+        log_interval_steps=2, use_cuda_graphs=(device == "cuda"),
     )
     cfg["data"].update(prefetch_batches=2)
-    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
-    monkeypatch.setattr(qg_fit, "device_name", lambda: "CPU fixture")
+    if device == "cpu":
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+        monkeypatch.setattr(qg_fit, "device_name", lambda: "CPU fixture")
     monkeypatch.setattr(qg_fit, "code_version", lambda: "1"*40)
     datasets, inputs = {}, {}
     for i, split in enumerate(("train", "val")):
@@ -55,7 +59,7 @@ def test_qg_only_consumes_train_and_validation_and_restarts(tmp_path, monkeypatc
     (tmp_path/"_split_audit.json").write_text(json.dumps({"qg_exp": audit}))
 
     def fit(home):
-        env = {"DEVICE": "cpu", "DATA_DIR": home, "CHECKPOINT_DIR": home/"weights", "LOGS_DIR": home/"logs"}
+        env = {"DEVICE": device, "DATA_DIR": home, "CHECKPOINT_DIR": home/"weights", "LOGS_DIR": home/"logs"}
         record = qg_fit.fit(env, logging.getLogger(), home/"out")
         saved = torch.load(home/"weights"/RUN/"model_weights.pt", weights_only=True)
         assert record["selected_state"] == tensor_hash(saved)

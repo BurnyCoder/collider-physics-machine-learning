@@ -7,13 +7,8 @@ import pytest
 import torch
 
 from collider_ml.publication.cards import DESCRIPTION, card, receipts
-from collider_ml.publication.data import ROOT, load_study
+from collider_ml.publication.data import ROOT
 from collider_ml.release import load_release, validate_candidate
-
-
-@pytest.fixture(scope="module")
-def study():
-    return load_study()
 
 
 def test_cards_match_study_and_distinguish_controls(study):

@@ -267,11 +267,16 @@ def test_cuda_graph_dropout_fresh_masks_and_eval_determinism() -> None:
     l2 = float(out2[0].item())
     assert abs(l1 - l2) > 1e-6, f"Expected distinct stochastic dropout replays, got l1={l1}, l2={l2}"
 
-    # Eval graph runner must match eager eval bit-tightly (dropout disabled)
+    # A cold validation cache after resume must leave the next training draw
+    # identical to the one obtained with an already captured bucket.
     model.eval()
     with torch.no_grad():
         lg_eager = model(batch["fourmomenta"], batch["scalars"], batch["mask"], batch["is_spurion"])
+        before = torch.cuda.get_rng_state()
         lg_graph = eval_runner.forward(batch)
+        assert torch.equal(torch.cuda.get_rng_state(), before)
+        torch.testing.assert_close(lg_graph, eval_runner.forward(batch), rtol=0, atol=0)
+        assert torch.equal(torch.cuda.get_rng_state(), before)
     assert lg_graph is not None
     assert float((lg_eager - lg_graph).abs().max().item()) < 1e-5
     train_runner.clear()

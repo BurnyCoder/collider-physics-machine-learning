@@ -333,7 +333,9 @@ def experiment(d):
     intro = (
         "Pythia light-quark versus gluon tagging with the same input features, widths, update budget and "
         "regularization as M4a. We chose the archived B5a recipe to control these settings before training. "
-        "Starting anew avoids a mixed trajectory across implementations. Model capacity and cost can differ."
+        "Starting anew avoids a mixed trajectory across implementations. Model capacity and cost can differ. "
+        "The [warm-up correction](../../../docs/reproducibility.md#training-evaluation-and-restart) "
+        "can change the dropout sequence even at the same seed."
     )
     common = [
         f"# Same-width slim QG follow-up · `{RUN}`", intro, conclusion(q),

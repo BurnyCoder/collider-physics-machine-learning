@@ -23,7 +23,7 @@ Likewise the final scalar-to-vector projection affects only the discarded last v
 ## Results and limitations
 
 <!-- BEGIN measurements -->
-Validation-only interventions cover 2 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results.
+Validation-only interventions cover 3 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results.
 
 ![Effect of removing or halving each added term on raw validation loss](../../assets/figures/ablation.png)
 
@@ -140,6 +140,62 @@ For illustration, the first retained validation row of each class. Entries give 
 | 10 | 1 | 0.988407 | 0.848647 | 0.982801 | 0.32257 | 0.148301 |
 
 Forward passes took 47.10 minutes in total on NVIDIA GeForce RTX 5070 Laptop GPU. Peak PyTorch allocation 0.54 GiB. Maximum sampled reservation 3.27 GiB, maximum sampled system memory use 25.39 GiB. System CPU samples ranged from 18.6% to 26.9%. Local compute, no cloud billing. Durations include batching and transfers and exclude source checks, scoring and publication.
+
+### C1a · Top
+
+[All validation logits](../../results/ablations/C1a.npz) · [Measured statistics](../../results/ablations/C1a.json) · [Pinned weights](https://huggingface.co/BurnyCoder/collider-ml-t1-c1a-top-shuffled-s42/tree/c583a60c0ce4c74ab37a8d12d21ae510fca43e9e)
+
+Retained 397,494 of 403,000 validation jets, with 198,766 class zero and 198,728 class one. The intact classifier and both last-block checks matched both logits on every original row. All statistics below use only the retained rows.
+
+| Edit | NLL | Δ NLL [95% CI] | AUC | Accuracy | Corrected | Introduced |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intact | 0.6927861 | +0 [+0, +0] | 0.573645 | 54.3613% | 0 | 0 |
+| Final pair gate only | 0.6927861 | +0 [+0, +0] | 0.573645 | 54.3613% | 0 | 0 |
+| Final S→V identity | 0.6927861 | +0 [+0, +0] | 0.573645 | 54.3613% | 0 | 0 |
+| Pair | 0.6927850 | -1.134e-06 [-1.518e-06, -7.489e-07] | 0.572908 | 54.4096% | 1,873 | 1,681 |
+| S→V | 0.6927705 | -1.565e-05 [-1.74e-05, -1.39e-05] | 0.571573 | 53.9603% | 7,201 | 8,795 |
+| V→S | 0.6927428 | -4.336e-05 [-5.159e-05, -3.514e-05] | 0.578809 | 52.4790% | 16,817 | 24,299 |
+| Pair + S→V | 0.6927681 | -1.805e-05 [-1.976e-05, -1.634e-05] | 0.571389 | 54.0240% | 6,232 | 7,573 |
+| Pair + V→S | 0.6927402 | -4.597e-05 [-5.431e-05, -3.762e-05] | 0.578239 | 52.5361% | 16,962 | 24,217 |
+| S→V + V→S | 0.6927539 | -3.227e-05 [-3.948e-05, -2.505e-05] | 0.585007 | 52.1329% | 17,046 | 25,904 |
+| Pair + S→V + V→S | 0.6927515 | -3.46e-05 [-4.192e-05, -2.729e-05] | 0.584487 | 52.2083% | 16,574 | 25,132 |
+| Half Pair | 0.6927856 | -5.413e-07 [-7.34e-07, -3.486e-07] | 0.573265 | 54.3842% | 941 | 850 |
+| Half S→V | 0.6927770 | -9.169e-06 [-1e-05, -8.334e-06] | 0.572751 | 54.1072% | 3,609 | 4,619 |
+| Half V→S | 0.6927601 | -2.608e-05 [-3.032e-05, -2.184e-05] | 0.591364 | 52.7902% | 12,861 | 19,106 |
+
+Corrected and introduced count mistakes. Exact counts rows where both logits match. The probability columns compare the class-one probability to the intact model. The last column counts changes above the fixed absolute probability threshold.
+
+| Edit | Exact | Class flips | Mean abs. Δp | Max abs. Δp | Above 10⁻⁴ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Intact | 397,494 | 0 | 0 | 0 | 0 |
+| Final pair gate only | 397,494 | 0 | 0 | 0 | 0 |
+| Final S→V identity | 397,494 | 0 | 0 | 0 | 0 |
+| Pair | 1 | 3,554 | 3.49717e-05 | 0.00118502 | 36,866 |
+| S→V | 0 | 15,996 | 0.000371958 | 0.00702623 | 356,340 |
+| V→S | 0 | 41,116 | 0.00143965 | 0.00434818 | 379,686 |
+| Pair + S→V | 0 | 13,805 | 0.000358585 | 0.00705866 | 351,034 |
+| Pair + V→S | 0 | 41,179 | 0.00142724 | 0.00436582 | 379,163 |
+| S→V + V→S | 0 | 42,950 | 0.00160721 | 0.0093547 | 384,360 |
+| Pair + S→V + V→S | 0 | 41,706 | 0.00157822 | 0.00939395 | 383,316 |
+| Half Pair | 1 | 1,791 | 1.74088e-05 | 0.000498555 | 9,040 |
+| Half S→V | 0 | 8,228 | 0.000175645 | 0.00404446 | 287,315 |
+| Half V→S | 0 | 31,967 | 0.000752634 | 0.00224456 | 363,590 |
+
+| Joint removal | Interaction [95% CI] | Standard error |
+| --- | ---: | ---: |
+| Pair + S→V | -1.266e-06 [-1.394e-06, -1.138e-06] | 6.52435e-08 |
+| Pair + V→S | -1.47e-06 [-1.709e-06, -1.231e-06] | 1.21941e-07 |
+| S→V + V→S | +2.675e-05 [+2.602e-05, +2.748e-05] | 3.73368e-07 |
+| Pair + S→V + V→S | +1.534e-06 [+1.462e-06, +1.607e-06] | 3.69626e-08 |
+
+For illustration, the first retained validation row of each class. Entries give the uncalibrated probability of class one for the intact model and the named removals.
+
+| Row | Truth | Intact | Pair | S→V | V→S | All three |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 0.501755 | 0.501725 | 0.502461 | 0.501019 | 0.50171 |
+| 10 | 1 | 0.501968 | 0.501965 | 0.502378 | 0.50288 | 0.503304 |
+
+Forward passes took 45.29 minutes in total on NVIDIA GeForce RTX 5070 Laptop GPU. Peak PyTorch allocation 0.53 GiB. Maximum sampled reservation 2.39 GiB, maximum sampled system memory use 21.96 GiB. System CPU samples ranged from 17.3% to 29.4%. Local compute, no cloud billing. Durations include batching and transfers and exclude source checks, scoring and publication.
 <!-- END measurements -->
 
 The loss is **uncalibrated** binary negative log likelihood. A positive change means that applying the edit made the average prediction worse by that many nats per retained jet. A changed class can correct or introduce a mistake. AUC measures rank order and can change even when probabilities hardly move. The [plan](ablation-plan.md) defines accuracy, the probability threshold, finite differences and conditional intervals. Each two-way contrast subtracts the two individual effects from the change after removing both paths. The three-way contrast subtracts all three individual effects and all three two-way contrasts from the change after removing all paths. These measure nonadditivity on the loss scale. They cannot uniquely identify a physical mechanism or a training interaction.
