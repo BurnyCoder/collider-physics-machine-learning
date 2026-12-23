@@ -398,7 +398,8 @@ def card(q):
         f"Libor “Burny” Burian · Hypercurious Lab · [Collection]({COLLECTION}) · "
         f"[Study]({REPO}) · [Independent review]({base}/reports/reviews/independent-review.md)",
         f"Experimental same-width baseline `{RUN}`, trained from scratch. "
-        f"The {f['params']:,} parameters were trained with cross-entropy, seed {f['seed']}, "
+        f"The network has {f['trainable']:,} trainable parameters ({f['params']:,} total). "
+        f"Training used cross-entropy, seed {f['seed']}, "
         f"and {f['total_steps']:,} optimizer updates. Step {f['best_step']:,} maximized validation AUC "
         f"({max(f['validation_aucs']):.6f}) on the first {f['prefix']:,} validation jets. "
         "The display name comes from the earlier B5a configuration. That run remains paused.",
