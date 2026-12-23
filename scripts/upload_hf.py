@@ -5,6 +5,8 @@ import io
 import json
 import logging
 import os
+import re
+import subprocess
 from pathlib import Path
 
 import torch
@@ -13,7 +15,7 @@ from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download
 
 from collider_ml.evaluation.evidence import digest
 from collider_ml.publication.cards import CARDS, DESCRIPTION, receipts
-from collider_ml.publication.data import COLLECTION, HUB, REPO, load_study
+from collider_ml.publication.data import COLLECTION, HUB, REPO, ROOT, load_study
 from collider_ml.release import validate_candidate
 from collider_ml.utils import load_project_env
 
@@ -36,10 +38,31 @@ def commit(api, repo, parent, files, message):
     ).oid
 
 
-def verify_cards(api, publish=False):
+def previous_manifest(revision):
+    """A second card update must name a reviewed revision in this checkout's history.
+
+    https://git-scm.com/docs/git-merge-base#Documentation/git-merge-base.txt---is-ancestor
+    https://git-scm.com/docs/gitrevisions
+    """
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError("Supply the full previous Git source commit")
+    subprocess.run(["git", "merge-base", "--is-ancestor", revision, "HEAD"], cwd=ROOT, check=True)
+    spec = f"{revision}:reports/model-cards/manifest.json"
+    return json.loads(subprocess.check_output(["git", "show", spec], cwd=ROOT))
+
+
+def approved_previous(previous, item, remote):
+    """Permit only the exact prior published card for this unchanged release."""
+    return previous == {
+        "run": item["run"], "weight_revision": item["weight_revision"], "card_sha256": digest(remote),
+    }
+
+
+def verify_cards(api, publish=False, previous_source=None):
     """Compare card bytes, membership and all non-card files with immutable releases."""
     study = load_study()
     expected = receipts(study)
+    previous = previous_manifest(previous_source) if previous_source else {}
     collection = api.get_collection(SLUG)
     members = {i.item_id for i in collection.items if i.item_type == "model"}
     if not expected.keys() <= members or collection.private:
@@ -57,7 +80,8 @@ def verify_cards(api, publish=False):
             raise ValueError(f"Unverified change in the contents of {repo}")
         remote = Path(hf_hub_download(repo, "README.md", revision=head.sha))
         match = digest(remote) == digest(local)
-        if not match and (not publish or head.sha != pinned.sha):
+        known = head.sha == pinned.sha or approved_previous(previous.get(repo), item, remote)
+        if not match and (not publish or not known):
             raise ValueError(f"Card differs at {repo}@{head.sha}. Review any intervening changes.")
         plans.append((repo, head, local, match))
 
@@ -69,7 +93,7 @@ def verify_cards(api, publish=False):
                 repo,
                 head.sha,
                 {"README.md": local.read_bytes()},
-                "Clarify the task, selection, split overlap, uncertainty and reproducible evaluation",
+                "Update method attribution, paired comparisons, provenance and limitations",
             )
         final = api.model_info(repo, revision=revision, files_metadata=True)
         card = Path(hf_hub_download(repo, "README.md", revision=revision))
@@ -149,11 +173,14 @@ def main():
         "--cards-only", action="store_true", help="Update the seven original model cards"
     )
     mode.add_argument("--verify-cards", action="store_true")
+    parser.add_argument("--previous-source", help="Reviewed Git commit of the previous live cards")
     mode.add_argument("--run-id")
     parser.add_argument("--checkpoint", type=Path, help="Trusted local training checkpoint only")
     parser.add_argument("--result", type=Path)
     parser.add_argument("--config", type=Path)
     args = parser.parse_args()
+    if args.previous_source and not args.cards_only:
+        parser.error("--previous-source applies to --cards-only")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     if args.run_id:
@@ -162,7 +189,7 @@ def main():
         url = upload_run_to_hf(args.run_id, args.checkpoint, args.result, args.config)
         logging.info("Verified %s", url)
     else:
-        verify_cards(HfApi(), publish=args.cards_only)
+        verify_cards(HfApi(), publish=args.cards_only, previous_source=args.previous_source)
 
 
 if __name__ == "__main__":
