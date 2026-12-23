@@ -2,7 +2,7 @@
   "BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42": {
     "run": "t1_m2_c3_top_muon_reg_s42",
     "weight_revision": "50ff716245c74afaee910b6bd6b7e32c40c1f047",
-    "card_sha256": "21b1996b3f8a9397502a9d94b48edce5871e00e1c4a2930b2e460ea2524aa11a"
+    "card_sha256": "b50c7a08bc7f193aef00f14a9a446f164cceeb2dde656ba6035fb36f1f049bf5"
   },
   "BurnyCoder/collider-ml-t1-b2-c2-matched-muon-reg-s42": {
     "run": "t1_b2_c2_matched_muon_reg_s42",

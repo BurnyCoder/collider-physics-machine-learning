@@ -6,7 +6,7 @@
 
 Compare a joint vector–scalar GLU and smooth rest-frame pair bias with two regularized slim baselines.
 
-The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. In the original paired analysis the full-sample intervals for both rejection measures against either control include zero. With more draws the R50 bounds against B2 are positive on both panels. R30 and both rejection comparisons with B1 remain inconclusive. Combined changes, post hoc selection and one seed limit attribution. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
+The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. In the original paired analysis the full-sample intervals for both rejection measures against either control include zero. With more draws the R50 bounds against B2 are positive on both panels. R30 and both rejection comparisons with B1 remain inconclusive. Combined changes, a mid-pass reshuffle absent from both baselines, post hoc selection and one seed limit attribution. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
 
 ## Implementation
 
@@ -88,6 +88,10 @@ Relative error uses each logit, which can be close to zero. Absolute probability
 M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. At the same zero logit-difference cut the edited network predicted class one on 0 of 397,494 jets, with AUC 0.900184.
 
 [Interpretation and controls](../../reviews/ablations.md) · [All validation contrasts](../../../results/ablations/M2v3.json)
+
+## Training exposure
+
+M2v3 restarted inside a pass. B1 and B2 ran continuously. The restart changed the sequence of permutations. The [checkpoint and training history check](../../reviews/training-records.md) compares reconstructed visits through selection and all validation scores before and after the interruption.
 
 ## Example outputs
 

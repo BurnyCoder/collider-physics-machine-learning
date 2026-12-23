@@ -18,21 +18,28 @@ from scipy.stats import rankdata
 SPLITS = ("train", "val", "test")
 
 
-def optimizer_rate(cfg, step):
-    """Reconstruct the first group's applied learning rate for an audit fit.
+def scheduler_rate(cfg, index):
+    """Reconstruct the first group rate at a zero-based LambdaLR index.
 
-    An update uses the schedule index preceding scheduler.step(). The early
-    experiment runs just the first segment of the original schedule.
+    Index zero applies before the first update. The historical logger recorded
+    the rate after scheduler.step(), including the unused final floor.
     https://docs.pytorch.org/docs/2.11/generated/torch.optim.lr_scheduler.LambdaLR.html
     """
     t = cfg["training"]
-    warm, floor = t["warmup_steps"], t["min_lr_ratio"]
+    warm, floor = t["warmup_steps"], t.get("min_lr_ratio", .01)
     horizon = t.get("schedule_steps", t["max_steps"])
-    if not 0 <= warm < horizon or not 1 <= step <= horizon:
-        raise ValueError("Invalid warm-up, horizon or update")
-    phase = (step - 1 - warm) / (horizon - warm)
-    scale = step/warm if step <= warm else floor + (1.-floor)*(1.+cos(pi*phase))/2
+    if not 0 <= warm < horizon or not 0 <= index <= horizon:
+        raise ValueError("Invalid warm-up, horizon or schedule index")
+    phase = (index - warm) / (horizon - warm)
+    scale = (index+1)/warm if index < warm else floor + (1.-floor)*(1.+cos(pi*phase))/2
     return cfg["optimizer"]["lr"] * scale
+
+
+def optimizer_rate(cfg, step):
+    """Return the applied rate, even for an early prefix of the longer schedule."""
+    if not 1 <= step <= cfg["training"]["max_steps"]:
+        raise ValueError("Invalid optimizer update")
+    return scheduler_rate(cfg, step-1)
 
 
 def check_indices(rows: np.ndarray, size: int) -> None:
