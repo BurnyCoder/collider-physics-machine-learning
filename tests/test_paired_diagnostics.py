@@ -88,3 +88,34 @@ def test_fixed_readouts_match_shared_denominator_and_both_original_marginals():
     scores["x"]["mass"]["fixed"]["ci95"][0] -= .01
     with pytest.raises((AssertionError, ValueError)):
         compare({"mass": y}, inputs, scores, [("x", "y")])
+
+def test_qg_readout_self_comparison_round_trip_and_changed_digest():
+    """The same stored prediction on both sides must give zero in every paired draw."""
+    from collider_ml.evaluation.control_records import check_numbers
+    from collider_ml.evaluation.paired_probes import FOLDER, PREFIX, report
+
+    with np.load(FOLDER/"M4a-predictions.npz") as data:
+        estimates = {PREFIX+k: v for k, v in data.items()}
+    result = report("qg_exp", estimates)
+    assert all(r["estimate"] == r["std"] == 0 for r in result["pairs"]["M4a-slim"].values())
+    check_numbers(result, result)
+    with pytest.raises(ValueError):
+        check_numbers(result, {**result, "inputs": {**result["inputs"], "M4a": "changed"}})
+
+def test_report_keeps_every_reference_and_both_signs_on_the_same_jet_rows():
+    from collider_ml.evaluation.paired_probes import verified
+    from collider_ml.publication.paired_readouts import compact, full
+
+    d = {"paired_readouts": verified(), "qg": {}}
+    raw = d["paired_readouts"]["pairs"]
+    report = full(d)
+    assert len(raw) == 7
+    for values in raw.values():
+        assert len(values) == 14
+        for row in values.values():
+            assert f"{row['left']:.6f}" in report and f"{row['right']:.6f}" in report
+            assert f"{row['estimate']:+.6f}" in report
+    text = compact(d)
+    assert "M2v3 (ours)" in text and "B2 (prior, widened here)" in text
+    assert "FastJet" in text and "M4a" not in text
+    assert "higher" in text.lower()
