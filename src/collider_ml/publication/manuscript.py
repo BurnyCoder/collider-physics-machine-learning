@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from . import replay
 from .data import REPO, ROOT, write
+from .early_paper import blocked_training
 from .qg_paper import generator_check
 
 PAPER = ROOT / "paper"
@@ -615,6 +616,7 @@ def render(d, *, skip_pdf=False):
     sections = [input_diagnostics(d), simulation_precision(d), probe_definitions(d["probe_check"])]
     sections.append(fixed_interventions(d["ablations"]["records"]))
     sections.append(generator_check(d))
+    sections.append(blocked_training(d["early"]))
     write(GENERATED / "input_diagnostics.tex", "\n".join(filter(None, sections)))
     if not skip_pdf:
         build_pdf()
