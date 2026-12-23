@@ -79,6 +79,10 @@ Relative error uses each logit, which can be close to zero. Absolute probability
 
 [All definitions and intervals](../../reviews/probe-sensitivity.md#b2) · [Validation and test matrices](../../../results/probes/B2.npz) · [Predictions](../../../results/probes/B2-predictions.npz)
 
+## Training exposure
+
+M2v3 restarted inside a pass. B1 and B2 ran continuously. The restart changed the sequence of permutations. The [checkpoint and training history check](../../reviews/training-records.md) compares reconstructed visits through selection and all validation scores before and after the interruption.
+
 ## Example outputs
 
 | Row | Target | Prediction | Raw P(class 1) | pT (GeV) | Mass (GeV) | N | Shown |

@@ -105,6 +105,7 @@ def load_study() -> dict:
     from .ablations import verified_ablations
     from .attribution import CREDIT, ROLES, comparisons
     from .control_reports import verified_controls
+    from .exposure import verified as verified_exposure
     from .precision import verified_precision
     from .probes import checked_probes
     from .qg import verified as verified_qg
@@ -238,4 +239,5 @@ def load_study() -> dict:
         "resources": verified_resources(),
     }
     study["attribution"] = {"roles": ROLES, "papers": CREDIT, "directions": comparisons(study)}
+    study["exposure"] = verified_exposure(study, read("_top_epochs"))
     return study

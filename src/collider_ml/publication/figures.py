@@ -191,31 +191,38 @@ def contrasts(data):
 
 def curves(data):
     """Recover log order, including restart points. Do not extrapolate B5a to the endpoint."""
+    from .trajectories import segments
+
     fig, axs = plt.subplots(1, 2, figsize=(13.6, 5.2))
     n = data["runs"]["M2v3"]["prefix"]
     title(
         fig,
         "Validation during training",
-        f"First {n:,} validation jets per task  ·  unsmoothed log values  ·  the paused run ends at its last validation",
+        f"First {n:,} jets per task  ·  unsmoothed  ·  × earlier attempt  ·  open ring at M2v3 (ours) restart",
     )
     fig.subplots_adjust(left=0.07, right=0.974, top=0.745, bottom=0.14, wspace=0.24)
     for ax, keys, metric, name in [
         (axs[0], ["M2v3", "B2", "B1", "M2v2"], "val_loss", "Top  /  cross-entropy ↓"),
-        (axs[1], ["M4a", "B5a"], "val_roc_auc", "QG  /  ROC AUC ↑"),
+        (axs[1], ["M4a", "B5a"] + (["slim"] if "fit" in data["qg"] else []), "val_roc_auc", "QG  /  ROC AUC ↑"),
     ]:
         ax.set_title(name, loc="left", weight="bold", fontsize=12)
         for k, line in zip(keys, ("-", "--", "-.", ":"), strict=False):
-            events = data["logs"][k]["validation"]
-            ax.plot(
-                [e["step"] / 1000 for e in events],
-                [e[metric] for e in events],
-                line,
-                lw=1.9,
-                marker="o",
-                ms=3.5,
-                color=PALETTE[k],
-                label=credited(k) + (" paused" if k == "B5a" else ""),
-            )
+            current = k == "slim"
+            record = data["qg"]["fit"] if current else data["logs"][k]
+            label = "Slim (prior, fresh)" if current else credited(k) + (" paused" if k == "B5a" else "")
+            color = ORANGE if current else PALETTE[k]
+            # Separate paths preserve both observations at a repeated step.
+            parts = list(segments(record["validation"]))
+            for i, events in enumerate(parts):
+                x = [e["step"]/1000 for e in events]
+                y = [e[metric] for e in events]
+                ax.plot(x, y, line, lw=1.9, marker="o", ms=3.5, color=color, label=label if not i else None)
+                if i < len(parts)-1:
+                    ax.plot(x[-1], y[-1], "x", color=color, ms=9, mew=2, zorder=5)
+                if k == "M2v3":
+                    restart, = record["resumed_at"]
+                    j = x.index(restart/1000)
+                    ax.plot(x[j], y[j], "o", ms=10, mfc="none", color=color, mew=1.6, zorder=6)
         ax.set_xlabel("Optimizer steps (thousands)")
         ax.grid(color=LINE, lw=0.7)
         ax.legend(

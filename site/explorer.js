@@ -480,6 +480,13 @@ function curves() {
   $("curve").innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(name)} by optimizer step" font-size="11" fill="#435875">
      ${svg}<text x="${w/2}" y="${h-3}" text-anchor="middle">Optimizer step</text></svg>`;
   $("curveNote").textContent = `${name} · unsmoothed logged values, vertical axis zoomed. Prefix sizes and recipes differ. Historical losses are sampled optimizer steps. M1 and B5a are paused. C1b reused M2v2.`;
+  if (entries.length>ids.length) $("curveNote").textContent+=" Separate segments retain repeated updates across restarts.";
+  if (ids.includes("M2v3")) {
+    const [step]=data.logs.M2v3.resumed_at;
+    const {M2v3:a,B2:b}=data.exposure;
+    const visits=a.visits.length-1;
+    $("curveNote").textContent+=` M2v3 (ours) reshuffled after step ${count(step)}. At selection our reconstruction gives ${count(a.visits[visits])} rows seen ${visits} times versus ${count(b.visits[visits]??0)} for B2 (prior, widened here). The original row order was not logged.`;
+  }
   if (ids.includes("slim") && !f) $("curveNote").textContent+=` The new prior baseline is a saved snapshot through update ${count(u.through)} of ${count(u.steps)}. No test result yet.`;
   $("logTable").innerHTML = table(["Run","Prefix","Best step","Latest saved","Peak alloc. GiB","System RAM max GiB","Mean system CPU %"],
     ids.map(k=>{const l=logs[k];return [esc(runName(k)),count(runs[k]?.prefix??l.validation[0]?.val_n),count(l.best_step),count(l.latest_step),fmt(l.peak_allocated_gib,2),

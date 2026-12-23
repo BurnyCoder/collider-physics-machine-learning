@@ -37,6 +37,8 @@ Both models saw the same 404,000 test jets. Accuracy measures correct decisions 
 | Time ↓ | 6.573 h | **4.589 h** | +1.984 h | — | Descriptive |
 
 [Raw scores and paired differences](results/_direct.json) · [Other baselines and both exclusion policies](reports/reviews/direct-comparisons.md) · [Rejection precision](reports/reviews/precision.md) · [Time](results/_provenance.json)
+
+**Training differed.** Both selected models reached 100,000 updates. M2v3 (ours) restarted after update 80,000 and reshuffled midway through a pass. Our [reconstruction](reports/reviews/training-records.md) implies 63,090 training rows seen 12 times by M2v3 (ours) versus 0 by B2 (prior, widened here). Exact row histories were never logged. Just before the restart, validation log loss was already lower for M2v3 (ours) (0.15088) than for B2 (prior, widened here) (0.15367) or B1 (prior) (0.15124). The restart’s effect on the final gap is unknown.
 <!-- END main-comparison -->
 
 ![Our extension and the widened prior baseline on simulated Top jets. A real example from the simulation, paired differences and study limitations.](assets/figures/x_twitter_summary.png)
@@ -46,7 +48,7 @@ Both models saw the same 404,000 test jets. Accuracy measures correct decisions 
 **Who did what.** “Ours” identifies our proposed extensions. “Prior” identifies an architecture developed by other researchers. We trained the local baselines here, so their weights and training settings differ from those in the [published comparisons](#published-baseline-landscape). Our controls deliberately disturb the data. They test the evaluation procedure.
 
 * **M2v3 (ours)** combines the [new gates](src/collider_ml/models/coupled_slim.py) and [smooth pair bias](src/collider_ml/models/lund_bias.py). **M2v2 (ours, earlier)** used a hard floor for pair quantities, a different schedule and different regularization. **M4a (ours)** adapts the later design to the quark–gluon task (QG).
-* **B1 (prior)** uses [Petitjean et al.’s L-GATr-slim](https://github.com/heidelberg-hepml/lgatr) at its original width. **B2 (prior, widened here)** changes the [scalar width](configs/t1_b2_c2_matched_muon_reg.yaml) to come close to our parameter count. Both share the Top inputs, optimizer recipe, regularization settings, update budget and checkpoint criterion with M2v3 (ours). Model size, random number consumption, wall time and development effort differ.
+* **B1 (prior)** uses [Petitjean et al.’s L-GATr-slim](https://github.com/heidelberg-hepml/lgatr) at its original width. **B2 (prior, widened here)** changes the [scalar width](configs/t1_b2_c2_matched_muon_reg.yaml) to come close to our parameter count. Both share the Top inputs, optimizer recipe, regularization settings, update budget and checkpoint criterion with M2v3 (ours). Model size, [training exposure](reports/reviews/training-records.md), random number consumption, wall time and development effort differ.
 * **C2 (prior, adapted here)** uses [Komiske et al.’s Particle Flow Network (PFN)](https://arxiv.org/abs/1810.05165) with [our detector features and smaller training budget](configs/t1_c2_top.yaml). In historical transformer filenames, the nickname `C2` refers to our combination in M2v2 (ours, earlier).
 
 ### Better and worse by metric
@@ -250,7 +252,9 @@ We compare M4a (ours) with a new fit of Petitjean et al.’s L-GATr-slim (prior)
 
 ### Curves, uncertainty and physical diagnostics
 
-![Our extensions and local fits of the prior architecture. Logged validation cross-entropy on Top and validation AUC on QG. The paused QG baseline stops at its last validation.](assets/figures/training_curves.png)
+![Our extensions and local fits of the prior architecture. Logged validation cross-entropy on Top and validation AUC on QG. A cross ends the first attempt at a repeated step. A ring marks where our main Top run restarted. The paused QG baseline stops at its last validation.](assets/figures/training_curves.png)
+
+M2v2 (ours, earlier) resumed from a checkpoint and reached the same update twice. The cross and dot at that step show the two attempts. The open ring marks the restart of M2v3 (ours). [Both measurements and the learning-rate checks](reports/reviews/training-records.md) preserve their order.
 
 <!-- BEGIN trajectories -->
 | Fit | Logged validation steps | First → last loss ↓ | Lowest logged loss | Best AUC step | AUC ↑ |

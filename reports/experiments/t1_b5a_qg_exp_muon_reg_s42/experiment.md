@@ -2,7 +2,7 @@
 
 Latest checkpoint 40,000, last log step 42,600, best logged validation AUC 0.910177 at step 35,000. No frozen test result. Progress after the latest saved checkpoint is not resumable from the logs.
 
-The slim QG baseline remains paused. Its partial validation history cannot substitute for a matched test score against M4a.
+The original B5a attempt remains paused. The new comparison with M4a uses a separate fit. A shared nominal seed does not turn these attempts into independent replications.
 
 [Config](../../../configs/t1_b5a_qg_exp.yaml) · [Telemetry](../../../results/_provenance.json) · [Learnings](learnings.md)
 
