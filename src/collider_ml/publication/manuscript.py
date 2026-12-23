@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import replay
+from . import rank_report, replay
 from .data import REPO, ROOT, write
 from .qg_paper import generator_check
 
@@ -614,6 +614,7 @@ def render(d, *, skip_pdf=False):
     ]))
     sections = [input_diagnostics(d), simulation_precision(d), probe_definitions(d["probe_check"])]
     sections.append(fixed_interventions(d["ablations"]["records"]))
+    sections.append(rank_report.appendix(d["controls"]["ranks"]))
     sections.append(generator_check(d))
     write(GENERATED / "input_diagnostics.tex", "\n".join(filter(None, sections)))
     if not skip_pdf:

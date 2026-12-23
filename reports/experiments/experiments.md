@@ -79,6 +79,10 @@ On the first optimizer batch, only the shuffled labels matched both logged loss 
 
 [Design, evidence and interpretation](../reviews/validation-controls.md)
 
+## Shuffling evaluation labels within bins
+
+On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. Our original label control C1a still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage. [Pooled AUC analysis](../reviews/control-ranking.md)
+
 ## Auxiliary readouts
 
 On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.

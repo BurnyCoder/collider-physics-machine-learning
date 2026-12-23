@@ -7,6 +7,7 @@ import yaml
 
 from . import ablations, precision, probes, qg_reports, replay, sensitivity
 from . import control_reports as controls
+from . import rank_report
 from . import tables as t
 from .control_check import replay_summary
 from .data import DATASETS, HUB, OLD, PAUSED, ROOT, read, update, write
@@ -558,6 +559,8 @@ def render(d):
     ab = d["ablations"]
     ablations.render(ab)
     c = d["controls"]
+    rank_report.render(c["ranks"])
+    ranking = rank_report.summary(c["ranks"])
     update(REPORTS / "reviews/input-sensitivity.md", sensitivity.generated_sections(d))
     update(REPORTS / "reviews/precision.md", {
         "precis": precision.headline(d), "intervals": precision.comparisons(d), "power": precision.design(d),
@@ -583,6 +586,10 @@ def render(d):
             extra = (detail if not prefix else status) + f" [Validation control study]({prefix}validation-controls.md)"
             if path.name == "README.md":
                 extra += thumb
+            extra += "\n\n### Why can shuffled training labels still yield a ranking?\n\n"
+            extra += ranking + f" [All assignments and checks]({prefix}control-ranking.md)"
+            if path.name == "README.md":
+                extra += "\n\n![Observed and expected AUC on validation panel B under restricted label permutations](assets/figures/rank_reference.png)"
             if path.name == "progress.md":
                 extra += "\n\n" + controls.progress(c)
             if path.name != "progress.md":
@@ -650,6 +657,7 @@ def render(d):
     if d["replay"]:
         summary_text += "\n## Verification from the released models\n\n" + replay.findings(d, "reviews/")
     summary_text += f"\n\n{section}\n\n{detail}\n\n[Protocol, scores and uncertainty](reviews/validation-controls.md)"
+    summary_text += "\n\n" + ranking + " [Restricted permutations](reviews/control-ranking.md)"
     summary_text += "\n\n## Input checks\n\n" + sensitivity.headline(d, "reviews/")
     summary_text += "\n\n## Bootstrap precision\n\n" + precision.headline(d)
     summary_text += " [All endpoints and replication assumptions](reviews/precision.md)"
@@ -718,6 +726,8 @@ def render(d):
         learn.append(f"[Cell {r['cell']} conclusions]({r['run_id']}/learnings.md)")
     for file, parts in (("experiments", log), ("learnings", learn)):
         parts += [
+            "## Shuffling evaluation labels within bins",
+            ranking + " [Pooled AUC analysis](../reviews/control-ranking.md)",
             "## Auxiliary readouts",
             probes.interpretation(pc) + " [All measurements and limitations](../reviews/probe-sensitivity.md)",
             "## Fixed-weight interventions",

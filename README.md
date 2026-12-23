@@ -71,6 +71,12 @@ On the first optimizer batch, only the shuffled labels matched both logged loss 
 
 ![AUC at three states on validation jets outside checkpoint selection. Intervals condition on the trained models.](assets/figures/validation_controls.png)
 
+### Why can shuffled training labels still yield a ranking?
+
+On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. Our original label control C1a still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage. [All assignments and checks](reports/reviews/control-ranking.md)
+
+![Observed and expected AUC on validation panel B under restricted label permutations](assets/figures/rank_reference.png)
+
 ### Ranking at similar mass and particle count
 
 On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273. Comparing signal and background within the same 10 GeV mass and five-particle count bins gives 0.9314 for M2v3 and 0.9280 for B2. The paired difference is 0.003389 [0.002743, 0.004036] (approximate conditional 95% interval). The required class support leaves 57,280/198,384 background and 193,283/198,525 signal jets. This post hoc comparison changes the population and leaves finer variation within bins. It cannot isolate a mechanism. [Methods and all strata](reports/reviews/input-sensitivity.md)
