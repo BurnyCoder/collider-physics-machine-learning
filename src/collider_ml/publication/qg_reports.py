@@ -219,7 +219,20 @@ def pythia(d):
             f"{c['slim_only_correct']:,}. Examples are the first four jets from each simulation class "
             "in original order within class. Mass and constituent count use the capped input.",
             example_table(c["examples"]),
+            "The two rows below use the same test prefix. A joint boost transforms all four-vectors, "
+            "including reference vectors. Holding references fixed changes the problem. A flip is a jet "
+            "whose binary decision changed for at least one tested boost.",
+            table(["Transformation", "Jets", "Distinct flips", "Max absolute ΔP(quark)"],
+                  (["Joint" if k == "joint_spurions" else "Fixed references", f"{r['n']:,}",
+                    f"{r['any_flips']:,}", f"{r['max_change']:.6g}"]
+                   for k, r in c["diagnostics"]["boost"].items())),
+            f"The slim wrapper returns one scalar representation for both feature labels. Its "
+            f"{c['diagnostics']['readouts']} readouts use the [original target definitions]"
+            "(probe-check-plan.md). The [CPU replay](../../src/collider_ml/evaluation/qg_diagnostics.py) "
+            "checks the marginal bootstrap summaries against the paired calculation, refits the "
+            "readouts, recomputes mass diagnostics and checks the boost sweeps. None selected weights.",
             "[Raw predictions](../../results/qg_followup/predictions.npz) · "
+            "[Readout features and boost logits](../../results/qg_followup/diagnostics.npz) · "
             "[Recorded diagnostics](../../results/qg_followup/assessment.json) · "
             "[Paired results](../../results/qg_followup/comparison.json) · "
             "[All paired resamples](../../results/qg_followup/draws.npz)",

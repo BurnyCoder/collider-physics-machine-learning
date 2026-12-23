@@ -18,8 +18,10 @@ from collider_ml.utils import atomic_write_json, load_project_env, seed_everythi
 
 def evaluate(env, logger, out, record):
     """Reuse the ordinary evaluation procedure with an extra pre-inference identity check."""
+    import numpy as np
     import torch
 
+    from collider_ml.evaluation.control_records import save_arrays
     from collider_ml.pipeline import (
         build_model_phase,
         evaluate_and_diagnose_phase,
@@ -31,7 +33,7 @@ def evaluate(env, logger, out, record):
     weights = home / "model_weights.pt"
     checkpoint = home / "best.pt"
     started = home / "assessment-started.json"
-    if any(path.exists() for path in (started, out/"assessment.json", out/"predictions.npz")):
+    if any(path.exists() for path in (started, out/"assessment.json", out/"predictions.npz", out/"diagnostics.npz")):
         raise FileExistsError("Keep the first assessment. Use score or recompute for analysis of existing results")
     if not torch.cuda.is_available():
         raise ValueError("This assessment uses the same FP32 CUDA device")
@@ -53,8 +55,10 @@ def evaluate(env, logger, out, record):
     code = code_version()
     atomic_write_json(started, {"checkpoint": digest(checkpoint), "code": code})
     start = perf_counter()
+    diagnostics = {}
     result = evaluate_and_diagnose_phase(
         model, checkpoint, data, cfg, logger, train_summary=record, checkpoint_dir=env["CHECKPOINT_DIR"],
+        diagnostics=diagnostics,
     )
     result["best_checkpoint"] = "best.pt"
     result["evaluation_code"] = code
@@ -65,6 +69,12 @@ def evaluate(env, logger, out, record):
         raise ValueError("Prediction archive changed after inference")
     with (out / "predictions.npz").open("xb") as target:
         target.write(predictions.read_bytes())
+    # This upstream global-token wrapper returns the very same scalar channels
+    # for both readout labels. Do not count them as separate observations.
+    for split in ("val", "test"):
+        np.testing.assert_array_equal(diagnostics.pop(split+"_scalar"), diagnostics[split])
+    save_arrays(out/"diagnostics.npz", **diagnostics)
+    result["diagnostics_sha256"] = digest(out/"diagnostics.npz")
     atomic_write_json(out / "assessment.json", result)
 
 

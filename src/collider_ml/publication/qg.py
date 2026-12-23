@@ -22,7 +22,7 @@ def phases(files):
     """Stop publication if any stage is incomplete, out of order or silently skipped."""
     expected = {
         "fit": {"fit.json", "trajectory.npz"},
-        "comparison": {"predictions.npz", "draws.npz", "assessment.json", "comparison.json"},
+        "comparison": {"predictions.npz", "draws.npz", "assessment.json", "comparison.json", "diagnostics.npz"},
         **{f"generator_{name}": {
             f"herwig_{name}_started.json", f"herwig_{name}.json", f"herwig_{name}.npz",
             f"generator_{name}.json", f"generator_{name}_draws.npz",

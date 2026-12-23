@@ -508,6 +508,7 @@ def run_lorentz_boost_sweep(
     gammas: tuple[float, ...] = (1.0, 1.5, 2.0, 3.0, 5.0),
     max_batches: int = 16,
     joint_spurions: bool = True,
+    keep_logits: list[np.ndarray] | None = None,
 ) -> dict[str, dict[str, float]]:
     """Evaluate counterfactual pure Lorentz-boost sweep across gamma in {1, 1.5, 2, 3, 5} (M8).
 
@@ -526,6 +527,10 @@ def run_lorentz_boost_sweep(
         for b_idx, batch in enumerate(loader):
             if b_idx >= max_batches:
                 break
+            if keep_logits is not None:
+                # The archived diagnostic uses the unsorted canonical test prefix.
+                start = sum(map(len, targets_all))
+                np.testing.assert_array_equal(batch["indices"].numpy(), np.arange(start, start+len(batch["labels"])))
             p4 = batch["fourmomenta"].clone()
             if g > 1.0 + 1e-9:
                 lam = random_lorentz_transform(
@@ -552,6 +557,8 @@ def run_lorentz_boost_sweep(
             targets_all.append(batch["labels"].numpy())
         y_np = np.concatenate(targets_all, axis=0)
         l_np = np.concatenate(logits_all, axis=0)
+        if keep_logits is not None:
+            keep_logits.append(l_np)
         if ref_logits is None:
             ref_logits = l_np
         rel_err = np.abs(l_np - ref_logits) / (np.abs(ref_logits) + 1e-8)
@@ -610,6 +617,7 @@ def evaluate_and_diagnose_phase(
     logger: logging.Logger,
     train_summary: dict[str, Any] | None = None,
     checkpoint_dir: str | Path | None = None,
+    diagnostics: dict[str, np.ndarray] | None = None,
 ) -> dict[str, Any]:
     """Phase 4: Evaluate frozen `best.pt` on `val` (for T-scaling) & once on `test` + diagnostics."""
     tcfg = cfg.get("training", {})
@@ -812,6 +820,11 @@ def evaluate_and_diagnose_phase(
         jet_r0 = 0.4 if ds_name_eval == "qg_exp" else 0.8
         val_obs = probe_targets(val_ds, max_probe, jet_r0)
         test_obs = probe_targets(test_ds, max_probe, jet_r0)
+        if diagnostics is not None:
+            for split, result in (("val", val_out), ("test", test_out)):
+                diagnostics[split] = result["features"]
+                if "scalar_features" in result:
+                    diagnostics[split+"_scalar"] = result["scalar_features"]
         probe_results = run_linear_probes(val_out["features"], val_obs, test_out["features"], test_obs)
         if "scalar_features" in val_out and "scalar_features" in test_out:
             probe_results_scalar = run_linear_probes(
@@ -822,10 +835,13 @@ def evaluate_and_diagnose_phase(
     boost_sweep: dict[str, Any] = {}
     if bool(ecfg.get("run_boost_sweep", True)):
         b_loader = data_bundle.get("boost_loader", data_bundle["test_loader"])
-        boost_sweep = {
-            "joint_spurions": run_lorentz_boost_sweep(model, b_loader, device, joint_spurions=True),
-            "fixed_lab_spurions": run_lorentz_boost_sweep(model, b_loader, device, joint_spurions=False),
-        }
+        for key, joint in (("joint_spurions", True), ("fixed_lab_spurions", False)):
+            raw = [] if diagnostics is not None else None
+            boost_sweep[key] = run_lorentz_boost_sweep(
+                model, b_loader, device, joint_spurions=joint, keep_logits=raw,
+            )
+            if diagnostics is not None:
+                diagnostics[key] = np.stack(raw)
 
     result_payload: dict[str, Any] = {
         "run_id": run_id,

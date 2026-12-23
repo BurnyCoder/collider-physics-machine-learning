@@ -31,7 +31,7 @@ def test_all_partial_releases_are_explicit_and_in_order():
     names = ("fit", "comparison", "generator_m4a", "generator_slim")
     required = {
         "fit": ["trajectory.npz", "fit.json"],
-        "comparison": ["predictions.npz", "draws.npz", "assessment.json", "comparison.json"],
+        "comparison": ["predictions.npz", "draws.npz", "assessment.json", "comparison.json", "diagnostics.npz"],
         **{f"generator_{k}": [
             f"herwig_{k}_started.json", f"herwig_{k}.json", f"herwig_{k}.npz",
             f"generator_{k}.json", f"generator_{k}_draws.npz",

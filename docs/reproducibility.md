@@ -356,6 +356,10 @@ uv run --frozen python scripts/audit_qg.py recompute --out $out
 
 The second command recomputes statistics without running the network. The first preserves logits before auxiliary diagnostics. If the assessment and predictions already exist but their derived comparison is missing, `score` writes only the analysis. Keep incomplete recordings. The training scripts accept only trusted locally created optimizer checkpoints.
 
+The new assessment keeps the exact [boost responses and scalar readouts](../src/collider_ml/evaluation/qg_diagnostics.py) in `diagnostics.npz`. In the automatic checks we compare the probabilities, relative logit errors, flips, AUC, accuracy and background rejection from each recorded sweep. The distinct flip count counts each jet once across all boost factors. The canonical test prefix is checked at input. The [global token's final scalar features](../src/collider_ml/models/baselines.py) are identical under both names for this wrapper. We check the equality and store one copy for each split.
+
+The full `recompute` command also repeats the [ridge readouts](../src/collider_ml/evaluation/diagnostics.py) against the [archived targets](../results/probes/observables.json), recalculates mass diagnostics against [source-checked test masses](../results/frozen/README.md) and compares the two marginal bootstrap summaries against the same draws used for pairing. The ordinary publication build verifies archive digests and recorded metrics and does not fit readouts.
+
 ### Replay the published external evaluation
 
 This uses the **public** Pythia assessments and their immutable states in the [collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb). It does not evaluate a replication fit. Once both original external receipts exist, use the verified data directories above and a separate output location.
