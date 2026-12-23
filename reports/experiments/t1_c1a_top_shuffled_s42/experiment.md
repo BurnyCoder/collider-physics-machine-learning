@@ -47,6 +47,12 @@ Log-odds SD 0.005960. A strictly increasing rescaling preserves ranks. Validatio
 
 Background distance correlation 0.07574 ± 0.00252 (block jackknife SE), base-2 Jensen–Shannon divergence 0.00161 with 81,275 background jets passing the signal-median cut. Restricting to [140, 210] GeV retains 205,417 jets. Within that range R50 is 2.56 and R30 is 4.87. These diagnostics cannot establish decorrelation, independence or physical discovery sensitivity.
 
+## Fixed-weight interventions
+
+C1a used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair -1.134e-06, S→V -1.565e-05, V→S -4.336e-05 nats per jet. Positive changes mean worse predictions. Removing all three changed 41,706 class decisions.
+
+[Interpretation and controls](../../reviews/ablations.md) · [All validation contrasts](../../../results/ablations/C1a.json)
+
 ## Example outputs
 
 | Row | Target | Prediction | Raw P(class 1) | pT (GeV) | Mass (GeV) | N | Shown |
