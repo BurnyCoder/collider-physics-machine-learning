@@ -1,0 +1,65 @@
+"""Small enumerated cases for the global AUC after permutations within bins."""
+
+from itertools import permutations, product
+
+import numpy as np
+import pytest
+from sklearn.metrics import roc_auc_score
+
+
+@pytest.mark.parametrize("block", [
+    [0]*7, [1, 0, 0, 1, 2, 2, 3], [0, 0, 0, 1, 1, 1, 1], list(range(7)),
+])
+@pytest.mark.parametrize("scores", [[6, 1, 4, 4, 5, 6, 7], [3]*7, [1, 5, 0, 2, 3, 6, 4]])
+def test_permutation_moments_match_every_possible_assignment(block, scores):
+    """Enumerate the conditional reference directly, including singleton and pure bins."""
+    from collider_ml.evaluation.control_ranks import moments
+
+    y = np.array([0, 0, 1, 1, 1, 1, 0])
+    groups = [np.flatnonzero(block == g) for g in np.unique(block)]
+    out = []
+    for assignment in product(*(set(permutations(y[idx])) for idx in groups)):
+        shuffled = y.copy()
+        for idx, values in zip(groups, assignment, strict=True):
+            shuffled[idx] = values
+        out.append(roc_auc_score(shuffled, scores))
+    result = moments(y, np.asarray(scores), np.asarray(block))
+    assert result["observed"] == pytest.approx(roc_auc_score(y, scores))
+    assert result["mean"] == pytest.approx(np.mean(out), abs=1e-14)
+    assert result["sd"] == pytest.approx(np.std(out), abs=1e-14)
+    assert result["residual"] == pytest.approx(result["observed"] - result["mean"])
+
+
+def test_global_ranks_across_pure_bins_must_be_retained():
+    from collider_ml.evaluation.control_ranks import moments
+
+    y = np.array([0, 0, 1, 1, 1])
+    score = np.array([.1, .2, .3, .2, .5])
+    result = moments(y, score, np.array([1, 2, 1, 2, 3]))
+    assert result["observed"] == 5.5/6
+    assert result["mean"] == pytest.approx(4/6)
+    assert result["sd"] == pytest.approx(1.5/6)
+    assert result["bins"] == 3 and result["pure"] == 1 and result["exchangeable_rows"] == 4
+
+
+@pytest.mark.parametrize("which", ["labels", "constant", "block", "score", "shape", "short"])
+def test_malformed_inputs_are_rejected(which):
+    from collider_ml.evaluation.control_ranks import moments
+
+    y = np.array([1, 0, 1])
+    score = np.array([4., 1., 5.])
+    block = np.array([4., 4., 1.])
+    if which == "labels":
+        y[1] = -1
+    elif which == "constant":
+        y[:] = 1
+    elif which == "block":
+        block[0] = np.nan
+    elif which == "score":
+        score[0] = np.inf
+    elif which == "shape":
+        y = y[:, None]
+    else:
+        score = score[:2]
+    with pytest.raises(ValueError):
+        moments(y, score, block)
