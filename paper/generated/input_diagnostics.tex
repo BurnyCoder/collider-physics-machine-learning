@@ -62,6 +62,15 @@ On validation panel B, for 9 of 9 final shuffled-training-label controls, reassi
 \plot{rank_reference}{Observed and expected AUC on B. The SD quantifies variation over label assignments, distinct from sampling uncertainty. Historical M2v3 selection used a prefix overlapping this panel.}{rankreference}
 
 See the \repo{reports/reviews/control-ranking.md}{complete results and derivation}, \repo{results/controls/rank_crosscheck.tsv}{independent R checks} and \href{https://arxiv.org/abs/1911.05139}{interpretation limits}.
+\newpage
+\section{Pairwise comparisons of the fitted Top classifiers}
+We extended the analysis after the original test scores were known. The \repo{reports/reviews/direct-comparisons-plan.md}{analysis plan} preceded the additional resampling. M2v3 and M2v2 are our later and earlier designs. B1 and B2 are local fits of L-GATr-slim \citep{petitjean2025lgatrslim} at the original and a wider scalar width. C2 is the detector-input adaptation of PFN \citep{komiske2019efn} with a shorter training budget.
+
+\results{direct}{Left minus reference. Positive accuracy differences in percentage points (pp) and negative raw log loss or Brier differences favor the left model. Brackets give pointwise 95\% paired bootstrap intervals at fixed weights.}{\scriptsize}
+
+\paragraph{Interpretation.} M2v3 has higher accuracy and lower raw log loss and Brier score than both slim baselines on each panel. The earlier M2v2 has higher raw log loss than both. Under the available budgets both designs outperform the local PFN on those three measures. These comparisons cannot separate design from training or search effort. Comparing M2v3 with M2v2 also changes regularization and schedule.
+
+\paragraph{Scope.} We recomputed all five models on the same resampled indices for each of 2,000 draws per panel, preserving each class count. The differences use the same draws within each pair. The \repo{reports/reviews/direct-comparisons.md}{complete tables} give both scores, temperature scaling, AUC, operating points and wall time. The binned calibration error was slightly higher for M2v3 than B2 on the original test. Both corresponding resampling ranges include zero. Binning and finite samples can bias this statistic \href{https://proceedings.mlr.press/v151/roelofs22a.html}{(Roelofs et al., 2022)}. We report its spread descriptively. None of these intervals corrects for multiple comparisons, model selection, dependence among jets or variation across training seeds.
 \clearpage\section{Same-width QG baseline and generator dependence}\label{sec:qgshift}
 \paragraph{Two different comparisons.}
 We specified a \repo{reports/reviews/qg-comparison-plan.md}{new fit} after observing M4a on Pythia and the interrupted B5a validation history. Reusing the B5a settings with a fresh start matches the widths, regularization, optimizer recipe and update budget of M4a. Slim omits both added pathways. The models can differ in capacity, compute, historical tuning, optimization noise and code. The primary contrast is raw mean test loss, M4a minus slim. Negative favors M4a.

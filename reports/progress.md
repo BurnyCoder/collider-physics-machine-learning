@@ -65,6 +65,8 @@ On validation panel B, for 9 of 9 final shuffled-training-label controls, reassi
 
 The validation-only shuffled-label matrix is complete. No more runs are scheduled for that control.
 
+The [paired Top analysis](reviews/direct-comparisons.md) adds comparisons with the adapted Particle Flow Network and the earlier design using saved test predictions. These are exploratory comparisons of fixed fits.
+
 ### How stable are the rejection intervals?
 
 With 100,000 paired draws per panel, the M2v3 minus B2 R50 interval is [+3.01, +84.67] on the full sample and [+1.47, +84.06] after filtering. In independent batches of 2,000 draws, the respective lower bounds were positive in 47/50 and 39/50 batches. This measures simulation variability on fixed scores. It cannot resolve uncertainty from the original split, training or adaptive selection. [All endpoints and replication assumptions](reviews/precision.md)

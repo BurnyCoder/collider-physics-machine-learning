@@ -59,7 +59,7 @@ C1a Brier score 0.249819 is close to the constant predictor’s 0.250000. Its fi
 
 ## Calibration, backgrounds and symmetry
 
-| Run | Brier | T | ECE | ECE(T) | dCor ± SE | JSD | Window R50 | Window R30 |
+| Run | Brier ↓ | T | ECE ↓ | ECE(T) ↓ | dCor ± SE ↓ | JSD ↓ | Window R50 ↑ | Window R30 ↑ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | M2v3 | 0.04218 | 1.12683 | 0.00759 | 0.00143 | 0.6644 ± 0.0025 | 0.6397 | 108.52 | 474.54 |
 | B2 | 0.04311 | 1.12464 | 0.00743 | 0.00139 | 0.6757 ± 0.0026 | 0.6498 | 104.86 | 399.97 |
@@ -79,6 +79,9 @@ At γ = 5, M2v3 with jointly transformed reference vectors has mean and maximum 
 The maximum absolute discrepancy across independently recomputed full validation and test metrics was 4.55e-13. The largest archived single-model bootstrap discrepancy was 3.42e-10. The maximum discrepancy in paired summaries was 4.55e-13. The [score replay](../scripts/audit_scores.py) checked 64 saved example records against labels, scores and multiplicities. An audit-time digest does not reconstruct missing event IDs or prove how a model was trained. See the [evidence guide](../results/README.md) for missing original data.
 
 [Historical pre-audit summary](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/summary.md) · [Paper](paper.pdf) · [Public results](https://burnycoder.github.io/collider-physics-machine-learning/)
+
+
+[Every Top pair, including training time and calibration](reviews/direct-comparisons.md)
 
 ## Verification from the released models
 

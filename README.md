@@ -16,6 +16,29 @@ We left B5a (prior, paused) unchanged and started a fresh same-width L-GATr-slim
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
+<!-- BEGIN main-comparison -->
+## Main Top result against the widened prior baseline
+
+Both models saw the same 404,000 test jets. Accuracy measures correct decisions and AUC measures ranking. R50 and R30 measure background rejection at two signal efficiencies. NLL and Brier measure probability errors. ECE measures binned calibration error. (T) uses validation temperature scaling.
+
+**Bold means the better observed value.** The arrows tell you which way is better. Differences always subtract the right model from the left. Accuracy differences use percentage points (pp). The final column asks whether a pointwise interval excludes zero. The first range uses 2,000 paired bootstrap resamples within each class. For rejection the second line, where available, uses 100,000 draws on the same panel. Both condition on fixed weights and temperatures. An unresolved comparison can still have a better point estimate. The ECE ranges show resampling spread only. Time is elapsed training time.
+
+| Metric | M2v3 (ours) | B2 (prior, widened here) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.295%** | 94.168% | +0.127 pp | [+0.087 pp, +0.166 pp] | M2v3 (ours) |
+| AUC ↑ | **0.987298** | 0.986720 | +0.000578 | [+0.000506, +0.000648] | M2v3 (ours) |
+| NLL ↓ | **0.142859** | 0.145948 | -0.003089 | [-0.003481, -0.002686] | M2v3 (ours) |
+| NLL(T) ↓ | **0.141886** | 0.144969 | -0.003083 | [-0.003430, -0.002721] | M2v3 (ours) |
+| R50 ↑ | **573.62** | 531.35 | +42.27 | [+0.00, +84.35]<br>100,000 draws [+3.01, +84.67] | Unresolved<br>M2v3 (ours) |
+| R30 ↑ | **2347.84** | 2294.48 | +53.36 | [-335.91, +506.96]<br>100,000 draws [-336.96, +496.02] | Unresolved<br>Unresolved |
+| Brier ↓ | **0.042175** | 0.043110 | -0.000934 | [-0.001071, -0.000803] | M2v3 (ours) |
+| ECE ↓ | 0.007588 | **0.007426** | +0.000162 | [-0.000229, +0.000551] | Descriptive |
+| ECE(T) ↓ | 0.001435 | **0.001386** | +0.000049 | [-0.000522, +0.000719] | Descriptive |
+| Time ↓ | 6.573 h | **4.589 h** | +1.984 h | — | Descriptive |
+
+[Raw scores and paired differences](results/_direct.json) · [Other baselines and both exclusion policies](reports/reviews/direct-comparisons.md) · [Rejection precision](reports/reviews/precision.md) · [Time](results/_provenance.json)
+<!-- END main-comparison -->
+
 ![Our extension and the widened prior baseline on simulated Top jets. A real example from the simulation, paired differences and study limitations.](assets/figures/x_twitter_summary.png)
 
 ## What changed on the same jets?
@@ -42,19 +65,26 @@ Each row compares the left model with the next column on the **same test jets**.
 | M2v2 (ours, earlier) | C2 (prior, adapted here) | Accuracy, AUC, NLL, NLL(T), R50, R30, Brier | ECE, ECE(T), Time | — |
 <!-- END verdict -->
 
-These are observed directions at full precision. A small difference may be indistinguishable from sampling variation. The [paired intervals](reports/summary.md) cover selected performance measures at fixed weights. Timing and calibration comparisons are descriptive. [Definitions](reports/standardized-methods-review.md) · [Test scores](results/_score_audit.json) · [Training time](results/_provenance.json)
+These are observed directions at full precision. A small difference may be indistinguishable from sampling variation. See the [scores next to each other](#other-top-comparisons-on-the-full-test-set) and [paired intervals for both samples](reports/reviews/direct-comparisons.md). Timing and binned calibration comparisons are descriptive. [Definitions](reports/standardized-methods-review.md) · [Test scores](results/_score_audit.json) · [Training time](results/_provenance.json)
 
-### How certain is the main Top comparison?
+### Does the Top comparison survive excluding repeated inputs?
 
 <!-- BEGIN headline -->
-Across 404,000 Top test jets, M2v3 (ours) scored **94.295%** accuracy and **0.987298** AUC, versus **94.168%** and **0.986720** for B2 (prior, widened here). M2v3 (ours) took 6.57 recorded training hours compared with 4.59 for B2 (prior, widened here). The following differences use the same test rows for both models. Brackets give 95% percentile intervals over 2,000 class-stratified paired bootstrap draws. They condition on these checkpoints and temperatures.
+From 404,000 to 396,909 Top test jets after excluding matches to training or validation and keeping one copy of each remaining input. M2v3 (ours) and B2 (prior, widened here) keep the same fitted weights. The paired ranges use the same procedure as the full sample.
 
-| M2v3 (ours) minus | Sample | NLL | AUC | R50 | R30 |
+| Metric | M2v3 (ours) | B2 (prior, widened here) | Left − right | 95% paired range | Range favors |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| B2 (prior, widened here) | full | -0.003089 [-0.003481, -0.002686] | +0.000578 [+0.000506, +0.000648] | +42.27 [+0.00, +84.35] | +53.36 [-335.91, +506.96] |
-| B2 (prior, widened here) | filtered | -0.003050 [-0.003439, -0.002643] | +0.000569 [+0.000495, +0.000640] | +41.50 [+2.62, +83.75] | +83.38 [-315.84, +556.64] |
+| Accuracy ↑ | **94.290%** | 94.166% | +0.124 pp | [+0.085 pp, +0.161 pp] | M2v3 (ours) |
+| AUC ↑ | **0.987294** | 0.986724 | +0.000569 | [+0.000495, +0.000640] | M2v3 (ours) |
+| NLL ↓ | **0.142878** | 0.145928 | -0.003050 | [-0.003439, -0.002643] | M2v3 (ours) |
+| NLL(T) ↓ | **0.141903** | 0.144951 | -0.003048 | [-0.003388, -0.002686] | M2v3 (ours) |
+| R50 ↑ | **573.36** | 531.86 | +41.50 | [+2.62, +83.75]<br>100,000 draws [+1.47, +84.06] | M2v3 (ours)<br>M2v3 (ours) |
+| R30 ↑ | **2390.17** | 2306.79 | +83.38 | [-315.84, +556.64]<br>100,000 draws [-314.34, +546.99] | Unresolved<br>Unresolved |
+| Brier ↓ | **0.042188** | 0.043116 | -0.000928 | [-0.001057, -0.000793] | M2v3 (ours) |
+| ECE ↓ | 0.007653 | **0.007451** | +0.000202 | [-0.000175, +0.000570] | Descriptive |
+| ECE(T) ↓ | 0.001487 | **0.001454** | +0.000033 | [-0.000594, +0.000731] | Descriptive |
 
-**How much does the simulation matter?** With 100,000 paired draws per panel, the M2v3 (ours) minus B2 (prior, widened here) R50 interval is [+3.01, +84.67] on the full sample and [+1.47, +84.06] after filtering. In independent batches of 2,000 draws, the respective lower bounds were positive in 47/50 and 39/50 batches. This measures simulation variability on fixed scores. It cannot resolve uncertainty from the original split, training or adaptive selection. R30 against B2 (prior, widened here) and both rejection intervals against B1 (prior) still span zero. [Endpoint precision](reports/reviews/precision.md)
+**How much does the number of resamples matter?** With 100,000 paired draws per panel, the M2v3 (ours) minus B2 (prior, widened here) R50 interval is [+3.01, +84.67] on the full sample and [+1.47, +84.06] after filtering. In independent batches of 2,000 draws, the respective lower bounds were positive in 47/50 and 39/50 batches. This measures simulation variability on fixed scores. It cannot resolve uncertainty from the original split, training or adaptive selection. R30 against B2 (prior, widened here) and both rejection intervals against B1 (prior) still span zero. [Endpoint precision](reports/reviews/precision.md) · [Exclusion rules](docs/datasets.md)
 <!-- END headline -->
 
 ![Observed full and filtered test differences with paired intervals and an explicit zero line. Both full-sample rejection intervals in the original resampling calculation touch or cross zero.](assets/figures/paired_intervals.png)
@@ -72,18 +102,27 @@ Across 404,000 Top test jets, M2v3 (ours) scored **94.295%** accuracy and **0.98
 | [C1a (our label control)](results/t1_c1a_top_shuffled_s42.json) | Top | Our shuffled training labels | 2,327,284 | 54.350% | 0.574311 | 0.692786 | 0.687486 | 2.48 | 4.54 |
 | [C1b (our input control)](results/t1_c1b_top_featshuffle_s42.json) | Top | Our permutation of M2v2 (ours, earlier) inputs | 2,327,284 | 49.889% | 0.498575 | 3.192615 | 2.727663 | 1.99 | 3.32 |
 | [M4a (ours)](results/t1_m4a_qg_exp_muon_reg_s42.json) | QG | Our coupled gates + smooth pair bias, with particle ID | 2,327,860 | 84.301% | 0.914528 | 0.370976 | 0.370205 | 41.88 | 105.15 |
+| L-GATr-slim (prior) | QG | Petitjean et al. · test pending | — | — | — | — | — | — | — |
+| [Fewer particles](reports/reviews/input-sensitivity.md) | QG | Our untrained reference | — | — | 0.839723 | — | — | — | — |
 
 **Experiment reports**  [M2v3 (ours)](reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md) · [B2 (prior, widened here)](reports/experiments/t1_b2_c2_matched_muon_reg_s42/experiment.md) · [B1 (prior)](reports/experiments/t1_b1_top_muon_reg_s42/experiment.md) · [M2v2 (ours, earlier)](reports/experiments/t1_m2_c2_top_muon_s42/experiment.md) · [C2 (prior, adapted here)](reports/experiments/t1_c2_top_pfn_s42/experiment.md) · [C1a (our label control)](reports/experiments/t1_c1a_top_shuffled_s42/experiment.md) · [C1b (our input control)](reports/experiments/t1_c1b_top_featshuffle_s42/experiment.md) · [M4a (ours)](reports/experiments/t1_m4a_qg_exp_muon_reg_s42/experiment.md)
 <!-- END local -->
 
-C1a (our label control) shuffled training labels. C1b (our input control) permuted whole test jets against the original labels using M2v2 (ours, earlier) weights. The positive class for M4a (ours) is a light quark. Compare its row only with other QG scores. The table above preserves the original study. Follow-up scores appear [separately](#quark-and-gluon-jets-across-simulations).
+C1a (our label control) shuffled training labels. C1b (our input control) permuted whole test jets against the original labels using M2v2 (ours, earlier) weights. The positive class for M4a (ours) is a light quark. Compare its row only with other QG scores. The table retains the original study and identifies the [separate follow-up](#quark-and-gluon-jets-across-simulations). The particle count is an untrained ranking. It supplies no calibrated probabilities or classification threshold.
 
 ### What held up, and what failed
 
 <!-- BEGIN checks -->
 - **Repeated jets.** 4,692 validation rows matched training. 4,727 test rows matched training and 1,569 matched validation. Removing either kind of test overlap and keeping one copy per remaining input left 396,909 jets. The AUC and log-loss differences persist. In the original 2,000 draws the R50 interval against B2 (prior, widened here) touched zero on the full sample and excluded zero after filtering. See the [larger simulation](reports/reviews/precision.md) for uncertainty in these bounds. Filtering cannot undo development on overlapping data. [Source audit](results/_split_audit.json)
 - **C1a (our label control) failed** the registered 0.49–0.51 AUC band with 0.574311 [0.572659, 0.576131]. The training-label permutation had correlation -0.000528 with the original labels. Clean validation-prefix AUC moved from 0.373171 to 0.574382, and the higher value selected the checkpoint. Raw top probabilities spanned 0.49317–0.50905. NLL was 0.692786 versus 0.693147 for a constant half-probability. **C1b (our input control) passed** with 0.498575 [0.496731, 0.500152]. Neither control can certify absence of leakage. [Controls and calibration](reports/experiments/t1_c1a_top_shuffled_s42/experiment.md)
-- **Boosts and probes.** At γ = 5 the archived mean relative logit error under joint boosts was 0.001694 for M2v3 (ours) and 0.029415 for M2v2 (ours, earlier). This exceeds the registered FP32 tolerance. A linear readout of M2v3 (ours) features recovered jet mass with R² 0.9785, multiplicity with 0.9442 and approximate τ₃ with 0.8537. Accessibility alone cannot establish what the classifier uses. [Per-run diagnostics](reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md)
+- **Boosts and probes.** M2v3 (ours) had smaller mean relative logit error at γ = 5 than B2 (prior, widened here), B1 (prior) and M2v2 (ours, earlier) but still exceeded the registered FP32 tolerance. Compared with B2 (prior, widened here), a linear model recovered mass and approximate τ₃ better from M2v3 (ours) and particle count worse. [Per-run diagnostics](reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md)
+
+| Full Top test | AUC | Δ vs ½ | Control band 0.49–0.51 | NLL ↓ | Δ vs constant |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Constant ½ | 0.500000 | 0 | Reference | 0.693147 | 0 |
+| C1a (our label control) | 0.574311 | +0.074311 | Fail | 0.692786 | -0.000361 |
+| C1b (our input control) | 0.498575 | -0.001425 | Pass | 3.192615 | +2.499467 |
+| M2v2 (ours, earlier) · intact inputs | 0.986742 | +0.486742 | Reference for C1b (our input control) | 0.146988 | -0.546159 |
 <!-- END checks -->
 
 - **Early ablations.** Our [validation screens](reports/experiments/t1_stage1_screening/experiment.md) disfavored our separate normalization variant and our end-only adaptation of [class attention from Touvron et al.](https://arxiv.org/abs/2103.17239). Removing our pair bias gave mixed results across metrics. The short runs influenced the later design. They cannot decide the registered test-set hypotheses.
@@ -93,6 +132,16 @@ C1a (our label control) shuffled training labels. C1b (our input control) permut
 <!-- BEGIN supplement -->
 Replayed **8 of 8** archived evaluations from pinned parameters. Of 6,049,000 validation and test predictions, 6,049,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3 (ours), 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. On M4a (ours), 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 198/1,024 with fixed lab references. M2v2 (ours, earlier) changed class on 3 distinct jets under joint FP32 boosts. The largest absolute probability change under a joint FP32 boost was 0.176 (M2v2 (ours, earlier)). For the same model the FP64 maximum was 7.902e-08. Stable accuracy can hide both probability drift and offsetting class changes. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reports/reviews/released-weights.md) · [Follow-up protocol](reports/reviews/validation-control-protocol.md)
 
+Under a joint boost, jet and reference vectors transform together. Keeping the lab references fixed changes the physical comparison. Joint error is mean relative logit error. Fractions count jets changing decision at any tested boost. The last columns compare the largest absolute probability changes at single and double precision on the same jets. Dashes mark unavailable checks.
+
+| Classifier | Joint error · γ=5 ↓ | Joint FP32 | Fixed lab FP32 | Joint FP64 | Max joint Δp (FP32) | Max joint Δp (FP64) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M2v3 (ours) | 0.001694 | 0/1,024 | 166/1,024 | 0/1,024 | 0.011849 | 2.808e-11 |
+| B2 (prior, widened here) | 0.019457 | 0/1,024 | 228/1,024 | 0/1,024 | 0.10079 | 1.9549e-10 |
+| B1 (prior) | 0.0023567 | 0/1,024 | 243/1,024 | 0/1,024 | 0.013893 | 4.5982e-11 |
+| M2v2 (ours, earlier) | 0.029415 | 3/1,024 | 262/1,024 | 0/1,024 | 0.17597 | 7.9023e-08 |
+| M4a (ours) | 0.013241 | 0/1,024 | 198/1,024 | 0/1,024 | 0.055715 | 2.4119e-10 |
+
 Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a (our label control) failure stands.
 
 On the first optimizer batch, only the shuffled labels matched both logged loss and gradient norm within tolerance in 9/9 fits. Both assignments matched in 0, and the shuffled targets missed at least one tolerance in 0. Replaying the released states on A and B reproduced both logits exactly for 1,728,000 of 1,728,000 predictions with 0 class changes. Jets recur across states. This check cannot certify the targets of every update or the historical fit. [Validation control study](reports/reviews/validation-controls.md)
@@ -101,13 +150,36 @@ On the first optimizer batch, only the shuffled labels matched both logged loss 
 
 ### Why can shuffled training labels still yield a ranking?
 
-On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. Our original label control C1a (our label control) still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage. [All assignments and checks](reports/reviews/control-ranking.md)
+On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. C1a (our label control) still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage. [All assignments and checks](reports/reviews/control-ranking.md)
 
 ![Observed and expected AUC on validation panel B under restricted label permutations](assets/figures/rank_reference.png)
+
+Each row uses the same validation B jets. **A chose** gives the B score of the model selected on a separate panel A. **Fixed final** ignores selection. **Joint mean** keeps the observed label counts in each mass and particle-count bin. AUC of ½ is the expected ranking under unrestricted random assignment. A successful negative control should be close to that value.
+
+| Validation B | Untrained AUC | A chose | Fixed final | Final − ½ | Joint mean | Final − joint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Our control 1 | 0.36092 | 0.43210 | 0.43210 | -0.06790 | 0.44124 | -0.00913 |
+| Our control 2 | 0.36092 | 0.64859 | 0.64859 | +0.14859 | 0.62527 | +0.02332 |
+| Our control 3 | 0.36092 | 0.64886 | 0.64886 | +0.14886 | 0.64076 | +0.00810 |
+| Our control 4 | 0.36092 | 0.73705 | 0.61259 | +0.11259 | 0.62268 | -0.01009 |
+| Our control 5 | 0.36092 | 0.69794 | 0.42119 | -0.07881 | 0.42917 | -0.00799 |
+| Our control 6 | 0.30411 | 0.60095 | 0.35335 | -0.14665 | 0.35746 | -0.00411 |
+| Our control 7 | 0.67908 | 0.59077 | 0.58102 | +0.08102 | 0.58963 | -0.00861 |
+| Our control 8 | 0.70193 | 0.60796 | 0.31661 | -0.18339 | 0.31925 | -0.00264 |
+| Our control 9 | 0.33677 | 0.67188 | 0.40701 | -0.09299 | 0.40994 | -0.00293 |
 
 ### Ranking at similar mass and particle count
 
 On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273. Comparing signal and background within the same 10 GeV mass and five-particle count bins gives 0.9314 for M2v3 (ours) and 0.9280 for B2 (prior, widened here). The paired difference is 0.003389 [0.002743, 0.004036] (approximate conditional 95% interval). The required class support leaves 57,280/198,384 background and 193,283/198,525 signal jets. This post hoc comparison changes the population and leaves finer variation within bins. It cannot isolate a mechanism. [Methods and all strata](reports/reviews/input-sensitivity.md)
+
+| Filtered test | AUC ↑ | Ranking without training | Reference score | Δ AUC |
+| --- | ---: | ---: | ---: | ---: |
+| M2v3 (ours) | 0.987294 | Nearer the reference top mass | 0.927265 | +0.060029 |
+| B2 (prior, widened here) | 0.986724 | Nearer the reference top mass | 0.927265 | +0.059460 |
+| B1 (prior) | 0.986818 | Nearer the reference top mass | 0.927265 | +0.059553 |
+| M2v2 (ours, earlier) | 0.986719 | Nearer the reference top mass | 0.927265 | +0.059454 |
+| C2 (prior, adapted here) | 0.971697 | Nearer the reference top mass | 0.927265 | +0.044432 |
+| M4a (ours) | 0.914528 | Fewer particles | 0.839723 | +0.074805 |
 
 ![Pooled and within-bin AUC with common support and conditional intervals](assets/figures/conditional_auc.png)
 
@@ -119,11 +191,31 @@ After excluding repeated jets and matches to earlier splits, a standard [ridge r
 
 For mass the original shuffled M2v3 (ours) regression scored 0.0245. Of 2,000 new response permutations, 601 gave positive test R² and 88 reached or exceeded that first shuffled value. This conditional reference describes the effect of reassigning validation targets. It cannot establish that the classification experiment is free of leakage. [Targets and controls](reports/reviews/probe-sensitivity.md)
 
+The first three columns use the original prefixes and validation-selected ridge penalty. The next three use retained rows and fixed penalty one. **Shuffled** and **Mean** are our controls for the same FastJet ratio. Compare within each target and task. Dashes indicate missing checks.
+
+| Test R² ↑ | Original mass | Count | Approx. τ₃ | Retained mass | Local τ₃/τ₂ | FastJet τ₃/τ₂ | Shuffled | Mean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M2v3 (ours) | 0.9785 | 0.9442 | 0.8537 | 0.9785 | 0.5897 | 0.6152 | -0.0347 | -0.0007 |
+| B2 (prior, widened here) | 0.9750 | 0.9493 | 0.8281 | 0.9748 | 0.6107 | 0.6460 | 0.0072 | -0.0007 |
+| B1 (prior) | 0.9669 | 0.9421 | 0.8454 | 0.9669 | 0.6167 | 0.6395 | 0.0223 | -0.0007 |
+| M2v2 (ours, earlier) | 0.9214 | 0.8056 | 0.7138 | 0.9214 | 0.5417 | 0.5745 | -0.0250 | -0.0007 |
+| C2 (prior, adapted here) | 0.9685 | 0.8925 | 0.7276 | 0.9681 | 0.4055 | 0.4506 | -0.0095 | -0.0007 |
+| M4a (ours) | 0.8896 | 0.9398 | 0.8811 | 0.8896 | 0.2279 | 0.2096 | -0.0809 | -0.0000 |
+
 ![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)
 
 ### What happens if an added component is switched off?
 
 Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 (ours) used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. At the same zero logit-difference cut the edited network predicted class one on 0 of 397,494 jets, with AUC 0.900184. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [All edits and checks](reports/reviews/ablations.md)
+
+Each row compares a fitted model with itself. Positive loss changes in parentheses favor the intact model. The last columns compare it with all three additions removed.
+
+| Validation | Intact NLL ↓ | Pair off (Δ) | S→V off (Δ) | V→S off (Δ) | All off (Δ) | AUC · intact → all off | Positive calls · intact → all off |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M2v3 (ours) | 0.145651 | 0.830334 (+0.68468) | 0.146316 (+0.00066572) | 1.00714 (+0.86149) | 2.20121 (+2.0556) | 0.986769 → 0.900184 | 203,780 → 0 |
+| M2v2 (ours, earlier) | 0.149828 | 0.558085 (+0.40826) | 0.158599 (+0.0087706) | 0.681057 (+0.53123) | 3.35677 (+3.2069) | 0.986229 → 0.786483 | 203,823 → 0 |
+| C1a (our label control) | 0.692786 | 0.692785 (-1.1336e-06) | 0.69277 (-1.565e-05) | 0.692743 (-4.3365e-05) | 0.692752 (-3.4602e-05) | 0.573645 → 0.584487 | 320,545 → 360,621 |
+| M4a (ours) | 0.372919 | 0.513944 (+0.14103) | 0.376162 (+0.0032429) | 0.483546 (+0.11063) | 0.643131 (+0.27021) | 0.913598 → 0.841498 | 96,671 → 37,186 |
 
 ![Changes in raw validation loss after removing or halving a contribution. Each panel has its own marked scale.](assets/figures/ablation.png)
 
@@ -138,6 +230,17 @@ We compare M4a (ours) with a new fit of Petitjean et al.’s L-GATr-slim (prior)
 
 ![Our extensions and local fits of the prior architecture. Logged validation cross-entropy on Top and validation AUC on QG. The paused QG baseline stops at its last validation.](assets/figures/training_curves.png)
 
+<!-- BEGIN trajectories -->
+| Fit | Logged validation steps | First → last loss ↓ | Lowest logged loss | Best AUC step | AUC ↑ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| M2v3 (ours) | 5,000 → 100,000 | 0.16582 → 0.14769 | 0.14735 | 100,000 | 0.986337 |
+| B2 (prior, widened here) | 5,000 → 100,000 | 0.17480 → 0.15035 | 0.15035 | 100,000 | 0.985839 |
+| B1 (prior) | 5,000 → 100,000 | 0.17410 → 0.15032 | 0.14978 | 95,000 | 0.985937 |
+| M2v2 (ours, earlier) | 5,000 → 100,000 | 0.16135 → 0.16459 | 0.14930 | 75,000 | 0.985927 |
+| M4a (ours) | 5,000 → 100,000 | 0.39119 → 0.37334 | 0.37279 | 90,000 | 0.913308 |
+| B5a (prior, paused) | 5,000 → 40,000 | 0.40654 → 0.38208 | 0.38145 | 35,000 | 0.910177 |
+<!-- END trajectories -->
+
 Validation loss for M2v2 (ours, earlier) rose late in training. That pattern is consistent with overfitting. It cannot establish memorization or assign the change to weight decay. The [log extract](results/_provenance.json) includes restarts and the [interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) also shows individual training-loss samples. We used standard supervised [cross-entropy](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html). There is no reinforcement-learning reward curve.
 
 ![Top rejection, with one-seed jet bootstrap intervals for local fits and separate markers for values and spreads reported in papers.](assets/figures/leaderboard_comparison.png)
@@ -145,7 +248,7 @@ Validation loss for M2v2 (ours, earlier) rose late in training. That pattern is 
 ![Quark–gluon rejection on a different task. Published points use their own inputs, splits and training recipes.](assets/figures/qg_exp_comparison.png)
 
 <!-- BEGIN diagnostics -->
-| Run | Brier | T | ECE | ECE(T) | dCor ± SE | JSD | Window R50 | Window R30 |
+| Run | Brier ↓ | T | ECE ↓ | ECE(T) ↓ | dCor ± SE ↓ | JSD ↓ | Window R50 ↑ | Window R30 ↑ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | M2v3 (ours) | 0.04218 | 1.12683 | 0.00759 | 0.00143 | 0.6644 ± 0.0025 | 0.6397 | 108.52 | 474.54 |
 | B2 (prior, widened here) | 0.04311 | 1.12464 | 0.00743 | 0.00139 | 0.6757 ± 0.0026 | 0.6498 | 104.86 | 399.97 |
@@ -165,17 +268,19 @@ The standard Brier score is the mean squared error of the signal probability. We
 
 Each dot shows a constituent relative to its jet in pseudorapidity (an angular coordinate along the beam) and azimuth (angle around the beam). Larger dots carry more transverse momentum, the momentum perpendicular to the beam. The display stores up to the first 40 particles, while N counts all retained particles. These are the lowest-index jets in each class, chosen for illustration. Numbers are raw probabilities of **top**, rounded for display. A printed zero can represent a small positive value. [Example extraction](src/collider_ml/training/trainer.py)
 
+**Bold** marks the probability closest to the true label among the five models trained with the correct labels. For background, a smaller top probability is better. These rows illustrate individual predictions and cannot rank the models reliably.
+
 <!-- BEGIN examples -->
 | Test row | Truth | N | pT (GeV) | Mass (GeV) | M2v3 (ours) | B2 (prior, widened here) | B1 (prior) | M2v2 (ours, earlier) | C2 (prior, adapted here) | C1a (our label control) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | QCD | 17 | 604.31 | 73.59 | 0.0001 | 0.0001 | 0.0001 | 0.0001 | 0.0002 | 0.5022 |
-| 30 | Top | 38 | 551.76 | 165.97 | 0.9998 | 0.9999 | 0.9999 | 1.0000 | 0.9906 | 0.5049 |
-| 1 | QCD | 61 | 564.02 | 113.15 | 0.0083 | 0.0095 | 0.0068 | 0.0068 | 0.0093 | 0.5014 |
-| 31 | Top | 45 | 636.02 | 179.94 | 0.9986 | 0.9977 | 0.9987 | 0.9997 | 0.9856 | 0.5010 |
-| 2 | QCD | 45 | 646.01 | 71.6 | 0.0001 | 0.0002 | 0.0002 | 0.0002 | 0.0000 | 0.5000 |
-| 32 | Top | 51 | 646.02 | 175.64 | 0.9993 | 0.9981 | 0.9988 | 0.9996 | 0.9973 | 0.5003 |
-| 3 | QCD | 74 | 577.56 | 150.7 | 0.3429 | 0.2961 | 0.3215 | 0.2931 | 0.3335 | 0.5007 |
-| 33 | Top | 41 | 566.76 | 170.22 | 0.9813 | 0.9865 | 0.9829 | 0.9996 | 0.9975 | 0.5023 |
+| 0 | QCD | 17 | 604.31 | 73.59 | 0.0001 | 0.0001 | **0.0001** | 0.0001 | 0.0002 | 0.5022 |
+| 30 | Top | 38 | 551.76 | 165.97 | 0.9998 | 0.9999 | 0.9999 | **1.0000** | 0.9906 | 0.5049 |
+| 1 | QCD | 61 | 564.02 | 113.15 | 0.0083 | 0.0095 | **0.0068** | 0.0068 | 0.0093 | 0.5014 |
+| 31 | Top | 45 | 636.02 | 179.94 | 0.9986 | 0.9977 | 0.9987 | **0.9997** | 0.9856 | 0.5010 |
+| 2 | QCD | 45 | 646.01 | 71.6 | 0.0001 | 0.0002 | 0.0002 | 0.0002 | **0.0000** | 0.5000 |
+| 32 | Top | 51 | 646.02 | 175.64 | 0.9993 | 0.9981 | 0.9988 | **0.9996** | 0.9973 | 0.5003 |
+| 3 | QCD | 74 | 577.56 | 150.7 | 0.3429 | 0.2961 | 0.3215 | **0.2931** | 0.3335 | 0.5007 |
+| 33 | Top | 41 | 566.76 | 170.22 | 0.9813 | 0.9865 | 0.9829 | **0.9996** | 0.9975 | 0.5023 |
 <!-- END examples -->
 
 C1b (our input control) sees different inputs. Its [examples](results/t1_c1b_top_featshuffle_s42.json) retain the original target labels for the negative control. The [explorer](https://burnycoder.github.io/collider-physics-machine-learning/) shows the original runs, including M4a (ours) trained separately on QG.
@@ -235,30 +340,126 @@ Our [SplitBlockMuon implementation](src/collider_ml/training/optimizers.py) adap
 [Pang et al.’s SURF](https://arxiv.org/abs/2511.15779) estimates performance limits with a surrogate distribution. Its likelihood ratio supplies a reference for that distribution. It cannot tell us how much room remains for improvement on these simulated jets or in detector data.
 
 
+## Other Top comparisons on the full test set
+
+Each table compares two fits on the same jets. The [first table](#main-top-result-against-the-widened-prior-baseline) compares M2v3 (ours) with B2 (prior, widened here). The [complete report](reports/reviews/direct-comparisons.md) repeats each comparison after excluding overlaps. A favorable interval describes these fixed weights. It cannot establish a consistent gain across training seeds.
+
+<!-- BEGIN all-comparisons -->
+#### M2v3 (ours) against B1 (prior)
+
+| Metric | M2v3 (ours) | B1 (prior) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.295%** | 94.177% | +0.118 pp | [+0.079 pp, +0.160 pp] | M2v3 (ours) |
+| AUC ↑ | **0.987298** | 0.986817 | +0.000481 | [+0.000409, +0.000553] | M2v3 (ours) |
+| NLL ↓ | **0.142859** | 0.145382 | -0.002523 | [-0.002927, -0.002137] | M2v3 (ours) |
+| NLL(T) ↓ | **0.141886** | 0.144473 | -0.002587 | [-0.002941, -0.002238] | M2v3 (ours) |
+| R50 ↑ | **573.62** | 537.01 | +36.61 | [-10.47, +81.40]<br>100,000 draws [-8.43, +80.47] | Unresolved<br>Unresolved |
+| R30 ↑ | **2347.84** | 2148.02 | +199.82 | [-165.47, +665.65]<br>100,000 draws [-172.83, +672.74] | Unresolved<br>Unresolved |
+| Brier ↓ | **0.042175** | 0.042977 | -0.000801 | [-0.000929, -0.000669] | M2v3 (ours) |
+| ECE ↓ | 0.007588 | **0.007067** | +0.000521 | [+0.000109, +0.000891] | Descriptive |
+| ECE(T) ↓ | 0.001435 | **0.001165** | +0.000269 | [-0.000389, +0.000864] | Descriptive |
+| Time ↓ | 6.573 h | **4.426 h** | +2.147 h | — | Descriptive |
+
+#### M2v3 (ours) against C2 (prior, adapted here)
+
+| Metric | M2v3 (ours) | C2 (prior, adapted here) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.295%** | 91.698% | +2.597 pp | [+2.526 pp, +2.672 pp] | M2v3 (ours) |
+| AUC ↑ | **0.987298** | 0.971725 | +0.015573 | [+0.015255, +0.015904] | M2v3 (ours) |
+| NLL ↓ | **0.142859** | 0.204104 | -0.061244 | [-0.062341, -0.060123] | M2v3 (ours) |
+| NLL(T) ↓ | **0.141886** | 0.204073 | -0.062187 | [-0.063213, -0.061135] | M2v3 (ours) |
+| R50 ↑ | **573.62** | 94.80 | +478.82 | [+421.60, +543.73] | M2v3 (ours) |
+| R30 ↑ | **2347.84** | 302.72 | +2045.12 | [+1640.82, +2671.96] | M2v3 (ours) |
+| Brier ↓ | **0.042175** | 0.061356 | -0.019180 | [-0.019527, -0.018816] | M2v3 (ours) |
+| ECE ↓ | 0.007588 | **0.001463** | +0.006125 | [+0.005205, +0.006512] | Descriptive |
+| ECE(T) ↓ | 0.001435 | **0.001336** | +0.000099 | [-0.000828, +0.000887] | Descriptive |
+| Time ↓ | 6.573 h | **0.193 h** | +6.380 h | — | Descriptive |
+
+#### M2v3 (ours) against M2v2 (ours, earlier)
+
+| Metric | M2v3 (ours) | M2v2 (ours, earlier) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.295%** | 94.197% | +0.099 pp | [+0.060 pp, +0.138 pp] | M2v3 (ours) |
+| AUC ↑ | **0.987298** | 0.986742 | +0.000556 | [+0.000476, +0.000636] | M2v3 (ours) |
+| NLL ↓ | **0.142859** | 0.146988 | -0.004129 | [-0.004612, -0.003664] | M2v3 (ours) |
+| NLL(T) ↓ | **0.141886** | 0.145119 | -0.003233 | [-0.003640, -0.002826] | M2v3 (ours) |
+| R50 ↑ | **573.62** | 487.71 | +85.90 | [+40.28, +129.32]<br>100,000 draws [+40.72, +131.44] | M2v3 (ours)<br>M2v3 (ours) |
+| R30 ↑ | **2347.84** | 1999.15 | +348.69 | [-32.23, +823.72]<br>100,000 draws [-27.62, +824.06] | Unresolved<br>Unresolved |
+| Brier ↓ | **0.042175** | 0.042995 | -0.000819 | [-0.000956, -0.000679] | M2v3 (ours) |
+| ECE ↓ | **0.007588** | 0.007747 | -0.000159 | [-0.000602, +0.000172] | Descriptive |
+| ECE(T) ↓ | **0.001435** | 0.002549 | -0.001114 | [-0.001951, +0.000073] | Descriptive |
+| Time ↓ | 6.573 h | **6.115 h** | +0.457 h | — | Descriptive |
+
+#### M2v2 (ours, earlier) against B2 (prior, widened here)
+
+| Metric | M2v2 (ours, earlier) | B2 (prior, widened here) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.197%** | 94.168% | +0.028 pp | [-0.015 pp, +0.071 pp] | Unresolved |
+| AUC ↑ | **0.986742** | 0.986720 | +0.000022 | [-0.000064, +0.000104] | Unresolved |
+| NLL ↓ | 0.146988 | **0.145948** | +0.001040 | [+0.000526, +0.001552] | B2 (prior, widened here) |
+| NLL(T) ↓ | 0.145119 | **0.144969** | +0.000150 | [-0.000291, +0.000589] | Unresolved |
+| R50 ↑ | 487.71 | **531.35** | -43.64 | [-86.36, +1.30]<br>100,000 draws [-86.43, +1.39] | Unresolved<br>Unresolved |
+| R30 ↑ | 1999.15 | **2294.48** | -295.33 | [-701.59, +56.61]<br>100,000 draws [-700.63, +58.81] | Unresolved<br>Unresolved |
+| Brier ↓ | **0.042995** | 0.043110 | -0.000115 | [-0.000270, +0.000042] | Unresolved |
+| ECE ↓ | 0.007747 | **0.007426** | +0.000321 | [-0.000052, +0.000791] | Descriptive |
+| ECE(T) ↓ | 0.002549 | **0.001386** | +0.001162 | [+0.000118, +0.001985] | Descriptive |
+| Time ↓ | 6.115 h | **4.589 h** | +1.527 h | — | Descriptive |
+
+#### M2v2 (ours, earlier) against B1 (prior)
+
+| Metric | M2v2 (ours, earlier) | B1 (prior) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.197%** | 94.177% | +0.020 pp | [-0.021 pp, +0.060 pp] | Unresolved |
+| AUC ↑ | 0.986742 | **0.986817** | -0.000075 | [-0.000156, +0.000013] | Unresolved |
+| NLL ↓ | 0.146988 | **0.145382** | +0.001606 | [+0.001103, +0.002101] | B1 (prior) |
+| NLL(T) ↓ | 0.145119 | **0.144473** | +0.000646 | [+0.000202, +0.001064] | B1 (prior) |
+| R50 ↑ | 487.71 | **537.01** | -49.29 | [-94.63, -5.10]<br>100,000 draws [-95.16, -5.51] | B1 (prior)<br>B1 (prior) |
+| R30 ↑ | 1999.15 | **2148.02** | -148.87 | [-495.69, +202.46]<br>100,000 draws [-507.05, +206.54] | Unresolved<br>Unresolved |
+| Brier ↓ | 0.042995 | **0.042977** | +0.000018 | [-0.000130, +0.000172] | Unresolved |
+| ECE ↓ | 0.007747 | **0.007067** | +0.000680 | [+0.000300, +0.001123] | Descriptive |
+| ECE(T) ↓ | 0.002549 | **0.001165** | +0.001383 | [+0.000285, +0.002062] | Descriptive |
+| Time ↓ | 6.115 h | **4.426 h** | +1.690 h | — | Descriptive |
+
+#### M2v2 (ours, earlier) against C2 (prior, adapted here)
+
+| Metric | M2v2 (ours, earlier) | C2 (prior, adapted here) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.197%** | 91.698% | +2.499 pp | [+2.430 pp, +2.574 pp] | M2v2 (ours, earlier) |
+| AUC ↑ | **0.986742** | 0.971725 | +0.015017 | [+0.014703, +0.015345] | M2v2 (ours, earlier) |
+| NLL ↓ | **0.146988** | 0.204104 | -0.057116 | [-0.058285, -0.055989] | M2v2 (ours, earlier) |
+| NLL(T) ↓ | **0.145119** | 0.204073 | -0.058954 | [-0.060010, -0.057915] | M2v2 (ours, earlier) |
+| R50 ↑ | **487.71** | 94.80 | +392.92 | [+351.37, +448.69] | M2v2 (ours, earlier) |
+| R30 ↑ | **1999.15** | 302.72 | +1696.43 | [+1358.42, +2154.62] | M2v2 (ours, earlier) |
+| Brier ↓ | **0.042995** | 0.061356 | -0.018361 | [-0.018719, -0.018008] | M2v2 (ours, earlier) |
+| ECE ↓ | 0.007747 | **0.001463** | +0.006284 | [+0.005416, +0.006721] | Descriptive |
+| ECE(T) ↓ | 0.002549 | **0.001336** | +0.001213 | [+0.000200, +0.001752] | Descriptive |
+| Time ↓ | 6.115 h | **0.193 h** | +5.922 h | — | Descriptive |
+<!-- END all-comparisons -->
+
 ## Published baseline landscape
 
-**Every reference row comes from other researchers.** The comparison column uses our matching task and the four published central values as printed. Higher is better on these four metrics. It gives the numerical direction only. Different rounding, inputs, pretraining, splits and evaluation procedures can all affect this comparison. Small differences can fall below the published rounding precision. Use the [same-jet comparisons](#what-changed-on-the-same-jets) above to evaluate the local changes.
+**Ours first, then the paper value** and its reported spread when available. Every reference comes from other researchers. Accuracy is a fraction. Bold marks the larger central value on each of the four metrics, all of which favor higher values. Training and size describe the published model. Different rounding, inputs, pretraining, splits and evaluation procedures can all affect this comparison. Small differences can fall below the published rounding precision. Use the [same-jet comparisons](#what-changed-on-the-same-jets) to evaluate the local changes.
 
 <!-- BEGIN references -->
 | Task | Published method & credit | Our point vs paper | Training | Size | Acc. | AUC | R50 | R30 | Tables |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Top | `PFN-r.r.` · Komiske et al. | M2v3 (ours) higher on all four | scratch | 86.1K | 0.932 | 0.9819 | 247 ± 3 | 888 ± 17 | [1810.05165 T5](https://arxiv.org/pdf/1810.05165) · [2411.00446 T2](https://arxiv.org/pdf/2411.00446) · [2505.03258 T1](https://arxiv.org/pdf/2505.03258) |
-| Top | `ParticleNet` · Qu & Gouskos | M2v3 (ours) higher on all four | scratch | 366K | 0.94 | 0.9858 | 397 ± 7 | 1615 ± 93 | [1902.08570 TII](https://arxiv.org/pdf/1902.08570) · [1902.08570 TIV](https://arxiv.org/pdf/1902.08570) |
-| Top | `ParT (longer)` · Qu et al., longer run reported by Petitjean et al. | M2v3 (ours) higher on all four | scratch | 2.1M | 0.9416 | 0.9865 | 485 ± 15 | 1808 ± 33 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
-| Top | `MIParT` · Wu et al. | M2v3 (ours) higher on all four | scratch | 720.9K | 0.942 | 0.9868 | 505 ± 8 | 2010 ± 97 | [2407.08682 TII](https://arxiv.org/pdf/2407.08682) · [2407.08682 TIV](https://arxiv.org/pdf/2407.08682) |
-| Top | `IAFormer*` · Esmail et al. | M2v3 (ours) higher on all four | scratch | 211K | 0.942 | 0.987 | 510 ± 6 | 2012 ± 30 | [2505.03258 T1](https://arxiv.org/pdf/2505.03258) |
-| Top | `LLoCa-Transformer*` · Favaro et al. | M2v3 (ours) higher on all four | scratch | 2.0M | 0.9416 | 0.9866 | 492 ± 15 | 2150 ± 130 | [2508.14898 T8](https://arxiv.org/pdf/2508.14898) · [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
-| Top | `L-GATr*` · Brehmer et al. | M2v3 (ours) higher on all four | scratch | 1.1M | 0.9423 | 0.987 | 540 ± 20 | 2240 ± 70 | [2411.00446 T2](https://arxiv.org/pdf/2411.00446) · [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
-| Top | `L-GATr-slim*` · Petitjean et al. | M2v3 (ours) higher on all four | scratch | 2.0M | 0.942 | 0.9869 | 546 ± 7 | 2264 ± 93 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
-| Top | `PET v2-s` · Bhimji et al. | M2v3 (ours) higher on all four | scratch | 3M | 0.9427 | 0.987 | 505 ± 14 | 2167 ± 153 | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
-| Top | `OmniLearned-s` · Bhimji et al. | M2v3 (ours) higher on R50 / lower on Accuracy, AUC, R30 | pretrained | 3M | 0.944 | 0.9875 | 565 ± 12 | 2637 ± 128 | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
-| Top | `L-GATr-slim*-f.t.` · Petitjean et al., fine-tuning reported by Favaro et al. | M2v3 (ours) lower on all four | pretrained | 48M | 0.9446 | 0.988 | 693 ± 17 | 3062 ± 84 | [2608.02735 T4](https://arxiv.org/pdf/2608.02735) |
-| Top | `OmniLearned-m` · Bhimji et al. | M2v3 (ours) lower on all four | pretrained | 58M | 0.944 | 0.988 | 656 ± 12 | 3208 ± 176 | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
-| Top | `OmniLearned-l` · Bhimji et al. | M2v3 (ours) lower on all four | pretrained | 423M | 0.944 | 0.988 | 688 ± 9 | 3486 ± 157 | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
-| QG | `ParT exp` · Qu et al. | M4a (ours) higher on all four | scratch | 2.14M | 0.84 | 0.9121 | 41.3 ± 0.3 | 101.2 ± 1.1 | [2202.03772 T6](https://arxiv.org/pdf/2202.03772) · [2505.03258 T2](https://arxiv.org/pdf/2505.03258) |
-| QG | `PET v2-s` · Bhimji et al. | M4a (ours) higher on all four | scratch | 3M | 0.842 | 0.9137 | 41.7 ± 0.4 | 104.4 ± 1.3 | [2510.24066 TIII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
-| QG | `IAFormer*` · Esmail et al. | M4a (ours) higher on R30 / lower on Accuracy, AUC, R50 | scratch | 171K | 0.844 | 0.9172 | 42 ± 0.3 | 101 ± 1.1 | [2505.03258 T2](https://arxiv.org/pdf/2505.03258) |
-| QG | `OmniLearned-m` · Bhimji et al. | M4a (ours) lower on all four | pretrained | 58M | 0.845 | 0.9162 | 43.2 ± 0.1 | 111.2 ± 1.5 | [2510.24066 TIII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| Top | `PFN-r.r.` · Komiske et al. | M2v3 (ours) higher on all four | scratch | 86.1K | **0.942950** vs 0.932 | **0.987298** vs 0.9819 | **573.62** vs 247 ± 3 | **2347.84** vs 888 ± 17 | [1810.05165 T5](https://arxiv.org/pdf/1810.05165) · [2411.00446 T2](https://arxiv.org/pdf/2411.00446) · [2505.03258 T1](https://arxiv.org/pdf/2505.03258) |
+| Top | `ParticleNet` · Qu & Gouskos | M2v3 (ours) higher on all four | scratch | 366K | **0.942950** vs 0.94 | **0.987298** vs 0.9858 | **573.62** vs 397 ± 7 | **2347.84** vs 1615 ± 93 | [1902.08570 TII](https://arxiv.org/pdf/1902.08570) · [1902.08570 TIV](https://arxiv.org/pdf/1902.08570) |
+| Top | `ParT (longer)` · Qu et al., longer run reported by Petitjean et al. | M2v3 (ours) higher on all four | scratch | 2.1M | **0.942950** vs 0.9416 | **0.987298** vs 0.9865 | **573.62** vs 485 ± 15 | **2347.84** vs 1808 ± 33 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| Top | `MIParT` · Wu et al. | M2v3 (ours) higher on all four | scratch | 720.9K | **0.942950** vs 0.942 | **0.987298** vs 0.9868 | **573.62** vs 505 ± 8 | **2347.84** vs 2010 ± 97 | [2407.08682 TII](https://arxiv.org/pdf/2407.08682) · [2407.08682 TIV](https://arxiv.org/pdf/2407.08682) |
+| Top | `IAFormer*` · Esmail et al. | M2v3 (ours) higher on all four | scratch | 211K | **0.942950** vs 0.942 | **0.987298** vs 0.987 | **573.62** vs 510 ± 6 | **2347.84** vs 2012 ± 30 | [2505.03258 T1](https://arxiv.org/pdf/2505.03258) |
+| Top | `LLoCa-Transformer*` · Favaro et al. | M2v3 (ours) higher on all four | scratch | 2.0M | **0.942950** vs 0.9416 | **0.987298** vs 0.9866 | **573.62** vs 492 ± 15 | **2347.84** vs 2150 ± 130 | [2508.14898 T8](https://arxiv.org/pdf/2508.14898) · [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| Top | `L-GATr*` · Brehmer et al. | M2v3 (ours) higher on all four | scratch | 1.1M | **0.942950** vs 0.9423 | **0.987298** vs 0.987 | **573.62** vs 540 ± 20 | **2347.84** vs 2240 ± 70 | [2411.00446 T2](https://arxiv.org/pdf/2411.00446) · [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| Top | `L-GATr-slim*` · Petitjean et al. | M2v3 (ours) higher on all four | scratch | 2.0M | **0.942950** vs 0.942 | **0.987298** vs 0.9869 | **573.62** vs 546 ± 7 | **2347.84** vs 2264 ± 93 | [2512.17011 T1](https://arxiv.org/pdf/2512.17011) |
+| Top | `PET v2-s` · Bhimji et al. | M2v3 (ours) higher on all four | scratch | 3M | **0.942950** vs 0.9427 | **0.987298** vs 0.987 | **573.62** vs 505 ± 14 | **2347.84** vs 2167 ± 153 | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| Top | `OmniLearned-s` · Bhimji et al. | M2v3 (ours) higher on R50 / lower on Accuracy, AUC, R30 | pretrained | 3M | 0.942950 vs **0.944** | 0.987298 vs **0.9875** | **573.62** vs 565 ± 12 | 2347.84 vs **2637 ± 128** | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| Top | `L-GATr-slim*-f.t.` · Petitjean et al., fine-tuning reported by Favaro et al. | M2v3 (ours) lower on all four | pretrained | 48M | 0.942950 vs **0.9446** | 0.987298 vs **0.988** | 573.62 vs **693 ± 17** | 2347.84 vs **3062 ± 84** | [2608.02735 T4](https://arxiv.org/pdf/2608.02735) |
+| Top | `OmniLearned-m` · Bhimji et al. | M2v3 (ours) lower on all four | pretrained | 58M | 0.942950 vs **0.944** | 0.987298 vs **0.988** | 573.62 vs **656 ± 12** | 2347.84 vs **3208 ± 176** | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| Top | `OmniLearned-l` · Bhimji et al. | M2v3 (ours) lower on all four | pretrained | 423M | 0.942950 vs **0.944** | 0.987298 vs **0.988** | 573.62 vs **688 ± 9** | 2347.84 vs **3486 ± 157** | [2510.24066 TII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| QG | `ParT exp` · Qu et al. | M4a (ours) higher on all four | scratch | 2.14M | **0.843015** vs 0.84 | **0.914528** vs 0.9121 | **41.88** vs 41.3 ± 0.3 | **105.15** vs 101.2 ± 1.1 | [2202.03772 T6](https://arxiv.org/pdf/2202.03772) · [2505.03258 T2](https://arxiv.org/pdf/2505.03258) |
+| QG | `PET v2-s` · Bhimji et al. | M4a (ours) higher on all four | scratch | 3M | **0.843015** vs 0.842 | **0.914528** vs 0.9137 | **41.88** vs 41.7 ± 0.4 | **105.15** vs 104.4 ± 1.3 | [2510.24066 TIII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
+| QG | `IAFormer*` · Esmail et al. | M4a (ours) higher on R30 / lower on Accuracy, AUC, R50 | scratch | 171K | 0.843015 vs **0.844** | 0.914528 vs **0.9172** | 41.88 vs **42 ± 0.3** | **105.15** vs 101 ± 1.1 | [2505.03258 T2](https://arxiv.org/pdf/2505.03258) |
+| QG | `OmniLearned-m` · Bhimji et al. | M4a (ours) lower on all four | pretrained | 58M | 0.843015 vs **0.845** | 0.914528 vs **0.9162** | 41.88 vs **43.2 ± 0.1** | 105.15 vs **111.2 ± 1.5** | [2510.24066 TIII](https://arxiv.org/pdf/2510.24066) · [2510.24066 TV](https://arxiv.org/pdf/2510.24066) |
 <!-- END references -->
 
 Stars are retained from source model names. Each paper uses its own training, evaluation and uncertainty conventions. The accuracy and size for [Komiske et al.’s PFN](https://arxiv.org/abs/1810.05165) come from comparison tables, and model size is approximate. The [source notes](reports/state-of-the-art-review.md) explain differing parameter counts and input conventions. Published scores supply context only. No local-versus-paper significance test is justified.
