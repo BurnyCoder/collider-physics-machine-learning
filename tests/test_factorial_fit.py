@@ -140,6 +140,18 @@ def test_four_synthetic_fits_restore_saved_weights_and_contrasts(tmp_path, monke
     for k, item in result["sensitivity"]["contrasts"].items():
         assert item["full"] == a["contrasts"][k]["values"]
     assert len(result["sensitivity"]["cells"]) == 4
+    # Check the alternative implementation directly from the four saved logit files.
+    from scripts import verify_factorial_scores as reference
+
+    monkeypatch.setattr(reference, "EARLY", out)
+    monkeypatch.setattr(reference, "ROOT", tmp_path)
+    (tmp_path/"controls").mkdir()
+    np.savez(tmp_path/"controls"/"inputs.npz", val=val.labels)
+    np.savez(out/"inputs.npz", panel=rows["panel"])
+    np.savez(out/"truth.npz", keep=keep)
+    (out/"analysis.json").write_text(json.dumps(a))
+    (out/"truth_sensitivity.json").write_text(json.dumps(result["sensitivity"]))
+    reference.verify()
     monkeypatch.setattr(records, "truth_subset", lambda _: (keep, {"kept": [1, 9]}))
     limited = records.verify(out)
     assert limited["analysis"] == a
