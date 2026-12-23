@@ -277,6 +277,10 @@ Repeat a training command after interruption to continue from `latest.pt`. `--no
 
 **Historical scope.** Historical checkpoints lack some of these fields. M1 changed accumulation across training segments and M2v2 resumed with an older sampler path. Their original trajectories cannot be recreated from a seed alone. Leave paused runs untouched when reproducing the paper.
 
+**CUDA stream ordering.** A separate issue affected [the code used for the fresh QG fit](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/bc10096/src/collider_ml/training/cuda_graphs.py#L179-L208). PyTorch’s [stream wait](https://github.com/pytorch/pytorch/blob/v2.11.0/torch/cuda/streams.py#L58-L74) only orders previously submitted work. The training warm-up waited once before generating the synthetic inputs for successive sequence lengths. Its side stream could therefore read an unfinished input. The [updated runner](../src/collider_ml/training/cuda_graphs.py) waits after producing each bucket. The [queue test](../tests/test_graph_inputs.py) checks this dependency without relying on a particular GPU schedule.
+
+This race concerns discarded warm-up work. [Graph capture](https://github.com/pytorch/pytorch/blob/v2.11.0/torch/cuda/graphs.py) synchronizes before recording. Warm-up uses no optimizer step, restores the training random stream and clears gradients. Each real microbatch replaces the inputs, including targets. [Evaluation](../src/collider_ml/training/cuda_graphs.py) already waits after preparing its buffers. The [pool-sharing rules](https://docs.pytorch.org/docs/2.11/notes/cuda.html#sharing-memory-across-captures) require serial replay here. The trainer consumes the loss before the next replay and the evaluation runner clones its output. The code review establishes a missing dependency. It does not show that a real fit used corrupt training examples or quantify any historical effect.
+
 ## Provenance and monitoring
 
 [Audit provenance](../scripts/audit_provenance.py) compares the original local best/latest checkpoints and training telemetry with [pinned Hub revisions](../results/_provenance.json). It requires the original training machine's trusted local state, not included in the repository. The public record includes selected validation events, sampled losses, restart steps and file hashes. It lacks raw per-batch history, most screening outputs and proof of original archive creation time. The [frozen manifest](../results/frozen/manifest.json) binds the recovered arrays at review time.
@@ -437,3 +441,17 @@ uv run --frozen python scripts/regenerate_all.py
 ```
 
 The first command verifies the archive, input order, observed differences, earlier marginal and paired results and initial resamples. The second repeats every class-stratified draw for each model and panel and compares the arrays without replacing them. It can take tens of minutes on one CPU core. Use the last command to check that README tables, the paper, the [comparison report](../reports/reviews/direct-comparisons.md) and explorer agree with the archived values. The large rejection calculation is separate. See [endpoint precision](../reports/reviews/precision.md) to reproduce it.
+
+
+
+## Check partial Top input matches
+
+The [additional source grouping](../reports/reviews/top-source-overlap.md) uses the original HDF5 tables for an optional reconstruction. The CPU-only default needs just the public [group indices](../results/frozen/top_source_groups.npz), labels and saved scores. The second command reads the source files and checks every array against the released copy. Point it to the folder containing `train.h5`, `val.h5` and `test.h5` from [Zenodo](https://zenodo.org/records/2603256).
+
+```bash
+uv run --frozen python scripts/audit_source_overlap.py
+uv run --frozen python scripts/audit_source_overlap.py --source data/top/raw
+uv run --frozen python scripts/verify_truth_groups.py --source data/top/raw
+```
+
+The [stored table](../results/_source_overlap.json) includes raw classification metrics and paired conditional log-loss intervals for every exclusion policy. This is a separate sensitivity calculation on the original test results. The [last command](../scripts/verify_truth_groups.py) independently locates every signal truth group using a Python dictionary. It checks the raw metrics using scikit-learn and SciPy on the retained rows. Omit `--source` for the metric checks alone.

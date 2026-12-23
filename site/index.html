@@ -66,6 +66,12 @@
       <details>
         <summary>Overlap counts, exclusions and uncertainty</summary>
         <div id="overlap"></div>
+        <h3>Can different Top inputs share recorded truth?</h3>
+        <div id="sourceGroups"></div>
+        <p>These are additional filters on identical rows for both models. Each line adds to the filter above.
+          NLL is raw log loss, lower is better. The paired normal interval conditions on the fitted models and assumes
+          independent jets within class. These two assumptions differ from an independent repeat of training.</p>
+        <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/top-source-overlap.md">Every comparison and the independent source checks ↗</a>
         <p>Filtered validation excludes training matches. Filtered test excludes matches to either earlier split. Each keeps only the first remaining copy. The filtered calibration temperature is refitted on filtered validation. Training and checkpoint selection remain unchanged. Identical momentum fingerprints cannot identify all related events.</p>
         <p>Each bootstrap draw resamples jets separately by class, using matching rows in both models. The confidence intervals condition on the trained checkpoints and fitted temperatures. They exclude training variation and do not adjust for multiple comparisons or reuse of the test set.</p>
         <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-protocol.md">Read the post hoc replay protocol ↗</a>

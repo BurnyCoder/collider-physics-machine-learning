@@ -95,3 +95,49 @@ def test_replay_uses_changed_targets_for_eager_equivalent_loss_and_gradient():
     assert seen[0] == seen[2]
     assert seen[0][0] > seen[1][0] and seen[0][1] > 0 > seen[1][1]
     graph.clear()
+
+
+
+def test_training_stream_waits_for_each_new_bucket(monkeypatch):
+    """Simulate an input queue taking arbitrarily long before every warm-up.
+
+    A wait covers only work already submitted when the wait was registered.
+    https://github.com/pytorch/pytorch/blob/v2.11.0/torch/cuda/streams.py#L58-L74
+    """
+    from contextlib import contextmanager, nullcontext
+    from types import SimpleNamespace
+
+    from collider_ml.training import cuda_graphs
+
+    producer = SimpleNamespace(queued=0, wait_stream=lambda stream: None)
+
+    class Consumer:
+        queued = 0
+
+        def wait_stream(self, other):
+            self.queued = other.queued
+
+    def prepare(*args, **kwargs):
+        result = _make_dummy_static_inputs(*args, **kwargs)
+        producer.queued += 1
+        return result
+
+    @contextmanager
+    def warm_up(stream):
+        assert stream.queued == producer.queued, "Warm-up can read an unfinished input"
+        yield
+
+    # Exercise the actual sequence of calls for two buckets, substituting queues
+    # and CPU tensors so a fast driver cannot hide a missing ordering constraint.
+    monkeypatch.setattr(cuda_graphs, "_make_dummy_static_inputs", prepare)
+    monkeypatch.setattr(torch.cuda, "current_stream", lambda **kw: producer)
+    monkeypatch.setattr(torch.cuda, "Stream", lambda **kw: Consumer())
+    monkeypatch.setattr(torch.cuda, "stream", warm_up)
+    monkeypatch.setattr(torch.cuda, "graph_pool_handle", object)
+    monkeypatch.setattr(torch.cuda, "CUDAGraph", object)
+    monkeypatch.setattr(torch.cuda, "graph", lambda *a, **kw: nullcontext())
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda device: None)
+    monkeypatch.setattr(torch.random, "fork_rng", lambda **kw: nullcontext())
+    model = EnergyHead()
+    BucketedCUDAGraphTrainRunner(model, CompositeJetLoss(), 4, 1, 4, torch.device("cpu"), buckets=(6, 9))
+    assert producer.queued == 2 and model.weight.grad.item() == 0

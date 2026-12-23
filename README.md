@@ -6,7 +6,7 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 
 **Where ours did better.** M2v3 (ours) made more correct decisions, ranked signal jets higher relative to background, and gave lower log loss than both of our local fits of [Petitjean et al.’s L-GATr-slim](https://arxiv.org/abs/2512.17011). The larger [resampling check](reports/reviews/precision.md) favors our extension over the widened baseline when keeping half the signal jets (R50). The stricter cut (R30) and both rejection comparisons with the original-width baseline remain uncertain.
 
-**Where ours did worse.** Both local fits of the prior Top transformer took less [recorded training time](results/_provenance.json) and had slightly lower [binned calibration error](#curves-uncertainty-and-physical-diagnostics), before and after adjusting confidence. M2v2 (ours, earlier) also lost to both on log loss and background rejection. These are [measured tradeoffs](results/_score_audit.json) for one benchmark training seed. Repeated inputs across splits, a failed shuffled-label control and use of earlier test results during development limit generalization. Which change helped learning remains open.
+**Where ours did worse.** Both local fits of the prior Top transformer took less [recorded training time](results/_provenance.json) and had slightly lower [binned calibration error](#curves-uncertainty-and-physical-diagnostics), before and after adjusting confidence. M2v2 (ours, earlier) also lost to both on log loss and background rejection. These are [measured tradeoffs](results/_score_audit.json) for one benchmark training seed. Repeated inputs across splits, [shared simulated top momenta](reports/reviews/top-source-overlap.md), a failed shuffled-label control and use of earlier test results during development limit generalization. The full-length comparison cannot isolate which change helped learning.
 
 **A different task.** We trained M4a (ours) from scratch to separate [quark and gluon jets](https://zenodo.org/records/3164691) using particle identities. Our proposed second track would adapt [Bhimji et al.’s OmniLearned](https://arxiv.org/abs/2510.24066). That proposal has no measured outcome here.
 
@@ -85,6 +85,18 @@ From 404,000 to 396,909 Top test jets after excluding matches to training or val
 | ECE(T) ↓ | 0.001487 | **0.001454** | +0.000033 | [-0.000594, +0.000731] | Descriptive |
 
 **How much does the number of resamples matter?** With 100,000 paired draws per panel, the M2v3 (ours) minus B2 (prior, widened here) R50 interval is [+3.01, +84.67] on the full sample and [+1.47, +84.06] after filtering. In independent batches of 2,000 draws, the respective lower bounds were positive in 47/50 and 39/50 batches. This measures simulation variability on fixed scores. It cannot resolve uncertainty from the original split, training or adaptive selection. R30 against B2 (prior, widened here) and both rejection intervals against B1 (prior) still span zero. [Endpoint precision](reports/reviews/precision.md) · [Exclusion rules](docs/datasets.md)
+
+**Shared generator-level momentum.** Among the 396,909 remaining Top test jets, 5,597 more signal jets share their exact stored generator-level top four-momentum with an earlier row. The first occurrence was in training for 3,721, validation for 1,277 and test for 599. There are also 4,420 additional validation matches. The stricter filter leaves 391,312 test jets. The leading one and three particles gave the same groups as complete inputs. Shared truth momentum suggests possible dependence. It cannot identify an event with certainty. The networks never received these truth fields. Removing only signal jets also changes class balance.
+
+M2v3 (ours) keeps lower raw loss and higher AUC than B1 (prior) and B2 (prior, widened here) under every policy. Here are the strictest results on identical rows. Only the raw loss has a paired 95% range here, using a class-stratified normal approximation for fixed fits. The other changes are descriptive. [All masks and baselines](reports/reviews/top-source-overlap.md)
+
+| Metric | M2v3 (ours) | B2 (prior, widened here) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.269%** | 94.145% | +0.124 pp | — | Descriptive |
+| AUC ↑ | **0.987279** | 0.986712 | +0.000567 | — | Descriptive |
+| NLL ↓ | **0.143280** | 0.146301 | -0.003021 | [-0.003428, -0.002614] | M2v3 (ours) |
+| R50 ↑ | **571.71** | 530.44 | +41.27 | — | Descriptive |
+| R30 ↑ | **2390.17** | 2306.79 | +83.38 | — | Descriptive |
 <!-- END headline -->
 
 ![Observed full and filtered test differences with paired intervals and an explicit zero line. Both full-sample rejection intervals in the original resampling calculation touch or cross zero.](assets/figures/paired_intervals.png)

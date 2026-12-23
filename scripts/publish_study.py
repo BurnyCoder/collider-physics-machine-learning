@@ -63,6 +63,19 @@ def qg_rows(data):
     return out
 
 
+def top_sensitivity_rows(report):
+    """Keep all cumulative exclusions, even if multiple rules keep identical rows."""
+    outputs = []
+    for k in ("truth", "three", "lead"):
+        panel = report["panels"][k]
+        for key, scores in panel.get("values", {}).items():
+            if scores.keys() != METRICS.keys() - {"nll_temp_scaled"}:
+                raise ValueError("Expected uncalibrated Top results")
+            outputs.append([key, COHORT[key][0], "top", "filtered_"+k, sum(panel["class_counts"]),
+                            *(scores.get(metric) for metric in METRICS)])
+    return outputs
+
+
 def content(revision):
     """Materialize an allowlisted Git tree and one machine-readable measurements table."""
     out = {}
@@ -93,6 +106,7 @@ def content(revision):
             )
     site = json.loads(out["study/site/data.json"])
     table.writerows(qg_rows(site))
+    table.writerows(top_sensitivity_rows(site["source_overlap"]))
     out["scores.csv"] = buf.getvalue().encode()
     origin = f"{REPO}/blob/{revision}"
     out["README.md"] = f"""---
@@ -120,7 +134,9 @@ The [early factorial comparison]({origin}/reports/reviews/early-factorial.md) us
 
 The viewer exposes [scores.csv](scores.csv), one row per model or control and reported test sample definition. The [frozen score analysis]({origin}/results/_score_audit.json) contains the original evaluations. Full rows include any repeats. Filtered rows remove rounded matches to train and validation and later duplicates, and use calibration fitted on filtered validation. AUC measures ranking, accuracy is a fraction, NLL is mean natural log loss and R50 and R30 are inverse background efficiencies at the stated signal efficiencies. Raw and temperature-scaled NLL use separate columns. Rows on overlapping samples share inputs and cannot be treated as independent measurements. [Definitions and limits]({origin}/reports/standardized-methods-review.md)
 
-The [QG follow-up]({origin}/reports/reviews/qg-comparison.md) distinguishes a fresh same-width slim classifier on Pythia (`qg_exp`) from a change of evaluation generator (`qg_herwig`). The [evidence guide]({origin}/results/qg_followup/README.md) defines the prediction arrays and retention rule. New test rows appear only after assessment. B5a remains an independent historical run that stopped early. Validation-only checks never enter the test table.
+The [additional Top checks]({origin}/reports/reviews/top-source-overlap.md) start with the filtered sample. `filtered_truth` also removes later copies of the simulated top four-momentum. `filtered_three` then excludes later matches on the three leading particles and `filtered_lead` adds the leading particle alone. These rows use raw predictions. Their temperature-scaled loss is blank. Shared truth momentum suggests possible event dependence beyond identical inputs. The networks did not receive these fields.
+
+The [QG follow-up]({origin}/reports/reviews/qg-comparison.md) distinguishes a fresh same-width slim classifier on Pythia (`qg_exp`) from a change of evaluation generator (`qg_herwig`). The [evidence guide]({origin}/results/qg_followup/README.md) defines the prediction arrays and retention rule. New test rows appear only after assessment. B5a is a separate historical attempt with the same seed that stopped early. Validation-only checks never enter the test table.
 
 C1a shuffled training labels and failed its original control band. C1b reused M2v2 with permuted inputs. Refer to corrected C1b mass and exclusion results in the score analysis. QG uses a local file split. The original classifier runs have one training seed and repeated test exposure during development. Any later validation-only controls are separate. No formal claim of an architectural gain follows from the ranking.
 

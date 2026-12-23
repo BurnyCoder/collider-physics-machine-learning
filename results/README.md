@@ -45,3 +45,9 @@ A completed classifier adds `ablations/<key>.json` and `ablations/<key>.npz`. Ea
 The [QG follow-up](qg_followup/README.md) contains the separate same-width comparison and input records for a generator-shift test. Check the [release status](../reports/reviews/qg-comparison.md) before expecting fitted states or external predictions. B5a's paused trajectory and the original M4a scores remain separate.
 
 [Early Top training](early_top/README.md) has a separate validation panel, seed schedule and endpoint for each combination of two components. [The table](../reports/reviews/early-factorial.md) preserves pending rows. Its contrasts concern training from initialization. The [intervention results](../reports/reviews/ablations.md) use previously fitted networks.
+
+## Top source matches
+
+[Grouped indices](frozen/top_source_groups.npz) · [Coverage, overlap and scores](_source_overlap.json) · [Protocol and analysis](../reports/reviews/top-source-overlap.md)
+
+Concatenate train, validation and test in that order. The integer arrays `full`, `truth`, `three` and `lead` are distances in rows to the first occurrence of the whole input, positive-energy signal truth tuple, three leading constituent four-vectors and single leading four-vector respectively. A zero means a first occurrence and −1 denotes an unavailable truth key. The archive includes the file's `ttv` field, Boolean eligibility, nonzero truth status and two flags for departures from leading transverse momentum order. All arrays are audit metadata. The model input does not include them. Scores are computed from the existing frozen logits. Neither of the original exclusion masks has been replaced.
