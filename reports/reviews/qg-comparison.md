@@ -12,6 +12,8 @@ The original slim QG run B5a remains paused. A fresh same-width fit has started.
 
 The omission of a trained local QG comparator in the original submission prevents a within-study comparison on this task. The [original M4a scores](../../results/t1_m4a_qg_exp_muon_reg_s42.json) and the [partial B5a history](../experiments/t1_b5a_qg_exp_muon_reg_s42/experiment.md) were visible when the new comparison was specified. The two follow-ups address how the same-width models compare and how well the **same frozen weights** work on different simulations. Neither answers the [registered](../preregistration.md) multi-seed or single-component questions.
 
+The [additional diagnostic plan](paired-diagnostics-plan.md) covers matched readouts, a double-precision joint boost and paired ranges for Brier and expected calibration error (ECE) using the existing draws. The original decisions stay fixed. ECE resampling spread is descriptive because [binning can bias this estimate](https://proceedings.mlr.press/v151/roelofs22a.html).
+
 <!-- BEGIN status -->
 **QG follow-up** · 0/4 stages archived, 4 outstanding. [Protocol](qg-comparison-plan.md) · [Generator test](generator-plan.md) · [Evidence](qg-comparison.md). The original B5a run stays paused.
 

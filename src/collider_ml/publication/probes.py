@@ -167,35 +167,43 @@ def interpretation(info):
         f"[Thaler & Van Tilburg’s τ₃/τ₂](https://arxiv.org/abs/1011.2268) were "
         f"{top['spearman']:.4f} and {qg['spearman']:.4f}. "
         "These observables are sensitive to the definition. "
-        f"Fixed-penalty and control readouts are available for {len(info['records'])} of {len(MODELS)} taggers."
+        f"Fixed-penalty and control readouts are available for {len(info['records'])} of {len(MODELS)} original taggers with probes."
     )
     if "M2v3" in info["records"]:
         # Compare the same two target definitions used above. Report both controls
         # on the very same reference target and never choose a target by score.
         s = info["records"]["M2v3"]["scores"]
+        baseline = info["records"]["B2"]["scores"]
         mass, local, kt = (s[k] for k in ("jet_mass", "tau32", "kt_tau32"))
         text += (
             f"\n\nAfter excluding repeated jets and matches to earlier splits, a standard "
             f"[ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) "
             f"on M2v3 features gave test R² {mass['fixed']['estimate']:.4f} for mass "
-            f"({mass['n_test']:,} jets). For τ₃/τ₂ ({kt['n_test']:,} jets), R² was "
-            f"{local['fixed']['estimate']:.4f} using local axes and {kt['fixed']['estimate']:.4f} "
+            f"versus {baseline['jet_mass']['fixed']['estimate']:.4f} from B2 ({mass['n_test']:,} jets). "
+            f"For τ₃/τ₂ ({kt['n_test']:,} jets), R² was {local['fixed']['estimate']:.4f} versus "
+            f"{baseline['tau32']['fixed']['estimate']:.4f} using local axes and {kt['fixed']['estimate']:.4f} "
+            f"versus {baseline['kt_tau32']['fixed']['estimate']:.4f} "
             f"using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). "
-            f"For this last target, permuting validation "
+            f"For M2v3 on this last target, permuting validation "
             f"targets gave {kt['permuted']['estimate']:.4f} and predicting their mean gave "
             f"{kt['constant']['estimate']:.4f}. Negative R² means greater squared error than "
             "predicting the test mean. The two definitions have different target variances. "
             "Recovering a property from features cannot establish that it drives classification."
         )
     if info.get("randomization"):
-        row = info["randomization"]["runs"]["M2v3"]["scores"]["jet_mass"]
-        prior = info["records"]["M2v3"]["scores"]["jet_mass"]["permuted"]["estimate"]
-        text += (
-            f"\n\nFor mass the original shuffled M2v3 regression scored {score_text(prior)}. "
-            f"Of {PERMUTATIONS:,} new response permutations, {row['positive']:,} gave positive test R² "
-            f"and {row['at_least_first']:,} reached or exceeded that first shuffled value. "
-            "This conditional reference describes the effect of reassigning validation targets. "
-            "It cannot establish that the classification experiment is free of leakage."
+        lines = []
+        for key in ("M2v3", "B2"):
+            row = info["randomization"]["runs"][key]["scores"]["jet_mass"]
+            original = info["records"][key]["scores"]["jet_mass"]
+            lines.append(
+                f"For {key}, mass R² was {score_text(original['fixed']['estimate'])} versus "
+                f"{score_text(original['permuted']['estimate'])} after shuffling the validation targets. "
+                f"Of {PERMUTATIONS:,} further shuffles, {row['positive']:,} gave positive test R² "
+                f"and {row['at_least_first']:,} reached or exceeded that first shuffled value."
+            )
+        text += "\n\n" + " ".join(lines) + (
+            " These counts describe the effect of reassigning validation targets. "
+            "They cannot establish that the classification experiment is free of leakage."
         )
     return text
 

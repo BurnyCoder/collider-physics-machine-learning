@@ -650,6 +650,7 @@ def build_pdf():
 
 def render(d, *, skip_pdf=False):
     """Render the TeX inputs and optionally compile the downloadable paper."""
+    from .paired_readouts import manuscript as paired_readouts
     from .source_report import manuscript as source_check
 
     metrics(d)
@@ -659,7 +660,7 @@ def render(d, *, skip_pdf=False):
         replay.appendix(d), followup(d), control_verification(d["controls"]),
     ]))
     sections = [source_check(d["source_overlap"]), input_diagnostics(d),
-                simulation_precision(d), probe_definitions(d["probe_check"])]
+                simulation_precision(d), probe_definitions(d["probe_check"]), paired_readouts(d)]
     sections.append(fixed_interventions(d["ablations"]["records"]))
     sections.append(rank_report.appendix(d["controls"]["ranks"]))
     sections.append(direct_comparisons(d))
