@@ -114,6 +114,27 @@ function paired() {
   }
   $("overlap").innerHTML = table(["Task","Split","Jets","Repeat rows","In train","In val","Retained"],rows,"Repeated inputs by split") +
     "<p>Exclusion categories overlap. Retained training counts illustrate unique inputs. The original training rows were not changed.</p>";
+  sourceGroups();
+}
+
+// Keep cumulative stricter selections separate from the two main benchmark panels.
+function sourceGroups() {
+  const d=data.source_overlap, first=d.origins.test;
+  const names={full:"Whole input",truth:"+ Signal truth",three:"+ Leading three",lead:"+ Leading one"};
+  const rows=Object.entries(names).map(([k,label])=>{
+    const r=d.panels[k], n=count(r.class_counts[0]+r.class_counts[1]);
+    if(!r.values) return [label,n,"—","—","—","—","Insufficient observations"];
+    const a=r.values.M2v3, b=r.values.B2, ci=r.paired.B2.ci95;
+    return [label,n,fmt(a.roc_auc,6),fmt(b.roc_auc,6),fmt(a.nll,6),fmt(b.nll,6),
+      signed(a.nll-b.nll,6)+" ["+ci.map(t=>signed(t,6)).join(", ")+"]"];
+  });
+  $("sourceGroups").innerHTML=`<p>After excluding whole-input repeats, ${count(d.additional.truth.test)} more test jets
+    share a generator-level top four-momentum. First appearances were in training (${count(first.train)}),
+    validation (${count(first.val)}) or test (${count(first.test)}). This suggests possible dependence.
+    No classifier received these truth fields. Removing only signal jets also changes class balance.</p>`+
+    table(["Added filter","Test jets",runName("M2v3")+" AUC ↑",runName("B2")+" AUC ↑",
+      runName("M2v3")+" NLL ↓",runName("B2")+" NLL ↓","Loss difference, ours − prior [95%]"],
+    rows,"Sensitivity to additional recorded momentum matches");
 }
 
 function interval(label,text,point,l,u,min,max,color) {

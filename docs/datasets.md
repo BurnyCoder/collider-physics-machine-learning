@@ -37,6 +37,21 @@ The collator creates type indicators and optional particle features. The Top tra
 | QG | test | 100,000 | 100,000 | 7 | 0 | 0 | 0 | 200,000 |
 <!-- END counts -->
 
+### Beyond whole-jet matches
+
+<!-- BEGIN truth -->
+Among the 396,909 remaining Top test jets, 5,597 more signal jets share their exact stored generator-level top four-momentum with an earlier row. The first occurrence was in training for 3,721, validation for 1,277 and test for 599. There are also 4,420 additional validation matches. The stricter filter leaves 391,312 test jets. The leading one and three particles gave the same groups as complete inputs. Shared truth momentum suggests possible dependence. It cannot identify an event with certainty. The networks never received these truth fields. Removing only signal jets also changes class balance.
+
+| Filter in order | Extra train | Extra val | Extra test | QCD kept (test) | Top kept (test) | Test total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Whole input | 0 | 0 | 0 | 198,384 | 198,525 | 396,909 |
+| + Signal truth | 5,655 | 4,420 | 5,597 | 198,384 | 192,928 | 391,312 |
+| + Leading three | 5,655 | 4,420 | 5,597 | 198,384 | 192,928 | 391,312 |
+| + Leading one | 5,655 | 4,420 | 5,597 | 198,384 | 192,928 | 391,312 |
+<!-- END truth -->
+
+The second table adds criteria cumulatively to the whole-jet filter in the first table. It changes only the analysis of fixed outputs. See [the Top source comparison and assumptions](../reports/reviews/top-source-overlap.md). No unique event identifier was available for this check.
+
 [Complete counts, source checksums and ordered digests](../results/_split_audit.json) · [Frozen masks and mass arrays](../results/frozen/README.md) · [Rebuild instructions](reproducibility.md)
 
 A repeat is a later copy inside one split. “In train” and “In val” count rows in the later split matching any row in an earlier split. These counts can overlap. “Retained” keeps first occurrences outside earlier splits. It describes the sensitivity analysis only. The historical models still trained on the original samples.

@@ -11,6 +11,8 @@ The [shuffled-label follow-up](reports/reviews/validation-control-protocol.md) i
 
 The [QG follow-up](reports/reviews/qg-comparison.md) uses a separate run ID and preserves the paused B5a state. Publish the new validation selection before testing. The [generator shift](reports/reviews/generator-plan.md) changes only the evaluation simulation. Require a verified replay of Pythia outputs, keep thresholds and temperatures fixed, and exclude Herwig data from training or selection.
 
+The [Top source sensitivity](reports/reviews/top-source-overlap.md) detects repeated truth momenta beyond identical inputs. Keep training, calibration and checkpoint selection separate from this reanalysis. The [group flags](results/README.md#top-source-matches), split tag and generator truth are for auditing only.
+
 ## Files
 
 - [Pipeline](src/collider_ml/pipeline.py), [data](src/collider_ml/data/), [models](src/collider_ml/models/), [training](src/collider_ml/training/), [evaluation](src/collider_ml/evaluation/) and [local monitor](src/collider_ml/dashboard/) implement the research workflow. [YAML recipes](configs/) include deferred variants.
