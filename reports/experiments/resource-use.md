@@ -30,6 +30,10 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior),
 | [Top 2147167773 · 11 both (ours)](../../results/resources/early-14.json.gz) | 451 | 15.0 | 86.7% | 4.39 / 6.36 | 5.4% / 14.7% | 3.22 / 17.52 |
 | [Top 2147167773 · 00 neither (our control)](../../results/resources/early-15.json.gz) | 449 | 14.9 | 85.3% | 4.40 / 6.36 | 5.4% / 15.0% | 3.23 / 17.58 |
 | [Top 2147167773 · 10 coupling (ours)](../../results/resources/early-16.json.gz) | 450 | 15.0 | 85.3% | 4.39 / 6.36 | 5.4% / 14.7% | 3.22 / 17.59 |
+| [Top 1403467358 · 11 both (ours)](../../results/resources/early-17.json.gz) | 450 | 15.0 | 85.3% | 4.39 / 6.35 | 5.4% / 14.9% | 3.22 / 17.59 |
+| [Top 1403467358 · 00 neither (our control)](../../results/resources/early-18.json.gz) | 450 | 15.0 | 85.5% | 4.40 / 6.36 | 5.4% / 14.6% | 3.22 / 17.57 |
+| [Top 1403467358 · 10 coupling (ours)](../../results/resources/early-19.json.gz) | 452 | 15.0 | 86.4% | 4.38 / 6.35 | 5.4% / 15.8% | 3.22 / 17.83 |
+| [Top 1403467358 · 01 pair bias (ours)](../../results/resources/early-20.json.gz) | 451 | 15.0 | 85.1% | 4.39 / 6.36 | 5.4% / 14.8% | 3.22 / 17.66 |
 <!-- END summary -->
 
 The [optimizer log](../../results/resources/qg-progress.json) records readings at a specific point in the computation. A separate process samples approximately every two seconds across training, checkpoint I/O, validation and other work within the observation window. Both include other applications on the device. Their difference motivates reporting both. Neither measures exclusive training occupancy or energy. A GPU performing several overlapping operations still counts as busy only once per unit time.
@@ -63,6 +67,10 @@ The [observer](../../scripts/sample_resources.py) now checks the executable and 
 | Top 2147167773 · 11 both (ours) | 2026-12-23T17:41:50 | 2026-12-23T17:56:51 | 2.032 | 16 | 3.42 | 17.70 |
 | Top 2147167773 · 00 neither (our control) | 2026-12-23T17:59:23 | 2026-12-23T18:14:20 | 2.062 | 16 | 3.42 | 17.73 |
 | Top 2147167773 · 10 coupling (ours) | 2026-12-23T18:16:53 | 2026-12-23T18:31:52 | 2.032 | 16 | 3.42 | 17.77 |
+| Top 1403467358 · 11 both (ours) | 2026-12-23T18:34:52 | 2026-12-23T18:49:51 | 2.062 | 16 | 3.42 | 17.77 |
+| Top 1403467358 · 00 neither (our control) | 2026-12-23T18:52:27 | 2026-12-23T19:07:25 | 2.016 | 16 | 3.42 | 17.74 |
+| Top 1403467358 · 10 coupling (ours) | 2026-12-23T19:09:59 | 2026-12-23T19:25:02 | 2.016 | 16 | 3.43 | 18.27 |
+| Top 1403467358 · 01 pair bias (ours) | 2026-12-23T19:27:37 | 2026-12-23T19:42:38 | 2.047 | 16 | 3.42 | 17.87 |
 | QG assessment · prior | 2026-12-23T07:18:09 | 2026-12-23T07:22:47 | 2.016 | 16 | 4.96 | 26.93 |
 | Interrupted QG attempt · prior | 2026-12-23T02:46:49 | 2026-12-23T02:50:45 | 3.922 | 16 | 4.96 | 27.19 |
 | M4a transfer · ours | 2026-12-23T07:39:56 | 2026-12-23T07:43:14 | 2.016 | 16 | 2.25 | 23.91 |
