@@ -603,10 +603,12 @@ def poster(data):
     )
     ax.axvline(0.772, ymin=0.342, ymax=0.679, color=LINE, linewidth=1.6)
     ax.text(0.794, 0.66, "03    Separate QG fit", color=VIOLET, size=15, weight="bold")
+    compare = data["qg"].get("comparison")
+    other = f"Slim AUC   {compare['slim']['roc_auc']:.5f}\nPythia · one seed" if compare else "B5a paused\nFresh test pending"
     ax.text(
         0.794,
         0.604,
-        f"M4a uses particle ID\nAUC   {q['full']['roc_auc']:.5f}\nR50   {q['full']['r50']:.2f}\nR30   {q['full']['r30']:.2f}\n\nB5a paused\nNo transfer contrast",
+        f"M4a uses particle ID\nAUC   {q['full']['roc_auc']:.5f}\nR50   {q['full']['r50']:.2f}\nR30   {q['full']['r30']:.2f}\n\n{other}",
         color=SLATE,
         size=13,
         va="top",
@@ -940,6 +942,8 @@ def ablation(records):
 
 def render(data):
     """Generate all scientific graphics. The dashboard screenshot is a captured UI record."""
+    from . import qg_figures
+
     with plt.rc_context(
         {
             "font.family": "DejaVu Sans",
@@ -965,3 +969,4 @@ def render(data):
         conditional_auc(data)
         probe_controls(data["probe_check"]["records"])
         ablation(data["ablations"]["records"])
+        qg_figures.render(data)

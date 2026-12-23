@@ -4,7 +4,10 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 
 We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compared it with a wider version of the original network. **For these fitted models, the extension ranked jets better and gave lower log loss.** The larger [resampling check](reports/reviews/precision.md) favors it over the wider model at one background rejection cut. That result does not extend to the other cut or the original-width model. We have one benchmark training seed, repeated jets across splits, and a shuffled-label check that missed its target. The study cannot establish a general advantage or identify which change improved learning.
 
-We also trained from scratch to separate quark and gluon jets using particle identities. That comparison still lacks a completed local baseline. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
+We also trained from scratch to separate quark and gluon jets using particle identities. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
+
+<!-- BEGIN qg -->
+<!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
@@ -85,7 +88,9 @@ For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new respo
 
 ### What happens if an added component is switched off?
 
-Validation-only interventions cover 0 of 4 eligible classifiers. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [All edits and checks](reports/reviews/ablations.md)
+Validation-only interventions cover 1 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [All edits and checks](reports/reviews/ablations.md)
+
+![Changes in raw validation loss after removing or halving a contribution. Each panel has its own marked scale.](assets/figures/ablation.png)
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics
@@ -289,5 +294,5 @@ The original capture below records an earlier interface. Its “live” badge me
 - [x] Archive the validation screens, local comparisons and two shuffle controls. Recompute the fixed-checkpoint evidence and document split overlap.
 - [ ] Resolve the shuffled-label failure and check duplicate groups before fitting any confirmatory models. Predefine new disjoint evaluation data, multiplicity rules and matched training budgets.
 - [ ] Run paired training seeds and single-component ablations for the coupling, pair map, numerical floors, normalization, pooling, precision and optimizer. Include Lion, LLoCa, ParT and the tail-loss comparison.
-- [ ] Complete the matched QG study and a separately validated JetClass pipeline. Distinguish transfer from retraining.
+- [ ] Replicate the [same-width QG comparison](reports/reviews/qg-comparison.md) across training seeds and complete a separately validated JetClass pipeline. Distinguish transfer from retraining.
 - [ ] Verify checkpoint preprocessing for OmniLearned, then test coordinate reflections, residual adaptation and fusion against standalone models and validation-only logistic stacking. Publish all outcomes, including negative ones.

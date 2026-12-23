@@ -144,7 +144,7 @@ function benchmark(ds) {
     local[0][1].full_n-data.splits[ds].rounded.train_test;
   const summary = ds==="top" ?
     "C1a shuffled training labels. C1b mismatched jets and labels. C2 is the local PFN." :
-    "M4a was trained separately with particle ID and charge on a local file split. B5a is paused. No test inputs matched training, so excluding train matches leaves the full panel.";
+    "M4a was trained separately with particle ID and charge on a local file split. B5a is paused. No test inputs matched training under the audited keys. The new comparison is under Simulations.";
   return `<article class="task"><h3>${tasks[ds]}</h3>
     ${src==="papers"?"":`<p>Local test · ${count(sampleSize)} jets. ${summary}</p>`}
     ${plot}${table(["Model","Description","Parameters","Accuracy","AUC","R50","R30","NLL","NLL(T)"],rows,tasks[ds]+" results")}</article>`;
@@ -505,7 +505,7 @@ function inputComparison() {
     and ${count(pos)} of ${count(n1)} ${signal} jets.</p>`+
     table(["Ranking","Eligible pooled","Within bins","Within bins · 95% CI","All filtered"],rows,"ROC AUC by sample and weighting")+
     `<p>The final column includes jets outside eligible bins. Changing bin definitions changes the sample.
-    Finer variation within bins can still be predictive. ${task==="top"?"C1a is the failed shuffled-label control.":"The simple rankings use no fit. M4a lacks a matched trained QG baseline."}</p>`;
+    Finer variation within bins can still be predictive. ${task==="top"?"C1a is the failed shuffled-label control.":"The simple rankings use no fit. See Simulations for the independent follow-up."}</p>`;
   const physical = Object.entries(domain).map(([name,v])=>[
     esc(name), count(v.jets), count(v.particles), count(v.spacelike_constituents), count(v.fallback),count(v.fallback_with_pairs)
   ]);
@@ -519,6 +519,94 @@ function inputComparison() {
     table(["Feature","Median |error|","99th percentile","Maximum","Max if both p² ≥ 0"],errors,"Absolute log-mass feature differences");
 }
 
+// Use the full integer support and common axes, including both classes when choosing the range.
+function simCounts() {
+  const sources = data.qg.sources, label = $("simLabel").value;
+  const keys = ["pythia","herwig"], names = ["Pythia","Herwig"];
+  const all = keys.flatMap(k=>Object.values(sources[k].multiplicity));
+  const top = Math.ceil(Math.max(...all.map(s=>100*Math.max(...s.histogram)/s.n)));
+  const last = Math.ceil(Math.max(...all.map(s=>s.max))/20)*20;
+  const x = n=>35+n*340/last, y = p=>167-144*p/top;
+  $("simCounts").innerHTML = keys.map((k,i)=>{
+    const r = sources[k], dist = r.multiplicity[label];
+    const points = dist.histogram.map((n,j)=>x(j)+","+y(100*n/dist.n)).join(" ");
+    const rows = Array.from({length:top+1},(_,v)=>`<line x1="35" y1="${y(v)}" x2="375" y2="${y(v)}" stroke="#d8e3ec"/>
+      <text x="29" y="${y(v)+4}" text-anchor="end">${v}%</text>`).join("");
+    const ticks = Array.from({length:last/20+1},(_,j)=>`<text x="${x(j*20)}" y="185" text-anchor="middle">${j*20}</text>`).join("");
+    return `<div class="pair"><div class="pair-heading"><h3>${names[i]} · ${esc(label)}</h3>
+      <small>${count(dist.n)} jets</small></div>
+      <svg viewBox="0 0 400 212" role="img" aria-label="${names[i]} particle counts for ${esc(label)} jets, mean ${fmt(dist.mean,2)}, median ${fmt(dist.median,1)}">
+        <g fill="#425879" font-size="12">${rows}${ticks}<text x="207" y="205" text-anchor="middle">Constituents per jet</text></g>
+        <polyline points="${points}" fill="none" stroke="${i?colors.M2v2:colors.M4a}" stroke-width="2.2"/>
+      </svg><div class="pair-row"><b>Mean ${fmt(dist.mean,2)} · Median ${fmt(dist.median,1)}</b><span>Above cap ${count(dist.above_cap)}</span></div>
+      <p>Negative count AUC across both classes <b>${fmt(r.count_auc,6)}</b></p></div>`;
+  }).join("");
+}
+
+const simNames = {m4a:"M4a", slim:"Slim", paired:"M4a − slim", herwig:"Herwig", pythia:"Pythia"};
+function simThreshold() {
+  const t = data.qg.transfer, rate = $("simTarget").value;
+  const rows = Object.entries(t.cuts).flatMap(([k,rates])=>{
+    const cut = rates[rate];
+    const cell = r=>`${count(r.pass)}/${count(r.n)} · ${pct(r.estimate)} [${r.ci95.map(pct).join(", ")}]`;
+    return ["pythia","herwig"].map(g=>[simNames[k],simNames[g],fmt(cut.threshold,7),
+      cell(cut[g].quark),cell(cut[g].gluon)]);
+  });
+  $("simCuts").innerHTML = table(["Model","Test","Cut","Quarks passing","Gluons passing"],rows,"Fixed validation cuts")+
+    "<p>Use the score of the quark at the requested descending rank in Pythia validation. Include all ties. The score is the quark logit minus the gluon logit. Brackets give pointwise 95% Wilson intervals at this cut.</p>";
+}
+
+function simResults() {
+  if (!data.qg) {
+    $("generators").hidden = true;
+    return;
+  }
+  $("simLabel").onchange = simCounts;
+  simCounts();
+  const {fit,comparison:c,transfer:t} = data.qg;
+  const box = $("simModels");
+  if (!fit) {
+    box.innerHTML = noData("The original B5a fit is paused. The new slim fit and external evaluation are pending.");
+    return;
+  }
+  box.innerHTML = `<h3>A new same-width baseline</h3>
+    <p>Fresh slim training on Pythia used ${count(fit.total_steps)} updates. Validation AUC peaked at ${fmt(Math.max(...fit.validation_aucs),6)} on step ${count(fit.best_step)}. The older B5a fit stays paused.</p>`;
+  if (!c) {
+    box.insertAdjacentHTML("beforeend",noData("Frozen test assessment pending."));
+    return;
+  }
+  const metrics = Object.keys(measures), rows=[], cases=[];
+  function append(domain, scores, examples) {
+    for (const [k,v] of Object.entries(scores)) {
+      rows.push([simNames[domain],simNames[k],...metrics.map(m=>fmt(v[m],digits(m)))]);
+    }
+    for (const e of examples) {
+      cases.push([simNames[domain],count(e.row),e.label?"Quark":"Gluon",fmt(e.mass,2),fmt(e.quark.m4a,6),fmt(e.quark.slim,6)]);
+    }
+  }
+  append("pythia",{m4a:c.m4a,slim:c.slim},c.examples);
+  const gap = r=>signed(r.estimate,6)+" ["+fmt(r.ci95_low,6)+", "+fmt(r.ci95_high,6)+"]";
+  const losses = [["Pythia","M4a − slim",gap(c.paired.nll)]];
+  if (t) {
+    append("herwig",Object.fromEntries(Object.keys(t.cuts).map(k=>[k,t.herwig[k].values])),t.examples);
+    if (t.herwig.paired) losses.push(["Herwig","M4a − slim",gap(t.herwig.paired.intervals.nll)]);
+    for (const [name,r] of Object.entries(t.changes)) losses.push(["Herwig − Pythia",simNames[name],gap(r.intervals.nll)]);
+    $("simOperating").hidden = false;
+    $("simTarget").innerHTML = options(Object.keys(t.cuts.m4a).sort((a,b)=>b-a).map(k=>[k,k+"%"]));
+    $("simTarget").onchange = simThreshold;
+    simThreshold();
+  }
+  $("simExamples").hidden = false;
+  $("simCases").innerHTML = table(["Simulation","Row","Label","Mass (GeV)","M4a P(quark)","Slim P(quark)"],cases,"First four retained examples by class")+
+    "<p>Rows identify the first four examples of each class within each test sample. A dash means pending. The simulations are independent samples.</p>";
+  box.insertAdjacentHTML("beforeend",
+    table(["Test","Model",...Object.values(measures)],rows,"QG model performance")+
+    "<p>Both models use their original Pythia validation temperature for scaled loss. Rejection uses interpolated points on each test ROC curve.</p>"+
+    table(["Sample or change","Model or difference","Raw loss change (nats) · pointwise 95%"],losses,"QG loss contrasts")+
+    "<p>Negative M4a minus slim favors M4a. Positive Herwig minus Pythia means higher loss on Herwig for one model. For the gap, it means the comparison shifted toward slim. Resampling pairs jets within each simulation and holds fitted parameters fixed. One training seed cannot measure variation over fits.</p>"+
+    (t?.herwig.slim?"":noData(t?"Slim assessment on Herwig pending.":"Herwig assessments pending.")));
+}
+
 function render() {
   const m = runs.M2v3;
   $("verdict").textContent = `Ranking improved and log loss fell for these fitted models. The larger simulation favors M2v3 at R50 against B2. R30 and both rejection comparisons with B1 are unresolved. One benchmark training seed, repeated inputs and a failed label-shuffle control (AUC ${fmt(runs.C1a.full.roc_auc,6)} outside 0.49–0.51) limit the claim.`;
@@ -530,6 +618,7 @@ function render() {
   $("content").hidden = false;
   $("status").hidden = true;
   paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves(); inputComparison();
+  simResults();
   const edits = Object.keys(data.ablations?.records||{});
   if (edits.length) {
     $("ablation").hidden = $("ablationLink").hidden = false;

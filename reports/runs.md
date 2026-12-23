@@ -9,7 +9,7 @@ This is an inventory of [configuration files](../configs/), not a queue. Only a 
 ## Fixed classifiers on validation data
 
 <!-- BEGIN interventions -->
-The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 0 of 52 passes. Recorded pass time 0.0 min on local hardware. No retraining or cloud billing. Remaining classifiers include M2v3, M2v2, C1a, M4a. Budget roughly 3.2 h for those complete sets, using half the earlier [validation plus test replay time](../results/replay/) per pass. That proxy includes loading and diagnostics. Actual time can differ. The counter advances only after checking a complete classifier.
+The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 13 of 52 passes. Recorded pass time 47.5 min on local hardware. No retraining or cloud billing. Remaining classifiers include M2v2, C1a, M4a. Budget roughly 2.2 h for those complete sets, using half the earlier [validation plus test replay time](../results/replay/) per pass. That proxy includes loading and diagnostics. Actual time can differ. The counter advances only after checking a complete classifier.
 <!-- END interventions -->
 
 ## Configured jobs
@@ -114,3 +114,9 @@ The follow-up matrix is complete. There are no scheduled fits or waits.
 [Original budget and grouped schedule](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/runs.md) · [Preregistration](preregistration.md) · [Plan](plan.md)
 
 The historical 34-core and 46-total figures were planning labels. That schedule groups multiple configurations, counts tests separately in some places, and assigns twelve extra fits while naming four models with four new seeds each in the S1 description. Its denominator cannot support an exact fraction completed. The old time and memory forecasts are retained in the linked archive as estimates only. No deferred experiment is currently scheduled.
+
+
+## New QG baseline and external evaluation
+
+<!-- BEGIN qg -->
+<!-- END qg -->

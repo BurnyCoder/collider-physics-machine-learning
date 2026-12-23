@@ -4,9 +4,21 @@
 **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 <!-- END current -->
 
-The original training queue remains on hold. M2v3 has better observed ranking and lower log loss than B1 and B2. The [larger resampling calculation](reviews/precision.md) also resolves a positive conditional R50 difference against B2. R30 and both rejection comparisons against B1 remain uncertain. M4a has no finished local QG comparator. C1a fails the registered control criterion, and Top has split overlap. [All scores and intervals](summary.md) · [Independent review](reviews/independent-review.md)
+The original training queue remains on hold. M2v3 has better observed ranking and lower log loss than B1 and B2. The [larger resampling calculation](reviews/precision.md) also resolves a positive conditional R50 difference against B2. R30 and both rejection comparisons against B1 remain uncertain. The original M4a study lacked a completed local QG comparator. See the [separate follow-up](reviews/qg-comparison.md). C1a fails the registered control criterion, and Top has split overlap. [All scores and intervals](summary.md) · [Independent review](reviews/independent-review.md)
 
 The [readout check](reviews/probe-sensitivity.md) uses existing representations. The [ablation protocol](reviews/ablation-plan.md) adds validation-only interventions on fixed classifiers. Both are implementation checks. Neither changes the original checkpoint selections or completes a registered training contrast.
+
+## Review experiments on 23 December 2026
+
+The original training queue remains paused. The supplemental work has a separate denominator for each question.
+
+- **Verification** covers the original evaluation cohort below. The [shuffled-label follow-up](reviews/validation-controls.md), [alternative probe targets](reviews/probe-sensitivity.md) and [sampling sensitivity](reviews/precision.md) have complete records. This leaves the historical shuffled-target anomaly unresolved.
+- **Fixed networks** use [validation-only interventions](reviews/ablations.md) in M2v3, M2v2, C1a and M4a. The table below counts complete published model records. Inference and verification of each new record precede upload.
+- **QG comparison** uses a [fresh same-width slim fit](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/58ff3a6/reports/reviews/qg-comparison-plan.md), one frozen assessment on Pythia and a [separate evaluation of both classifiers on Herwig](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/0f06fc6/reports/reviews/generator-plan.md). The earlier B5a checkpoint stays untouched.
+- **Early learning on Top** has a separate [validation-only factorial design](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/f268364/reports/reviews/early-factorial-plan.md) with both additions, each alone and neither within each seed. The fixed endpoint differs from the original full training horizon. Only a complete matrix permits the planned tests.
+
+Timing estimates are conditional on throughput and verification. Each published phase includes its measured runtime where available. Hardware readings distinguish peak tensor allocation, sampled reservation and whole-host CPU and RAM. Host electricity costs are unmeasured.
+
 
 ## What is available
 
@@ -61,9 +73,9 @@ For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new respo
 
 ### What happens if an added component is switched off?
 
-Validation-only interventions cover 0 of 4 eligible classifiers. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [All edits and checks](reviews/ablations.md)
+Validation-only interventions cover 1 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results. [All edits and checks](reviews/ablations.md)
 
-The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 0 of 52 passes. Recorded pass time 0.0 min on local hardware. No retraining or cloud billing. Remaining classifiers include M2v3, M2v2, C1a, M4a. Budget roughly 3.2 h for those complete sets, using half the earlier [validation plus test replay time](../results/replay/) per pass. That proxy includes loading and diagnostics. Actual time can differ. The counter advances only after checking a complete classifier.
+The [interventions](reviews/ablation-plan.md) use 13 validation passes per classifier, including the intact result, two last-block checks, all combinations of removals and three half-strength changes. [Checked](reviews/ablations.md) 13 of 52 passes. Recorded pass time 47.5 min on local hardware. No retraining or cloud billing. Remaining classifiers include M2v2, C1a, M4a. Budget roughly 2.2 h for those complete sets, using half the earlier [validation plus test replay time](../results/replay/) per pass. That proxy includes loading and diagnostics. Actual time can differ. The counter advances only after checking a complete classifier.
 <!-- END supplement -->
 
 [Historical progress and estimates](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/progress.md) · [Outstanding scientific questions](plan.md)

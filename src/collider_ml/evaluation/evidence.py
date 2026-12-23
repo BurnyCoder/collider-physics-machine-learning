@@ -10,6 +10,7 @@ import hashlib
 from pathlib import Path
 
 import numpy as np
+from scipy.optimize import minimize_scalar
 from scipy.special import expit
 from scipy.stats import rankdata
 
@@ -70,6 +71,23 @@ def binary_scores(logits: np.ndarray) -> np.ndarray:
     if a.ndim != 1:
         raise ValueError("Expected one score or two logits per event")
     return a
+
+
+def fitted_temperature(y, z):
+    """Independently optimize inverse temperature on validation. Bound T to the local range.
+
+    https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize_scalar.html
+    """
+    signed = np.where(y, -z, z)
+    opt = minimize_scalar(
+        lambda t: np.logaddexp(0, signed * t).mean(),
+        method="bounded",
+        bounds=(0.001, 1000),
+        options={"xatol": 1e-10},
+    )
+    if not opt.success:
+        raise RuntimeError(opt.message)
+    return float(1 / opt.x)
 
 
 def independent_metrics(y: np.ndarray, z: np.ndarray, temperature: float) -> dict[str, float]:

@@ -80,6 +80,7 @@ def load_study() -> dict:
     from .control_reports import verified_controls
     from .precision import verified_precision
     from .probes import checked_probes
+    from .qg import verified as verified_qg
     from .replay import verified_replays
     from .sensitivity import verified_inputs
 
@@ -192,6 +193,7 @@ def load_study() -> dict:
         "precision": verified_precision(),
         "probe_check": checked_probes(),
         "ablations": verified_ablations(),
+        "qg": verified_qg(),
         "controls": verified_controls(),
         "pairs": pairs,
         "splits": splits,

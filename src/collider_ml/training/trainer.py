@@ -615,7 +615,17 @@ def train_model(
 
             # Clip gradients, measure optional irrep ratio, step optimizer & scheduler
             will_log = (global_step + 1) % cfg.log_interval_steps == 0 or global_step == 0 or (global_step + 1) == cfg.max_steps
-            gnorm_tensor = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip_norm)
+            # A finite loss does not guarantee a finite derivative (or conversely).
+            # Synchronize once per accumulated loss check, before optimizer state can change.
+            if not all(map(math.isfinite, accum_loss_parts.values())) or (
+                train_graph_runner is not None
+                and not (torch.isfinite(accum_total_gpu) & torch.isfinite(accum_ce_gpu)).item()
+            ):
+                raise FloatingPointError(f"nonfinite loss before update {global_step + 1}")
+            # https://github.com/pytorch/pytorch/blob/main/torch/nn/utils/clip_grad.py
+            gnorm_tensor = torch.nn.utils.clip_grad_norm_(
+                model.parameters(), cfg.grad_clip_norm, error_if_nonfinite=True
+            )
             irrep_stats = compute_irrep_spectral_ratio(model) if will_log else {}
 
             # Report the rate applied on this step, before advancing the scheduler.
@@ -625,7 +635,7 @@ def train_model(
             optimizer.zero_grad(set_to_none=zero_set_none)
             global_step += 1
 
-            # Periodic live training telemetry (sync scalars to CPU ONLY on logged steps!)
+            # Publish scalar training telemetry only at the specified steps.
             if will_log:
                 grad_norm = float(gnorm_tensor.item())
                 if train_graph_runner is not None:

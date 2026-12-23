@@ -308,3 +308,64 @@ uv run --frozen python scripts/audit_readout_permutations.py
 ```
 
 The original, single shuffled predictions must agree with the archive before additional fits. The [calculation](../src/collider_ml/evaluation/probe_permutations.py) uses the centered validation design $X$. It solves $(X^\top X + I)A=X^\top$ once per row set and multiplies $A$ by each matrix of permuted, centered validation targets. This is ridge regression with penalty one. The validation target mean supplies the unpenalized intercept after centering. Each test prediction is evaluated both directly and by the expanded sum-of-squares identity in the plan.
+
+
+## Fresh same-width QG model and generator shift
+
+The [design](../reports/reviews/qg-comparison-plan.md), [external protocol](../reports/reviews/generator-plan.md) and [evidence dictionary](../results/qg_followup/README.md) distinguish the original Pythia fit from the new comparison and the independent Herwig sample.
+
+### Verify published arrays on CPU
+
+The first command reconstructs all cross-sample matches from archived keys. The second requires a completed fit. When present it also recalculates both models' Pythia scores, the paired differences and every bootstrap draw. The third checks the available external results. Before external testing it checks only input identities, overlap and the original Pythia reference.
+
+```powershell
+uv run --frozen python scripts/verify_generator_inputs.py
+if (Test-Path results/qg_followup/fit.json) {
+    uv run --frozen python scripts/audit_qg.py recompute
+}
+uv run --frozen python scripts/audit_generator.py
+```
+
+### Reconstruct source data and repeat the training design
+
+Choose a storage location with enough space for raw Pythia and Herwig files as well as both converted datasets. The first call uses the `DATA_DIR` configured above. Keep the downloaded originals in `qg_exp/raw` or supply their location explicitly with `--raw-dir` to `verify_qg_inputs.py`. A complete existing CSR cache suppresses downloads. Use an empty data root for a new download. The source checks include labels and all splits, with no fitting or prediction.
+
+```powershell
+uv run --frozen python -c "from collider_ml.data.download import prepare_qg_exp_dataset; from collider_ml.utils import load_project_env; prepare_qg_exp_dataset(load_project_env()['DATA_DIR'])"
+uv run --frozen python scripts/verify_qg_inputs.py
+uv run --frozen python scripts/verify_generator_inputs.py --prepare
+```
+
+The training procedure requires CUDA. Use an isolated output directory plus **new checkpoint and log roots** to preserve the published fit. Keep these environment variables, checkout, device and files unchanged for a restart. Rerun `fit` using the same paths to resume at a saved validation boundary. The trainer checks the complete recipe and sampler state. Inspect an interruption before the first checkpoint or any trace disagreement. A new run can have different logits. Report that difference without choosing the closest result.
+
+```powershell
+$trial = Join-Path (Get-Location) ("tmp/qg-" + [guid]::NewGuid())
+$env:CHECKPOINT_DIR = Join-Path $trial "checkpoints"
+$env:LOGS_DIR = Join-Path $trial "logs"
+$out = Join-Path $trial "measurements"
+uv run --frozen python scripts/audit_qg.py fit --out $out
+uv run --frozen python scripts/audit_qg.py recompute --out $out
+```
+
+Here `fit` substitutes only the [new identifier](../src/collider_ml/evaluation/qg_followup.py) in the B5a recipe. It uses no test loader. It checks every submitted target against its input row. `trajectory.npz` and `fit.json` are written under `$out`. For the reported study we use the default `results/qg_followup` and publish the selected state, telemetry and input identities before assessment. After freezing the winning state, use the same environment for its single assessment.
+
+```powershell
+uv run --frozen python scripts/audit_qg.py evaluate --out $out
+uv run --frozen python scripts/audit_qg.py recompute --out $out
+```
+
+The second command recomputes statistics without running the network. The first preserves logits before auxiliary diagnostics. If the assessment and predictions already exist but their derived comparison is missing, `score` writes only the analysis. Keep incomplete recordings. The training scripts accept only trusted locally created optimizer checkpoints.
+
+### Replay the published external evaluation
+
+This uses the **public** Pythia assessments and their immutable states in the [collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb). It does not evaluate a replication fit. Once both original external receipts exist, use the verified data directories above and a separate output location.
+
+```powershell
+$external = Join-Path (Get-Location) ("tmp/herwig-" + [guid]::NewGuid())
+$revision = (Get-Content results/qg_followup/herwig_slim.json -Raw | ConvertFrom-Json).release.revision
+uv run --frozen python scripts/audit_generator.py --infer m4a --out $external
+uv run --frozen python scripts/audit_generator.py --infer slim --slim-revision $revision --out $external
+uv run --frozen python scripts/audit_generator.py --out $external
+```
+
+`--infer m4a` requires the [earlier complete replay](../results/replay/M4a.json). `--infer slim` replays all Pythia validation and test predictions before touching the external scores. Both check input hashes and load tensors strictly. A discrepancy stops scoring. `--score m4a` or `--score slim` can recover an analysis from an existing inference receipt and predictions. Compare the derived estimates, arrays and source identities, excluding execution-specific fields such as timestamps. The [full report](../reports/reviews/qg-comparison.md) distinguishes Pythia versus Herwig from the same-generator differences between classifiers.
