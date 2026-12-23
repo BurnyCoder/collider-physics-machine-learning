@@ -1,0 +1,153 @@
+"""Every published method should be traceable even if a reader sees just one row."""
+
+import json
+import re
+
+import pytest
+
+from collider_ml.publication.data import COHORT, DATASETS, PAUSED, ROOT
+from collider_ml.publication.tables import interval
+
+
+def test_signed_paired_intervals_keep_the_signs_of_both_endpoints():
+    values = {"estimate": .1, "ci95_low": -.2, "ci95_high": .3}
+    assert interval(values, "nll", signed=True) == "+0.100000 [-0.200000, +0.300000]"
+    assert interval(values, "nll") == "0.100000 [-0.200000, 0.300000]"
+
+
+def test_identifiers_in_paths_and_source_labels_survive_rendering():
+    from collider_ml.publication.attribution import label, tagged
+
+    source = "[B1](reports/B1/test.json) · M2v3, C1b. `C2`"
+    expected = f"[{label('B1')}](reports/B1/test.json) · {label('M2v3')}, {label('C1b')}. `C2`"
+    assert tagged(source) == expected
+    assert tagged(expected) == expected
+    assert set(COHORT) | set(PAUSED) == {k for k in (*COHORT, *PAUSED) if label(k) != k}
+
+
+@pytest.mark.parametrize("use_ours", [True, False])
+def test_direction_depends_on_the_metric_and_the_values(use_ours):
+    from collider_ml.publication.attribution import compare
+
+    scores = {"accuracy": .75, "roc_auc": .8, "nll": .13, "r50": 10, "r30": 15}
+    baseline = dict(scores, accuracy=.65, nll=.09, r50=12)
+    values = compare(scores, baseline) if use_ours else compare(baseline, scores)
+    wins, losses = (["Accuracy"], ["NLL", "R50"])
+    if not use_ours:
+        wins, losses = losses, wins
+    assert values == (wins, losses, ["AUC", "R30"])
+    with pytest.raises(ValueError):
+        compare(scores, dict(baseline, accuracy=float("nan")))
+
+
+def test_partial_or_mismatched_comparisons_are_rejected():
+    from collider_ml.publication.attribution import compare
+
+    with pytest.raises(ValueError):
+        compare({"nll": .1}, {"roc_auc": .9})
+    with pytest.raises(ValueError):
+        compare({"val_temperature": .9}, {"val_temperature": 1.1})
+
+
+def test_each_local_run_and_reported_external_result_has_a_visible_origin():
+    from collider_ml.publication.attribution import CREDIT, label
+
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    # Keep URL paths, historical identifier in inline code and command examples literal.
+    prose = re.sub(r"```.*?```", lambda m: m[0] if m[0].startswith("```mermaid") else "", text, flags=re.S)
+    prose = re.sub(r"\]\([^)]+\)|`[^`]+`", "", prose)
+    for key in (*COHORT, *PAUSED):
+        assert label(key) in prose, key
+        remaining = prose.replace(label(key), "")
+        assert not re.search(rf"\b{key}\b", remaining), [
+            line for line in remaining.splitlines() if re.search(rf"\b{key}\b", line)
+        ]
+    data = json.loads((ROOT / "site/data.json").read_bytes())
+    for r in data["references"]:
+        line, = [t for t in text.splitlines() if t.startswith(f"| {DATASETS[r['dataset']]} | `{r['name']}`")
+                 and r["arxiv"] in t]
+        assert CREDIT[r["name"]] in line and "https://arxiv.org/" in line
+        assert label("M2v3" if r["dataset"] == "top" else "M4a") in line
+
+
+def test_summary_keeps_accuracy_calibration_and_time_tradeoffs_separate():
+    from collider_ml.publication.attribution import comparison_table, label
+
+    data = json.loads((ROOT / "site/data.json").read_bytes())
+    verdict = comparison_table(data)
+    for method in ("M2v3", "M2v2"):
+        for baseline in ("B1", "B2", "C2"):
+            line = next(s for s in verdict.splitlines() if label(method) in s and label(baseline) in s)
+            _, _, win, loss, _ = [s.strip() for s in line.strip("|").split("|")]
+            assert "Accuracy" in win and "ECE" in loss and "Time" in loss
+            assert ("NLL" in win) == (method == "M2v3" or baseline == "C2")
+    if "comparison" not in data["qg"]:
+        assert label("M4a") not in verdict
+    assert label("C1a") not in verdict and label("C1b") not in verdict
+
+
+
+def test_quark_gluon_stages_handle_negative_results_and_partial_transfer():
+    """Fixture signs deliberately contradict the model prediction across both simulations."""
+    from collider_ml.publication.attribution import (
+        SLIM,
+        comparison_table,
+        label,
+        qg_details,
+        qg_headline,
+    )
+    from collider_ml.publication.data import METRICS
+
+    d = json.loads((ROOT / "site/data.json").read_bytes())
+    ours = d["runs"]["M4a"]
+    q = d["qg"] = {"transfer": None}
+    assert SLIM in qg_headline(q) and "pending" in qg_headline(q)
+    q["fit"] = {"elapsed_sec": ours["seconds"] / 2, "best_step": 1, "total_steps": 1, "validation_aucs": [.7]}
+    assert label("M4a") not in comparison_table(d)
+    row = {"estimate": .1, "ci95_low": .05, "ci95_high": .15}
+    paired = dict.fromkeys(METRICS, row)
+    slim = dict(ours["full"], nll=ours["full"]["nll"] - .1)
+    q["comparison"] = {"n": 100, "slim": slim, "m4a": ours["full"], "paired": paired}
+    headline = qg_headline(q)
+    assert "contradicts" in headline and f"favor {SLIM}" in headline
+    assert "Pythia" in comparison_table(d) and "Herwig" not in comparison_table(d)
+    q["transfer"] = {
+        "herwig": {"n": 100, "m4a": {"values": ours["full"]}},
+        "changes": {"m4a": {"intervals": paired}},
+    }
+    assert label("M4a") in qg_details(q) and "Herwig" not in comparison_table(d)
+    q["transfer"]["herwig"].update(slim={"values": slim}, paired={"intervals": paired})
+    q["transfer"]["changes"]["paired"] = {"intervals": paired}
+    assert len([r for r in comparison_table(d).splitlines() if SLIM in r and "NLL, Time" in r]) == 1
+    assert "#### Herwig test" in qg_details(q)
+    assert qg_details(q).count(f"| Metric | {label('M4a')} | {SLIM} |") == 2
+    assert "+0.100000 [+0.050000, +0.150000]" in qg_headline(q)
+
+
+
+def test_explorer_exposes_the_same_origins_and_directions():
+    from collider_ml.publication.attribution import CREDIT, ROLES, comparisons
+
+    data = json.loads((ROOT / "site/data.json").read_bytes())
+    published = data["attribution"]
+    assert published["roles"] == ROLES
+    assert published["papers"] == CREDIT
+    assert published["directions"] == comparisons(data)
+    html = (ROOT / "site/index.html").read_text(encoding="utf-8")
+    assert 'id="tradeoffs"' in html
+
+
+def test_example_legend_clears_the_jet_titles(monkeypatch):
+    """Catch overlaps introduced by additional visible method credits in the figure."""
+    from collider_ml.publication import figures
+
+    def inspect(fig, name):
+        assert name == "sample_jets_comparison"
+        fig.canvas.draw()
+        credit = next(t for t in fig.texts if "B2" in t.get_text())
+        for axis in fig.axes:
+            assert not credit.get_window_extent().overlaps(axis._left_title.get_window_extent())
+        figures.plt.close(fig)
+
+    monkeypatch.setattr(figures, "save", inspect)
+    figures.examples(json.loads((ROOT / "site/data.json").read_bytes()))

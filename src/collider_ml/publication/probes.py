@@ -163,7 +163,9 @@ def interpretation(info):
     top, qg = (panels[k+"-test"]["targets"]["tau32"] for k in ("top", "qg_exp"))
     text = (
         f"On {top['n']:,} Top and {qg['n']:,} QG test jets, the rank correlations between local and "
-        f"FastJet τ₃/τ₂ were {top['spearman']:.4f} and {qg['spearman']:.4f}. "
+        f"[FastJet (Cacciari et al.)](https://arxiv.org/abs/1111.6097) versions of "
+        f"[Thaler & Van Tilburg’s τ₃/τ₂](https://arxiv.org/abs/1011.2268) were "
+        f"{top['spearman']:.4f} and {qg['spearman']:.4f}. "
         "These observables are sensitive to the definition. "
         f"Fixed-penalty and control readouts are available for {len(info['records'])} of {len(MODELS)} taggers."
     )
@@ -173,11 +175,13 @@ def interpretation(info):
         s = info["records"]["M2v3"]["scores"]
         mass, local, kt = (s[k] for k in ("jet_mass", "tau32", "kt_tau32"))
         text += (
-            f"\n\nAfter excluding repeated jets and matches to earlier splits, a ridge regression "
+            f"\n\nAfter excluding repeated jets and matches to earlier splits, a standard "
+            f"[ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) "
             f"on M2v3 features gave test R² {mass['fixed']['estimate']:.4f} for mass "
             f"({mass['n_test']:,} jets). For τ₃/τ₂ ({kt['n_test']:,} jets), R² was "
             f"{local['fixed']['estimate']:.4f} using local axes and {kt['fixed']['estimate']:.4f} "
-            f"using exclusive kₜ axes in FastJet. For this last target, permuting validation "
+            f"using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). "
+            f"For this last target, permuting validation "
             f"targets gave {kt['permuted']['estimate']:.4f} and predicting their mean gave "
             f"{kt['constant']['estimate']:.4f}. Negative R² means greater squared error than "
             "predicting the test mean. The two definitions have different target variances. "

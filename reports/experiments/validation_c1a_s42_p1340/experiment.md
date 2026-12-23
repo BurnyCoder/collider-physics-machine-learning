@@ -10,7 +10,7 @@ Panel A chose step 1,000. Repeating selection after filtering A chose step 1,000
 
 | Cell | A at 0 | A at 1000 | A at 2000 | Chosen | Filtered choice | Selected B | B selected − final [95% CI] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 4 | 0.363631 | 0.739995 | 0.609582 | 1000 | 1000 | 0.737048 | +0.124459 [0.118464, 0.130546] |
+| 4 | 0.363631 | 0.739995 | 0.609582 | 1000 | 1000 | 0.737048 | +0.124459 [+0.118464, +0.130546] |
 
 | Cell | Rows | Count | Original top | Assigned top | Agreement | Pearson r |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

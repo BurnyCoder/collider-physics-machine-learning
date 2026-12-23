@@ -5,9 +5,19 @@ from pathlib import Path
 
 import yaml
 
-from . import ablations, precision, probes, qg_reports, replay, sensitivity
+from . import (
+    ablations,
+    attribution,
+    head_to_head,
+    precision,
+    probes,
+    qg_reports,
+    rank_report,
+    replay,
+    sensitivity,
+)
 from . import control_reports as controls
-from . import rank_report
+from . import readme_diagnostics as diag
 from . import tables as t
 from .control_check import replay_summary
 from .data import DATASETS, HUB, OLD, PAUSED, ROOT, read, update, write
@@ -77,7 +87,7 @@ def headline(d, prefix="reports/reviews/"):
         f"Across {r['full_n']:,} Top test jets, M2v3 scored **{r['full']['accuracy']:.3%}** accuracy "
         f"and **{r['full']['roc_auc']:.6f}** AUC, versus **{b['full']['accuracy']:.3%}** and "
         f"**{b['full']['roc_auc']:.6f}** for B2. M2v3 took {r['seconds'] / 3600:.2f} recorded training hours "
-        f"to B2’s {b['seconds'] / 3600:.2f}. The following differences use the same test rows for both models. "
+        f"compared with {b['seconds'] / 3600:.2f} for B2. The following differences use the same test rows for both models. "
         f"Brackets give 95% percentile intervals over {r['replicates']:,} class-stratified paired bootstrap "
         f"draws. They condition on these checkpoints and temperatures.\n\n"
     ) + t.paired(d, compact=True) + (
@@ -107,9 +117,6 @@ def control(d):
 def checks(d):
     e = d["splits"]["top"]["rounded"]
     r = d["runs"]["M2v3"]
-    ref = r["boost"]["joint_spurions"]
-    old = d["runs"]["M2v2"]["boost"]["joint_spurions"]
-    p = r["probes"]
     return (
         f"- **Repeated jets.** {e['train_val']:,} validation rows matched training. "
         f"{e['train_test']:,} test rows matched training and {e['val_test']:,} matched validation. "
@@ -120,11 +127,9 @@ def checks(d):
         "for uncertainty in these bounds. Filtering cannot undo development on overlapping data. "
         "[Source audit](results/_split_audit.json)\n"
         f"- {control(d)} [Controls and calibration](reports/experiments/t1_c1a_top_shuffled_s42/experiment.md)\n"
-        f"- **Boosts and probes.** At γ = 5 the archived mean relative logit error under joint boosts was "
-        f"{ref['gamma_5.0']['rel_logit_err_mean']:.5g} for M2v3 and {old['gamma_5.0']['rel_logit_err_mean']:.5g} "
-        f"for M2v2. This exceeds the registered FP32 tolerance. A linear readout of M2v3 features recovered "
-        f"jet mass with R² {p['jet_mass']['r2']:.4f}, multiplicity with {p['multiplicity']['r2']:.4f} "
-        f"and approximate τ₃ with {p['tau3']['r2']:.4f}. Accessibility alone cannot establish what the classifier uses. "
+        "- **Boosts and probes.** M2v3 had smaller mean relative logit error at γ = 5 than B2, B1 "
+        "and M2v2 but still exceeded the registered FP32 tolerance. Compared with B2, a linear model "
+        "recovered mass and approximate τ₃ better from M2v3 and particle count worse. "
         "[Per-run diagnostics](reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md)"
     )
 
@@ -534,7 +539,8 @@ def review_evidence(d):
             f"survive out of {n:,}. For example, R50 = {n:,} / {n50:,} = {n/n50:.2f}. "
             f"A change of one surviving background jet at R30, holding the cut calculation fixed, "
             f"would move the ratio from {n/n30:.2f} to {n/(n30+1):.2f}. The actual bootstrap "
-            "recalculates the signal-efficiency cut in every draw."
+            "recalculates the signal-efficiency cut in every draw. "
+            "[All Top comparisons including calibration and earlier fits](direct-comparisons.md)"
         ),
         "splits": t.splits(d),
         "controls": control(d) + (
@@ -554,6 +560,7 @@ def review_evidence(d):
 def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
     files, matrix = config_tables(d)
+    head_to_head.render(d)
     qg = d["qg"]
     qg_reports.render(d)
     ab = d["ablations"]
@@ -589,13 +596,27 @@ def render(d):
             extra += "\n\n### Why can shuffled training labels still yield a ranking?\n\n"
             extra += ranking + f" [All assignments and checks]({prefix}control-ranking.md)"
             if path.name == "README.md":
+                extra = extra.replace("Our original label control C1a", "C1a")
                 extra += "\n\n![Observed and expected AUC on validation panel B under restricted label permutations](assets/figures/rank_reference.png)"
+                extra += (
+                    "\n\nEach row uses the same validation B jets. **A chose** gives the B score of "
+                    "the model selected on a separate panel A. **Fixed final** ignores selection. "
+                    "**Joint mean** keeps the observed label counts in each mass and particle-count bin. "
+                    "AUC of ½ is the expected ranking under unrestricted random assignment. "
+                    "A successful negative control should be close to that value.\n\n" + diag.followup(c)
+                )
             if path.name == "progress.md":
                 extra += "\n\n" + controls.progress(c)
+                extra += (
+                    "\n\nThe [paired Top analysis](reviews/direct-comparisons.md) adds comparisons "
+                    "with the adapted Particle Flow Network and the earlier design using saved test "
+                    "predictions. These are exploratory comparisons of fixed fits."
+                )
             if path.name != "progress.md":
                 extra += "\n\n### Ranking at similar mass and particle count\n\n"
                 extra += sensitivity.headline(d, prefix)
                 if path.name == "README.md":
+                    extra += "\n\n" + diag.rankings(d)
                     extra += "\n\n![Pooled and within-bin AUC with common support and conditional intervals](assets/figures/conditional_auc.png)"
                 else:
                     extra += "\n\n" + sensitivity.physical_text(d)
@@ -605,33 +626,63 @@ def render(d):
             extra += "\n\n### Which jet properties can a linear model read out?\n\n"
             extra += probes.interpretation(pc) + f" [Targets and controls]({prefix}probe-sensitivity.md)"
             if path.name == "README.md" and pc["records"]:
+                extra += (
+                    "\n\nThe first three columns use the original prefixes and validation-selected ridge penalty. "
+                    "The next three use retained rows and fixed penalty one. **Shuffled** and **Mean** "
+                    "are our controls for the same FastJet ratio. Compare within each target and task. "
+                    "Dashes indicate missing checks.\n\n" + diag.readouts(d)
+                )
                 extra += "\n\n![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)"
             extra += "\n\n### What happens if an added component is switched off?\n\n"
             extra += ablations.summary(ab) + f" [All edits and checks]({prefix}ablations.md)"
             if path.name == "progress.md":
                 extra += "\n\n" + ablations.schedule(d)
             if path.name == "README.md" and ab["records"]:
+                extra += (
+                    "\n\nEach row compares a fitted model with itself. Positive loss changes in parentheses "
+                    "favor the intact model. The last columns compare it with all three additions removed.\n\n"
+                    + diag.edits(d)
+                )
                 extra += "\n\n![Changes in raw validation loss after removing or halving a contribution. Each panel has its own marked scale.](assets/figures/ablation.png)"
-            extra += "\n\n### Quark and gluon jets across simulations\n\n" + qg_reports.linked(qg, prefix)
+            extra += "\n\n### Quark and gluon jets across simulations\n\n"
             if path.name == "README.md":
+                extra += attribution.qg_details(qg, d)
                 extra += "\n\n" + qg_reports.images(qg)
+            else:
+                extra += qg_reports.linked(qg, prefix)
             if path.name == "progress.md":
                 extra += "\n\n" + qg_reports.schedule(d)
-            update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
+            supplement = replay.findings(d, prefix)
+            if path.name == "README.md":
+                supplement += (
+                    "\n\nUnder a joint boost, jet and reference vectors transform together. Keeping the "
+                    "lab references fixed changes the physical comparison. Joint error is mean relative "
+                    "logit error. Fractions count jets changing decision at any tested boost. The last "
+                    "columns compare the largest absolute probability changes at single and double "
+                    "precision on the same jets. Dashes mark unavailable checks.\n\n" + diag.symmetry(d)
+                )
+            supplement += "\n\n" + extra
+            if path.name == "README.md":
+                supplement = attribution.tagged(supplement)
+            update(path, {"supplement": supplement})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
         ROOT / "README.md",
         {
-            "headline": headline(d),
-            "qg": qg_reports.linked(qg, "reports/reviews/"),
-            "local": t.overview(d)
-            + "\n\n**Experiment reports**  "
-            + links(d, "reports/experiments/"),
-            "checks": checks(d),
-            "diagnostics": t.diagnostics(d),
-            "examples": t.examples(d),
-            "references": t.literature(d),
-            "progress": progress(d) + "\n\n" + t.resources(d),
+            "main-comparison": head_to_head.main_result(d),
+            "all-comparisons": head_to_head.remaining(d),
+            "verdict": attribution.comparison_table(d),
+            "headline": attribution.tagged(head_to_head.filtered(d)),
+            "qg": attribution.qg_headline(qg, d),
+            "local": attribution.tagged(
+                t.overview(d, credit=True) + "\n\n**Experiment reports**  " + links(d, "reports/experiments/")
+            ),
+            "checks": attribution.tagged(checks(d) + "\n\n" + diag.controls(d)),
+            "diagnostics": attribution.tagged(t.diagnostics(d, followup=True)),
+            "trajectories": attribution.tagged(diag.trajectory(d)),
+            "examples": attribution.tagged(t.examples(d, highlight=True)),
+            "references": t.literature(d, compare_local=True),
+            "progress": attribution.tagged(progress(d) + "\n\n" + t.resources(d)),
         },
     )
     update(
@@ -654,6 +705,7 @@ def render(d):
         {"references": t.literature(d), "other": "\n\n".join(additional)},
     )
     summary_text = summary(d)
+    summary_text += "\n\n[Every Top pair, including training time and calibration](reviews/direct-comparisons.md)\n"
     if d["replay"]:
         summary_text += "\n## Verification from the released models\n\n" + replay.findings(d, "reviews/")
     summary_text += f"\n\n{section}\n\n{detail}\n\n[Protocol, scores and uncertainty](reviews/validation-controls.md)"

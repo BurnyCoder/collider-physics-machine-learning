@@ -76,7 +76,10 @@ def update(path: Path, sections: dict[str, str]):
 
 def load_study() -> dict:
     """Cross-check identities, panel bindings and contrasts, keeping raw files immutable."""
+    from collider_ml.evaluation.direct import verified as verified_direct
+
     from .ablations import verified_ablations
+    from .attribution import CREDIT, ROLES, comparisons
     from .control_reports import verified_controls
     from .precision import verified_precision
     from .probes import checked_probes
@@ -189,7 +192,7 @@ def load_study() -> dict:
                     raise ValueError(f"Check contrast direction and endpoints for {key} {metric}")
     controls = verified_controls()
     controls["ranks"] = verified_ranks(controls["records"])
-    return {
+    study = {
         "runs": runs,
         "replay": verified_replays(runs),
         "inputs": verified_inputs(splits, scores["runs"]),
@@ -205,4 +208,7 @@ def load_study() -> dict:
         | {k: logs[v] for k, v in PAUSED.items()},
         "references": [dict(zip(refs["columns"], row, strict=True)) for row in refs["rows"]],
         "screen": read("_screening"),
+        "direct": verified_direct(),
     }
+    study["attribution"] = {"roles": ROLES, "papers": CREDIT, "directions": comparisons(study)}
+    return study

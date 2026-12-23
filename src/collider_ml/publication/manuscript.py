@@ -137,6 +137,50 @@ def performance(d):
         tabular(name, "llrr", ["Against", "Sample", *labels], rows)
 
 
+def direct_comparisons(d):
+    """Keep earlier and current designs visible on both samples, including negative results."""
+    data = d["direct"]
+    rows = []
+    for pair, full in data["full"].items():
+        left, right = pair.split("-")
+        for sample, scores in (("All", full), ("Filtered", data["filtered"][pair])):
+            cells = []
+            for key, factor, n in (("accuracy", 100, 3), ("nll", 1, 5), ("brier", 1, 5)):
+                a, b, c = [factor*scores[key][k] for k in ("estimate", "ci95_low", "ci95_high")]
+                cells.append(f"${a:+.{n}f}\\,[{b:+.{n}f},{c:+.{n}f}]$")
+            rows.append([left, right, sample, *cells])
+    tabular("direct", "lllrrr", ["Ours", "Ref.", "Test", "Accuracy (pp)", "NLL", "Brier"], rows)
+    return "\n".join([
+        r"\newpage",
+        r"\section{Pairwise comparisons of the fitted Top classifiers}",
+        r"We extended the analysis after the original test scores were known. The "
+        r"\repo{reports/reviews/direct-comparisons-plan.md}{analysis plan} preceded the additional "
+        r"resampling. M2v3 and M2v2 are our later and earlier designs. B1 and B2 are local fits of "
+        r"L-GATr-slim \citep{petitjean2025lgatrslim} at the original and a wider scalar width. "
+        r"C2 is the detector-input adaptation of PFN \citep{komiske2019efn} with a shorter training budget.",
+        "",
+        r"\results{direct}{Left minus reference. Positive accuracy differences in percentage points "
+        r"(pp) and negative raw log loss or Brier differences favor the left model. Brackets give "
+        r"pointwise 95\% paired bootstrap intervals at fixed weights.}{\scriptsize}",
+        "",
+        r"\paragraph{Interpretation.} M2v3 has higher accuracy and lower raw log loss and Brier "
+        r"score than both slim baselines on each panel. The earlier M2v2 has higher raw log loss "
+        r"than both. Under the available budgets both designs outperform the local PFN on those "
+        r"three measures. These comparisons cannot separate design from training or search effort. "
+        r"Comparing M2v3 with M2v2 also changes regularization and schedule.",
+        "",
+        r"\paragraph{Scope.} We recomputed all five models on the same resampled indices for each "
+        rf"of {data['repeats']:,} draws per panel, preserving each class count. The differences use "
+        r"the same draws within each pair. The \repo{reports/reviews/direct-comparisons.md}{complete "
+        r"tables} give both scores, temperature scaling, AUC, operating points and wall time. "
+        r"The binned calibration error was slightly higher for M2v3 than B2 on the original test. "
+        r"Both corresponding resampling ranges include zero. Binning and finite samples can bias this "
+        r"statistic \href{https://proceedings.mlr.press/v151/roelofs22a.html}{(Roelofs et al., 2022)}. "
+        r"We report its spread descriptively. None of these intervals corrects for multiple comparisons, "
+        r"model selection, dependence among jets or variation across training seeds.",
+    ])
+
+
 def appendix(d):
     """Distinguish transcribed screens from full test results and unreached arms."""
     rows = []
@@ -615,6 +659,7 @@ def render(d, *, skip_pdf=False):
     sections = [input_diagnostics(d), simulation_precision(d), probe_definitions(d["probe_check"])]
     sections.append(fixed_interventions(d["ablations"]["records"]))
     sections.append(rank_report.appendix(d["controls"]["ranks"]))
+    sections.append(direct_comparisons(d))
     sections.append(generator_check(d))
     write(GENERATED / "input_diagnostics.tex", "\n".join(filter(None, sections)))
     if not skip_pdf:

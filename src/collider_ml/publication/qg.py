@@ -131,6 +131,8 @@ def verified():
     }
     data["comparison"] = {
         **scores, "decision": decision(scores["paired"]["nll"]),
+        "slim_mass": result["mass_sculpting"], "slim_probes": result["linear_probes"],
+        "slim_boost": result["boost_sweep"],
         "seconds": result["assessment_seconds"], "peak_gib": result["assessment_peak_gib"],
         "examples": [
             {
