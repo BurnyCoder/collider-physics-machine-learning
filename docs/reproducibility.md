@@ -326,6 +326,9 @@ if (Test-Path results/qg_followup/fit.json) {
 uv run --frozen python scripts/audit_generator.py
 ```
 
+The [sampler replay](../src/collider_ml/evaluation/qg_order.py) uses the captured CPU state immediately before each training epoch. It reproduces the [DataLoader base-seed draw](https://github.com/pytorch/pytorch/blob/v2.11.0/torch/utils/data/dataloader.py) with a private [PyTorch generator](https://docs.pytorch.org/docs/2.11/generated/torch.Generator.html), then the epoch permutation and stable length ordering within each optimizer batch. It requires the complete row sequence to agree. The [source checks](../results/qg_followup/training_columns.json) verify the label and capped constituent count of every training row independently of class totals. These checks cover what was supplied to the training loop. Exact repetition of all GPU operations remains a separate question.
+
+
 ### Reconstruct source data and repeat the training design
 
 Choose a storage location with enough space for raw Pythia and Herwig files as well as both converted datasets. The first call uses the `DATA_DIR` configured above. Keep the downloaded originals in `qg_exp/raw` or supply their location explicitly with `--raw-dir` to `verify_qg_inputs.py`. A complete existing CSR cache suppresses downloads. Use an empty data root for a new download. The source checks include labels and all splits, with no fitting or prediction.

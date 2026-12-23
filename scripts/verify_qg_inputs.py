@@ -14,18 +14,36 @@ from audit_splits import RECORDS, audit
 
 from collider_ml.data.datasets import CSRJetDataset
 from collider_ml.evaluation.evidence import SPLITS, digest
+from collider_ml.evaluation.qg_order import columns
 from collider_ml.pipeline import _panel_digest
 from collider_ml.publication.data import RESULTS, read
 from collider_ml.utils import atomic_write_json, load_project_env
 
 
+def training_columns(root):
+    """Lock the training labels and lengths to the full input identity verified earlier."""
+    data = CSRJetDataset.from_csr_h5(root / "csr/train.csr.h5", max_constituents=128)
+    if _panel_digest(data) != read("qg_followup/inputs")["panels"]["train"]:
+        raise ValueError("Unverified QG training source")
+    locked = columns(data.labels, data.jet_lengths())
+    target = RESULTS / "qg_followup/training_columns.json"
+    if target.exists() and read("qg_followup/training_columns") != locked:
+        raise ValueError("Keep the original row-level targets and counts")
+    atomic_write_json(target, locked)
+    logging.info("Verified %d ordered labels and capped lengths", locked["size"])
+
+
 def main():
     """Verify every file, PID, charge, momentum and class before binding the fit."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--training-only", action="store_true", help="Repeat the ordered training column check")
     parser.add_argument("--raw-dir", type=Path, help="Override the raw directory when the CSR cache is separate")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(message)s")
     root = Path(load_project_env()["DATA_DIR"]) / "qg_exp"
+    if args.training_only:
+        training_columns(root)
+        return
     history = read("_split_audit")["qg_exp"]
     prior = RESULTS / "frozen/qg_exp.npz"
     if digest(prior) != history["panel_sha256"]:
@@ -58,6 +76,7 @@ def main():
     if path.exists() and read("qg_followup/inputs") != result:
         raise ValueError("Preserve the published source identities")
     atomic_write_json(path, result)
+    training_columns(root)
 
 
 if __name__ == "__main__":
