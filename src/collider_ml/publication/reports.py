@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from . import ablations, precision, probes, qg_reports, replay, sensitivity
+from . import ablations, early_reports, precision, probes, qg_reports, replay, sensitivity
 from . import control_reports as controls
 from . import tables as t
 from .control_check import replay_summary
@@ -555,6 +555,9 @@ def render(d):
     files, matrix = config_tables(d)
     qg = d["qg"]
     qg_reports.render(d)
+    early = d["early"]
+    early_reports.render(early)
+    training_section = "## Early Top training in matched seed blocks"
     ab = d["ablations"]
     ablations.render(ab)
     c = d["controls"]
@@ -610,13 +613,29 @@ def render(d):
                 extra += "\n\n" + qg_reports.images(qg)
             if path.name == "progress.md":
                 extra += "\n\n" + qg_reports.schedule(d)
+            extra += "\n\n#" + training_section + "\n\n"
+            if path.name == "README.md":
+                extra += (
+                    "Can the network learn to compensate if it never has access to a component? "
+                    "The [separate training comparison](reports/reviews/early-factorial-plan.md) "
+                    "uses four versions of the same network with the same starting weights and "
+                    "jet order within each seed. The two digits turn the extra coupling and the "
+                    "pair bias on (1) or off (0). The [run matrix](reports/runs.md#early-top-training-in-matched-seed-blocks) "
+                    "keeps every pending and completed fit visible."
+                )
+                if early["records"]:
+                    extra += "\n\n![Early Top training loss and validation endpoints for every observed arm](assets/figures/early_top.png)"
+            else:
+                extra += early_reports.linked(early, prefix)
+                if path.name == "progress.md":
+                    extra += "\n\n" + early_reports.progress(early)
             update(path, {"supplement": replay.findings(d, prefix) + "\n\n" + extra})
     update(REPORTS / "reviews" / "independent-review.md", review_evidence(d))
     update(
         ROOT / "README.md",
         {
             "headline": headline(d),
-            "qg": qg_reports.linked(qg, "reports/reviews/"),
+            "qg": qg_reports.linked(qg, "reports/reviews/") + "\n\n" + early_reports.linked(early, "reports/reviews/"),
             "local": t.overview(d)
             + "\n\n**Experiment reports**  "
             + links(d, "reports/experiments/"),
@@ -630,7 +649,10 @@ def render(d):
     update(
         REPORTS / "runs.md",
         {"matrix": matrix, "current": progress(d), "resources": t.resources(d, "../"),
-         "interventions": ablations.schedule(d),
+         "interventions": "\n\n".join((
+             ablations.schedule(d), training_section, early_reports.linked(early, "reviews/"),
+             early_reports.progress(early), early_reports.schedule(early),
+         )),
          "follow-up": status + "\n\n" + controls.matrix(c) + "\n\n" + controls.progress(c)},
     )
     update(REPORTS / "progress.md", {"current": progress(d), "resources": t.resources(d, "../")})
@@ -658,6 +680,7 @@ def render(d):
     summary_text += "\n\n## Fixed-weight interventions\n\n" + ablations.summary(ab)
     summary_text += " [All validation contrasts](reviews/ablations.md)"
     summary_text += "\n\n## QG follow-up\n\n" + qg_reports.linked(qg, "reviews/")
+    summary_text += "\n\n" + training_section + "\n\n" + early_reports.linked(early, "reviews/")
     write(REPORTS / "summary.md", summary_text)
     for key, r in d["runs"].items():
         experiment(d, key, r, files[r["id"]])
@@ -729,5 +752,11 @@ def render(d):
             parts.append(
                 f"[Experiment]({qg_reports.RUN}/experiment.md) · [Learnings]({qg_reports.RUN}/learnings.md)"
             )
+        parts += [training_section, early_reports.linked(early, "../reviews/")]
+        if early["records"]:
+            parts.append(early_reports.schedule(early, "../"))
+            parts.append(" · ".join(
+                f"[Cell {r['cell']} learnings]({r['id']}/learnings.md)" for r in early["records"]
+            ))
         parts.append(f"[Pre-audit {file} archive]({OLD}/reports/experiments/{file}.md)")
         write(EXPERIMENTS / f"{file}.md", "\n\n".join(parts))

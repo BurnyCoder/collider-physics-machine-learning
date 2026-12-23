@@ -11,6 +11,8 @@ The [shuffled-label follow-up](reports/reviews/validation-control-protocol.md) i
 
 The [QG follow-up](reports/reviews/qg-comparison.md) uses a separate run ID and preserves the paused B5a state. Publish the new validation selection before testing. The [generator shift](reports/reviews/generator-plan.md) changes only the evaluation simulation. Require a verified replay of Pythia outputs, keep thresholds and temperatures fixed, and exclude Herwig data from training or selection.
 
+The [early Top training comparison](reports/reviews/early-factorial-plan.md) is a separate, validation-only test of component effects during learning. Follow the [fixed order](reports/reviews/early-factorial.md) without choosing cells by outcome. Keep all examples and zero multipliers with the matching weights. Use the [dedicated command](scripts/audit_factorial.py) for these fits.
+
 ## Files
 
 - [Pipeline](src/collider_ml/pipeline.py), [data](src/collider_ml/data/), [models](src/collider_ml/models/), [training](src/collider_ml/training/), [evaluation](src/collider_ml/evaluation/) and [local monitor](src/collider_ml/dashboard/) implement the research workflow. [YAML recipes](configs/) include deferred variants.

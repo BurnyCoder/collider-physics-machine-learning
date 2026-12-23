@@ -78,6 +78,7 @@ def load_study() -> dict:
     """Cross-check identities, panel bindings and contrasts, keeping raw files immutable."""
     from .ablations import verified_ablations
     from .control_reports import verified_controls
+    from .early import verified as verified_early
     from .precision import verified_precision
     from .probes import checked_probes
     from .qg import verified as verified_qg
@@ -194,6 +195,7 @@ def load_study() -> dict:
         "probe_check": checked_probes(),
         "ablations": verified_ablations(),
         "qg": verified_qg(),
+        "early": verified_early(),
         "controls": verified_controls(),
         "pairs": pairs,
         "splits": splits,
