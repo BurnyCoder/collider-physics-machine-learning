@@ -411,6 +411,15 @@ uv run --frozen python scripts/audit_factorial.py
 
 The [first command](../scripts/verify_factorial_inputs.py) checks exact and rounded unordered four-momenta with and without truncation. It reconstructs the common validation rows and ordered training samples from the [public inputs](../results/early_top/README.md). To repeat the calculation from the local Top training and validation CSR files, use `--prepare` in a separate checkout. The [second command](../scripts/audit_factorial.py) reconstructs the loss and secondary metrics from every pair of logits and checks the matched starts, the sequence of learning rates, target digests and recorded endpoint. Published weights and monitoring logs are unnecessary for rescoring. With [base R](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/binom.test.html) installed, `Rscript scripts/verify_factorial_sign.R` regenerates the [reference fixture](../tests/fixtures/factorial_sign.tsv) and prints an independent comparison when all cell means are available.
 
+The [release check](../reports/reviews/early-replay-plan.md) follows publication of the matrix. Run `uv run --frozen python scripts/replay_factorial.py` to reconstruct the stored comparisons on CPU. It reports when no replay exists. To repeat inference after the [comparison archive](../results/early_top/README.md) is available, supply only the Top validation CSR file under `DATA_DIR`. Use the same software and GPU for comparison at the stored precision. A GPU is optional for the replay and CPU output can differ. The [script](../scripts/replay_factorial.py) reads all models at the recorded [Hub revision](https://huggingface.co/docs/huggingface_hub/guides/download), checks file and tensor identities, installs both training factors and compares both output values on every validation jet.
+
+```powershell
+$release = Get-Content -Raw results/early_top/replay.json | ConvertFrom-Json
+$verification = Join-Path (Get-Location) ("tmp/early-replay-" + [guid]::NewGuid())
+uv run --frozen python scripts/replay_factorial.py --revision $release.revision --out $verification
+uv run --frozen python scripts/replay_factorial.py --out $verification
+```
+
 For a **new fit** on CUDA, use a checkout at the implementation revision given by `code` in the corresponding public cell record, or the current revision for a new replication. Ensure `DATA_DIR` contains `top/csr/train.csr.h5` and `top/csr/val.csr.h5`. An isolated run can start as follows.
 
 ```powershell

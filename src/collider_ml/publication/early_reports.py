@@ -6,7 +6,7 @@ from collider_ml.utils import atomic_write_json
 
 from . import early_sensitivity
 from .data import HUB, REPO, ROOT, update, write
-from .early import ARMS, EFFECT, findings, resource_summary, signed
+from .early import ARMS, EFFECT, findings, replay_summary, resource_summary, signed
 from .tables import table
 from .usage import device_text
 
@@ -15,7 +15,34 @@ TITLE = "Does enabling each component help during early training?"
 
 
 def linked(d, prefix):
-    return findings(d) + f" [All cells, protocol and limitations]({prefix}early-factorial.md)"
+    summary = " ".join(filter(None, (findings(d), replay_summary(d))))
+    return summary + f" [All cells, protocol and limitations]({prefix}early-factorial.md)"
+
+
+def replay_report(d):
+    """Show the saved and restored AUC and logit comparison together for each run."""
+    r = d.get("replay")
+    if not r:
+        return "The [release check](early-replay-plan.md) follows publication of the matrix."
+    rows = []
+    for cell in d["records"]:
+        delta = r["runs"][cell["id"]]
+        rows.append([
+            cell["cell"], cell["seed"], cell["arm"], f"{delta['saved_auc']:.6f}",
+            f"{delta['replayed_auc']:.6f}", f"{delta['same_rows']:,}/{delta['n']:,}",
+            f"{delta['probability']['max']:.4g}", delta["changed_decisions"], len(delta["inspect_rows"]),
+        ])
+    return "\n\n".join([
+        replay_summary(d),
+        f"[Pinned weights]({HUB}{WEIGHTS}/tree/{r['revision']}) on {r['device']} with PyTorch {r['torch']}. "
+        "The last column counts changed decisions or absolute probability differences above 0.0001. "
+        "The exact column requires both logits to match. The [procedure](early-replay-plan.md) "
+        "checks stored outputs on the same inputs. It cannot establish training reproducibility across "
+        "platforms. [All changes](../../results/early_top/replay.npz) · "
+        "[Per-run diagnostics](../../results/early_top/replay.json)",
+        table(["Cell", "Seed", "CP", "Saved AUC", "Restored AUC", "Exact", "Max abs. Δp",
+               "Flips", "Flagged"], rows),
+    ])
 
 
 def progress(d):
@@ -214,6 +241,7 @@ def card(d):
         "---\nlibrary_name: pytorch\ntags:\n- jet-tagging\n- collider-physics\n- ablation-study\n---\n\n"
         "# Top tagging · early training checkpoints",
         findings(d),
+        replay_summary(d) or "The separate release verification will follow the last fit.",
         "The models classify simulated jets as QCD background (0) or hadronic top (1) on the "
         "[Top Tagging Reference Dataset](https://doi.org/10.5281/zenodo.2603256). Use these weights "
         "to study optimization at the fixed early endpoint. They are unsuitable for detector data, "
@@ -278,5 +306,6 @@ def render(d):
     update(REPORTS/"reviews/early-factorial.md", {
         "status": findings(d)+figures, "recipe": recipe(d), "matrix": schedule(d, "../"),
         "truth": early_sensitivity.report(d),
+        "replay": replay_report(d),
         "effects": effects(d), "costs": progress(d)+("\n\n"+resources(d) if raw else ""),
     })

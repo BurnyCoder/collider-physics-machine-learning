@@ -673,6 +673,10 @@ def render(d):
                 extra += "\n\n" + early_reports.findings(early)
                 if early["records"]:
                     extra += "\n\n![Early Top training loss and validation endpoints for every observed arm](assets/figures/early_top.png)"
+                if early.get("replay"):
+                    extra += "\n\n" + early_reports.replay_summary(early) + (
+                        " [Saved and restored scores](reports/reviews/early-factorial.md#release-verification)"
+                    )
             else:
                 extra += early_reports.linked(early, prefix)
                 if path.name == "progress.md":

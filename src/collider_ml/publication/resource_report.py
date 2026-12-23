@@ -10,6 +10,7 @@ NAMES = {
     "qg-eval": "QG assessment · prior",
     "qg-m4a": "M4a transfer · ours",
     "qg-slim": "QG transfer · prior",
+    "top-replay": "Early Top validation replay · all released fits",
 }
 
 

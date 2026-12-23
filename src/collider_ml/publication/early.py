@@ -2,6 +2,7 @@
 
 from collider_ml.evaluation.factorial import SEEDS, UPDATES, VISITS, cell_spec, schedule
 from collider_ml.evaluation.factorial_records import name, verify
+from collider_ml.evaluation.factorial_replay import verified_replay
 
 from .usage import sampled_usage
 
@@ -60,7 +61,21 @@ def verified():
         "total": len(schedule()), "steps": UPDATES, "visits": VISITS, "panel": raw["panel"],
         "analysis": raw["analysis"], "arms": ARMS, "labels": LABELS, "effects": EFFECT,
         "sensitivity": raw["sensitivity"],
+        "replay": verified_replay(raw["cells"]),
     }
+
+
+def replay_summary(d):
+    """Count predictions across fits without inflating the number of validation jets."""
+    if not d.get("replay"):
+        return ""
+    rows = list(d["replay"]["runs"].values())
+    return (
+        f"Replaying {len(rows)} released Top fits reproduced both logits exactly for "
+        f"{sum(x['same_rows'] for x in rows):,} of {sum(x['n'] for x in rows):,} "
+        f"predictions on the same {rows[0]['n']:,} validation jets. "
+        f"{sum(x['changed_decisions'] for x in rows):,} decisions changed."
+    )
 
 
 def resource_summary(d):

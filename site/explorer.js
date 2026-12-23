@@ -459,6 +459,17 @@ function earlyComparison() {
     ["Enabled","Raw loss ↓","vs 00","Stricter loss ↓","vs 00","Accuracy ↑","AUC ↑","R50 ↑","R30 ↑"],endpoints,"Validation at the fixed early endpoint"
   );
   $("earlySubset").textContent=`Stricter loss uses the same ${count(x.kept[0]+x.kept[1])} jets for all seeds. We exclude signal momenta seen earlier in training or validation. For this seed, ${count(sample.shared)} original panel jets match the sampled order, which itself contains ${count(sample.train_repeats)} extra copies of signal momenta. Other metrics use the original panel.`;
+  $("earlyReplay").hidden=!rows.length||!d.replay;
+  if (!$("earlyReplay").hidden) {
+    const checks=rows.map(r=>{
+      const x=d.replay.runs[r.id];
+      return [esc(d.labels[r.arm]),fmt(x.saved_auc,6),fmt(x.replayed_auc,6),
+        count(x.same_rows)+" / "+count(x.n),count(x.changed_decisions),count(x.inspect_rows.length)];
+    });
+    $("earlyReplay").innerHTML=table(
+      ["Enabled","Saved AUC","Restored AUC","Both logits exact","Flips","Flagged"],checks,"Release verification"
+    )+noData("Same jets and weights. Flags cover changed decisions or absolute probability changes above 0.0001.");
+  }
   $("earlyTraces").hidden=!rows.length;
   if (!rows.length) {
     for (const id of ["earlyCurve","earlyCases","earlyKey"]) $(id).replaceChildren();
@@ -513,7 +524,7 @@ function observations() {
   if (!u) { $("resourceDetails").hidden=true;return; }
   const names={"qg-interrupted":"QG interrupted · prior","qg-start":"QG first quarter · prior",
     "qg-fit":"QG training · prior","qg-eval":"QG assessment · prior","qg-m4a":"M4a transfer · ours",
-    "qg-slim":"Slim transfer · prior"};
+    "qg-slim":"Slim transfer · prior","top-replay":"Early validation replay · all released Top fits"};
   for (const r of data.early?.records||[]) {
     names["early-"+String(r.cell).padStart(2,"0")]="Top "+r.seed+" · "+data.early.labels[r.arm];
   }

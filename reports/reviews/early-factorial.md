@@ -113,6 +113,12 @@ Raw loss in nats per jet. Parentheses are within-row differences from our contro
 | 1285844343 · Stricter | Pending | Pending | Pending | Pending |
 <!-- END truth -->
 
+## Release verification
+
+<!-- BEGIN replay -->
+The [release check](early-replay-plan.md) follows publication of the matrix.
+<!-- END replay -->
+
 ## Resources
 
 Times include loading, initialization, training and the single validation measurement up to capture, excluding subsequent publication. Device peak is the maximum live allocation reported by [PyTorch](https://docs.pytorch.org/docs/2.11/notes/cuda.html#memory-management). Reserved device memory, CPU and host RAM are sampled maxima. Host figures include unrelated programs. The release preserves the training trajectories, hardware snapshots, probabilities and true classes for the same examples in every cell.

@@ -100,8 +100,26 @@ def test_observer_labels_preserve_both_seed_and_method():
     assert "ours" in name("early-01") and "control" in name("early-02")
     assert "1592698377" in name("early-05") and "control" in name("early-05")
     assert "M4a" in name("qg-m4a")
+    assert "Top" in name("top-replay")
     with pytest.raises(ValueError):
         name("early-33")
+
+
+def test_reproduction_distinguishes_changed_logits_from_changed_decisions():
+    from collider_ml.publication.early_reports import replay_report, replay_summary
+
+    assert not replay_summary({})
+    row = {
+        "n": 32000, "same_rows": 31999, "changed_decisions": 0, "probability": {"max": 2e-6},
+        "inspect_rows": [], "saved_auc": .90, "replayed_auc": .89,
+    }
+    data = {"replay": {"runs": {"run": row}, "revision": "b"*40, "device": "CPU", "torch": "test"},
+            "records": [{"cell": 1, "id": "run", "seed": 291, "arm": "11"}]}
+    text = replay_report(data)
+    assert "31,999" in text and "32,000" in text and "0.900000" in text and "0.890000" in text
+    assert "decisions changed" in text and "b"*40 in text
+    assert "31,999" in replay_summary(data)
+
 
 def test_stricter_panel_retains_all_controls_and_exposes_a_sign_change():
     from collider_ml.evaluation.factorial_truth import sensitivity

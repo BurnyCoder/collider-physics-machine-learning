@@ -3,7 +3,7 @@
 from collider_ml.evaluation.factorial import CODES
 from collider_ml.evaluation.factorial_estimates import PRIMARY
 
-from .early import EFFECT
+from .early import EFFECT, replay_summary
 
 
 def blocked_training(d):
@@ -54,6 +54,10 @@ def blocked_training(d):
         r"establish gains after full training or resolve the original hypotheses.\par\endgroup"
     )
     lines += subset(d)
+    if d.get("replay"):
+        lines += [r"\paragraph{Release verification.} " + replay_summary(d)
+                  + r" \repo{reports/reviews/early-factorial.md}{Per-run comparisons} "
+                  r"cover the saved states and inference on this platform."]
     return "\n".join(lines)
 
 
