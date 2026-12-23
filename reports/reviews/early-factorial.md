@@ -1,0 +1,86 @@
+# Can we isolate the contributions during early training?
+
+**Post hoc experiment.** The [fixed plan](early-factorial-plan.md) was [committed before this training](https://github.com/BurnyCoder/collider-physics-machine-learning/commit/f268364). The earlier scores and screens were known. This separate experiment leaves [the original decision criteria](../preregistration.md) intact. A model can rely on a path after optimization even if another architecture could have learned a substitute. See the [fixed-weight edits](ablations.md) for the first question.
+
+<!-- BEGIN status -->
+**Early Top training.** 0/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
+<!-- END status -->
+
+## Training and assessment
+
+We compare a [full factorial design](https://www.itl.nist.gov/div898/handbook/pri/section3/pri3331.htm) on one development panel. Each seed fixes an initialization and training order. All four settings use the [M2v3 architecture](../../configs/t1_m2_c3_top_muon_reg.yaml) and [the same training code](../../src/collider_ml/training/factorial_fit.py). Keeping width, dropout, clipping and weight decay fixed lets us change two components without changing the optimization schedule or tensor layout. The [training code](../../src/collider_ml/models/coupled_slim.py) applies the first digit to the two added projections together and the second to the extra attention bias. A zero multiplier removes its forward contribution and data gradient. The computation and number of allocated parameters stay similar. Effective capacity still differs.
+
+<!-- BEGIN recipe -->
+Take the first copy of each distinct training jet (1,203,637 eligible). Draw 320,000 without replacement by seed. The assessment starts at or above row 102,400, ends at 134,761 and keeps 32,000 jets (15,650 QCD and 16,350 top) after removing training matches and later copies. We checked membership before and after the particle cap, with exact and rounded unordered momenta. This cannot exclude related events with different constituents.
+
+Use the original M2v3 settings with 32 jets per microbatch, 4 microbatches per update, 1,000 warm-up steps and the first 2,500 updates of the 100,000-step schedule. The base rates are 0.0005 for split Muon and 0.0003 for auxiliary AdamW. Dropout is 0.05 and clipping uses norm 1.0. Keep the exact permutation order without sorting training microbatches. The loss is cross-entropy against the original labels. One validation measurement at the fixed endpoint. No calibration or test assessment.
+<!-- END recipe -->
+
+The [four definitions of repeated momenta](../../results/early_top/README.md) give the same membership. The common panel lies beyond the original prefixes used for checkpoint selection and beyond both panels of the [shuffled-label follow-up](validation-controls.md). Earlier calibration and other analyses used validation data. No claim of an untouched sample is justified. Restrict conclusions to simulated Top jets at this budget. The paper's historical early screen used different recipes and selection rules.
+
+## Results by training order
+
+Raw NLL is mean negative log likelihood, the log loss of the true simulation class without a fitted temperature. Accuracy uses top minus QCD logit at least zero. AUC measures ranking, counting ties as half a success. R50 and R30 are the inverse QCD acceptance at the indicated top efficiencies, with interpolation within ties and a half-count floor as [implemented](../../src/collider_ml/evaluation/evidence.py). Only raw loss enters the factorial tests. In the first table CP is the two-digit treatment assignment. Each completed loss links to the model's training record and matched examples. All estimates use the same jets.
+
+<!-- BEGIN matrix -->
+| Cell | Seed | CP | Enabled | Raw NLL | Accuracy | AUC | R50 | R30 | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1491883002 | 11 | Both | Pending | — | — | — | — | — |
+| 2 | 1491883002 | 00 | Neither | Pending | — | — | — | — | — |
+| 3 | 1491883002 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 4 | 1491883002 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 5 | 1592698377 | 00 | Neither | Pending | — | — | — | — | — |
+| 6 | 1592698377 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 7 | 1592698377 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 8 | 1592698377 | 11 | Both | Pending | — | — | — | — | — |
+| 9 | 15324323 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 10 | 15324323 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 11 | 15324323 | 11 | Both | Pending | — | — | — | — | — |
+| 12 | 15324323 | 00 | Neither | Pending | — | — | — | — | — |
+| 13 | 2147167773 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 14 | 2147167773 | 11 | Both | Pending | — | — | — | — | — |
+| 15 | 2147167773 | 00 | Neither | Pending | — | — | — | — | — |
+| 16 | 2147167773 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 17 | 1403467358 | 11 | Both | Pending | — | — | — | — | — |
+| 18 | 1403467358 | 00 | Neither | Pending | — | — | — | — | — |
+| 19 | 1403467358 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 20 | 1403467358 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 21 | 1785332468 | 00 | Neither | Pending | — | — | — | — | — |
+| 22 | 1785332468 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 23 | 1785332468 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 24 | 1785332468 | 11 | Both | Pending | — | — | — | — | — |
+| 25 | 1121982622 | 10 | Coupling only | Pending | — | — | — | — | — |
+| 26 | 1121982622 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 27 | 1121982622 | 11 | Both | Pending | — | — | — | — | — |
+| 28 | 1121982622 | 00 | Neither | Pending | — | — | — | — | — |
+| 29 | 1285844343 | 01 | Pair bias only | Pending | — | — | — | — | — |
+| 30 | 1285844343 | 11 | Both | Pending | — | — | — | — | — |
+| 31 | 1285844343 | 00 | Neither | Pending | — | — | — | — | — |
+| 32 | 1285844343 | 10 | Coupling only | Pending | — | — | — | — | — |
+<!-- END matrix -->
+
+## Paired effects
+
+C averages the loss change from enabling coupling over the two states of pair bias. P does the converse. Negative changes favor the enabled component. CP in the effects table is the full difference of differences, C1 minus C0, twice the conventional factorial interaction. For example, a negative interaction means coupling helps more or hurts less when pair bias is enabled. C0 and C1 give the simple effects with bias absent and present, respectively. P0 and P1 do the same for pair bias at the two coupling settings. Joint compares both enabled with both disabled. See the [equations and sign conventions](early-factorial-plan.md#estimands-and-decision) and [numerical code](../../src/collider_ml/evaluation/factorial_estimates.py).
+
+Report each seed separately. SD measures between-seed dispersion conditional on this dataset and procedure. Seeds vary initialization, dropout streams and training order together. For the [sign test](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm) exclude exact zero ties. All ties means no evidence. Use [exact binomial bounds](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html) for the fraction negative among non-ties. Correct the three two-sided tests with [Holm's procedure](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/p.adjust.html). A directional conclusion requires an adjusted p below the planned threshold and agreement of the majority direction and mean. This procedure tests the signs, with limited power for modest effects. A positive or zero mean contradicts the prediction of a negative mean in these runs even if the sign test is inconclusive.
+
+For separate pointwise intervals over jets, average the contrast at each jet over the complete seed set before applying a [paired, class-stratified standard error](ablation-plan.md). The jet intervals condition on the trained networks and assume independent jets within each class. They omit seed uncertainty. We never treat all jet and seed combinations as independent. There is no simultaneous coverage claim for the intervals.
+
+<!-- BEGIN effects -->
+Contrasts require all four fits for the same seed. No complete block yet.
+<!-- END effects -->
+
+## Resources
+
+Times include loading, initialization, training and the single validation measurement up to capture, excluding subsequent publication. Device peak is the maximum live allocation reported by [PyTorch](https://docs.pytorch.org/docs/2.11/notes/cuda.html#memory-management). Reserved device memory, CPU and host RAM are sampled maxima. Host figures include unrelated programs. The release preserves the training trajectories, hardware snapshots, probabilities and true classes for the same examples in every cell.
+
+<!-- BEGIN costs -->
+0/32 validation endpoints retained. 32 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, both. No timing measurements yet for this recipe. No wait is scheduled by the code.
+<!-- END costs -->
+
+## What could still change the conclusion?
+
+A different training horizon, learning rate, width, regularization, optimizer or data source may change the result. The seed draw cannot stand in for all of these. Using the same order within each seed reduces one source of noise but cannot guarantee identical device arithmetic. The same jets inform all four models and all blocks. The development panel may contain related events. The [failed shuffled-label check](validation-controls.md) still limits claims of a fully controlled benchmark. A change to these two paths together does not isolate a particular physical mechanism or amount to a test of Lorentz symmetry.
+
+[Reproduction guide](../../docs/reproducibility.md) · [Input evidence](../../results/early_top/inputs.json) · [Verifier](../../scripts/audit_factorial.py) · [Exact test fixtures](../../tests/fixtures/factorial_sign.tsv) · [Broader review](independent-review.md)
