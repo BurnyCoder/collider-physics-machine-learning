@@ -15,9 +15,9 @@ The [interventions](reviews/ablation-plan.md) use 13 validation passes per class
 
 ## Early Top training in matched seed blocks
 
-**Early Top training.** 26/32 fits at 2,500 updates, 6 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
+**Early Top training.** 27/32 fits at 2,500 updates, 6 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
 
-26/32 validation endpoints retained. 6 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1121982622, both. Completed cells took 382.3 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.17 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 26. Whole GPU at 14/14 training logs had median activity 33.5% and maximum sampled memory use 4.46 GiB. At the running mean this leaves about 1.47 hours of fitting and validation. This excludes upload, rebuild and interruption time.
+27/32 validation endpoints retained. 5 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1121982622, neither. Completed cells took 397.0 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.17 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 27. Whole GPU at 14/14 training logs had median activity 35% and maximum sampled memory use 4.48 GiB. At the running mean this leaves about 1.23 hours of fitting and validation. This excludes upload, rebuild and interruption time.
 
 | Cell | Seed | CP | Enabled | Raw NLL | Accuracy | AUC | R50 | R30 | Source |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -47,7 +47,7 @@ The [interventions](reviews/ablation-plan.md) use 13 validation passes per class
 | 24 | 1785332468 | 11 | Both | [0.175290](experiments/top_early_1785332468_11/experiment.md) | 0.929500 | 0.980239 | 184.12 | 680.43 | [Record](../results/early_top/cell-24.json) · [Logits](../results/early_top/cell-24.npz) |
 | 25 | 1121982622 | 10 | Coupling only | [0.171832](experiments/top_early_1121982622_10/experiment.md) | 0.930250 | 0.980774 | 217.36 | 558.93 | [Record](../results/early_top/cell-25.json) · [Logits](../results/early_top/cell-25.npz) |
 | 26 | 1121982622 | 01 | Pair bias only | [0.184685](experiments/top_early_1121982622_01/experiment.md) | 0.927875 | 0.978212 | 150.48 | 422.97 | [Record](../results/early_top/cell-26.json) · [Logits](../results/early_top/cell-26.npz) |
-| 27 | 1121982622 | 11 | Both | Pending | — | — | — | — | — |
+| 27 | 1121982622 | 11 | Both | [0.174464](experiments/top_early_1121982622_11/experiment.md) | 0.929594 | 0.980220 | 208.67 | 680.43 | [Record](../results/early_top/cell-27.json) · [Logits](../results/early_top/cell-27.npz) |
 | 28 | 1121982622 | 00 | Neither | Pending | — | — | — | — | — |
 | 29 | 1285844343 | 01 | Pair bias only | Pending | — | — | — | — | — |
 | 30 | 1285844343 | 11 | Both | Pending | — | — | — | — | — |
