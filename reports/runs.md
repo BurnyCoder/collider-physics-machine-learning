@@ -1,5 +1,7 @@
 # Run matrix and resource record
 
+**Paused after the completed QG follow-up.** See the [stopping point](progress.md#stopping-point) for prepared experiments with no measured training outcome. No fit or evaluation is queued.
+
 <!-- BEGIN current -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 <!-- END current -->
@@ -119,14 +121,14 @@ The historical 34-core and 46-total figures were planning labels. That schedule 
 ## New QG baseline and external evaluation
 
 <!-- BEGIN qg -->
-**QG follow-up** · 3/4 stages archived, 1 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
+**QG follow-up** · 4/4 stages archived, 0 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
 
 | Stage | Elapsed or estimate | Resources or constraint |
 | --- | ---: | ---: |
 | New slim fit on Pythia | 4.28 h | 1.68 GiB peak allocation, 3.04 GiB max sampled reservation, sampled maxima of 27.6 GiB host RAM and 71.7% host CPU. Whole GPU at 501/501 training logs had median activity 31% and maximum sampled memory use 5.18 GiB. |
 | Slim on Pythia, one selected state | 3.3 min | 0.33 GiB peak allocation |
 | M4a on Herwig | 1.5 min | 0.53 GiB peak allocation, 23.6 GiB host RAM |
-| Slim on Herwig | Pending | No adaptation |
+| Slim on Herwig | 1.0 min | 0.23 GiB peak allocation, 22.6 GiB host RAM |
 
 An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](reviews/qg-precheckpoint.md)
 
@@ -138,6 +140,7 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior),
 | QG training · prior [start](../results/resources/qg-start.json.gz) + [rest](../results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
 | [QG assessment · prior](../results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
 | [M4a transfer · ours](../results/resources/qg-m4a.json.gz) | 100 | 3.3 | 36.3% | 3.09 / 4.69 | 16.2% / 28.5% | 1.89 / 23.36 |
+| [QG transfer · prior](../results/resources/qg-slim.json.gz) | 187 | 6.2 | 32.4% | 2.98 / 3.48 | 16.9% / 30.1% | 1.60 / 22.95 |
 
 The stage timer for Herwig measures input loading, checks and prediction. It excludes Pythia replay and bootstrap calculations. The separate observation windows can include both. The Pythia assessment timer includes validation, test prediction and diagnostics through readout fitting. The paired analysis follows that timer. Host totals cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END qg -->

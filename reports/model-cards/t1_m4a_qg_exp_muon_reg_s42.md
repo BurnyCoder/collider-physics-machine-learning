@@ -45,6 +45,20 @@ The fresh L-GATr-slim baseline uses the same particle identity inputs as M4a (ou
 | ECE ↓ | 0.011986 | **0.006288** | +0.005698 | [+0.004773, +0.006229] | Descriptive |
 | ECE(T) ↓ | 0.003101 | **0.002675** | +0.000427 | [-0.001022, +0.001501] | Descriptive |
 
+### Herwig test jets with frozen weights
+
+| Metric | M4a (ours) | L-GATr-slim (prior) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **71.376%** | 71.310% | +0.066 pp | [-0.019 pp, +0.145 pp] | Unresolved |
+| AUC ↑ | 0.809190 | **0.809370** | -0.000181 | [-0.000499, +0.000122] | Unresolved |
+| NLL ↓ | 0.610429 | **0.603566** | +0.006863 | [+0.006260, +0.007466] | L-GATr-slim (prior) |
+| NLL(T) ↓ | **0.596302** | 0.596615 | -0.000314 | [-0.000882, +0.000255] | Unresolved |
+| R50 ↑ | 12.92 | **12.93** | -0.01 | [-0.18, +0.13] | Unresolved |
+| R30 ↑ | 39.11 | **39.79** | -0.68 | [-1.62, +0.16] | Unresolved |
+| Brier ↓ | 0.200418 | **0.199314** | +0.001105 | [+0.000897, +0.001321] | L-GATr-slim (prior) |
+| ECE ↓ | 0.102902 | **0.098744** | +0.004158 | [+0.003560, +0.005187] | Descriptive |
+| ECE(T) ↓ | **0.091409** | 0.092838 | -0.001429 | [-0.002046, -0.000424] | Descriptive |
+
 ## Test results
 
 Of 200,000 test jets, 0 match training inputs. “Exclude train” drops those rows. “Filtered” additionally excludes matches to validation and later test copies, leaving 200,000 jets. Matching uses unordered momenta rounded to 0.0001 GeV. Filtering cannot reverse the original training and checkpoint selection.

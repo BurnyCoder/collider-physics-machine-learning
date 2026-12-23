@@ -1,5 +1,11 @@
 # Study status
 
+## Stopping point
+
+**23 December 2026 · Training and new model evaluation are paused.** The [QG follow-up](reviews/qg-comparison.md) is complete. The [independent calculation](../scripts/verify_qg_scores.py) reproduced the differences, bootstrap draws, validation cuts, passing counts and intervals for [both frozen classifiers](../results/qg_followup/generator_slim.json). The original paused checkpoints were left untouched. There is no active run, scheduled restart, waiting period or completion estimate for deferred work.
+
+The [early Top training design](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/378264c1988f60ff86c14e0bbcdb7d116b28b3c0/results/early_top) has prepared input groups and no fitted cells. The [validation layout diagnostic](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/54299ab545be2f4bcd497f334d4aac2119028e32/reports/reviews/validation-layout-plan.md) has fixed the [selected cases](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/54299ab545be2f4bcd497f334d4aac2119028e32/results/qg_followup/layout.json). Its planned controlled predictions have not run. Neither design supplies evidence of a training effect.
+
 <!-- BEGIN current -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 <!-- END current -->
@@ -17,7 +23,7 @@ The original training queue remains paused. The supplemental work has a separate
 - **QG comparison** uses a [fresh same-width slim fit](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/58ff3a6/reports/reviews/qg-comparison-plan.md), one frozen assessment on Pythia and a [separate evaluation of both classifiers on Herwig](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/0f06fc6/reports/reviews/generator-plan.md). The earlier B5a checkpoint stays untouched.
 - **Early learning on Top** has a separate [validation-only factorial design](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/f268364/reports/reviews/early-factorial-plan.md) with both additions, each alone and neither within each seed. The fixed endpoint differs from the original full training horizon. Only a complete matrix permits the planned tests.
 
-Timing estimates are conditional on throughput and verification. Each published phase includes its measured runtime where available. Hardware readings distinguish peak tensor allocation, sampled reservation and whole-host CPU and RAM. New training records also include [device-wide snapshots](../docs/reproducibility.md#reading-the-training-monitor) when the driver supports them. Host electricity costs are unmeasured. There is no planned idle wait between checked releases.
+Each published phase includes its measured runtime where available. Hardware readings distinguish peak tensor allocation, sampled reservation and whole-host CPU and RAM. New training records also include [device-wide snapshots](../docs/reproducibility.md#reading-the-training-monitor) when the driver supports them. Host electricity costs are unmeasured.
 
 The [restart check](../tests/test_qg_fit.py) recovered the same synthetic CPU and CUDA training trajectories after isolating graph warm-up from the dropout generator. See the [failure and correction](../docs/reproducibility.md#training-evaluation-and-restart). The [end-to-end test](../tests/test_pipeline_smoke.py) also checks that a surviving prediction archive blocks repeated evaluation before a retry can change training state.
 
@@ -91,16 +97,16 @@ The [interventions](reviews/ablation-plan.md) use 13 validation passes per class
 
 ### Quark and gluon jets across simulations
 
-On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. The slim Herwig evaluation is pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reviews/qg-comparison.md)
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. On Herwig, M4a minus slim was +0.006863 [+0.006260, +0.007466] nats. The change in this gap was +0.005906 [+0.005161, +0.006631] nats. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reviews/qg-comparison.md)
 
-**QG follow-up** · 3/4 stages archived, 1 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
+**QG follow-up** · 4/4 stages archived, 0 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
 
 | Stage | Elapsed or estimate | Resources or constraint |
 | --- | ---: | ---: |
 | New slim fit on Pythia | 4.28 h | 1.68 GiB peak allocation, 3.04 GiB max sampled reservation, sampled maxima of 27.6 GiB host RAM and 71.7% host CPU. Whole GPU at 501/501 training logs had median activity 31% and maximum sampled memory use 5.18 GiB. |
 | Slim on Pythia, one selected state | 3.3 min | 0.33 GiB peak allocation |
 | M4a on Herwig | 1.5 min | 0.53 GiB peak allocation, 23.6 GiB host RAM |
-| Slim on Herwig | Pending | No adaptation |
+| Slim on Herwig | 1.0 min | 0.23 GiB peak allocation, 22.6 GiB host RAM |
 
 An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](reviews/qg-precheckpoint.md)
 
@@ -112,6 +118,7 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior),
 | QG training · prior [start](../results/resources/qg-start.json.gz) + [rest](../results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
 | [QG assessment · prior](../results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
 | [M4a transfer · ours](../results/resources/qg-m4a.json.gz) | 100 | 3.3 | 36.3% | 3.09 / 4.69 | 16.2% / 28.5% | 1.89 / 23.36 |
+| [QG transfer · prior](../results/resources/qg-slim.json.gz) | 187 | 6.2 | 32.4% | 2.98 / 3.48 | 16.9% / 30.1% | 1.60 / 22.95 |
 
 The stage timer for Herwig measures input loading, checks and prediction. It excludes Pythia replay and bootstrap calculations. The separate observation windows can include both. The Pythia assessment timer includes validation, test prediction and diagnostics through readout fitting. The paired analysis follows that timer. Host totals cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END supplement -->

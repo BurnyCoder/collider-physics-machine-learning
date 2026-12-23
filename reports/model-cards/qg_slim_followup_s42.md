@@ -13,7 +13,7 @@ Experimental same-width baseline `qg_slim_followup_s42`, trained from scratch. T
 
 [Pythia 8.226](https://doi.org/10.5281/zenodo.3164691) light-flavor sample, locally split by file. Gluon = 0 and quark = 1 are simulation labels. The model uses massless constituent momenta, particle categories and charge, plus fixed beam and time vectors. At most 128 constituents are kept. Output is two logits. Raw probabilities use softmax. Quark scores rank by the second logit minus the first.
 
-On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. The slim Herwig evaluation is pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty.
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. On Herwig, M4a minus slim was +0.006863 [+0.006260, +0.007466] nats. The change in this gap was +0.005906 [+0.005161, +0.006631] nats. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty.
 
 ## First validation examples
 
@@ -44,3 +44,8 @@ M4a is our extension. Slim is our local fit of the prior L-GATr-slim architectur
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | M4a | 0.843015 | 0.914528 | 0.370976 | 0.370205 | 41.88 | 105.15 | 1.078389 | 0.114686 | 0.011986 | 0.003101 |
 | Slim | 0.843090 | 0.914699 | 0.370019 | 0.369864 | 42.00 | 109.29 | 1.039211 | 0.114503 | 0.006288 | 0.002675 |
+
+| Herwig | Accuracy | AUC | NLL | NLL(T) | R50 | R30 | T | Brier | ECE | ECE(T) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4a | 0.713760 | 0.809190 | 0.610429 | 0.596302 | 12.92 | 39.11 | 1.078389 | 0.200418 | 0.102902 | 0.091409 |
+| Slim | 0.713100 | 0.809370 | 0.603566 | 0.596615 | 12.93 | 39.79 | 1.039211 | 0.199314 | 0.098744 | 0.092838 |

@@ -1,5 +1,7 @@
 # Research plan and amendments
 
+**23 December 2026.** The [two-simulation QG comparison](reviews/qg-comparison.md) is complete. All further training and new model evaluations are [postponed](progress.md#stopping-point) until explicitly resumed.
+
 ## Scientific question
 
 On simulated jets, do explicit interactions between scalar and vector channels and a rest-frame particle-pair bias improve discrimination at fixed resources? A second question concerns complementary information in pretrained and symmetry-aware representations. We can test that second question only after matching preprocessing, standalone models and a strong ensemble. [Background](literature-review.md) · [Registered outcomes and failure rules](preregistration.md)
@@ -37,5 +39,5 @@ On simulated jets, do explicit interactions between scalar and vector channels a
 The [same-width comparison](reviews/qg-comparison-plan.md) uses the already chosen B5a recipe on a new trajectory. The separate [generalization check](reviews/generator-plan.md) freezes both Pythia fits and changes the evaluation simulation, holding features, training, calibration and numerical cuts fixed. These leave architectural attribution, repeated seeds, JetClass and detector validation open.
 
 <!-- BEGIN qg -->
-On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. The slim Herwig evaluation is pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reviews/qg-comparison.md)
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. On Herwig, M4a minus slim was +0.006863 [+0.006260, +0.007466] nats. The change in this gap was +0.005906 [+0.005161, +0.006631] nats. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reviews/qg-comparison.md)
 <!-- END qg -->
