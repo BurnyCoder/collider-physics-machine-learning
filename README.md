@@ -184,6 +184,13 @@ Top uses the $(+,-,-,-)$ metric, particle four-momenta scaled by 20 GeV for the 
 
 The local [SplitBlockMuon implementation](src/collider_ml/training/optimizers.py) separates selected fused matrix projections before a Newton–Schulz update and uses AdamW on other parameters. Matrix partitioning is a design choice motivated by [equivariant optimization](https://arxiv.org/abs/2609.08381). The separate BlockNorm-AdamW alternative, detector-frame pair ablation, partial-AUC surrogate and pretrained fusion lack full comparisons. The [method review](reports/standardized-methods-review.md) distinguishes these variants from the cited algorithms.
 
+### Why these checks?
+
+[Explicit or Implicit?](https://arxiv.org/abs/2603.08802) compares ways to encode physics in networks. To test the value of our explicit additions we need matched comparisons and separate [component checks](reports/reviews/ablations.md). [Work on top spin and CP](https://arxiv.org/abs/2611.05463) motivated the [early normalization screen](reports/experiments/t1_stage1_screening/experiment.md) on a different task. [Agarwal et al.](https://arxiv.org/abs/2606.21790) motivate our [readout checks](reports/reviews/probe-sensitivity.md). Predicting a jet property from hidden features shows it is accessible. Whether a classifier relies on that property is a separate question.
+
+[SURF](https://arxiv.org/abs/2511.15779) estimates performance limits with a surrogate distribution. Its likelihood ratio supplies a reference for that distribution. It cannot tell us how much room remains for improvement on these simulated jets or in detector data.
+
+
 ## Published baseline landscape
 
 <!-- BEGIN references -->
