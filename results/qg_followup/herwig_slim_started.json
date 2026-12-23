@@ -1,0 +1,82 @@
+{
+  "name": "slim",
+  "release": {
+    "repo": "BurnyCoder/collider-ml-qg-slim-followup-s42",
+    "revision": "2f0fe211c3af2c3d1dfbaf6cb5ad8b0cc37a29a6",
+    "state": "100a41a16e6938afa369491150df734852c45a904d09f60635ac5a2030d810b7",
+    "weights_sha256": "758d5316e08624c40fa1e75be82173d0df52f02539d9f324aa15742faa87ddad"
+  },
+  "panel_sha256": "68f3abc12937c3484f4cb9e5f2f70729b1ca7ab891f8b47f78221a20ca024e40",
+  "comparison_sha256": "d61fd4baa71864162cc9ba9beca5ba56843759bd07474cfb335c9c9bd7505839",
+  "input_sha256": "46113430506f73b9cfb95ae0de5478350eb254143bc9e145eee9653bc5f2b0e6",
+  "code": "9691dd8c5e37af5212ce7a0500c93434c09de802",
+  "system": "Windows-11-10.0.26300-SP0",
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "batch_size": 64,
+  "feature_prefix": 10000,
+  "graph_enabled": true,
+  "pythia": {
+    "val": {
+      "n": 200000,
+      "same_rows": 200000,
+      "replay_sha256": "f3bf0ead6e3ca95930787d6ecc1683cb6b913aae3a3eaf56392f5a0d809182d3",
+      "logits": {
+        "mean": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "log_odds": {
+        "mean": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "probability": {
+        "mean": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "changed_decisions": 0,
+      "inspect_rows": [],
+      "panel_sha256": "af948d9c6d4776ccd565a902ea21ddf3751b56aad5619288897c17c1997efeb4"
+    },
+    "test": {
+      "n": 200000,
+      "same_rows": 200000,
+      "replay_sha256": "5116990f5f2e0ef52b98f14ab9424471affedc6f801e87f86d67a3306c599e46",
+      "logits": {
+        "mean": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "log_odds": {
+        "mean": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "probability": {
+        "mean": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "changed_decisions": 0,
+      "inspect_rows": [],
+      "panel_sha256": "2a98ade9b80a8528998ee9231918921994551507621812b6d2f383e7b7edb642"
+    }
+  },
+  "start": {
+    "timestamp": "2026-12-23T08:48:33",
+    "cpu_percent": 16.7,
+    "ram_used_gb": 22.51,
+    "ram_total_gb": 31.31,
+    "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "vram_allocated_gb": 0.008,
+    "vram_reserved_gb": 0.008,
+    "vram_peak_gb": 0.008,
+    "vram_total_gb": 7.933,
+    "gpu_percent": 1,
+    "device_used_gib": 1.895
+  },
+  "replay_seconds": 122.63725490000797
+}

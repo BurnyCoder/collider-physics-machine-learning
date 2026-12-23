@@ -4,6 +4,8 @@
 
 **What survives.** On the same simulated Top jets, the selected M2v3 checkpoint ranks jets better and incurs less log loss than the wider slim baseline. Both differences survive stricter overlap filtering. The expanded resampling check gives a positive R50 interval against the wider control on both panels. R30 and the rejection comparisons with the original-width baseline remain unresolved. This is a result about particular fitted models. Neither the repeated jet rows nor thousands of bootstrap resamples are independent training runs.
 
+**Counterexample to a general improvement.** The [fresh same-width baseline](qg-comparison.md) beat our M4a on raw log loss on Pythia and Herwig. The paired loss gap widened on Herwig. The interval for the small accuracy advantage of M4a on Herwig includes zero, as does the interval for its temperature-scaled loss difference. The [independent calculation](../../scripts/verify_qg_scores.py) reproduced the [model and generator contrasts](../../results/qg_followup/generator_slim.json), every resample, fixed-cut counts and intervals. These comparisons change the evaluation simulation, leaving the trained weights and validation settings fixed. They do not measure performance on detector data.
+
 [Registered design](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/771a068/reports/preregistration.md) · [Independent replay plan](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/16af6aef49a8a5e402d0bce2315f6bc673c8d1c2/reports/reviews/independent-protocol.md) · [All scores](../summary.md) · [Revised paper](../paper.pdf) · [Reproduction commands](../../docs/reproducibility.md)
 
 ## Scope and evidence quality
@@ -166,7 +168,7 @@ Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,4
 
 ### Quark and gluon jets across simulations
 
-On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. The slim Herwig evaluation is pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](qg-comparison.md)
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. On Herwig, M4a minus slim was +0.006863 [+0.006260, +0.007466] nats. The change in this gap was +0.005906 [+0.005161, +0.006631] nats. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](qg-comparison.md)
 <!-- END supplement -->
 
 ## Comparing the auxiliary predictions

@@ -180,3 +180,35 @@ def test_compact_tables_retain_method_source_cost_and_every_score():
             assert number(d["runs"][key]["full"][field], field) in line
             assert f"{item[field]:g}" in line
         assert line.count(" vs ") == 4
+
+
+@pytest.mark.parametrize("gap,winner", [(.10, "L-GATr-slim (prior)"), (-.10, "M4a (ours)"), (0., "Equal")])
+def test_both_simulations_put_loss_next_to_the_same_width_baseline(gap, winner):
+    """The generator change and a classifier comparison are different estimands."""
+    from collider_ml.publication.attribution import qg_headline
+
+    def ci(x):
+        return {"estimate": x, "ci95_low": x-.03, "ci95_high": x+.03}
+
+    def sample(b, x):
+        return {
+            "n": 200,
+            "m4a": {"values": {"nll": b+x}}, "slim": {"values": {"nll": b}},
+            "paired": {"intervals": {"nll": ci(x)}},
+        }
+
+    q = {
+        "comparison": {"n": 200, "m4a": {"nll": .6}, "slim": {"nll": .5}, "paired": {"nll": ci(.1)}},
+        "transfer": {"pythia": sample(.5, .1), "herwig": sample(.8, gap),
+                     "changes": {"m4a": {"intervals": {"nll": ci(.2+gap)}},
+                                 "slim": {"intervals": {"nll": ci(.3)}},
+                                 "paired": {"intervals": {"nll": ci(gap-.1)}}}},
+    }
+    text = qg_headline(q)
+    assert "| Test jets | M4a (ours) | L-GATr-slim (prior) |" in text
+    assert "| Pythia | 0.600000 | **0.500000** |" in text
+    rows = [r for r in text.splitlines() if r.startswith("| Herwig |")]
+    assert len(rows) == 1 and rows[0].endswith(f"{winner} |")
+    assert f"{.8+gap:.6f}" in rows[0] and "0.800000" in rows[0]
+    assert f"{gap:+.6f}" in rows[0]
+    assert "Left − right" in text and "lower loss" in text.lower()

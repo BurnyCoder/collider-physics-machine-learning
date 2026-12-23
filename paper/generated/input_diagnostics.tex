@@ -123,7 +123,7 @@ The raw loss gap was $ +0.000957\;[+0.000538,+0.001411]$. The lower observed los
 This comparison uses one fit per architecture and a test set that was previously visible. It cannot isolate one architectural change or establish repeatability over training seeds.
 \clearpage\subsection{Changing the evaluation simulation}
 Both M4a logits matched on all 400,000 Pythia validation and test jets in the weight replay. Its change in raw loss was $ +0.239453\;[+0.234955,+0.243910]$. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia.
-The external slim assessment is pending.
+The slim replay matched both logits on 400,000 Pythia rows. Its loss change was $ +0.233547\;[+0.229268,+0.237904]$. On Herwig, M4a minus slim gave $ +0.006863\;[+0.006260,+0.007466]$. The difference of gaps was $ +0.005906\;[+0.005161,+0.006631]$.
 \plot{qg_transfer}{Loss and efficiencies under simulation shift. Intervals condition on the fitted models and the indicated validation cuts. Some intervals may be smaller than the markers.}{qgShift}
 \results{qg_cuts}{Percent passing by generator and class. Set the logit difference cut at descending rank $\lceil e n_q\rceil$ on Pythia validation quarks for target $e$. Include all ties at the threshold. Calculations use unrounded cuts.}{\footnotesize}
 We do not refit temperature or vary cuts on Herwig. Wilson intervals condition on the numerical threshold. Class counts, calibration, all paired intervals and examples are in the \repo{reports/reviews/qg-comparison.md}{QG follow-up}. These results test a simulation change. They cannot isolate shower or hadronization effects or estimate an uncertainty for detector data.
