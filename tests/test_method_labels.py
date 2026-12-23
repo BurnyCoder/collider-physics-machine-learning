@@ -119,5 +119,35 @@ def test_quark_gluon_stages_handle_negative_results_and_partial_transfer():
     q["transfer"]["herwig"].update(slim={"values": slim}, paired={"intervals": paired})
     q["transfer"]["changes"]["paired"] = {"intervals": paired}
     assert len([r for r in comparison_table(d).splitlines() if SLIM in r and "NLL, Time" in r]) == 1
-    assert f"Herwig | {SLIM}" in qg_details(q)
+    assert "#### Herwig test" in qg_details(q)
+    assert qg_details(q).count(f"| Metric | {label('M4a')} | {SLIM} |") == 2
     assert "+0.100000 [+0.050000, +0.150000]" in qg_headline(q)
+
+
+
+def test_explorer_exposes_the_same_origins_and_directions():
+    from collider_ml.publication.attribution import CREDIT, ROLES, comparisons
+
+    data = json.loads((ROOT / "site/data.json").read_bytes())
+    published = data["attribution"]
+    assert published["roles"] == ROLES
+    assert published["papers"] == CREDIT
+    assert published["directions"] == comparisons(data)
+    html = (ROOT / "site/index.html").read_text(encoding="utf-8")
+    assert 'id="tradeoffs"' in html
+
+
+def test_example_legend_clears_the_jet_titles(monkeypatch):
+    """Catch overlaps introduced by additional visible method credits in the figure."""
+    from collider_ml.publication import figures
+
+    def inspect(fig, name):
+        assert name == "sample_jets_comparison"
+        fig.canvas.draw()
+        credit = next(t for t in fig.texts if "B2" in t.get_text())
+        for axis in fig.axes:
+            assert not credit.get_window_extent().overlaps(axis._left_title.get_window_extent())
+        figures.plt.close(fig)
+
+    monkeypatch.setattr(figures, "save", inspect)
+    figures.examples(json.loads((ROOT / "site/data.json").read_bytes()))

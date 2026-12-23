@@ -68,3 +68,56 @@ def test_verify_direct_rejects_malformed_or_unpaired_draws(defect):
         draws["b"]["nll"] = b[::-1]
     with pytest.raises((ValueError, AssertionError)):
         verify_draws(draws, points, ("nll",), 16, {("a","b"): expected})
+
+
+
+def test_full_and_filtered_pairs_keep_points_directions_and_zero_crossings():
+    import json
+
+    from collider_ml.publication.attribution import label
+    from collider_ml.publication.data import ROOT
+    from collider_ml.publication.head_to_head import comparison, direction
+
+    d = json.loads((ROOT / "site/data.json").read_bytes())
+    doc = (ROOT / "README.md").read_text(encoding="utf-8")
+    report = (ROOT / "reports/reviews/direct-comparisons.md").read_text(encoding="utf-8")
+    direct = d["direct"]
+    for panel in ("full", "filtered"):
+        assert len(direct[panel]) == 7
+        for key, metrics in direct[panel].items():
+            ours, reference = key.split("-")
+            rendered = comparison(d, ours, reference, panel)
+            assert label(ours) in rendered and label(reference) in rendered and rendered in report
+            if panel == "full":
+                assert rendered in doc
+            for field, interval in metrics.items():
+                a, b = [d["runs"][k][panel][field] for k in (ours, reference)]
+                assert interval["estimate"] == pytest.approx(a-b)
+                if field in ("nll", "roc_auc", "ece_raw"):
+                    assert f"{a:.6f}" in rendered and f"{b:.6f}" in rendered
+            assert "ECE(T)" in rendered and "descriptive" in rendered.lower()
+    assert direction(-1, 0, "nll") == "Unresolved"
+    assert direction(0, .1, "roc_auc") == "Unresolved"
+    assert direction(-1, -.2, "nll") == "Ours"
+    assert direction(.05, .2, "nll") == "Comparator"
+    assert direction(.01, .1, "accuracy") == "Ours"
+    assert direction(-.1, -.01, "ece_raw") == "Descriptive"
+
+
+def test_readme_diagnostics_have_adjacent_references():
+    from collider_ml.publication.data import ROOT
+
+    body = (ROOT / "README.md").read_text(encoding="utf-8")
+    for marker in ["Ranking without training", "Intact NLL", "Joint FP32", "Untrained AUC", "Constant ½",
+                   "Original mass", "Reference score", "Ours first", "95% paired range"]:
+        assert marker in body, marker
+
+
+@pytest.mark.parametrize("x", [-3.74e-7, 3.74e-7, 0.0])
+def test_nonzero_endpoints_never_round_to_zero(x):
+    """Keep the difference between touching and crossing zero legible."""
+    from collider_ml.publication.head_to_head import value
+
+    for k in ("accuracy", "nll", "ece_raw", "r30"):
+        parsed = float(value(x, k, True).split()[0])
+        assert np.sign(parsed) == np.sign(x)

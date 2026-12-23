@@ -46,6 +46,28 @@ def overview(study, prefix="", *, credit=False):
                 f"{m['r30']:.2f}",
             ]
         )
+    if credit:
+        # The follow-up tests the same rows, unlike the independent reference papers.
+        from .attribution import SLIM
+
+        q = study["qg"]
+        if "comparison" in q:
+            c, p = q["comparison"], q["comparison"]["slim"]
+            if c["n"] != study["runs"]["M4a"]["full_n"]:
+                raise ValueError("QG test sizes differ")
+            rows.append([
+                f"[{SLIM}]({prefix}results/qg_followup/comparison.json)", DATASETS["qg_exp"],
+                "Petitjean et al. · follow-up with particle ID", f"{q['fit']['params']:,}",
+                f"{p['accuracy']:.3%}", f"{p['roc_auc']:.6f}", f"{p['nll']:.6f}",
+                f"{p['nll_temp_scaled']:.6f}", f"{p['r50']:.2f}", f"{p['r30']:.2f}",
+            ])
+        else:
+            rows.append([SLIM, DATASETS["qg_exp"], "Petitjean et al. · test pending", *(["—"]*7)])
+        rows.append([
+            f"[Fewer particles]({prefix}reports/reviews/input-sensitivity.md)",
+            DATASETS["qg_exp"], "Our untrained reference", "—", "—",
+            f"{q['sources']['pythia']['count_auc']:.6f}", "—", "—", "—", "—",
+        ])
     return table(
         [
             "Run",
@@ -121,10 +143,16 @@ def single(r):
     )
 
 
-def diagnostics(study):
+def diagnostics(study, *, followup=False):
     """The C1b negative-label group is a mixture and cannot characterize QCD."""
     rows = []
-    for key, r in study["runs"].items():
+    runs = dict(study["runs"])
+    if followup and "comparison" in study["qg"]:
+        from .attribution import SLIM
+
+        c = study["qg"]["comparison"]
+        runs[SLIM + " · QG"] = {"full": c["slim"], "mass": c["slim_mass"]}
+    for key, r in runs.items():
         m, p = r["mass"], r["full"]
         valid = key != "C1b"
         rows.append(
@@ -141,7 +169,8 @@ def diagnostics(study):
             ]
         )
     return table(
-        ["Run", "Brier", "T", "ECE", "ECE(T)", "dCor ± SE", "JSD", "Window R50", "Window R30"], rows
+        ["Run", "Brier ↓", "T", "ECE ↓", "ECE(T) ↓", "dCor ± SE ↓", "JSD ↓",
+         "Window R50 ↑", "Window R30 ↑"], rows
     )
 
 
@@ -156,6 +185,22 @@ def literature(study, *, compare_local=False):
     for r in study["references"]:
         links = [ref(r["arxiv"], r["table"])]
         links.extend(ref(*part.split("#")) for part in r["size_or_other_source"].split())
+        printed = []
+        key = "M2v3" if r["dataset"] == "top" else "M4a"
+        for field in ("accuracy", "roc_auc", "r50", "r30"):
+            quoted = f"{r[field]:g}"
+            if field+"_err" in r:
+                quoted += f" ± {r[field+'_err']}"
+            if compare_local:
+                # Accuracy is a fraction in the source tables. Retain the same unit on both sides.
+                a = study["runs"][key]["full"][field]
+                local = number(a, field)
+                if a > r[field]:
+                    local = f"**{local}**"
+                elif a < r[field]:
+                    quoted = f"**{quoted}**"
+                quoted = local + " vs " + quoted
+            printed.append(quoted)
         rows.append(
             [
                 DATASETS[r["dataset"]],
@@ -163,10 +208,7 @@ def literature(study, *, compare_local=False):
                 *([published_comparison(study, r)] if compare_local else []),
                 r["training"],
                 r["size"],
-                f"{r['accuracy']:g}",
-                f"{r['roc_auc']:g}",
-                f"{r['r50']} ± {r['r50_err']}",
-                f"{r['r30']} ± {r['r30_err']}",
+                *printed,
                 " · ".join(links),
             ]
         )
@@ -257,7 +299,7 @@ def splits(study):
     )
 
 
-def examples(study):
+def examples(study, *, highlight=False):
     """Compare only genuine identical Top inputs. C1b permutes sources."""
     keys = ["M2v3", "B2", "B1", "M2v2", "C2", "C1a"]
     runs = study["runs"]
@@ -268,7 +310,12 @@ def examples(study):
             other = runs[key]["samples"][i]
             if any(sample[f] != other[f] for f in ("index", "true_label", "constituents")):
                 raise ValueError("Mismatched example jets")
-            scores.append(f"{other['probabilities'][1]:.4f}")
+            scores.append(other["probabilities"][1])
+        closer = (max if sample["true_label"] else min)(scores[:-1])
+        printed = [
+            f"**{p:.4f}**" if highlight and p == closer and k != "C1a" else f"{p:.4f}"
+            for k, p in zip(keys, scores, strict=True)
+        ]
         rows.append(
             [
                 sample["index"],
@@ -276,7 +323,7 @@ def examples(study):
                 sample["multiplicity"],
                 sample["jet_pt"],
                 sample["jet_mass"],
-                *scores,
+                *printed,
             ]
         )
     return table(["Test row", "Truth", "N", "pT (GeV)", "Mass (GeV)", *keys], rows)

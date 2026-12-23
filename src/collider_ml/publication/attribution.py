@@ -92,7 +92,7 @@ def published_comparison(d, ref):
     return label(ours) + " " + " / ".join(wording)
 
 
-def comparison_table(d):
+def comparisons(d):
     """Compare only classifiers tested on the same panel and use elapsed training time separately."""
     rows = []
 
@@ -120,13 +120,16 @@ def comparison_table(d):
         if q["transfer"] and "paired" in q["transfer"]["herwig"]:
             h = q["transfer"]["herwig"]
             add(label("M4a")+" · Herwig", SLIM, h["m4a"]["values"], h["slim"]["values"])
-    return table(
-        ["Our model", "Compared with", "Better for ours", "Worse for ours", "Equal"], rows,
-    )
+    return rows
+
+
+def comparison_table(d):
+    """Keep the compact overview and interactive explorer synchronized."""
+    return table(["Our model", "Compared with", "Better for ours", "Worse for ours", "Equal"], comparisons(d))
 
 
 
-def qg_headline(q):
+def qg_headline(q, study=None):
     """Preserve signed loss contrasts and avoid counting the paused attempt as a comparator."""
     from .qg_reports import linked
 
@@ -134,12 +137,56 @@ def qg_headline(q):
     # Only the QG narrative uses this shorthand for the upstream architecture.
     text = text.replace("The original slim QG run B5a remains paused. A fresh same-width fit has started.",
                         "We left B5a unchanged and started a fresh same-width slim fit on QG.")
+    if "fit" in q and "comparison" not in q and study:
+        m = max(x["val_roc_auc"] for x in study["logs"]["M4a"]["validation"])
+        text = text.replace("Frozen test assessment", f"The best logged M4a validation AUC was {m:.6f}. Frozen test assessment")
+    if q["transfer"] and "pythia" in q["transfer"]:
+        a = q["transfer"]
+        p = a["pythia"]["m4a"]["values"]["nll"]
+        h = a["herwig"]["m4a"]["values"]["nll"]
+        text = text.replace("Applying the same M4a weights", f"M4a raw loss was {p:.6f} on Pythia "
+                            f"and {h:.6f} on Herwig. Applying the same M4a weights")
+        if "paired" in a["herwig"]:
+            b = a["herwig"]["slim"]["values"]["nll"]
+            text = text.replace("On Herwig, M4a minus slim", f"On Herwig the slim loss was {b:.6f}. M4a minus slim")
     return tagged(re.sub(r"\bslim\b", SLIM, text))
 
 
-def qg_details(q):
+def transfer_table(t):
+    """Compare the same weights across two independent generator samples at fixed cuts."""
+    from .tables import interval
+
+    metrics, cuts = [], []
+    for model, rates in t["cuts"].items():
+        name = "M4a" if model == "m4a" else SLIM
+        x, y = [t[k][model]["values"] for k in ("pythia", "herwig")]
+        for field in ("nll", "roc_auc"):
+            metrics.append([name, METRICS[field], f"{x[field]:.6f}", f"{y[field]:.6f}",
+                            interval(t["changes"][model]["intervals"][field], field, signed=True)])
+        for rate, record in rates.items():
+            cuts.append([
+                name, rate + "%", f"{record['threshold']:.6g}",
+                *(f"{record[domain][kind]['estimate']:.3%}"
+                  for kind in ("quark", "gluon") for domain in ("pythia", "herwig")),
+            ])
+    return "\n\n".join([
+        "#### Same models on independently simulated jets",
+        "The change subtracts Pythia from Herwig. Lower NLL and higher AUC are better. "
+        "Within a simulation, the models use the same jets. Across simulations the samples are independent.",
+        table(["Fit", "Measure", "Pythia", "Herwig", "Change and 95% interval"], metrics),
+        "Each cut is a fixed quark minus gluon logit threshold chosen on Pythia validation jets. "
+        "At a similar quark pass rate, fewer passing gluons are better. The actual quark pass rates "
+        "can change, so the two columns must be read together. "
+        "[Pass counts and Wilson intervals](reports/reviews/qg-comparison.md)",
+        table(["Fit", "Target", "Cut", "Quarks · Pythia", "Quarks · Herwig",
+               "Gluons · Pythia", "Gluons · Herwig"], cuts),
+    ])
+
+
+def qg_details(q, study=None):
     """Keep simulated validation, Pythia test and any generator transfer scores distinct."""
-    from .tables import interval, number
+    from .head_to_head import qg_comparison
+    from .qg_reports import example_table
 
     info = [
         "We compare M4a with a new fit of Petitjean et al.’s " + SLIM + " on Pythia. "
@@ -149,35 +196,37 @@ def qg_details(q):
     ]
     if "fit" in q:
         f = q["fit"]
-        info.append(f"Validation selected step {f['best_step']:,} of {f['total_steps']:,} for "
-                    f"{SLIM} at AUC {max(f['validation_aucs']):.6f}. "
-                    "[Fit record](results/qg_followup/fit.json)")
+        if study:
+            history = study["logs"]["M4a"]
+            ours = study["runs"]["M4a"]
+            info.extend([
+                "The validation rule selected the largest AUC at a scheduled checkpoint. "
+                "Hours cover the recorded fits. Separate attempts add cost. "
+                "[Original logs](results/_provenance.json) · [Fit record](results/qg_followup/fit.json) "
+                "· [Interrupted prefix](reports/reviews/qg-precheckpoint.md)",
+                table(["Pythia fit", "Parameters", "Validation jets", "Chosen update", "Validation AUC ↑", "Hours ↓"], [
+                    ["M4a", f"{ours['params']:,}", f"{ours['prefix']:,}", f"{history['best_step']:,}",
+                     f"{max(x['val_roc_auc'] for x in history['validation']):.6f}", f"{ours['seconds']/3600:.3f}"],
+                    [SLIM, f"{f['params']:,}", f"{f['prefix']:,}", f"{f['best_step']:,}",
+                     f"{max(f['validation_aucs']):.6f}", f"{f['elapsed_sec']/3600:.3f}"],
+                ]),
+            ])
     if "comparison" in q:
-        c = q["comparison"]
-        rows = []
-        fields = [k for k in FIELDS if k != "seconds"]
-        contrasts = []
-
-        def row(domain, method, scores):
-            rows.append([domain, method, *(number(scores[k], k) for k in fields)])
-
-        def paired(domain, values):
-            contrasts.append([domain, *(interval(values[k], k, signed=True) for k in METRICS)])
-
-        row("Pythia", "M4a", c["m4a"])
-        row("Pythia", SLIM, c["slim"])
-        paired("Pythia", c["paired"])
-        if q["transfer"]:
-            h = q["transfer"]["herwig"]
-            row("Herwig", "M4a", h["m4a"]["values"])
-            if "paired" in h:
-                row("Herwig", SLIM, h["slim"]["values"])
-                paired("Herwig", h["paired"]["intervals"])
         info.extend([
-            table(["Simulation", "Model", *(FIELDS[k] for k in fields)], rows),
-            "M4a minus " + SLIM + " with pointwise 95% paired intervals within each simulation. "
-            "Lower loss and higher accuracy, AUC and rejection favor M4a. Intervals spanning "
-            "zero leave the direction unresolved.",
-            table(["Simulation", *METRICS.values()], contrasts),
+            "#### Pythia test",
+            "Bold marks the better point estimate. Each interval compares the same QG jets. "
+            "No paired range was calculated here for Brier or ECE.",
+            qg_comparison(q),
         ])
+        if q["transfer"] and "paired" in q["transfer"]["herwig"]:
+            info.extend(["#### Herwig test with frozen Pythia weights", qg_comparison(q, True)])
+        if q["transfer"] and "cuts" in q["transfer"]:
+            info.append(transfer_table(q["transfer"]))
+        for panel, source in (("Pythia", q["comparison"]), ("Herwig", q["transfer"])):
+            if source and source.get("examples") and "slim" in source["examples"][0]["quark"]:
+                info.extend([
+                    f"**{panel} examples.** Raw quark probabilities for the same simulated jets. "
+                    "Larger favors a true quark, smaller a true gluon.",
+                    example_table(source["examples"]).replace("Slim P(quark)", SLIM+" P(quark)"),
+                ])
     return tagged("\n\n".join(info))
