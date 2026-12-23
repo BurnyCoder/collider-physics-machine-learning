@@ -66,7 +66,10 @@ def qg_rows(data):
 def content(revision):
     """Materialize an allowlisted Git tree and one machine-readable measurements table."""
     out = {}
-    with zipfile.ZipFile(io.BytesIO(git("archive", "--format=zip", revision))) as tree:
+    # Most payloads are already compressed NPZ files. Git's store-only option
+    # avoids recompressing them to immediately extract the same bytes in memory.
+    # https://git-scm.com/docs/git-archive
+    with zipfile.ZipFile(io.BytesIO(git("archive", "--format=zip", "-0", revision))) as tree:
         for path in tree.namelist():
             if path.endswith("/") or (
                 path not in ROOT_FILES and path.split("/")[0] not in DIRECTORIES
