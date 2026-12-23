@@ -33,7 +33,7 @@ Break the association between training inputs and targets while keeping validati
 
 ## [C2 · Local PFN](t1_c2_top_pfn_s42/experiment.md)
 
-Provide a fast set-based comparison using a per-particle network, masked sum and jet-level network on detector features. Its lower scores are informative about this local implementation. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN.
+Provide a fast set-based comparison using a per-particle network, masked sum and jet-level network on detector features. This local implementation had lower test accuracy and AUC and higher log loss than B1 and B2. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN.
 
 ## [M2v3 · Coupled GLU + smooth pair bias](t1_m2_c3_top_muon_reg_s42/experiment.md)
 

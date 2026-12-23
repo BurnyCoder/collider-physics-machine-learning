@@ -153,6 +153,8 @@ uv run --frozen python scripts/upload_hf.py --verify-cards
 
 For maintainers, [the uploader](../scripts/upload_hf.py) separates `--cards-only` from `--run-id ... --checkpoint .../best.pt --result ...json`. The latter is for a trusted new binary run with its prediction archive beside the checkpoint. It checks row order, metric agreement, examples, the selection step and file digests. It refuses to overwrite an existing model repository. Never supply an untrusted full training checkpoint. The old records predate these digests and remain available through their pinned releases. [Atomic commits](https://huggingface.co/docs/huggingface_hub/package_reference/hf_api#huggingface_hub.HfApi.create_commit) · [Card format](https://huggingface.co/docs/hub/model-cards)
 
+To update the original cards a second time, inspect the remote changes first. Use `--cards-only --previous-source <commit>` with the full Git SHA of the reviewed [manifest](../reports/model-cards/manifest.json) whose cards currently appear on the Hub. This command checks that revision is an ancestor, checks every weight release and rejects intervening edits that differ from both the old and new card digests. It binds the write to the current Hub parent and verifies every non-card file against the original model. To verify without writing, run `--verify-cards`.
+
 ## Verify the weights against the frozen outputs
 
 The [Hub mirror](https://huggingface.co/datasets/BurnyCoder/collider-ml-reproduction) contains the study under `study/` and a scores CSV derived from the [score replay](../results/_score_audit.json). The [mirror script](../scripts/publish_study.py) verifies the files against the public GitHub revision with `uv run --frozen python scripts/publish_study.py` from an up-to-date main checkout. Maintainers can add `--publish` to mirror committed research files. No local logs, unpublished working files or training state enter that snapshot. See [dataset configuration](https://huggingface.co/docs/hub/datasets-manual-configuration).
@@ -465,6 +467,17 @@ uv run --frozen python scripts/regenerate_all.py
 The first command verifies the archive, input order, observed differences, earlier marginal and paired results and initial resamples. The second repeats every class-stratified draw for each model and panel and compares the arrays without replacing them. It can take tens of minutes on one CPU core. Use the last command to check that README tables, the paper, the [comparison report](../reports/reviews/direct-comparisons.md) and explorer agree with the archived values. The large rejection calculation is separate. See [endpoint precision](../reports/reviews/precision.md) to reproduce it.
 
 
+
+## Decompose performance on training matches
+
+These two offline commands use only the [frozen Top groups](../results/frozen/top_source_groups.npz), labels, classifier scores and the stored shuffled-label fits.
+
+```powershell
+uv run --frozen python scripts/audit_overlap_loss.py
+uv run --frozen python scripts/verify_overlap_loss.py
+```
+
+The first calculation reconstructs which rows entered training and [compares like with like](../reports/reviews/overlap-loss.md). The second reweights individual test rows and checks the validation regressions using explicit input and fit indicators. The training indices are known for the newer controls. No historical per-batch trace is inferred from them.
 
 ## Check partial Top input matches
 

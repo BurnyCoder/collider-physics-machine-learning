@@ -3,7 +3,9 @@
 import hashlib
 import json
 
+from .attribution import label, tagged
 from .data import COLLECTION, HUB, PAGE, REPO, ROOT, write
+from .head_to_head import comparison, key_text, qg_comparison
 from .reports import NOTES, fit_description
 from .tables import single, table
 
@@ -13,6 +15,66 @@ DESCRIPTION = (
     "Simulated jets · L-GATr-slim variants, a particle flow network and shuffled-label controls. "
     "One benchmark seed. OmniLearned remains untested here."
 )
+
+
+def matched(d, key):
+    """Keep local contrasts next to individual metrics. Never pool different tasks."""
+    overview = (
+        "[Petitjean et al.](https://arxiv.org/abs/2512.17011) developed L-GATr-slim. "
+        "Our implementation adds scalar–vector coupling and a rest-frame pair bias in the "
+        "extended models. B1 uses the prior backbone. B2 widens its scalar channels. "
+        "The training recipes and fitted weights are local."
+    )
+    body = ["## Comparison on the same task", overview]
+    if key == "M4a":
+        q = d["qg"]
+        body.append("The fresh L-GATr-slim baseline uses the same particle identity inputs "
+                    "as M4a. The earlier paused B5a fit has no test score. "
+                    f"[Protocol and release stages]({SOURCE}/reports/reviews/qg-comparison.md)")
+        if "comparison" in q:
+            body.extend([
+                f"**Bold** marks the better point estimate. Each difference subtracts the right "
+                f"model from the left. Intervals use {q['comparison']['draws']:,} paired "
+                "class-stratified bootstrap draws per simulation at fixed temperatures. "
+                "Accuracy differences are percentage points. ECE spread is descriptive. "
+                "Raw log loss is the primary comparison.",
+                "### Pythia test jets", qg_comparison(q),
+            ])
+            if "slim" in q["receipts"]:
+                body.extend(["### Herwig test jets with frozen weights", qg_comparison(q, True)])
+        else:
+            body.append("The new between-model test comparison is pending.")
+    elif key == "C1a":
+        lo, hi = d["controls"]["band"]
+        body.extend([
+            "C1a uses our extended architecture with smooth pair floors, no dropout and shuffled training labels. "
+            "C1b permutes the inputs of M2v2 at test time. Neither is an efficacy baseline. "
+            "The original control criterion concerns the AUC band. "
+            f"[Protocol]({SOURCE}/reports/preregistration.md) · "
+            f"[Control investigation]({SOURCE}/reports/reviews/validation-controls.md)",
+            table(["Top test", "AUC", f"In [{lo:.2f}, {hi:.2f}]?", "Raw log loss", "Accuracy"], (
+                [name, f"{r['roc_auc']:.6f}", "—" if name == "M2v2" else
+                 ("Yes" if lo <= r["roc_auc"] <= hi else "No"),
+                 f"{r['nll']:.6f}", f"{r['accuracy']:.3%}"]
+                for name in ("C1a", "C1b", "M2v2") for r in [d["runs"][name]["full"]]
+            )),
+        ])
+    else:
+        if key == "C2":
+            body.append("The PFN here adapts the particle flow network of "
+                        "[Komiske, Metodiev and Thaler](https://arxiv.org/abs/1810.05165).")
+        ours = "M2v2" if key == "M2v2" else "M2v3"
+        baseline = key if key in ("B1", "B2", "C2") else "B2"
+        body.extend([
+            "Full Top test sample. " + key_text(d),
+            comparison(d, ours, baseline, "full"),
+            "The earlier M2v2 and later M2v3 fits both restarted mid-pass. B1 and B2 ran "
+            "continuously. Equal training budgets need not give the same distribution of "
+            f"row visits. [Training records]({SOURCE}/reports/reviews/training-records.md) · "
+            f"[All paired comparisons]({SOURCE}/reports/reviews/direct-comparisons.md) · "
+            f"[Stricter exclusions]({SOURCE}/reports/reviews/top-source-overlap.md)",
+        ])
+    return tagged("\n\n".join(body))
 
 
 def card(d, key):
@@ -74,12 +136,12 @@ tags:
   - pytorch
 ---
 
-# {key} · {r["label"]}
+# {label(key)} · {r["label"]}
 
 **{role}** in a simulation study by Libor “Burny” Burian, Hypercurious Lab.
 [Track 1]({REPO}) · [Paper]({SOURCE}/reports/paper.pdf) · [Collection]({COLLECTION}) · [Interactive results]({PAGE})
 
-{purpose}
+{tagged(purpose)}
 
 {task} At most {r["config"]["data"]["max_constituents"]} particles per jet. [Inputs and split definitions]({SOURCE}/docs/datasets.md) · [Model details]({SOURCE}/docs/architecture.md)
 
@@ -87,7 +149,9 @@ tags:
 
 {fit_description(key, r, d["logs"][key])}
 
-{finding} These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review]({SOURCE}/reports/reviews/independent-review.md)
+{tagged(finding)} These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review]({SOURCE}/reports/reviews/independent-review.md)
+
+{matched(d, key)}
 
 ## Test results
 

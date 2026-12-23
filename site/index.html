@@ -6,8 +6,8 @@
   <title>Jet tagging · Hypercurious Lab</title>
   <meta name="description" content="Compare jet taggers on the same simulated jets, examine uncertainty and inspect the negative controls.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=ef23850d16bf5ebe82b4">
-  <script defer src="explorer.js?v=ef23850d16bf5ebe82b4"></script>
+  <link rel="stylesheet" href="style.css?v=31b76b076d3b05458e21">
+  <script defer src="explorer.js?v=31b76b076d3b05458e21"></script>
 </head>
 <body>
 <header>
@@ -72,6 +72,9 @@
           NLL is raw log loss, lower is better. The paired normal interval conditions on the fitted models and assumes
           independent jets within class. These two assumptions differ from an independent repeat of training.</p>
         <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/top-source-overlap.md">Every comparison and the independent source checks ↗</a>
+        <h3>How much do training matches contribute?</h3>
+        <div id="matchLoss"></div>
+        <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/overlap-loss.md">Class contributions and checks on assigned training labels ↗</a>
         <p>Filtered validation excludes training matches. Filtered test excludes matches to either earlier split. Each keeps only the first remaining copy. The filtered calibration temperature is refitted on filtered validation. Training and checkpoint selection remain unchanged. Identical momentum fingerprints cannot identify all related events.</p>
         <p>Each bootstrap draw resamples jets separately by class, using matching rows in both models. The confidence intervals condition on the trained checkpoints and fitted temperatures. They exclude training variation and do not adjust for multiple comparisons or reuse of the test set.</p>
         <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-protocol.md">Read the post hoc replay protocol ↗</a>
@@ -236,7 +239,7 @@
 <footer class="wrap">
   <p>Libor “Burny” Burian · Hypercurious Lab</p>
   <nav aria-label="Evidence">
-    <a id="rawResults" href="data.json?v=ef23850d16bf5ebe82b4">Explorer data</a><a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/runs.md">All runs</a>
+    <a id="rawResults" href="data.json?v=31b76b076d3b05458e21">Explorer data</a><a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/runs.md">All runs</a>
     <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/reproducibility.md">Reproduction</a>
   </nav>
 </footer>

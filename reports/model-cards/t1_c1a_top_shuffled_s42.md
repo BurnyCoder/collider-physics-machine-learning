@@ -8,7 +8,7 @@ tags:
   - pytorch
 ---
 
-# C1a · Shuffled training labels
+# C1a (our label control) · Shuffled training labels
 
 **Negative control** in a simulation study by Libor “Burny” Burian, Hypercurious Lab.
 [Track 1](https://github.com/BurnyCoder/collider-physics-machine-learning) · [Paper](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/paper.pdf) · [Collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) · [Interactive results](https://burnycoder.github.io/collider-physics-machine-learning/)
@@ -22,6 +22,18 @@ Break the association between training inputs and targets while keeping validati
 12 blocks, 8 heads, 32 vector and 96 scalar channels, dropout 0. 2,327,284 parameters, 2,310,900 trainable. FP32 cross-entropy training with seed 42, SplitBlockMuon at 0.0005, decay 0.01 with auxiliary AdamW at 0.0003, decay 0.01. Microbatch 32 × 4 accumulated batches. Linear warmup over 200 updates, cosine schedule planned for 2,000 steps. Validate every 1,000 steps on the first 32,000 validation jets. The highest logged validation AUC selected step 2,000. The last saved step is 2,000. The selected checkpoint scored 0.573368 AUC on full validation. Recorded training time 473.80 s, peak allocation 2.229 GiB.
 
 Failed the registered AUC band. Tiny variation in nearly constant probabilities can carry ranking information. Validation-based selection can favor a positive sign. The data do not identify a unique cause or establish freedom from leakage. These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md)
+
+## Comparison on the same task
+
+[Petitjean et al.](https://arxiv.org/abs/2512.17011) developed L-GATr-slim. Our implementation adds scalar–vector coupling and a rest-frame pair bias in the extended models. B1 (prior) uses the prior backbone. B2 (prior, widened here) widens its scalar channels. The training recipes and fitted weights are local.
+
+C1a (our label control) uses our extended architecture with smooth pair floors, no dropout and shuffled training labels. C1b (our input control) permutes the inputs of M2v2 (ours, earlier) at test time. Neither is an efficacy baseline. The original control criterion concerns the AUC band. [Protocol](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/preregistration.md) · [Control investigation](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/validation-controls.md)
+
+| Top test | AUC | In [0.49, 0.51]? | Raw log loss | Accuracy |
+| --- | ---: | ---: | ---: | ---: |
+| C1a (our label control) | 0.574311 | No | 0.692786 | 54.350% |
+| C1b (our input control) | 0.498575 | Yes | 3.192615 | 49.889% |
+| M2v2 (ours, earlier) | 0.986742 | — | 0.146988 | 94.197% |
 
 ## Test results
 

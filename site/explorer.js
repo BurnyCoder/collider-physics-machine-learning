@@ -135,6 +135,21 @@ function sourceGroups() {
     table(["Added filter","Test jets",runName("M2v3")+" AUC ↑",runName("B2")+" AUC ↑",
       runName("M2v3")+" NLL ↓",runName("B2")+" NLL ↓","Loss difference, ours − prior [95%]"],
     rows,"Sensitivity to additional recorded momentum matches");
+  const {test:t,validation:v}=data.overlap_loss;
+  const panels=[["Training match","matched"],["No training match","other"],
+    ["No match at original class mix","standardized"],["Full test","full"]];
+  const group=v.groups, slope=s=>fmt(group[s].states.at(-1).estimate,6);
+  $("matchLoss").innerHTML=table(["Test sample",...["M2v3","B2","B1"].map(k=>runName(k)+" NLL ↓"),
+    "Ours − B2","Ours − B1"],panels.map(([name,s])=>[name,
+      ...["M2v3","B2","B1"].map(k=>fmt(t.values[k].loss[s],7)),
+      ...["B2","B1"].map(k=>fmt(t.paired[k].loss[s],7))]),
+    "Raw log loss by training match status")+
+    `<p>Original class mix weights unmatched signal and background by their full test proportions.
+    Negative differences favor M2v3. This comparison still includes validation matches and within-test copies.</p>
+    <p>Separate shuffled-label controls on validation panel A. After accounting for input and fit,
+    the assigned-label slope was ${slope("used")} percentage points on ${group.used.n} consumed matches
+    versus ${slope("unused")} on ${group.unused.n} unused ones. Each fit changes many labels together,
+    which limits the interpretation.</p>`;
 }
 
 function interval(label,text,point,l,u,min,max,color) {

@@ -12,6 +12,7 @@ from . import (
     early_reports,
     exposure,
     head_to_head,
+    overlap_report,
     paired_readouts,
     precision,
     probes,
@@ -54,7 +55,7 @@ NOTES = {
     ),
     "C2": (
         "Provide a fast set-based comparison using a per-particle network, masked sum and jet-level network on detector features.",
-        "Its lower scores are informative about this local implementation. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN.",
+        "This local implementation had lower test accuracy and AUC and higher log loss than B1 and B2. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN.",
         "Compare tuned PFN recipes with identical input information and sample budgets. A mass window changes the task and cannot establish the use of substructure by itself.",
     ),
     "C1a": (
@@ -505,6 +506,8 @@ Repeat rows count later copies within one split. Cross-split counts include ever
 
 {source_report.finding(d["source_overlap"])} {source_report.conclusion(d["source_overlap"])} [Additional exclusions](reviews/top-source-overlap.md)
 
+{overlap_report.finding(d["overlap_loss"])} [Repeated-input comparisons](reviews/overlap-loss.md)
+
 ## Negative controls
 
 {control(d)}
@@ -560,7 +563,8 @@ def review_evidence(d):
             "[All Top comparisons including calibration and earlier fits](direct-comparisons.md)"
         ),
         "splits": t.splits(d) + "\n\n" + source_report.finding(d["source_overlap"]) + " "
-        + source_report.conclusion(d["source_overlap"]) + " [Source groups and scores](top-source-overlap.md)",
+        + source_report.conclusion(d["source_overlap"]) + " [Source groups and scores](top-source-overlap.md)"
+        + "\n\n" + overlap_report.finding(d["overlap_loss"]) + " [Matched rows](overlap-loss.md)",
         "controls": control(d) + (
             f"\n\nC1a still scores {a['filtered']['roc_auc']:.6f} AUC after exclusions. Its log-odds "
             f"standard deviation was {a['test_log_odds_sd']:.6f}. Spearman correlations of its score "
@@ -582,6 +586,7 @@ def render(d):
     head_to_head.render(d)
     resource_report.render(d)
     source_report.render(d["source_overlap"])
+    overlap_report.render(d["overlap_loss"])
     qg = d["qg"]
     qg_reports.render(d)
     early = d["early"]
@@ -714,6 +719,7 @@ def render(d):
             "verdict": attribution.comparison_table(d),
             "headline": attribution.tagged(
                 head_to_head.filtered(d) + "\n\n" + source_report.compact(d["source_overlap"])
+                + "\n\n" + overlap_report.compact(d["overlap_loss"])
             ),
             "qg": attribution.qg_headline(qg, d) + "\n\n" + early_comparisons.summary(early),
             "local": attribution.tagged(

@@ -8,7 +8,7 @@ tags:
   - pytorch
 ---
 
-# M2v2 · Coupled GLU + hard pair floor
+# M2v2 (ours, earlier) · Coupled GLU + hard pair floor
 
 **Earlier** in a simulation study by Libor “Burny” Burian, Hypercurious Lab.
 [Track 1](https://github.com/BurnyCoder/collider-physics-machine-learning) · [Paper](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/paper.pdf) · [Collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) · [Interactive results](https://burnycoder.github.io/collider-physics-machine-learning/)
@@ -22,6 +22,27 @@ Train the joint-normalization and global-token variant chosen from short validat
 12 blocks, 8 heads, 32 vector and 96 scalar channels, dropout 0. 2,327,284 parameters, 2,310,900 trainable. FP32 cross-entropy training with seed 42, SplitBlockMuon at 0.0005, decay 0.01 with auxiliary AdamW at 0.0003, decay 0.01. Microbatch 32 × 4 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 200,000 steps. Validate every 5,000 steps on the first 64,000 validation jets. The highest logged validation AUC selected step 75,000. The last saved step is 100,000. The selected checkpoint scored 0.986262 AUC on full validation. Recorded training time 22015.42 s, peak allocation 2.246 GiB.
 
 The final logged validation loss was higher than earlier values. The stored best checkpoint precedes the last saved state. Interpreting this as proof of memorization, or attributing later gains solely to a pair-feature floor, would require new controls. These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md)
+
+## Comparison on the same task
+
+[Petitjean et al.](https://arxiv.org/abs/2512.17011) developed L-GATr-slim. Our implementation adds scalar–vector coupling and a rest-frame pair bias in the extended models. B1 (prior) uses the prior backbone. B2 (prior, widened here) widens its scalar channels. The training recipes and fitted weights are local.
+
+Full Top test sample. **Bold means the better observed value.** The arrows tell you which way is better. Differences always subtract the right model from the left. Accuracy differences use percentage points (pp). The final column asks whether a pointwise interval excludes zero. The first range uses 2,000 paired bootstrap resamples within each class. For rejection the second line, where available, uses 100,000 draws on the same panel. Both condition on fixed weights and temperatures. An unresolved comparison can still have a better point estimate. The ECE ranges show resampling spread only. Time is elapsed training time.
+
+| Metric | M2v2 (ours, earlier) | B2 (prior, widened here) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.197%** | 94.168% | +0.028 pp | [-0.015 pp, +0.071 pp] | Unresolved |
+| AUC ↑ | **0.986742** | 0.986720 | +0.000022 | [-0.000064, +0.000104] | Unresolved |
+| NLL ↓ | 0.146988 | **0.145948** | +0.001040 | [+0.000526, +0.001552] | B2 (prior, widened here) |
+| NLL(T) ↓ | 0.145119 | **0.144969** | +0.000150 | [-0.000291, +0.000589] | Unresolved |
+| R50 ↑ | 487.71 | **531.35** | -43.64 | [-86.36, +1.30]<br>100,000 draws [-86.43, +1.39] | Unresolved<br>Unresolved |
+| R30 ↑ | 1999.15 | **2294.48** | -295.33 | [-701.59, +56.61]<br>100,000 draws [-700.63, +58.81] | Unresolved<br>Unresolved |
+| Brier ↓ | **0.042995** | 0.043110 | -0.000115 | [-0.000270, +0.000042] | Unresolved |
+| ECE ↓ | 0.007747 | **0.007426** | +0.000321 | [-0.000052, +0.000791] | Descriptive |
+| ECE(T) ↓ | 0.002549 | **0.001386** | +0.001162 | [+0.000118, +0.001985] | Descriptive |
+| Time ↓ | 6.115 h | **4.589 h** | +1.527 h | — | Descriptive |
+
+The earlier M2v2 (ours, earlier) and later M2v3 (ours) fits both restarted mid-pass. B1 (prior) and B2 (prior, widened here) ran continuously. Equal training budgets need not give the same distribution of row visits. [Training records](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/training-records.md) · [All paired comparisons](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/direct-comparisons.md) · [Stricter exclusions](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/top-source-overlap.md)
 
 ## Test results
 
