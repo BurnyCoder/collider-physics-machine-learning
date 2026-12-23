@@ -32,6 +32,7 @@ build/
 !results/probes/*.npz
 !results/ablations/*.npz
 !results/qg_followup/*.npz
+!results/early_top/*.npz
 !results/_precision_draws.npz
 /tmp/
 /data/
