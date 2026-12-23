@@ -36,6 +36,8 @@ uv run --frozen python -m http.server 8080 --bind 127.0.0.1 --directory site
 
 Open [localhost](http://127.0.0.1:8080/) or [the public explorer](https://burnycoder.github.io/collider-physics-machine-learning/). Use `--skip-pdf` if TeX is unavailable. The [publication code](../src/collider_ml/publication/) reads the repository's [results directory](../results/), checks the frozen evidence, formats the same rows for the README, reports, [paper](../reports/paper.pdf) and static site, and renders the scientific plots. It performs no training, data preparation, model evaluation or network publication. Screenshots are captures. Literature rows cite their original sources and historical screening entries retain their evidence labels. The historical [preregistration](../reports/preregistration.md) and raw result files remain records of what was written at the time. Rebuilds can differ in font rendering, TeX versions and binary metadata.
 
+After a new release, refresh the page. A cached copy of the HTML can still show an earlier release. The [builder](../src/collider_ml/publication/data.py) gives the script, stylesheet and results a shared [version in the URL](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching#cache_busting). The explorer requests the same file linked by **Explorer data** at the bottom of the page. For an exact snapshot, check out the desired commit and serve its whole [site directory](../site/).
+
 ## Recalculate metrics on CPU
 
 ```powershell

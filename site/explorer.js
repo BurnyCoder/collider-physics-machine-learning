@@ -853,7 +853,8 @@ function render() {
   window.addEventListener("resize",()=>{curves();earlyComparison();});
 }
 
-fetch("data.json").then(res=>{
+// Revalidate the exact release linked in the footer. See https://developer.mozilla.org/en-US/docs/Web/API/Request/cache
+fetch($("rawResults").href, {cache:"no-cache"}).then(res=>{
   if (!res.ok) throw Error("Missing results");
   return res.json();
 }).then(d=>{data=d;runs=d.runs;render();}).catch(error=>{

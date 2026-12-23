@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -52,6 +53,26 @@ def write(path: Path, text: str):
     if not path.exists() or path.read_bytes() != data:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
+
+
+def publish_site(study: dict, folder: Path = ROOT / "site"):
+    """Keep the explorer and its download link on the same release after a refresh."""
+    # Give new data and each new renderer a fresh cache key, even within a CDN TTL.
+    # https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching#cache_busting
+    data = json.dumps(study, ensure_ascii=False, allow_nan=False, indent=2)
+    assets = ("style.css", "explorer.js", "data.json")
+    key = hashlib.sha256(data.encode())
+    for name in assets[:2]:
+        key.update((folder / name).read_bytes())
+    index = folder / "index.html"
+    html = index.read_text(encoding="utf-8")
+    for name in assets:
+        pattern = rf'"{re.escape(name)}(?:\?v=[0-9a-f]+)?"'
+        html, n = re.subn(pattern, f'"{name}?v={key.hexdigest()[:20]}"', html)
+        if n != 1:
+            raise ValueError(f"Expected one explorer asset link to {name}, found {n}")
+    write(folder / "data.json", data)
+    write(index, html)
 
 
 def block(name: str, content: str) -> str:
