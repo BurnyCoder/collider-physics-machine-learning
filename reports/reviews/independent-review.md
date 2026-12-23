@@ -50,6 +50,8 @@ The sign is M2v3 minus comparator. A negative loss difference favors M2v3. In th
 | QG | train | 800,000 | 800,000 | 58 | 0 | — | — | 1,600,000 |
 | QG | val | 100,000 | 100,000 | 9 | 0 | 0 | — | 200,000 |
 | QG | test | 100,000 | 100,000 | 7 | 0 | 0 | 0 | 200,000 |
+
+Among the 396,909 remaining Top test jets, 5,597 more signal jets share their exact stored generator-level top four-momentum with an earlier row. The first occurrence was in training for 3,721, validation for 1,277 and test for 599. There are also 4,420 additional validation matches. The stricter filter leaves 391,312 test jets. The leading one and three particles gave the same groups as complete inputs. Shared truth momentum suggests possible dependence. It cannot identify an event with certainty. The networks never received these truth fields. Removing only signal jets also changes class balance. M2v3 keeps lower raw loss and higher AUC than B1 and B2 under every policy. [Source groups and scores](top-source-overlap.md)
 <!-- END splits -->
 
 Counts are rows. Repeat rows are later copies within a split. Membership categories can intersect, so their counts cannot simply be subtracted. The [source reader](../../scripts/audit_splits.py) verifies checksums, every label, all converted four-vectors, QG particle annotations and row order against [Top](https://zenodo.org/records/2603256) and [QG](https://zenodo.org/records/3164691). The Top split tag and generator-level target four-vector are excluded. [Exact, rounded and capped checks](../../results/_split_audit.json) agree on the reported overlap counts. No conflicting classes were found for matched fingerprints. Absence of such conflicts does not imply sample independence.

@@ -416,3 +416,17 @@ uv run --frozen python scripts/regenerate_all.py
 ```
 
 The first command verifies the archive, input order, observed differences, earlier marginal and paired results and initial resamples. The second repeats every class-stratified draw for each model and panel and compares the arrays without replacing them. It can take tens of minutes on one CPU core. Use the last command to check that README tables, the paper, the [comparison report](../reports/reviews/direct-comparisons.md) and explorer agree with the archived values. The large rejection calculation is separate. See [endpoint precision](../reports/reviews/precision.md) to reproduce it.
+
+
+
+## Check partial Top input matches
+
+The [additional source grouping](../reports/reviews/top-source-overlap.md) uses the original HDF5 tables for an optional reconstruction. The CPU-only default needs just the public [group indices](../results/frozen/top_source_groups.npz), labels and saved scores. The second command reads the source files and checks every array against the released copy. Point it to the folder containing `train.h5`, `val.h5` and `test.h5` from [Zenodo](https://zenodo.org/records/2603256).
+
+```bash
+uv run --frozen python scripts/audit_source_overlap.py
+uv run --frozen python scripts/audit_source_overlap.py --source data/top/raw
+uv run --frozen python scripts/verify_truth_groups.py --source data/top/raw
+```
+
+The [stored table](../results/_source_overlap.json) includes raw classification metrics and paired conditional log-loss intervals for every exclusion policy. This is a separate sensitivity calculation on the original test results. The [last command](../scripts/verify_truth_groups.py) independently locates every signal truth group using a Python dictionary. It checks the raw metrics using scikit-learn and SciPy on the retained rows. Omit `--source` for the metric checks alone.

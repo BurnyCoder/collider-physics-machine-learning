@@ -24,6 +24,8 @@ The [restart check](../tests/test_qg_fit.py) recovered the same synthetic CPU an
 
 **Reproduction and implementation checks.** A [clean public checkout](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/07fbdd6) with no private inputs or CUDA access reproduced the [paired comparisons](reviews/direct-comparisons.md) from both panels and the [restricted permutation calculations](reviews/control-ranking.md). A full [rebuild](../scripts/regenerate_all.py) including the paper left no Git differences. The [graph input tests](../tests/test_graph_inputs.py) also exposed a missing synchronization before synthetic training warm-up. [Scope of the correction](../docs/reproducibility.md#training-evaluation-and-restart)
 
+**Additional Top matches.** The [source checks](reviews/top-source-overlap.md) find shared simulated top momenta beyond identical inputs. The validation and test filters on original outputs are sensitivity checks. The [standing comparison](summary.md) retains the full and whole-input-filtered results. An [independent implementation](../scripts/verify_truth_groups.py) verifies the new matches, metrics and conditional errors.
+
 ## What is available
 
 - [Archived validation and test outputs](../results/frozen/README.md), source reconstruction, recalculated metrics, corrected feature-shuffle diagnostics and measured training logs.

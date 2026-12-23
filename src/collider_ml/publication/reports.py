@@ -16,6 +16,7 @@ from . import (
     replay,
     resource_report,
     sensitivity,
+    source_report,
 )
 from . import control_reports as controls
 from . import readme_diagnostics as diag
@@ -489,6 +490,8 @@ At the full M2v3 R50 and R30 operating points, about {m["false_positives"]["r50"
 
 Repeat rows count later copies within one split. Cross-split counts include every affected row of the later split. Those categories overlap. Retained means first copy with no match to an earlier split. No training examples were actually removed from past fits. Train-only exclusion left {m["full_n"] - raw["train_test"]:,} Top test jets and gave M2v3 AUC {m["train_excluded"]["roc_auc"]:.6f}. Full filtering leaves {m["filtered_n"]:,} and gives {m["filtered"]["roc_auc"]:.6f}. No QG input repetitions were detected under these match rules. Event relatedness and shared simulation systematics remain possible.
 
+{source_report.finding(d["source_overlap"])} {source_report.conclusion(d["source_overlap"])} [Additional exclusions](reviews/top-source-overlap.md)
+
 ## Negative controls
 
 {control(d)}
@@ -543,7 +546,8 @@ def review_evidence(d):
             "recalculates the signal-efficiency cut in every draw. "
             "[All Top comparisons including calibration and earlier fits](direct-comparisons.md)"
         ),
-        "splits": t.splits(d),
+        "splits": t.splits(d) + "\n\n" + source_report.finding(d["source_overlap"]) + " "
+        + source_report.conclusion(d["source_overlap"]) + " [Source groups and scores](top-source-overlap.md)",
         "controls": control(d) + (
             f"\n\nC1a still scores {a['filtered']['roc_auc']:.6f} AUC after exclusions. Its log-odds "
             f"standard deviation was {a['test_log_odds_sd']:.6f}. Spearman correlations of its score "
@@ -563,6 +567,7 @@ def render(d):
     files, matrix = config_tables(d)
     head_to_head.render(d)
     resource_report.render(d)
+    source_report.render(d["source_overlap"])
     qg = d["qg"]
     qg_reports.render(d)
     ab = d["ablations"]
@@ -674,7 +679,9 @@ def render(d):
             "main-comparison": head_to_head.main_result(d),
             "all-comparisons": head_to_head.remaining(d),
             "verdict": attribution.comparison_table(d),
-            "headline": attribution.tagged(head_to_head.filtered(d)),
+            "headline": attribution.tagged(
+                head_to_head.filtered(d) + "\n\n" + source_report.compact(d["source_overlap"])
+            ),
             "qg": attribution.qg_headline(qg, d),
             "local": attribution.tagged(
                 t.overview(d, credit=True) + "\n\n**Experiment reports**  " + links(d, "reports/experiments/")
@@ -697,7 +704,10 @@ def render(d):
          "follow-up": status + "\n\n" + controls.matrix(c) + "\n\n" + controls.progress(c)},
     )
     update(REPORTS / "progress.md", {"current": progress(d), "resources": t.resources(d, "../")})
-    update(ROOT / "docs/datasets.md", {"counts": t.splits(d), "jetclass": sensitivity.jetclass_source()})
+    update(ROOT / "docs/datasets.md", {
+        "counts": t.splits(d), "jetclass": sensitivity.jetclass_source(),
+        "truth": source_report.finding(d["source_overlap"]) + "\n\n" + source_report.policies(d["source_overlap"]),
+    })
     additional = []
     for panel in read("_comparison_tables"):
         additional.extend(["## " + panel["heading"], panel["note"]])

@@ -107,3 +107,24 @@ def test_new_repetitions_are_assigned_to_the_first_matching_file():
     assert stats["origins"]["test"] == {"train": 1, "val": 1, "test": 1}
     assert stats["origins"]["val"] == {"train": 0, "val": 1, "test": 0}
     assert stats["max_group"] == 2 and stats["distinct"] == 6
+
+
+
+def test_public_scores_distinguish_new_masks_without_imputing_temperature():
+    import runpy
+
+    from collider_ml.publication.data import METRICS, ROOT, read
+
+    fun = runpy.run_path(ROOT/"scripts/publish_study.py")["top_sensitivity_rows"]
+    report = read("_source_overlap")
+    rows = fun(report)
+    assert len(rows) == 15
+    for arm in ("truth", "three", "lead"):
+        subset = report["panels"][arm]
+        selected = [r for r in rows if r[3] == "filtered_"+arm]
+        assert {r[0] for r in selected} == set(subset["values"])
+        for name, run, task, _, n, *values in selected:
+            assert run.startswith("t1_") and task == "top" and n == sum(subset["class_counts"])
+            assert dict(zip(METRICS, values, strict=True)) == {
+                **subset["values"][name], "nll_temp_scaled": None,
+            }
