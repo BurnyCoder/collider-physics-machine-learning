@@ -66,6 +66,7 @@ Filtering changes the sample and fitted validation scaler. Target variances also
 \[\Delta R^2=\frac{\sum_i((y_i-b_i)^2-(y_i-a_i)^2)}{\sum_i(y_i-\bar y)^2}.\]
 Across 2,000 ordinary row resamples we recompute both scores and the test mean in the same draw. Positive favors the first readout. Pointwise percentile intervals assume independent jets, conditioning on these fits. The \repo{reports/reviews/paired-diagnostics-plan.md}{supplement} was specified after seeing the original marginals and before the additional QG test predictions.
 \results{paired_probes_top}{Top test $R^2$ on retained jets. A stronger readout need not translate to better classification.}{\footnotesize}
+\results{paired_probes_qg}{QG test $R^2$ on retained jets. A stronger readout need not translate to better classification.}{\footnotesize}
 The \repo{reports/reviews/paired-readouts.md}{other model pairs and controls} use the same definitions. Each interval concerns one property. It does not account for training variation or simultaneous comparisons.\par\endgroup
 \newpage
 \section{Component removal in fixed classifiers}
@@ -116,4 +117,8 @@ Models share bootstrap draws within a simulation. Between simulations we subtrac
 \clearpage\subsection{Training and validation on Pythia}
 The fresh slim model had 2,031,202 parameters, versus 2,327,860 for M4a. The \repo{results/qg_followup/fit.json}{training record} gives 8 complete passes and 100,000 updates in 4.28 recorded hours. The first maximum on the 64,000-jet validation prefix was AUC 0.913104 at step 95,000. Only this selection can enter the follow-up test.
 \plot{qg_fit}{Training losses are sampled optimizer steps. Validation uses the same prefix at every check. The original B5a trajectory ends at its last validation.}{qgFit}
-\par\textbf{Status.} Test and external assessments are pending.
+\results{qg_models}{Fixed QG classifiers. Temperatures come only from the original full Pythia validation split. Rejections are interpolated within each test sample.}{\footnotesize}
+\paragraph{Observed difference on Pythia.}
+The raw loss gap was $ +0.000957\;[+0.000538,+0.001411]$. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. The analytic paired standard error was 0.000224. Only M4a was correct on 2,371 cases and only slim on 2,386. Brackets use the 2,000 paired bootstrap replicates, seed 42. The loss gap was \(-0.001210\) for gluons and \(+0.003125\) for quarks, with equal class weights. Secondary differences and examples appear in the \repo{reports/reviews/qg-comparison.md}{QG follow-up}.
+This comparison uses one fit per architecture and a test set that was previously visible. It cannot isolate one architectural change or establish repeatability over training seeds.
+\par External evaluation is pending.

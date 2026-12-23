@@ -7,7 +7,7 @@
 ## Assessment
 
 <!-- BEGIN finding -->
-The new slim fit completed 100,000 updates. Step 95,000 had the highest validation AUC (0.913104). Frozen test assessment pending. External predictions on Herwig are pending.
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. External predictions on Herwig are pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty.
 <!-- END finding -->
 
 The omission of a trained local QG comparator in the original submission prevents a within-study comparison on this task. The [original M4a scores](../../results/t1_m4a_qg_exp_muon_reg_s42.json) and the [partial B5a history](../experiments/t1_b5a_qg_exp_muon_reg_s42/experiment.md) were visible when the new comparison was specified. The two follow-ups address how the same-width models compare and how well the **same frozen weights** work on different simulations. Neither answers the [registered](../preregistration.md) multi-seed or single-component questions.
@@ -15,23 +15,24 @@ The omission of a trained local QG comparator in the original submission prevent
 The [additional diagnostic plan](paired-diagnostics-plan.md) covers matched readouts, a double-precision joint boost and paired ranges for Brier and expected calibration error (ECE) using the existing draws. The original decisions stay fixed. ECE resampling spread is descriptive because [binning can bias this estimate](https://proceedings.mlr.press/v151/roelofs22a.html).
 
 <!-- BEGIN status -->
-**QG follow-up** · 1/4 stages archived, 3 outstanding. [Protocol](qg-comparison-plan.md) · [Generator test](generator-plan.md) · [Evidence](qg-comparison.md). The original B5a run stays paused.
+**QG follow-up** · 2/4 stages archived, 2 outstanding. [Protocol](qg-comparison-plan.md) · [Generator test](generator-plan.md) · [Evidence](qg-comparison.md). The original B5a run stays paused.
 
 | Stage | Elapsed or estimate | Resources or constraint |
 | --- | ---: | ---: |
 | New slim fit on Pythia | 4.28 h | 1.68 GiB peak allocation, 3.04 GiB max sampled reservation, sampled maxima of 27.6 GiB host RAM and 71.7% host CPU. Whole GPU at 501/501 training logs had median activity 31% and maximum sampled memory use 5.18 GiB. |
-| Slim on Pythia, one selected state | Pending | Freeze and publish first |
+| Slim on Pythia, one selected state | 3.3 min | 0.33 GiB peak allocation |
 | M4a on Herwig | Pending | No adaptation |
 | Slim on Herwig | Pending | No adaptation |
 
 An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](qg-precheckpoint.md)
 
-Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](../experiments/resource-use.md)
+Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. For the Pythia assessment, direct sampling of the interpreter began partway through validation. The observation window includes bootstrap calculations. [Timing, hardware and validation scores](../experiments/resource-use.md)
 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Interrupted QG attempt · prior](../../results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
 | QG training · prior [start](../../results/resources/qg-start.json.gz) + [rest](../../results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
+| [QG assessment · prior](../../results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
 
 The stage timer for Herwig measures input loading, checks and prediction. It excludes Pythia replay and bootstrap calculations. The separate observation windows can include both. The Pythia assessment timer includes validation, test prediction and diagnostics through readout fitting. The paired analysis follows that timer. Host totals cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END status -->
@@ -74,6 +75,57 @@ The slim model had 2,031,202 parameters (2,014,786 trainable) against 2,327,860 
 [Fit and telemetry](../../results/qg_followup/fit.json) · [Row order and logits](../../results/qg_followup/trajectory.npz) · [Code at fit](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/bc10096241620177e6103325a7f476c589f97310) · [Weights](https://huggingface.co/BurnyCoder/collider-ml-qg-slim-followup-s42) · [Selected examples and trajectory](../experiments/qg_slim_followup_s42/experiment.md)
 
 ![Training progress and the full validation selection grid](../../assets/figures/qg_fit.png)
+
+On a fresh evaluation of the same selected weights batched across full validation, the prefix AUC was 0.91310405. There were 0 changed decisions compared with selection-time scores and a maximum absolute probability difference of 0.00266. The independent full-validation inverse-temperature optimization gave T = 1.039217. Reported scores use the original validation fits below.
+
+| Pythia | Accuracy | AUC | NLL | NLL(T) | R50 | R30 | T | Brier | ECE | ECE(T) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4a | 0.843015 | 0.914528 | 0.370976 | 0.370205 | 41.88 | 105.15 | 1.078389 | 0.114686 | 0.011986 | 0.003101 |
+| Slim | 0.843090 | 0.914699 | 0.370019 | 0.369864 | 42.00 | 109.29 | 1.039211 | 0.114503 | 0.006288 | 0.002675 |
+
+| Contrast | Accuracy | AUC | NLL | NLL(T) | R50 | R30 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4a − slim | -0.000075 [-0.000760, +0.000580] | -0.000171 [-0.000372, +0.000013] | +0.000957 [+0.000538, +0.001411] | +0.000341 [-0.000046, +0.000752] | -0.12 [-0.96, +0.71] | -4.14 [-7.72, -0.56] |
+
+| Contrast | Brier | ECE | ECE(T) |
+| --- | ---: | ---: | ---: |
+| M4a − slim | +0.000182 [+0.000020, +0.000351] | +0.005698 [+0.004773, +0.006229] | +0.000427 [-0.001022, +0.001501] |
+
+| Analytic check | Raw loss Δ | SE | Normal 95% interval |
+| --- | ---: | ---: | ---: |
+| M4a − slim | +0.000957 | 0.000224 | [+0.000518, +0.001396] |
+
+Each difference subtracts slim from M4a. Accuracy is a fraction within the named class.
+
+| Label | Jets | M4a loss | Slim loss | Raw loss Δ | M4a acc. | Slim acc. | Accuracy Δ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gluon | 100,000 | 0.355200 | 0.356410 | -0.001210 | 0.861370 | 0.861420 | -0.000050 |
+| Quark | 100,000 | 0.386752 | 0.383627 | +0.003125 | 0.824660 | 0.824760 | -0.000100 |
+
+Only M4a was correct on 2,371 jets. Only slim was correct on 2,386. Examples are the first four jets from each simulation class in original order within class. Mass and constituent count use the capped input.
+
+| Source row | Simulation label | Constituents | Mass (GeV) | M4a P(quark) | Slim P(quark) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | Gluon | 79 | 81.79 | 0.111548 | 0.166433 |
+| 1 | Quark | 41 | 56.47 | 0.753012 | 0.751735 |
+| 3 | Gluon | 56 | 53.85 | 0.539892 | 0.323182 |
+| 2 | Quark | 19 | 9.82 | 0.978045 | 0.970090 |
+| 5 | Gluon | 59 | 51.11 | 0.034447 | 0.033633 |
+| 4 | Quark | 37 | 26.82 | 0.924976 | 0.941377 |
+| 7 | Gluon | 80 | 59.70 | 0.048155 | 0.069977 |
+| 6 | Quark | 31 | 87.68 | 0.058178 | 0.063510 |
+
+The rows below use the same test prefix. A joint boost transforms all four-vectors, including reference vectors. Holding references fixed changes the problem. A flip is a jet whose binary decision changed for at least one tested boost.
+
+| Transformation | Jets | Distinct flips | Max absolute ΔP(quark) |
+| --- | ---: | ---: | ---: |
+| Joint FP32 | 1,024 | 2 | 0.0712538 |
+| Fixed references FP32 | 1,024 | 272 | 0.777841 |
+| Joint FP64 | 1,024 | 0 | 4.66119e-10 |
+
+The slim wrapper returns one scalar representation for both feature labels. Its 9 readouts use the [original target definitions](probe-check-plan.md). The [CPU replay](../../src/collider_ml/evaluation/qg_diagnostics.py) checks the marginal bootstrap summaries against the paired calculation, refits the readouts, recomputes mass diagnostics and checks the boost sweeps. None selected weights.
+
+[Raw predictions](../../results/qg_followup/predictions.npz) · [Readout features and boost logits](../../results/qg_followup/diagnostics.npz) · [Recorded diagnostics](../../results/qg_followup/assessment.json) · [Paired results](../../results/qg_followup/comparison.json) · [All paired resamples](../../results/qg_followup/draws.npz)
 <!-- END pythia -->
 
 ## External evaluation

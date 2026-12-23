@@ -11,7 +11,7 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 **A different task.** We trained M4a (ours) from scratch to separate [quark and gluon jets](https://zenodo.org/records/3164691) using particle identities. Our proposed second track would adapt [Bhimji et al.’s OmniLearned](https://arxiv.org/abs/2510.24066). That proposal has no measured outcome here.
 
 <!-- BEGIN qg -->
-The new L-GATr-slim (prior) fit completed 100,000 updates. Step 95,000 had the highest validation AUC (0.913104). The best logged M4a (ours) validation AUC was 0.913308. Frozen test assessment pending. External predictions on Herwig are pending. [Design, data and contrasts](reports/reviews/qg-comparison.md)
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a (ours) and 0.370019 for the fresh same-width L-GATr-slim (prior) model. M4a (ours) minus L-GATr-slim (prior) was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for L-GATr-slim (prior) contradicts the directional prediction. Both endpoints favor L-GATr-slim (prior). External predictions on Herwig are pending. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reports/reviews/qg-comparison.md)
 <!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
@@ -65,6 +65,7 @@ Each row compares the left model with the next column on the **same test jets**.
 | M2v2 (ours, earlier) | B2 (prior, widened here) | Accuracy, AUC, Brier | NLL, NLL(T), R50, R30, ECE, ECE(T), Time | — |
 | M2v2 (ours, earlier) | B1 (prior) | Accuracy | AUC, NLL, NLL(T), R50, R30, Brier, ECE, ECE(T), Time | — |
 | M2v2 (ours, earlier) | C2 (prior, adapted here) | Accuracy, AUC, NLL, NLL(T), R50, R30, Brier | ECE, ECE(T), Time | — |
+| M4a (ours) · Pythia | L-GATr-slim (prior) | — | Accuracy, AUC, NLL, NLL(T), R50, R30, Brier, ECE, ECE(T), Time | — |
 <!-- END verdict -->
 
 These are observed directions at full precision. A small difference may be indistinguishable from sampling variation. See the [scores next to each other](#other-top-comparisons-on-the-full-test-set) and [paired intervals for both samples](reports/reviews/direct-comparisons.md). Timing and binned calibration comparisons are descriptive. [Definitions](reports/standardized-methods-review.md) · [Test scores](results/_score_audit.json) · [Training time](results/_provenance.json)
@@ -129,7 +130,7 @@ Including training matches changes the M2v3 (ours) minus B2 (prior, widened here
 | **Top** · [C1a (our label control)](results/t1_c1a_top_shuffled_s42.json)<br>Our shuffled training labels | 2,327,284 | 54.350% | 0.574311 | 0.692786 | 0.687486 | 2.48 | 4.54 |
 | **Top** · [C1b (our input control)](results/t1_c1b_top_featshuffle_s42.json)<br>Our permutation of M2v2 (ours, earlier) inputs | 2,327,284 | 49.889% | 0.498575 | 3.192615 | 2.727663 | 1.99 | 3.32 |
 | **QG** · [M4a (ours)](results/t1_m4a_qg_exp_muon_reg_s42.json)<br>Our coupled gates + smooth pair bias, with particle ID | 2,327,860 | 84.301% | 0.914528 | 0.370976 | 0.370205 | 41.88 | 105.15 |
-| **QG** · L-GATr-slim (prior)<br>Petitjean et al. · test pending | — | — | — | — | — | — | — |
+| **QG** · [L-GATr-slim (prior)](results/qg_followup/comparison.json)<br>Petitjean et al. · follow-up with particle ID | 2,031,202 | 84.309% | 0.914699 | 0.370019 | 0.369864 | 42.00 | 109.29 |
 | **QG** · [Fewer particles](reports/reviews/input-sensitivity.md)<br>Our untrained reference | — | — | 0.839723 | — | — | — | — |
 
 **Experiment reports**  [M2v3 (ours)](reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md) · [B2 (prior, widened here)](reports/experiments/t1_b2_c2_matched_muon_reg_s42/experiment.md) · [B1 (prior)](reports/experiments/t1_b1_top_muon_reg_s42/experiment.md) · [M2v2 (ours, earlier)](reports/experiments/t1_m2_c2_top_muon_s42/experiment.md) · [C2 (prior, adapted here)](reports/experiments/t1_c2_top_pfn_s42/experiment.md) · [C1a (our label control)](reports/experiments/t1_c1a_top_shuffled_s42/experiment.md) · [C1b (our input control)](reports/experiments/t1_c1b_top_featshuffle_s42/experiment.md) · [M4a (ours)](reports/experiments/t1_m4a_qg_exp_muon_reg_s42/experiment.md)
@@ -168,6 +169,7 @@ Under a joint boost, jet and reference vectors transform together. Keeping the l
 | B1 (prior) | 0.0023567 | 0/1,024 | 243/1,024 | 0/1,024 | 0.013893 | 4.5982e-11 |
 | M2v2 (ours, earlier) | 0.029415 | 3/1,024 | 262/1,024 | 0/1,024 | 0.17597 | 7.9023e-08 |
 | M4a (ours) | 0.013241 | 0/1,024 | 198/1,024 | 0/1,024 | 0.055715 | 2.4119e-10 |
+| L-GATr-slim (prior) · QG | 0.026872 | 2/1,024 | 272/1,024 | 0/1,024 | 0.071254 | 4.6612e-10 |
 
 Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At training seed 42, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.4212 to 0.6489). At permutation seed 1337, 5/5 final AUCs on B fell outside [0.49, 0.51] (range 0.3166 to 0.5810). A selected the earlier state in 6/9 fits. Among these, selection raised B AUC in 6, lowered it in 0 and left it unchanged in 0. Out-of-band ranking recurred with a different shuffled target assignment and the same initialization and input order. The two groups share the first fit. The original C1a (our label control) failure stands.
 
@@ -207,6 +209,7 @@ On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273
 | M2v2 (ours, earlier) | 0.986719 | Nearer the reference top mass | 0.927265 | +0.059454 |
 | C2 (prior, adapted here) | 0.971697 | Nearer the reference top mass | 0.927265 | +0.044432 |
 | M4a (ours) | 0.914528 | Fewer particles | 0.839723 | +0.074805 |
+| L-GATr-slim (prior) | 0.914699 | Fewer particles | 0.839723 | +0.074976 |
 
 ![Pooled and within-bin AUC with common support and conditional intervals](assets/figures/conditional_auc.png)
 
@@ -228,6 +231,7 @@ The first three columns use the original prefixes and validation-selected ridge 
 | M2v2 (ours, earlier) | 0.9214 | 0.8056 | 0.7138 | 0.9214 | 0.5417 | 0.5745 | -0.0250 | -0.0007 |
 | C2 (prior, adapted here) | 0.9685 | 0.8925 | 0.7276 | 0.9681 | 0.4055 | 0.4506 | -0.0095 | -0.0007 |
 | M4a (ours) | 0.8896 | 0.9398 | 0.8811 | 0.8896 | 0.2279 | 0.2096 | -0.0809 | -9.47e-06 |
+| L-GATr-slim (prior) · QG | 0.8862 | 0.9543 | 0.8713 | 0.8862 | 0.2184 | 0.1937 | -0.0851 | -9.47e-06 |
 
 **Which properties are easier to read out?** We fit the same [scikit-learn ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) to each representation on the retained validation rows, with penalty one. Higher test R² is better. Bold marks the better point estimate. Each interval below resamples the same test jets for both models. It omits refitting and training variation. [All properties and matched comparisons](reports/reviews/paired-readouts.md)
 
@@ -238,6 +242,14 @@ The first three columns use the original prefixes and validation-selected ridge 
 | Local τ₃ | 1,987 | **0.852172** | 0.829388 | +0.022785 | [+0.010377, +0.035690] |
 | Local τ₃/τ₂ | 1,987 | 0.589700 | **0.610695** | -0.020995 | [-0.038383, -0.002384] |
 | FastJet τ₃/τ₂ | 1,987 | 0.615171 | **0.646040** | -0.030869 | [-0.047006, -0.014368] |
+
+| QG · R² ↑ | Jets | M4a (ours) | L-GATr-slim (prior) | Left − right | Paired 95% |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mass | 10,000 | **0.889649** | 0.886193 | +0.003456 | [-0.001569, +0.008231] |
+| Count | 10,000 | 0.939807 | **0.954366** | -0.014559 | [-0.016877, -0.012123] |
+| Local τ₃ | 2,000 | **0.880632** | 0.871344 | +0.009288 | [-0.000226, +0.019452] |
+| Local τ₃/τ₂ | 2,000 | **0.227918** | 0.218376 | +0.009542 | [-0.021393, +0.040566] |
+| FastJet τ₃/τ₂ | 2,000 | **0.209585** | 0.193700 | +0.015886 | [-0.019009, +0.050606] |
 
 ![Test R² with conditional intervals for mass and two definitions of the substructure ratio, including permuted targets and mean predictions](assets/figures/probe_controls.png)
 
@@ -266,6 +278,42 @@ The validation rule selected the largest AUC at a scheduled checkpoint. Hours co
 | --- | ---: | ---: | ---: | ---: | ---: |
 | M4a (ours) | 2,327,860 | 64,000 | 90,000 | 0.913308 | 5.890 |
 | L-GATr-slim (prior) | 2,031,202 | 64,000 | 95,000 | 0.913104 | 4.285 |
+
+#### Pythia test
+
+Bold marks the better point estimate. Each interval compares the same QG jets. The [extra Brier and ECE ranges](reports/reviews/paired-diagnostics-plan.md) use the same draws. ECE spread is descriptive because binning can bias calibration estimates.
+
+| Metric | M4a (ours) | L-GATr-slim (prior) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | 84.301% | **84.309%** | -0.008 pp | [-0.076 pp, +0.058 pp] | Unresolved |
+| AUC ↑ | 0.914528 | **0.914699** | -0.000171 | [-0.000372, +0.000013] | Unresolved |
+| NLL ↓ | 0.370976 | **0.370019** | +0.000957 | [+0.000538, +0.001411] | L-GATr-slim (prior) |
+| NLL(T) ↓ | 0.370205 | **0.369864** | +0.000341 | [-0.000046, +0.000752] | Unresolved |
+| R50 ↑ | 41.88 | **42.00** | -0.12 | [-0.96, +0.71] | Unresolved |
+| R30 ↑ | 105.15 | **109.29** | -4.14 | [-7.72, -0.56] | L-GATr-slim (prior) |
+| Brier ↓ | 0.114686 | **0.114503** | +0.000182 | [+0.000020, +0.000351] | L-GATr-slim (prior) |
+| ECE ↓ | 0.011986 | **0.006288** | +0.005698 | [+0.004773, +0.006229] | Descriptive |
+| ECE(T) ↓ | 0.003101 | **0.002675** | +0.000427 | [-0.001022, +0.001501] | Descriptive |
+
+Mean raw loss by true class, in nats per jet. The two classes have equal weight in the overall result. These are descriptive breakdowns. [Paired predictions and scores](results/qg_followup/comparison.json)
+
+| Class | M4a (ours) | L-GATr-slim (prior) | Left − right | Lower loss |
+| --- | ---: | ---: | ---: | ---: |
+| Gluon | 0.355200 | 0.356410 | -0.001210 | M4a (ours) |
+| Quark | 0.386752 | 0.383627 | +0.003125 | L-GATr-slim (prior) |
+
+**Pythia examples.** Raw quark probabilities for the same simulated jets. Larger favors a true quark, smaller a true gluon.
+
+| Source row | Simulation label | Constituents | Mass (GeV) | M4a (ours) P(quark) | L-GATr-slim (prior) P(quark) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | Gluon | 79 | 81.79 | 0.111548 | 0.166433 |
+| 1 | Quark | 41 | 56.47 | 0.753012 | 0.751735 |
+| 3 | Gluon | 56 | 53.85 | 0.539892 | 0.323182 |
+| 2 | Quark | 19 | 9.82 | 0.978045 | 0.970090 |
+| 5 | Gluon | 59 | 51.11 | 0.034447 | 0.033633 |
+| 4 | Quark | 37 | 26.82 | 0.924976 | 0.941377 |
+| 7 | Gluon | 80 | 59.70 | 0.048155 | 0.069977 |
+| 6 | Quark | 31 | 87.68 | 0.058178 | 0.063510 |
 
 ![Constituent counts for quark and gluon jets from each simulation](assets/figures/qg_counts.png)
 
@@ -307,6 +355,7 @@ Validation loss for M2v2 (ours, earlier) rose late in training. That pattern is 
 | C1a (our label control) | 0.24982 | 0.03259 | 0.04218 | 0.00484 | 0.0757 ± 0.0025 | 0.0016 | 2.56 | 4.87 |
 | C1b (our input control) | 0.46417 | 1.17931 | 0.45064 | 0.44092 | — | — | — | — |
 | M4a (ours) | 0.11469 | 1.07839 | 0.01199 | 0.00310 | 0.2052 ± 0.0035 | 0.3088 | 30.22 | 89.47 |
+| L-GATr-slim (prior) · QG | 0.11450 | 1.03921 | 0.00629 | 0.00267 | 0.2061 ± 0.0034 | 0.3014 | 30.74 | 89.60 |
 <!-- END diagnostics -->
 
 The standard Brier score is the mean squared error of the signal probability. We use [Guo et al.’s calibration approach](https://proceedings.mlr.press/v70/guo17a.html). Expected calibration error (ECE) compares confidence to accuracy in bins. Lower is better for both. The background distance correlation (dCor) and Jensen–Shannon divergence (JSD) measure different forms of dependence on jet mass. A high rejection score can coexist with substantial mass distortion. SE denotes the block jackknife standard error. Window columns recompute rejection inside a restricted mass range. C1b (our input control) mixes input classes by design, so its physical diagnostics are omitted here. [Definitions](reports/standardized-methods-review.md) · [Code](src/collider_ml/evaluation/diagnostics.py) · [Corrected C1b (our input control) alignment](reports/experiments/t1_c1b_top_featshuffle_s42/experiment.md)
@@ -534,12 +583,13 @@ Stars are retained from source model names. Each paper uses its own training, ev
 
 ### Follow-up hardware measurements
 
-Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](reports/experiments/resource-use.md)
+Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior), median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. The table gives mean GPU activity, CPU and RAM. CPU and RAM cover the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. For the Pythia assessment, direct sampling of the interpreter began partway through validation. The observation window includes bootstrap calculations. [Timing, hardware and validation scores](reports/experiments/resource-use.md)
 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Interrupted QG attempt · prior](results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
 | QG training · prior [start](results/resources/qg-start.json.gz) + [rest](results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
+| [QG assessment · prior](results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
 <!-- END progress -->
 
 [Run matrix with configurations](reports/runs.md) · [Progress](reports/progress.md) · [All experiments](reports/experiments/experiments.md) · [Learnings](reports/experiments/learnings.md)
