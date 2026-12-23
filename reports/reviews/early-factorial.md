@@ -3,7 +3,7 @@
 **Post hoc experiment.** The [fixed plan](early-factorial-plan.md) was [committed before this training](https://github.com/BurnyCoder/collider-physics-machine-learning/commit/f268364). The earlier scores and screens were known. This separate experiment leaves [the original decision criteria](../preregistration.md) intact. A model can rely on a path after optimization even if another architecture could have learned a substitute. See the [fixed-weight edits](ablations.md) for the first question.
 
 <!-- BEGIN status -->
-**Early Top training.** 1/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
+**Early Top training.** 2/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
 
 ![Early training and all observed cell losses](../../assets/figures/early_top.png)
 
@@ -30,7 +30,7 @@ Raw NLL is mean negative log likelihood, the log loss of the true simulation cla
 | Cell | Seed | CP | Enabled | Raw NLL | Accuracy | AUC | R50 | R30 | Source |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 1491883002 | 11 | Both | [0.175161](../experiments/top_early_1491883002_11/experiment.md) | 0.927687 | 0.980491 | 205.92 | 745.24 | [Record](../../results/early_top/cell-01.json) · [Logits](../../results/early_top/cell-01.npz) |
-| 2 | 1491883002 | 00 | Neither | Pending | — | — | — | — | — |
+| 2 | 1491883002 | 00 | Neither | [0.175074](../experiments/top_early_1491883002_00/experiment.md) | 0.928000 | 0.980504 | 190.85 | 680.43 | [Record](../../results/early_top/cell-02.json) · [Logits](../../results/early_top/cell-02.npz) |
 | 3 | 1491883002 | 10 | Coupling only | Pending | — | — | — | — | — |
 | 4 | 1491883002 | 01 | Pair bias only | Pending | — | — | — | — | — |
 | 5 | 1592698377 | 00 | Neither | Pending | — | — | — | — | — |
@@ -99,8 +99,8 @@ Raw loss in nats per jet. Parentheses are within-row differences from our contro
 
 | Loss ↓ | 11 both (ours) | 00 neither (our control) | 10 coupling (ours) | 01 pair bias (ours) |
 | --- | ---: | ---: | ---: | ---: |
-| 1491883002 · Original | 0.175161 | Pending | Pending | Pending |
-| 1491883002 · Stricter | 0.175262 | Pending | Pending | Pending |
+| 1491883002 · Original | 0.175161<br>(+0.000087) | 0.175074 | Pending | Pending |
+| 1491883002 · Stricter | 0.175262<br>(+0.000113) | 0.175149 | Pending | Pending |
 | 1592698377 · Original | Pending | Pending | Pending | Pending |
 | 1592698377 · Stricter | Pending | Pending | Pending | Pending |
 | 15324323 · Original | Pending | Pending | Pending | Pending |
@@ -128,11 +128,12 @@ The [release check](early-replay-plan.md) follows publication of the matrix.
 Times include loading, initialization, training and the single validation measurement up to capture, excluding subsequent publication. Device peak is the maximum live allocation reported by [PyTorch](https://docs.pytorch.org/docs/2.11/notes/cuda.html#memory-management). Reserved device memory, CPU and host RAM are sampled maxima. Host figures include unrelated programs. The release preserves the training trajectories, hardware snapshots, probabilities and true classes for the same examples in every cell.
 
 <!-- BEGIN costs -->
-1/32 validation endpoints retained. 31 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, neither. Completed cells took 15.1 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 17.79 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 1. Whole GPU at 14/14 training logs had median activity 34.5% and maximum sampled memory use 4.55 GiB. At the running mean this leaves about 7.81 hours of fitting and validation. This excludes upload, rebuild and interruption time.
+2/32 validation endpoints retained. 30 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1491883002, coupling only. Completed cells took 29.8 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 17.86 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 2. Whole GPU at 14/14 training logs had median activity 32.5% and maximum sampled memory use 4.55 GiB. At the running mean this leaves about 7.44 hours of fitting and validation. This excludes upload, rebuild and interruption time.
 
 | Cell | Time (s) | Peak allocated (GiB) | Reserved (GiB) | CPU (%) | RAM (GiB) | Restarts | Device-wide samples |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 906.7 | 2.315 | 4.588 | 18.0 | 17.79 | 0 | Whole GPU at 14/14 training logs had median activity 34.5% and maximum sampled memory use 4.55 GiB. |
+| 2 | 878.4 | 2.315 | 4.588 | 19.0 | 17.86 | 0 | Whole GPU at 14/14 training logs had median activity 32.5% and maximum sampled memory use 4.55 GiB. |
 <!-- END costs -->
 
 ## What could still change the conclusion?

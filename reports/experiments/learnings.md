@@ -94,12 +94,12 @@ On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the f
 
 ## Early Top training in matched seed blocks
 
-**Early Top training.** 1/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](../reviews/early-factorial.md)
+**Early Top training.** 2/32 fits at 2,500 updates, 0 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](../reviews/early-factorial.md)
 
 | Cell | Seed | CP | Enabled | Raw NLL | Accuracy | AUC | R50 | R30 | Source |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 1491883002 | 11 | Both | [0.175161](../experiments/top_early_1491883002_11/experiment.md) | 0.927687 | 0.980491 | 205.92 | 745.24 | [Record](../../results/early_top/cell-01.json) · [Logits](../../results/early_top/cell-01.npz) |
-| 2 | 1491883002 | 00 | Neither | Pending | — | — | — | — | — |
+| 2 | 1491883002 | 00 | Neither | [0.175074](../experiments/top_early_1491883002_00/experiment.md) | 0.928000 | 0.980504 | 190.85 | 680.43 | [Record](../../results/early_top/cell-02.json) · [Logits](../../results/early_top/cell-02.npz) |
 | 3 | 1491883002 | 10 | Coupling only | Pending | — | — | — | — | — |
 | 4 | 1491883002 | 01 | Pair bias only | Pending | — | — | — | — | — |
 | 5 | 1592698377 | 00 | Neither | Pending | — | — | — | — | — |
@@ -131,6 +131,6 @@ On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the f
 | 31 | 1285844343 | 00 | Neither | Pending | — | — | — | — | — |
 | 32 | 1285844343 | 10 | Coupling only | Pending | — | — | — | — | — |
 
-[Cell 1 learnings](top_early_1491883002_11/learnings.md)
+[Cell 1 learnings](top_early_1491883002_11/learnings.md) · [Cell 2 learnings](top_early_1491883002_00/learnings.md)
 
 [Pre-audit learnings archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/learnings.md)
