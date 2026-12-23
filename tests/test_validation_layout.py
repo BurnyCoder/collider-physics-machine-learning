@@ -90,3 +90,52 @@ def test_slot_effects_and_class_flips_are_observed_even_when_a_mean_cancels():
         changes(np.ones((1, 2)), np.zeros((3, 2)))
     with pytest.raises(ValueError):
         changes(np.full((3, 2), np.nan), np.zeros((3, 2)))
+
+
+def test_layout_archive_rejects_replaced_positions_and_false_deduplication():
+    """Equal configurations must use the same raw results before we report an effect."""
+    from collider_ml.evaluation.layout_records import check_outputs
+
+    before = np.array([[17, 32, 0], [22, 32, 7]])
+    after = np.array([[17, 24, 1], [23, 32, 30]])
+    outputs = np.zeros((2, 4, BATCH, 2), np.float32)
+    outputs[0, 3] = 1.
+    outputs[1, 2:] = 2.
+    check_outputs(outputs, before, after, np.float32)
+    for invalid in [outputs.copy().astype(float), outputs[:1], outputs[:, :, :-1]]:
+        with pytest.raises(ValueError):
+            check_outputs(invalid, before, after, np.float32)
+    outputs[0, 1, 62, 1] = .3
+    with pytest.raises(ValueError):
+        check_outputs(outputs, before, after, np.float32)
+
+
+def test_controlled_inference_reuses_equal_shapes_and_preserves_every_slot():
+    """A diagnostic function sensitive to slot and padding must not be averaged over a batch."""
+    from collider_ml.evaluation.layout_records import counterfactuals
+
+    calls = []
+
+    def classifier(*, fourmomenta, scalars, mask, is_spurion):
+        calls.append(tuple(mask.shape))
+        assert not torch.is_grad_enabled()
+        return torch.stack([torch.arange(len(mask)), is_spurion.int().argmax(1)], dim=1).to(scalars.dtype)
+
+    sample = JetSample(np.arange(16, dtype=np.float32).reshape(4, 4), np.ones((4, 6), 'f'), 1, 25)
+    collate = JetCollator(include_spurions=True, auxiliary_scalars="none", pad_to_multiple_of=8)
+    base = collate([sample])
+    out = counterfactuals(classifier, base, [4, 32, 4], [9, 24, 3], "cpu", torch.float64)
+    assert calls == [(BATCH, 32), (BATCH, 32), (BATCH, 24)]
+    assert out.dtype == np.float64 and out.shape == (4, BATCH, 2)
+    np.testing.assert_array_equal(out[:, 5], [[5, 4], [5, 4], [5, 9], [5, 9]])
+    np.testing.assert_array_equal(out[0, :, 0], np.arange(BATCH))
+
+
+def test_validation_sources_refer_to_the_same_canonical_inputs():
+    from collider_ml.evaluation.layout_records import validation_logits
+    from collider_ml.evaluation.qg_followup import PREFIX
+
+    fit, labels, logits = validation_logits()
+    assert logits["selection"].shape == (PREFIX, 2)
+    assert len(labels) == len(logits["m4a"]) == len(logits["slim"])
+    assert fit["inputs"]["val"] != fit["inputs"]["test"]
