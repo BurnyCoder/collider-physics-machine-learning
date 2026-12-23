@@ -7,7 +7,7 @@ tags:
   - pytorch
 ---
 
-# C2 · Local PFN
+# C2 (prior, adapted here) · Local PFN
 
 **Baseline** in a simulation study by Libor “Burny” Burian, Hypercurious Lab.
 [Track 1](https://github.com/BurnyCoder/collider-physics-machine-learning) · [Paper](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/paper.pdf) · [Collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) · [Interactive results](https://burnycoder.github.io/collider-physics-machine-learning/)
@@ -20,7 +20,30 @@ Provide a fast set-based comparison using a per-particle network, masked sum and
 
 Per-particle widths [100, 100, 128] and readout widths [100, 100, 100]. 57,130 parameters, 57,130 trainable. FP32 cross-entropy training with seed 42, AdamW at 0.001, decay 0.0001. Microbatch 256 × 1 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 30,000 steps. Validate every 3,000 steps on the first 102,400 validation jets. The highest logged validation AUC selected step 30,000. The last saved step is 30,000. The selected checkpoint scored 0.970768 AUC on full validation. Recorded training time 695.44 s, peak allocation 0.099 GiB.
 
-Its lower scores are informative about this local implementation. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN. These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md)
+This local implementation had lower test accuracy and AUC and higher log loss than B1 (prior) and B2 (prior, widened here). Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN. These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md)
+
+## Comparison on the same task
+
+[Petitjean et al.](https://arxiv.org/abs/2512.17011) developed L-GATr-slim. Our implementation adds scalar–vector coupling and a rest-frame pair bias in the extended models. B1 (prior) uses the prior backbone. B2 (prior, widened here) widens its scalar channels. The training recipes and fitted weights are local.
+
+The PFN here adapts the particle flow network of [Komiske, Metodiev and Thaler](https://arxiv.org/abs/1810.05165).
+
+Full Top test sample. **Bold means the better observed value.** The arrows tell you which way is better. Differences always subtract the right model from the left. Accuracy differences use percentage points (pp). The final column asks whether a pointwise interval excludes zero. The first range uses 2,000 paired bootstrap resamples within each class. For rejection the second line, where available, uses 100,000 draws on the same panel. Both condition on fixed weights and temperatures. An unresolved comparison can still have a better point estimate. The ECE ranges show resampling spread only. Time is elapsed training time.
+
+| Metric | M2v3 (ours) | C2 (prior, adapted here) | Left − right | 95% paired range | Range favors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accuracy ↑ | **94.295%** | 91.698% | +2.597 pp | [+2.526 pp, +2.672 pp] | M2v3 (ours) |
+| AUC ↑ | **0.987298** | 0.971725 | +0.015573 | [+0.015255, +0.015904] | M2v3 (ours) |
+| NLL ↓ | **0.142859** | 0.204104 | -0.061244 | [-0.062341, -0.060123] | M2v3 (ours) |
+| NLL(T) ↓ | **0.141886** | 0.204073 | -0.062187 | [-0.063213, -0.061135] | M2v3 (ours) |
+| R50 ↑ | **573.62** | 94.80 | +478.82 | [+421.60, +543.73] | M2v3 (ours) |
+| R30 ↑ | **2347.84** | 302.72 | +2045.12 | [+1640.82, +2671.96] | M2v3 (ours) |
+| Brier ↓ | **0.042175** | 0.061356 | -0.019180 | [-0.019527, -0.018816] | M2v3 (ours) |
+| ECE ↓ | 0.007588 | **0.001463** | +0.006125 | [+0.005205, +0.006512] | Descriptive |
+| ECE(T) ↓ | 0.001435 | **0.001336** | +0.000099 | [-0.000828, +0.000887] | Descriptive |
+| Time ↓ | 6.573 h | **0.193 h** | +6.380 h | — | Descriptive |
+
+The earlier M2v2 (ours, earlier) and later M2v3 (ours) fits both restarted mid-pass. B1 (prior) and B2 (prior, widened here) ran continuously. Equal training budgets need not give the same distribution of row visits. [Training records](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/training-records.md) · [All paired comparisons](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/direct-comparisons.md) · [Stricter exclusions](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/top-source-overlap.md)
 
 ## Test results
 

@@ -6,7 +6,7 @@
 
 Provide a fast set-based comparison using a per-particle network, masked sum and jet-level network on detector features.
 
-Its lower scores are informative about this local implementation. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
+This local implementation had lower test accuracy and AUC and higher log loss than B1 and B2. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN. [Registered hypotheses](../../preregistration.md) · [Post hoc assessment](../../reviews/independent-review.md)
 
 ## Implementation
 

@@ -16,7 +16,7 @@ Failed the registered AUC band. Tiny variation in nearly constant probabilities 
 
 ## [C2](t1_c2_top_pfn_s42/learnings.md)
 
-Its lower scores are informative about this local implementation. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN. Compare tuned PFN recipes with identical input information and sample budgets. A mass window changes the task and cannot establish the use of substructure by itself.
+This local implementation had lower test accuracy and AUC and higher log loss than B1 and B2. Architecture size, data representation, optimizer and update budget all differ. This is neither a lower bound nor an exact reproduction of the published PFN. Compare tuned PFN recipes with identical input information and sample budgets. A mass window changes the task and cannot establish the use of substructure by itself.
 
 ## [M2v3](t1_m2_c3_top_muon_reg_s42/learnings.md)
 
