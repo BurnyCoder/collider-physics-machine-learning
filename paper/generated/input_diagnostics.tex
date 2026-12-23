@@ -46,4 +46,6 @@ This \repo{reports/reviews/ablation-plan.md}{post hoc protocol} tests reliance i
 
 \textbf{Structural checks.} In the last block the global query has zero pair bias, and the scalar readout ignores the final vector update. Changing only those pair gates or replacing the final scalar-to-vector projection by a rectangular identity left both logits unchanged on every original validation row. We verified that the edits changed the parameters and restored them after each calculation.
 
+\textbf{Single threshold versus ranking.} A post hoc check of M2v3 after all three removals found 0 positive predictions at the original cut. Its largest logit difference was -1.950. Its AUC was 0.900184. AUC uses ranks, so even scores entirely below zero can retain discrimination.
+
 \textbf{Limits.} Validation was used for checkpoint selection. Removing a learned path can also create unusual hidden states. These changes do not estimate the effect of training an alternative architecture. See the \repo{reports/reviews/ablations.md}{full contrasts, nonadditivity checks and examples} for all conditions.

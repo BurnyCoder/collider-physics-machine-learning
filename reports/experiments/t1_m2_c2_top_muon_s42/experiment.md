@@ -81,7 +81,7 @@ Relative error uses each logit, which can be close to zero. Absolute probability
 
 ## Fixed-weight interventions
 
-M2v2 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.408257, S→V +0.008771, V→S +0.531229 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,823 class decisions.
+M2v2 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.408257, S→V +0.008771, V→S +0.531229 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,823 class decisions. At the same zero logit-difference cut the edited network predicted class one on 0 of 397,494 jets, with AUC 0.786483.
 
 [Interpretation and controls](../../reviews/ablations.md) · [All validation contrasts](../../../results/ablations/M2v2.json)
 
