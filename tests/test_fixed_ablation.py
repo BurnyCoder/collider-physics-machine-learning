@@ -227,3 +227,34 @@ def test_tampering_with_control_logits_or_contrast_is_detected(tmp_path, monkeyp
     publish()
     with pytest.raises(ValueError):
         ar.verify("mock", tmp_path)
+
+@pytest.mark.parametrize("arm,edit", [("11","intact"), ("00","pair+sv+vs"), ("10","pair"), ("01","sv+vs")])
+def test_training_mask_preserves_layout_and_blocks_only_prescribed_gradients(arm, edit):
+    """Match explicit omission, then check data gradients using nonzero parameters."""
+    from collider_ml.evaluation.ablation import intervention
+    from collider_ml.models.coupled_slim import apply_training_factors
+    from collider_ml.training.trainer import forward_model_batch
+
+    model, batch = tiny_network()
+    before = {name: p.data_ptr() for name, p in model.named_parameters()}
+    with intervention(model, edit):
+        expected = forward_model_batch(model, batch)
+    c, p = map(int, arm)
+    apply_training_factors(model, coupling=c, pair=p)
+    assert before == {name: param.data_ptr() for name, param in model.named_parameters()}
+    actual = forward_model_batch(model, batch)
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+    model.train()
+    forward_model_batch(model, batch).square().sum().backward()
+    first = model.blocks[0]
+    for layer, enabled in (
+        (first.attention.bias_gate, p),
+        (model.pair_encoder.fc_out.weight, p),
+        (first.mlp.s_to_v_gate.weight, c),
+        (first.mlp.v_to_s_out.weight, c),
+        (first.mlp.linear_up.linear_s.weight, 1),
+    ):
+        assert torch.isfinite(layer.grad).all()
+        assert bool(layer.grad.abs().max().item()) == bool(enabled)
+    with pytest.raises(ValueError):
+        apply_training_factors(model, coupling=1, pair=1)
