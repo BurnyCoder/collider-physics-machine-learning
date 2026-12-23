@@ -124,9 +124,9 @@ The stage timer for Herwig measures input loading, checks and prediction. It exc
 
 ### Early Top training in matched seed blocks
 
-**Early Top training.** 16/32 fits at 2,500 updates, 4 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
+**Early Top training.** 17/32 fits at 2,500 updates, 4 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](reviews/early-factorial.md)
 
-16/32 validation endpoints retained. 16 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1403467358, both. Completed cells took 235.4 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.17 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 16. Whole GPU at 14/14 training logs had median activity 33.5% and maximum sampled memory use 4.48 GiB. At the running mean this leaves about 3.92 hours of fitting and validation. This excludes upload, rebuild and interruption time.
+17/32 validation endpoints retained. 15 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 1403467358, neither. Completed cells took 250.1 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.17 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 17. Whole GPU at 14/14 training logs had median activity 33.5% and maximum sampled memory use 4.47 GiB. At the running mean this leaves about 3.68 hours of fitting and validation. This excludes upload, rebuild and interruption time.
 <!-- END supplement -->
 
 [Historical progress and estimates](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/reports/progress.md) · [Outstanding scientific questions](plan.md)

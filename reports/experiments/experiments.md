@@ -103,7 +103,7 @@ On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the f
 
 ## Early Top training in matched seed blocks
 
-**Early Top training.** 16/32 fits at 2,500 updates, 4 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](../reviews/early-factorial.md)
+**Early Top training.** 17/32 fits at 2,500 updates, 4 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](../reviews/early-factorial.md)
 
 | Cell | Seed | CP | Enabled | Raw NLL | Accuracy | AUC | R50 | R30 | Source |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -123,7 +123,7 @@ On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the f
 | 14 | 2147167773 | 11 | Both | [0.175214](../experiments/top_early_2147167773_11/experiment.md) | 0.929531 | 0.980529 | 198.10 | 626.00 | [Record](../../results/early_top/cell-14.json) · [Logits](../../results/early_top/cell-14.npz) |
 | 15 | 2147167773 | 00 | Neither | [0.173682](../experiments/top_early_2147167773_00/experiment.md) | 0.930219 | 0.980242 | 198.10 | 601.92 | [Record](../../results/early_top/cell-15.json) · [Logits](../../results/early_top/cell-15.npz) |
 | 16 | 2147167773 | 10 | Coupling only | [0.172432](../experiments/top_early_2147167773_10/experiment.md) | 0.930656 | 0.981369 | 214.38 | 601.92 | [Record](../../results/early_top/cell-16.json) · [Logits](../../results/early_top/cell-16.npz) |
-| 17 | 1403467358 | 11 | Both | Pending | — | — | — | — | — |
+| 17 | 1403467358 | 11 | Both | [0.176364](../experiments/top_early_1403467358_11/experiment.md) | 0.929312 | 0.981299 | 230.15 | 601.92 | [Record](../../results/early_top/cell-17.json) · [Logits](../../results/early_top/cell-17.npz) |
 | 18 | 1403467358 | 00 | Neither | Pending | — | — | — | — | — |
 | 19 | 1403467358 | 10 | Coupling only | Pending | — | — | — | — | — |
 | 20 | 1403467358 | 01 | Pair bias only | Pending | — | — | — | — | — |
@@ -140,6 +140,6 @@ On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the f
 | 31 | 1285844343 | 00 | Neither | Pending | — | — | — | — | — |
 | 32 | 1285844343 | 10 | Coupling only | Pending | — | — | — | — | — |
 
-[Cell 1 learnings](top_early_1491883002_11/learnings.md) · [Cell 2 learnings](top_early_1491883002_00/learnings.md) · [Cell 3 learnings](top_early_1491883002_10/learnings.md) · [Cell 4 learnings](top_early_1491883002_01/learnings.md) · [Cell 5 learnings](top_early_1592698377_00/learnings.md) · [Cell 6 learnings](top_early_1592698377_10/learnings.md) · [Cell 7 learnings](top_early_1592698377_01/learnings.md) · [Cell 8 learnings](top_early_1592698377_11/learnings.md) · [Cell 9 learnings](top_early_15324323_10/learnings.md) · [Cell 10 learnings](top_early_15324323_01/learnings.md) · [Cell 11 learnings](top_early_15324323_11/learnings.md) · [Cell 12 learnings](top_early_15324323_00/learnings.md) · [Cell 13 learnings](top_early_2147167773_01/learnings.md) · [Cell 14 learnings](top_early_2147167773_11/learnings.md) · [Cell 15 learnings](top_early_2147167773_00/learnings.md) · [Cell 16 learnings](top_early_2147167773_10/learnings.md)
+[Cell 1 learnings](top_early_1491883002_11/learnings.md) · [Cell 2 learnings](top_early_1491883002_00/learnings.md) · [Cell 3 learnings](top_early_1491883002_10/learnings.md) · [Cell 4 learnings](top_early_1491883002_01/learnings.md) · [Cell 5 learnings](top_early_1592698377_00/learnings.md) · [Cell 6 learnings](top_early_1592698377_10/learnings.md) · [Cell 7 learnings](top_early_1592698377_01/learnings.md) · [Cell 8 learnings](top_early_1592698377_11/learnings.md) · [Cell 9 learnings](top_early_15324323_10/learnings.md) · [Cell 10 learnings](top_early_15324323_01/learnings.md) · [Cell 11 learnings](top_early_15324323_11/learnings.md) · [Cell 12 learnings](top_early_15324323_00/learnings.md) · [Cell 13 learnings](top_early_2147167773_01/learnings.md) · [Cell 14 learnings](top_early_2147167773_11/learnings.md) · [Cell 15 learnings](top_early_2147167773_00/learnings.md) · [Cell 16 learnings](top_early_2147167773_10/learnings.md) · [Cell 17 learnings](top_early_1403467358_11/learnings.md)
 
 [Pre-audit experiments archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/experiments.md)
