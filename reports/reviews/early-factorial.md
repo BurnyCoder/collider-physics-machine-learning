@@ -3,7 +3,7 @@
 **Post hoc experiment.** The [fixed plan](early-factorial-plan.md) was [committed before this training](https://github.com/BurnyCoder/collider-physics-machine-learning/commit/f268364). The earlier scores and screens were known. This separate experiment leaves [the original decision criteria](../preregistration.md) intact. A model can rely on a path after optimization even if another architecture could have learned a substitute. See the [fixed-weight edits](ablations.md) for the first question.
 
 <!-- BEGIN status -->
-**Early Top training.** 11/32 fits at 2,500 updates, 2 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
+**Early Top training.** 12/32 fits at 2,500 updates, 3 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available.
 
 ![Early training and all observed cell losses](../../assets/figures/early_top.png)
 
@@ -40,7 +40,7 @@ Raw NLL is mean negative log likelihood, the log loss of the true simulation cla
 | 9 | 15324323 | 10 | Coupling only | [0.186511](../experiments/top_early_15324323_10/experiment.md) | 0.927375 | 0.979151 | 170.11 | 447.14 | [Record](../../results/early_top/cell-09.json) · [Logits](../../results/early_top/cell-09.npz) |
 | 10 | 15324323 | 01 | Pair bias only | [0.188807](../experiments/top_early_15324323_01/experiment.md) | 0.924844 | 0.977225 | 142.27 | 411.84 | [Record](../../results/early_top/cell-10.json) · [Logits](../../results/early_top/cell-10.npz) |
 | 11 | 15324323 | 11 | Both | [0.185734](../experiments/top_early_15324323_11/experiment.md) | 0.926094 | 0.979075 | 163.02 | 521.67 | [Record](../../results/early_top/cell-11.json) · [Logits](../../results/early_top/cell-11.npz) |
-| 12 | 15324323 | 00 | Neither | Pending | — | — | — | — | — |
+| 12 | 15324323 | 00 | Neither | [0.182774](../experiments/top_early_15324323_00/experiment.md) | 0.927031 | 0.980651 | 226.81 | 745.24 | [Record](../../results/early_top/cell-12.json) · [Logits](../../results/early_top/cell-12.npz) |
 | 13 | 2147167773 | 01 | Pair bias only | Pending | — | — | — | — | — |
 | 14 | 2147167773 | 11 | Both | Pending | — | — | — | — | — |
 | 15 | 2147167773 | 00 | Neither | Pending | — | — | — | — | — |
@@ -76,17 +76,18 @@ For separate pointwise intervals over jets, average the contrast at each jet ove
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1491883002 | −0.000578 | +0.000665 | −0.004183 | +0.001513 | −0.002669 | +0.002756 | −0.001426 | +0.000087 |
 | 1592698377 | −0.003997 | −0.004410 | −0.003512 | −0.002241 | −0.005753 | −0.002654 | −0.006166 | −0.008407 |
+| 15324323 | +0.000332 | +0.002628 | −0.006811 | +0.003737 | −0.003074 | +0.006033 | −0.000777 | +0.002960 |
 
 | Contrast | Mean | Median | SD | Jet SE | Conditional 95% interval |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Coupling | −0.002288 | −0.002288 | 0.002418 | — | — |
-| Pair bias | −0.001872 | −0.001872 | 0.003588 | — | — |
-| Interaction | −0.003847 | −0.003847 | 0.000474 | — | — |
-| Coupling, no pair bias | −0.000364 | −0.000364 | 0.002655 | — | — |
-| Coupling with pair bias | −0.004211 | −0.004211 | 0.002180 | — | — |
-| Pair bias, no coupling | +0.000051 | +0.000051 | 0.003826 | — | — |
-| Pair bias with coupling | −0.003796 | −0.003796 | 0.003351 | — | — |
-| Both minus neither | −0.004160 | −0.004160 | 0.006006 | — | — |
+| Coupling | −0.001415 | −0.000578 | 0.002282 | — | — |
+| Pair bias | −0.000372 | +0.000665 | 0.003632 | — | — |
+| Interaction | −0.004835 | −0.004183 | 0.001744 | — | — |
+| Coupling, no pair bias | +0.001003 | +0.001513 | 0.003022 | — | — |
+| Coupling with pair bias | −0.003832 | −0.003074 | 0.001676 | — | — |
+| Pair bias, no coupling | +0.002045 | +0.002756 | 0.004387 | — | — |
+| Pair bias with coupling | −0.002790 | −0.001426 | 0.002942 | — | — |
+| Both minus neither | −0.001787 | +0.000087 | 0.005910 | — | — |
 
 Only complete blocks enter these descriptive summaries. The full tests are withheld.
 <!-- END effects -->
@@ -119,8 +120,8 @@ Raw loss in nats per jet. Parentheses are within-row differences from our contro
 | 1491883002 · Stricter | 0.175262<br>(+0.000113) | **0.175149** | 0.176812<br>(+0.001663) | 0.177907<br>(+0.002757) |
 | 1592698377 · Original | **0.173259**<br>(−0.008407) | 0.181666 | 0.179425<br>(−0.002241) | 0.179012<br>(−0.002654) |
 | 1592698377 · Stricter | **0.173944**<br>(−0.008718) | 0.182662 | 0.180313<br>(−0.002349) | 0.179870<br>(−0.002793) |
-| 15324323 · Original | 0.185734 | Pending | 0.186511 | 0.188807 |
-| 15324323 · Stricter | 0.186542 | Pending | 0.187314 | 0.189176 |
+| 15324323 · Original | 0.185734<br>(+0.002960) | **0.182774** | 0.186511<br>(+0.003737) | 0.188807<br>(+0.006033) |
+| 15324323 · Stricter | 0.186542<br>(+0.002833) | **0.183709** | 0.187314<br>(+0.003605) | 0.189176<br>(+0.005467) |
 | 2147167773 · Original | Pending | Pending | Pending | Pending |
 | 2147167773 · Stricter | Pending | Pending | Pending | Pending |
 | 1403467358 · Original | Pending | Pending | Pending | Pending |
@@ -138,13 +139,14 @@ Paired effects in nats per jet over complete seed blocks. Each entry gives the o
 | --- | ---: | ---: | ---: | ---: |
 | 1491883002 | −0.000578 / −0.000491 | +0.000665 / +0.000603 | −0.004183 / −0.004308 | +0.000087 / +0.000113 |
 | 1592698377 | −0.003997 / −0.004137 | −0.004410 / −0.004581 | −0.003512 / −0.003577 | −0.008407 / −0.008718 |
+| 15324323 | +0.000332 / +0.000485 | +0.002628 / +0.002347 | −0.006811 / −0.006239 | +0.002960 / +0.002833 |
 
 | Contrast | Original mean | Stricter mean | Seed signs changed | Mean sign changed |
 | --- | ---: | ---: | ---: | ---: |
-| Coupling | −0.002288 | −0.002314 | 0/2 | No |
-| Pair bias | −0.001872 | −0.001989 | 0/2 | No |
-| Interaction | −0.003847 | −0.003942 | 0/2 | No |
-| Both minus neither | −0.004160 | −0.004303 | 0/2 | No |
+| Coupling | −0.001415 | −0.001381 | 0/3 | No |
+| Pair bias | −0.000372 | −0.000543 | 0/3 | No |
+| Interaction | −0.004835 | −0.004708 | 0/3 | No |
+| Both minus neither | −0.001787 | −0.001924 | 0/3 | No |
 
 No mean changes sign on the stricter panel. This does not establish equivalence.
 <!-- END truth -->
@@ -160,7 +162,7 @@ The [release check](early-replay-plan.md) follows publication of the matrix.
 Times include loading, initialization, training and the single validation measurement up to capture, excluding subsequent publication. Device peak is the maximum live allocation reported by [PyTorch](https://docs.pytorch.org/docs/2.11/notes/cuda.html#memory-management). Reserved device memory, CPU and host RAM are sampled maxima. Host figures include unrelated programs. The release preserves the training trajectories, hardware snapshots, probabilities and true classes for the same examples in every cell.
 
 <!-- BEGIN costs -->
-11/32 validation endpoints retained. 21 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 15324323, neither. Completed cells took 162.1 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.17 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 11. Whole GPU at 14/14 training logs had median activity 33.5% and maximum sampled memory use 4.47 GiB. At the running mean this leaves about 5.16 hours of fitting and validation. This excludes upload, rebuild and interruption time.
+12/32 validation endpoints retained. 20 remaining. This status changes after verification. It cannot show whether a training process is active. The original queue stays paused. Next in the fixed order is seed 2147167773, pair bias only. Completed cells took 176.7 minutes through endpoint capture. The highest recorded GPU allocation was 2.31 GiB and sampled host usage reached 18.17 GiB. Local hardware, no cloud charges. Energy was not metered. Latest cell 12. Whole GPU at 14/14 training logs had median activity 32% and maximum sampled memory use 4.47 GiB. At the running mean this leaves about 4.91 hours of fitting and validation. This excludes upload, rebuild and interruption time.
 
 | Cell | Time (s) | Peak allocated (GiB) | Reserved (GiB) | CPU (%) | RAM (GiB) | Restarts | Device-wide samples |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -175,6 +177,7 @@ Times include loading, initialization, training and the single validation measur
 | 9 | 880.1 | 2.315 | 4.588 | 22.3 | 17.77 | 0 | Whole GPU at 14/14 training logs had median activity 34.5% and maximum sampled memory use 4.47 GiB. |
 | 10 | 878.9 | 2.315 | 4.588 | 25.1 | 18.17 | 0 | Whole GPU at 14/14 training logs had median activity 33% and maximum sampled memory use 4.47 GiB. |
 | 11 | 885.1 | 2.315 | 4.588 | 21.3 | 17.69 | 0 | Whole GPU at 14/14 training logs had median activity 33.5% and maximum sampled memory use 4.47 GiB. |
+| 12 | 879.9 | 2.315 | 4.588 | 23.7 | 17.73 | 0 | Whole GPU at 14/14 training logs had median activity 32% and maximum sampled memory use 4.47 GiB. |
 <!-- END costs -->
 
 ## What could still change the conclusion?
