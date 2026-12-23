@@ -15,6 +15,13 @@ NAMES = {
 
 def name(tag):
     """Use experiment identifiers to match a resource record to a validation cell."""
+    if tag.startswith("early-"):
+        from collider_ml.evaluation.factorial import cell_spec
+
+        from .early_comparisons import LABELS
+
+        seed, arm = cell_spec(int(tag.removeprefix("early-")))
+        return f"Top {seed} · {LABELS[arm]}"
     return NAMES.get(tag, tag)
 
 

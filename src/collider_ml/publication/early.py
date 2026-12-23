@@ -47,6 +47,8 @@ def verified():
 
     from collider_ml.evaluation.factorial import DIRECTORY
 
+    from .early_comparisons import LABELS
+
     raw = verify()
     with np.load(DIRECTORY/"inputs.npz", allow_pickle=False) as panel:
         indices = panel["panel"]
@@ -56,7 +58,7 @@ def verified():
     return {
         "records": records, "schedule": [list(x) for x in schedule()], "seeds": list(SEEDS),
         "total": len(schedule()), "steps": UPDATES, "visits": VISITS, "panel": raw["panel"],
-        "analysis": raw["analysis"], "arms": ARMS, "effects": EFFECT,
+        "analysis": raw["analysis"], "arms": ARMS, "labels": LABELS, "effects": EFFECT,
     }
 
 
@@ -100,8 +102,9 @@ def findings(d):
             }[direction]
             if test["contradicts"]:
                 result += ", and the mean contradicts the predicted reduction"
+        name = "Interaction" if key == "CP" else "Our " + EFFECT[key].lower()
         messages.append(
-            f"{EFFECT[key]} ({signed(a['contrasts'][key]['mean'])} mean, {test['negative']}/{test['nonzero']} "
+            f"{name} ({signed(a['contrasts'][key]['mean'])} mean, {test['negative']}/{test['nonzero']} "
             f"negative among non-ties, Holm p = {test['p_holm']:.4g}) — {result}."
         )
     messages.append(

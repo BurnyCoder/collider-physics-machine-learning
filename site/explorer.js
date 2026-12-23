@@ -402,15 +402,17 @@ function earlyComparison() {
   const n=Number($("earlyBlock").value);
   const rows=d.records.filter(r=>r.block===n);
   const arms=["11","00","10","01"], byArm=new Map(rows.map(r=>[r.arm,r]));
-  const labels=arms.map(k=>d.arms[k]);
+  const labels=arms.map(k=>d.labels[k]);
+  const base=byArm.get("00")?.values.nll;
   const endpoints=arms.map((k,i)=>{
     const r=byArm.get(k);
-    if (!r) return [esc(labels[i]),"Pending","—","—","—","—"];
+    if (!r) return [esc(labels[i]),"Pending","—","—","—","—","—"];
     const v=r.values;
-    return [link(evidence(r),labels[i]),fmt(v.nll,6),pct(v.accuracy),fmt(v.roc_auc,6),fmt(v.r50,2),fmt(v.r30,2)];
+    const delta=k==="00"?"Reference":isNum(base)?signed(v.nll-base,6):"Pending";
+    return [link(evidence(r),labels[i]),fmt(v.nll,6),delta,pct(v.accuracy),fmt(v.roc_auc,6),fmt(v.r50,2),fmt(v.r30,2)];
   });
   $("earlySummary").innerHTML=table(
-    ["Enabled","Raw loss ↓","Accuracy","AUC","R50","R30"],endpoints,"Validation at the fixed early endpoint"
+    ["Enabled","Raw loss ↓","Loss vs 00","Accuracy ↑","AUC ↑","R50 ↑","R30 ↑"],endpoints,"Validation at the fixed early endpoint"
   );
   $("earlyTraces").hidden=!rows.length;
   if (!rows.length) {
@@ -419,10 +421,10 @@ function earlyComparison() {
   }
   const palette={"11":colors.M2v3,"00":colors.M2v2,"10":colors.B1,"01":colors.B2};
   $("earlyKey").innerHTML=arms.filter(k=>byArm.has(k)).map(k=>
-    `<span class="series"><span class="chip" style="background:${palette[k]}"></span>${esc(d.arms[k])}</span>`
+    `<span class="series"><span class="chip" style="background:${palette[k]}"></span>${esc(d.labels[k])}</span>`
   ).join("");
   tracePlot($("earlyCurve"),rows.map(r=>({
-    id:r.arm, label:d.arms[r.arm], segment:r.log.map(p=>[p.step,p.loss_total])
+    id:r.arm, label:d.labels[r.arm], segment:r.log.map(p=>[p.step,p.loss_total])
   })),"Training loss in nats per jet",palette);
   const cases=rows[0].examples.map((e,i)=>[
     count(e.row),e.label?"Top":"QCD",count(e.n),fmt(e.mass,1),
@@ -466,6 +468,9 @@ function observations() {
   const names={"qg-interrupted":"QG interrupted · prior","qg-start":"QG first quarter · prior",
     "qg-fit":"QG training · prior","qg-eval":"QG assessment · prior","qg-m4a":"M4a transfer · ours",
     "qg-slim":"Slim transfer · prior"};
+  for (const r of data.early?.records||[]) {
+    names["early-"+String(r.cell).padStart(2,"0")]="Top "+r.seed+" · "+data.early.labels[r.arm];
+  }
   const rows=Object.entries(u.traces).map(([k,r])=>[
     esc(names[k]||k),count(r.count),fmt(r.span/60,1),fmt(r.gpu.mean,1),fmt(r.used_gib.mean,2),fmt(r.used_gib.max,2),
     fmt(r.process_cpu.mean,1),fmt(r.host_cpu.mean,1),fmt(r.rss_gib.mean,2),fmt(r.host_ram_gib.mean,2)]);
@@ -495,11 +500,11 @@ function curves() {
     for (const [x,y] of points) {
       if (!isNum(y)) continue;
       if (segment.length && x<=segment.at(-1)[0]) {
-        entries.push({id,segment}); segment=[];
+        entries.push({id,label:runName(id),segment}); segment=[];
       }
       segment.push([x,y]);
     }
-    if (segment.length) entries.push({id,segment});
+    if (segment.length) entries.push({id,label:runName(id),segment});
   }
   const pts=entries.flatMap(e=>e.segment);
   if (!pts.length) {

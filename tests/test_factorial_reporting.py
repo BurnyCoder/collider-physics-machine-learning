@@ -41,3 +41,64 @@ def test_no_automatic_claim_from_the_sign_of_the_point_estimate():
     assert "decreased" not in summary
     summary = findings({**d, "analysis": aggregate(y, [worse]*8)})
     assert "increased" in summary and "contradicts" in summary
+
+
+
+def test_readme_uses_the_same_seed_for_the_control_and_all_three_comparisons():
+    """A pending control must never fall back to another seed's measured loss."""
+    from collider_ml.publication.early_comparisons import matched, mean_scores
+
+    def cell(seed, arm, loss):
+        return {"seed": seed, "arm": arm, "seconds": 720,
+                "values": {"nll": loss, "accuracy": .5+loss/10, "roc_auc": .82,
+                           "r50": 26., "r30": 61., "ece_raw": .07}}
+
+    d = {"seeds": [17, 15, 11], "analysis": {"complete_blocks": 1}, "records": [
+        cell(17, "11", .41), cell(17, "00", .5), cell(17, "10", .6), cell(17, "01", .5),
+        cell(15, "00", .9), cell(15, "10", .75),
+    ]}
+    lines = matched(d).splitlines()
+    assert len(lines) == 5
+    assert "11 both (ours)" in lines[0] and "00 neither (our control)" in lines[0]
+    assert "10 coupling (ours)" in lines[0] and "01 pair bias (ours)" in lines[0]
+    assert "**0.410000**" in lines[2] and "−0.090000" in lines[2] and "+0.100000" in lines[2]
+    assert "Equal" in lines[2] and "−0.150000" in lines[3] and lines[3].count("Pending") == 2
+    assert lines[4].count("Pending") == 4
+    # Incomplete blocks must not tilt the means. Lower loss and higher accuracy
+    # favor different methods in the same fixture.
+    summary = mean_scores(d)
+    def row(text):
+        return next(t for t in summary.splitlines() if t.startswith("| "+text))
+    assert "**0.410000**" in row("NLL") and "0.500000" in row("NLL")
+    assert "0.900000" not in row("NLL") and "0.750000" not in row("NLL")
+    assert "**56.000%**" in row("Accuracy") and "55.000%" in row("Accuracy")
+    assert "0.820000" in row("AUC") and "**" not in row("AUC")
+    assert "0.200 h" in row("Time")
+    d["records"].append(cell(11, "11", .1))
+    last = matched(d).splitlines()[-1]
+    assert "0.100000" in last and "**" not in last and "−0.400000" not in last
+    d["records"].append(cell(11, "11", .2))
+    with pytest.raises(ValueError):
+        matched(d)
+
+
+def test_no_early_winner_without_a_comparator_or_a_complete_block():
+    from collider_ml.publication.early_comparisons import matched, mean_scores
+
+    d = {"seeds": [17], "analysis": {"complete_blocks": 0}, "records": []}
+    assert matched(d).count("Pending") == 4
+    assert not mean_scores(d)
+    d["analysis"]["complete_blocks"] = 1
+    with pytest.raises(ValueError):
+        mean_scores(d)
+
+
+def test_observer_labels_preserve_both_seed_and_method():
+    from collider_ml.publication.resource_report import name
+
+    assert "1491883002" in name("early-01")
+    assert "ours" in name("early-01") and "control" in name("early-02")
+    assert "1592698377" in name("early-05") and "control" in name("early-05")
+    assert "M4a" in name("qg-m4a")
+    with pytest.raises(ValueError):
+        name("early-33")

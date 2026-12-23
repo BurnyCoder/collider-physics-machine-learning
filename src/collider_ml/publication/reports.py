@@ -8,6 +8,7 @@ import yaml
 from . import (
     ablations,
     attribution,
+    early_comparisons,
     early_reports,
     head_to_head,
     precision,
@@ -660,14 +661,8 @@ def render(d):
                 extra += "\n\n" + qg_reports.schedule(d)
             extra += "\n\n#" + training_section + "\n\n"
             if path.name == "README.md":
-                extra += (
-                    "Can the network learn to compensate if it never has access to a component? "
-                    "The [separate training comparison](reports/reviews/early-factorial-plan.md) "
-                    "uses four versions of the same network with the same starting weights and "
-                    "jet order within each seed. The two digits turn the extra coupling and the "
-                    "pair bias on (1) or off (0). The [run matrix](reports/runs.md#early-top-training-in-matched-seed-blocks) "
-                    "keeps every pending and completed fit visible."
-                )
+                extra += early_comparisons.readme(early)
+                extra += "\n\n" + early_reports.findings(early)
                 if early["records"]:
                     extra += "\n\n![Early Top training loss and validation endpoints for every observed arm](assets/figures/early_top.png)"
             else:
@@ -695,9 +690,7 @@ def render(d):
             "all-comparisons": head_to_head.remaining(d),
             "verdict": attribution.comparison_table(d),
             "headline": attribution.tagged(head_to_head.filtered(d)),
-            "qg": attribution.qg_headline(qg, d) + "\n\n" + attribution.tagged(
-                early_reports.linked(early, "reports/reviews/")
-            ),
+            "qg": attribution.qg_headline(qg, d) + "\n\n" + early_comparisons.summary(early),
             "local": attribution.tagged(
                 t.overview(d, credit=True) + "\n\n**Experiment reports**  " + links(d, "reports/experiments/")
             ),
