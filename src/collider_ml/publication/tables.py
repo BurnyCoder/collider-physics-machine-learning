@@ -68,11 +68,12 @@ def overview(study, prefix="", *, credit=False):
             DATASETS["qg_exp"], "Our untrained reference", "—", "—",
             f"{q['sources']['pythia']['count_auc']:.6f}", "—", "—", "—", "—",
         ])
+    if credit:
+        # A combined label keeps the rightmost rejection column in GitHub's README frame.
+        rows = [[f"**{task}** · {run}<br>{method}", *points] for run, task, method, *points in rows]
     return table(
         [
-            "Run",
-            "Task",
-            "Method",
+            *(["Task, run and method"] if credit else ["Run", "Task", "Method"]),
             "Params",
             "Accuracy ↑",
             "AUC ↑",
@@ -201,20 +202,20 @@ def literature(study, *, compare_local=False):
                     quoted = f"**{quoted}**"
                 quoted = local + " vs " + quoted
             printed.append(quoted)
-        rows.append(
-            [
-                DATASETS[r["dataset"]],
-                "`" + r["name"] + "` · " + CREDIT[r["name"]],
-                *([published_comparison(study, r)] if compare_local else []),
-                r["training"],
-                r["size"],
-                *printed,
-                " · ".join(links),
-            ]
-        )
+        credit = "`" + r["name"] + "` · " + CREDIT[r["name"]]
+        sources = " · ".join(links)
+        if compare_local:
+            rows.append([
+                DATASETS[r["dataset"]], credit+"<br>"+sources, published_comparison(study, r),
+                f"{r['training']}<br>{r['size']}", *printed,
+            ])
+        else:
+            rows.append([DATASETS[r["dataset"]], credit, r["training"], r["size"], *printed, sources])
+    if compare_local:
+        return table(["Task", "Published method, credit and tables", "Our point vs paper",
+                      "Training and size", "Acc.", "AUC", "R50", "R30"], rows)
     return table(
-        ["Task", "Published method & credit", *(["Our point vs paper"] if compare_local else []),
-         "Training", "Size", "Acc.", "AUC", "R50", "R30", "Tables"],
+        ["Task", "Published method & credit", "Training", "Size", "Acc.", "AUC", "R50", "R30", "Tables"],
         rows,
     )
 

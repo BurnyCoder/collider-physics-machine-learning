@@ -151,3 +151,28 @@ def test_example_legend_clears_the_jet_titles(monkeypatch):
 
     monkeypatch.setattr(figures, "save", inspect)
     figures.examples(json.loads((ROOT / "site/data.json").read_bytes()))
+
+def test_compact_tables_retain_method_source_cost_and_every_score():
+    """Keep local pairs and paper pairs in view in the narrower repository frame."""
+    from collider_ml.publication.attribution import CREDIT
+    from collider_ml.publication.tables import literature, number, overview
+
+    d = json.loads((ROOT / "site/data.json").read_bytes())
+    ours = overview(d, credit=True).splitlines()
+    papers = literature(d, compare_local=True).splitlines()
+    assert all(len(line.strip("|").split("|")) == 8 for line in ours + papers)
+    for k, item in d["runs"].items():
+        row, = [line for line in ours if f"[{k}]" in line]
+        assert DATASETS[item["dataset"]] in row and f"{item['params']:,}" in row
+        assert item["id"]+".json" in row
+        for field in ("accuracy", "roc_auc", "r50", "r30", "nll", "nll_temp_scaled"):
+            value = item["full"][field]
+            assert (f"{value:.3%}" if field == "accuracy" else number(value, field)) in row
+    for line, item in zip(papers[2:], d["references"], strict=True):
+        assert CREDIT[item["name"]] in line and item["arxiv"] in line
+        assert item["training"] in line and item["size"] in line
+        for field in ("accuracy", "roc_auc", "r50", "r30"):
+            key = "M2v3" if item["dataset"] == "top" else "M4a"
+            assert number(d["runs"][key]["full"][field], field) in line
+            assert f"{item[field]:g}" in line
+        assert line.count(" vs ") == 4
