@@ -46,3 +46,10 @@ Optimizing a validation score can select noise in that score, as discussed by [C
 ## What this study contributes
 
 The contribution is the particular coupled slim architecture with a shared rest-frame interaction bias, a reproducible comparison to two local widths, and a record of controls and sensitivity to overlap. The present evidence compares **packages**. It cannot separate the effects of individual changes, implement a new discovery test or establish a universal ranking. See [the complete run matrix](runs.md), [independent review](reviews/independent-review.md) and [open questions](plan.md).
+
+
+## What a second generator can test
+
+[Gras et al., §2](https://arxiv.org/pdf/1704.03878) distinguish several definitions of quark and gluon jets. A hard-process label in a simulated recoil sample is a convention, and its interpretation depends on the event selection. [Butter et al., §§2–4](https://arxiv.org/pdf/2212.10493) compare Pythia and Herwig using the same families of samples as the [external evaluation](reviews/generator-plan.md). Their Fig. 5 separates the effects of changing training and evaluation generators for BPN-Lite. They relate the performance difference in part to gluon multiplicities. This motivates an unfitted count ranking as a check. It cannot by itself attribute a network's prediction to count.
+
+[Aguilar-Saavedra, §IV](https://arxiv.org/pdf/2201.11143) emphasizes which side of the training and testing comparison changes. Assessing the absolute performance of a common classifier on two sample definitions and estimating variation in classifiers trained on different generators are different targets. We pursue the former. [Source checks](reviews/qg-comparison.md) use the actual generator records for the selected flavors, jet rapidity, particle IDs and sample size. Neither the changed test sample nor a validation temperature fit calibrates a detector.

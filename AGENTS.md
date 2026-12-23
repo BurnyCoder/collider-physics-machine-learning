@@ -9,6 +9,8 @@ Track 2 proposes [OmniLearned](https://github.com/ViniciusMikuni/OmniLearned) fi
 The [shuffled-label follow-up](reports/reviews/validation-control-protocol.md) is a diagnostic on existing development data. Its seeds vary label assignments, initialization and sampling order. They do not replicate the benchmark contrast. Keep the two validation panels distinct and record the fixed endpoint even when the selection rule chooses the earlier checkpoint. The [input checks](reports/reviews/input-sensitivity.md) and [validation-only JetClass check](docs/datasets.md#jetclass-validation-data) have separate scopes.
 
 
+The [QG follow-up](reports/reviews/qg-comparison.md) uses a separate run ID and preserves the paused B5a state. Publish the new validation selection before testing. The [generator shift](reports/reviews/generator-plan.md) changes only the evaluation simulation. Require a verified replay of Pythia outputs, keep thresholds and temperatures fixed, and exclude Herwig data from training or selection.
+
 ## Files
 
 - [Pipeline](src/collider_ml/pipeline.py), [data](src/collider_ml/data/), [models](src/collider_ml/models/), [training](src/collider_ml/training/), [evaluation](src/collider_ml/evaluation/) and [local monitor](src/collider_ml/dashboard/) implement the research workflow. [YAML recipes](configs/) include deferred variants.

@@ -92,3 +92,10 @@ The local [detector features](../src/collider_ml/data/datasets.py) use an explic
 
 
 For the original descriptions and rejected engineering claims see the [dated source](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/docs/architecture.md). Performance and precision multipliers there require controlled measurements that are missing from the release.
+
+
+## Frozen QG comparisons
+
+The [follow-up](../reports/reviews/qg-comparison.md) tests the two architectures with the same input definition. `qg_slim_followup_s42` uses the [upstream slim wrapper](../src/collider_ml/pipeline.py) with the archived [B5a recipe](../configs/t1_b5a_qg_exp.yaml) and a newly initialized state. M4a has the two directed couplings and the smooth rest-frame pair bias. It uses [its own selected state](../results/replay/M4a.json). The [configuration checks](../src/collider_ml/evaluation/qg_followup.py) enforce common data, widths, training and evaluation settings. The parameter tensors, number of coefficients and time per step can differ.
+
+Changing the simulation is an inference-only intervention. The [evaluation script](../scripts/audit_generator.py) restores both states independently, checks that prediction leaves the weights unchanged, and verifies Pythia outputs before scoring an external sample. [The forward path](../src/collider_ml/evaluation/reproduction.py) excludes targets and row numbers. It uses the same feature-extraction prefix and CUDA graph batching as in Pythia. Particle counts, masses, labels and numerical threshold decisions used for the reports are computed outside the classifier.
