@@ -32,7 +32,7 @@
         <p>We compared a transformer that looks at particle pairs in a jet’s rest frame with a wider version of its parent network.</p>
         <p id="verdict"></p>
         <nav class="tabs" aria-label="Explore results">
-          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#inputs">Inputs</a><a id="ablationLink" href="#ablation" hidden>Ablations</a><a href="#supplement">Audit</a>
+          <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#inputs">Inputs</a><a id="ablationLink" href="#ablation" hidden>Ablations</a><a href="#generators">Simulations</a><a href="#supplement">Audit</a>
         </nav>
       </div>
       <a class="hero-jet" href="#events" aria-label="Inspect the highlighted test jet">
@@ -155,6 +155,28 @@
       </details>
       <p>These observations concern fixed models on validation data. Checkpoint selection already used validation. Turning off a pathway can create unusual internal states. A model trained without it could behave differently.</p>
       <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/ablations.md">All interventions, interactions and control checks ↗</a>
+    </section>
+    <section class="card" id="generators">
+      <div class="section-top">
+        <div><div class="eyebrow">Quark vs gluon &nbsp; / &nbsp; external evaluation</div><h2>Do fixed classifiers generalize across simulations?</h2></div>
+        <label>Simulation label<select id="simLabel"><option value="gluon">Gluon</option><option value="quark">Quark</option></select></label>
+      </div>
+      <p>Two simulations predict how many particles emerge from the same kind of hard process. Each point below gives the share of jets in one class with that many particles. Raw counts use the whole jet. The simple baseline ranks jets with fewer particles higher, after applying the 128-particle cap.</p>
+      <div class="two-col" id="simCounts" aria-live="polite"></div>
+      <div id="simModels"></div>
+      <div id="simOperating" hidden>
+        <div class="section-top">
+          <h3>Keep the validation threshold fixed</h3>
+          <label>Target quark efficiency<select id="simTarget"></select></label>
+        </div>
+        <div id="simCuts" aria-live="polite"></div>
+      </div>
+      <details id="simExamples" hidden>
+        <summary>Compare raw probabilities on matched jets</summary>
+        <div id="simCases"></div>
+      </details>
+      <p class="note">These labels describe the simulated hard process. Changing the generator can change many features at once. The result cannot identify a single physical cause or validate a detector application.</p>
+      <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-comparison.md">Design, source checks, measured scores and limitations ↗</a>
     </section>
     <section class="card" id="supplement">
       <h2>Independent checks</h2>
