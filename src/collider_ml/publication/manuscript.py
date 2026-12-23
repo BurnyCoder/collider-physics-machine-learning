@@ -519,6 +519,17 @@ def fixed_interventions(records):
     if not records:
         return ""
     rows = []
+    extra = ""
+    if "M2v3" in records:
+        model = records["M2v3"]
+        counts = model["decisions"]["pair+sv+vs"]
+        joint = model["scores"]["states"]["pair+sv+vs"]
+        extra = (
+            r"\textbf{Single threshold versus ranking.} A post hoc check of M2v3 after all three removals "
+            rf"found {counts['positive']:,} positive predictions at the original cut. Its largest logit "
+            rf"difference was {counts['max']:.3f}. Its AUC was {joint['roc_auc']:.6f}. AUC uses ranks, "
+            r"so even scores entirely below zero can retain discrimination."
+        )
     for key, record in records.items():
         s = record["scores"]
         metrics = s["states"]
@@ -546,6 +557,7 @@ def fixed_interventions(records):
         r"gates or replacing the final scalar-to-vector projection by a rectangular identity "
         r"left both logits unchanged on every original validation row. We verified that the "
         r"edits changed the parameters and restored them after each calculation.",
+        extra,
         r"\textbf{Limits.} Validation was used for checkpoint selection. Removing a learned path "
         r"can also create unusual hidden states. These changes do not estimate the effect of "
         r"training an alternative architecture. See the \repo{reports/reviews/ablations.md}"

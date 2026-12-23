@@ -91,7 +91,7 @@ def reference(key):
     return source_info, raw, y, keep
 
 
-def verify(key, folder: Path = DIRECTORY):
+def verify(key, folder: Path = DIRECTORY, *, include_decisions=False):
     """Check all paired measurements from raw predictions without running any classifier."""
     record = json.loads((folder / f"{key}.json").read_bytes())
     source, raw, y, keep = reference(key)
@@ -122,4 +122,12 @@ def verify(key, folder: Path = DIRECTORY):
             np.testing.assert_allclose(saved, measured, atol=1e-12, rtol=1e-12)
 
     equivalent(record["scores"], check)
+    if include_decisions:
+        # Post hoc count decomposition. Preserve the recorded pre-specified outcomes as written.
+        from .ablation_cuts import classify
+
+        record["decisions"] = {
+            k: classify(y[keep], arrays[k][keep], row["accuracy"], row["roc_auc"])
+            for k, row in check["states"].items()
+        }
     return record
