@@ -88,7 +88,11 @@ def _make_dummy_static_inputs(
 ) -> dict[str, torch.Tensor]:
     """Allocate realistic non-degenerate static input buffers for safe graph warmup & capture."""
     # Realistic timelike 4-momenta `(E, px, py, pz)` so rest-frame boost has non-zero jet mass
-    p3 = torch.randn(batch_size, bucket_n, 3, device=device, dtype=torch.float32) * 10.0
+    # A cold validation bucket (including after a restart) must not advance
+    # the training dropout stream. Use a private generator for synthetic jets.
+    # https://docs.pytorch.org/docs/2.11/generated/torch.Generator.html
+    rng = torch.Generator(device=device).manual_seed(0)
+    p3 = torch.randn(batch_size, bucket_n, 3, device=device, dtype=torch.float32, generator=rng) * 10.0
     p3[..., 0] += 50.0  # Align the synthetic particles roughly along the positive x-axis.
     e = torch.sqrt((p3 * p3).sum(dim=-1, keepdim=True) + 1.0)
     p4 = torch.cat([e, p3], dim=-1).contiguous()
