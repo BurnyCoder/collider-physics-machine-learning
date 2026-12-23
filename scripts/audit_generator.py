@@ -7,14 +7,11 @@ See reports/reviews/generator-plan.md. The default reanalysis only needs Git.
 import argparse
 import logging
 import platform
-import re
 from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 import torch
-import yaml
-from huggingface_hub import hf_hub_download
 from torch.utils.data import DataLoader
 
 from collider_ml.data.datasets import (
@@ -33,11 +30,11 @@ from collider_ml.evaluation.generator_records import (
     verify_external,
 )
 from collider_ml.evaluation.qg_assessment import assess
-from collider_ml.evaluation.qg_followup import DIRECTORY, WEIGHTS
+from collider_ml.evaluation.qg_followup import DIRECTORY
 from collider_ml.evaluation.qg_records import verify_fit
 from collider_ml.evaluation.reproduction import compare, ordered_outputs
-from collider_ml.pipeline import _panel_digest, build_model_phase
-from collider_ml.release import load_release, release_inputs
+from collider_ml.pipeline import _panel_digest
+from collider_ml.release import load_release, release_inputs, slim_model
 from collider_ml.training.control_fit import code_version, state_hash
 from collider_ml.training.cuda_graphs import BucketedCUDAGraphEvalRunner, model_supports_cuda_graphs
 from collider_ml.utils import (
@@ -46,26 +43,6 @@ from collider_ml.utils import (
     load_project_env,
     seed_everything,
 )
-
-
-def slim_model(fit, revision):
-    """Match the Hub release to both the selected tensor bytes and the local recipe."""
-    if not revision or not re.fullmatch("[0-9a-f]{40}", revision):
-        raise ValueError("Supply the full immutable slim Hub revision")
-    # https://huggingface.co/docs/huggingface_hub/guides/download
-    weights = Path(hf_hub_download(WEIGHTS, "model_weights.pt", revision=revision))
-    recipe = Path(hf_hub_download(WEIGHTS, "config.yaml", revision=revision))
-    cfg = yaml.safe_load(recipe.read_bytes())
-    if cfg != fit["config"] or digest(weights) != fit["weights_sha256"]:
-        raise ValueError("Hub bytes do not match selection")
-    spec, _ = release_inputs(cfg)
-    model = build_model_phase(cfg, spec, {}, logging.getLogger(__name__))
-    model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True), strict=True)
-    identity = state_hash(model)
-    if identity != fit["selected_state"]:
-        raise ValueError("Different model state")
-    entry = dict(repo=WEIGHTS, revision=revision, state=identity, weights_sha256=digest(weights))
-    return model.eval(), cfg, entry
 
 
 def predict(args, fit, result):

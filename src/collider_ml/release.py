@@ -6,6 +6,7 @@ Only a locally trained, trusted full checkpoint may be supplied for a new upload
 
 import logging
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,31 @@ def release_inputs(cfg):
         include_detector_features=pfn,
         pad_to_multiple_of=data.get("pad_to_multiple_of", 1 if pfn else 8),
     )
+
+
+def slim_model(fit, revision):
+    """Match the Hub release to both the selected tensor bytes and the local recipe."""
+    from .evaluation.evidence import digest
+    from .evaluation.qg_followup import WEIGHTS
+    from .pipeline import build_model_phase
+    from .training.control_fit import state_hash
+
+    if not revision or not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Supply the full immutable slim Hub revision")
+    # https://huggingface.co/docs/huggingface_hub/guides/download
+    weights = Path(hf_hub_download(WEIGHTS, "model_weights.pt", revision=revision))
+    recipe = Path(hf_hub_download(WEIGHTS, "config.yaml", revision=revision))
+    cfg = yaml.safe_load(recipe.read_bytes())
+    if cfg != fit["config"] or digest(weights) != fit["weights_sha256"]:
+        raise ValueError("Hub bytes do not match selection")
+    spec, _ = release_inputs(cfg)
+    model = build_model_phase(cfg, spec, {}, logging.getLogger(__name__))
+    model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True), strict=True)
+    identity = state_hash(model)
+    if identity != fit["selected_state"]:
+        raise ValueError("Different model state")
+    entry = dict(repo=WEIGHTS, revision=revision, state=identity, weights_sha256=digest(weights))
+    return model.eval(), cfg, entry
 
 
 def load_release(key: str, archive: Path | None = None):
