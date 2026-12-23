@@ -1,11 +1,13 @@
 """Guard model cards and uploads against mixing tasks, weights, recipes and scores."""
 
 import json
+import runpy
 from pathlib import Path
 
 import pytest
 import torch
 
+from collider_ml.publication.attribution import label
 from collider_ml.publication.cards import DESCRIPTION, card, receipts
 from collider_ml.publication.data import ROOT
 from collider_ml.release import load_release, validate_candidate
@@ -19,6 +21,17 @@ def test_cards_match_study_and_distinguish_controls(study):
                 card(study, k)
             continue
         text = card(study, k)
+        assert label(k) in text and "Comparison on the same task" in text
+        assert "https://arxiv.org/abs/2512.17011" in text
+        if k not in ("M4a", "C1a"):
+            assert "Left − right" in text and "95% paired range" in text
+        if k == "C2":
+            assert "https://arxiv.org/abs/1810.05165" in text
+        if k in ("B1", "B2", "M2v3"):
+            assert "training-records.md" in text
+        if k == "M4a":
+            assert ("## Pythia" in text) == ("comparison" in study["qg"])
+            assert ("## Herwig" in text) == ("slim" in study["qg"]["receipts"])
         assert f"{r['full']['roc_auc']:.6f}" in text
         assert r["weights"]["revision"] in text
         assert r["weights"]["weights_sha256"] in text
@@ -30,6 +43,24 @@ def test_cards_match_study_and_distinguish_controls(study):
         path = ROOT / f"reports/model-cards/{r['id']}.md"
         assert path.read_text(encoding="utf-8") == text
     assert len(receipts(study)) == 7
+
+
+def test_refresh_requires_the_exact_prior_card_for_the_same_model(tmp_path):
+    """A publisher-supplied commit and identical file bytes must agree before refresh."""
+    api = runpy.run_path(ROOT / "scripts/upload_hf.py")
+    previous = api["approved_previous"]
+    card_file = tmp_path / "README.md"
+    card_file.write_bytes(b"earlier")
+    item = {"run": "one", "weight_revision": "a"*40, "card_sha256": "b"*64}
+    old = {**item, "card_sha256": api["digest"](card_file)}
+    assert previous(old, item, card_file)
+    for changed in [{}, {**old, "run": "two"}, {**old, "weight_revision": "c"*40}]:
+        assert not previous(changed, item, card_file)
+    card_file.write_bytes(b"intervening edit")
+    assert not previous(old, item, card_file)
+    for bad in ["HEAD", "--help", "../main", "a"*39]:
+        with pytest.raises(ValueError):
+            api["previous_manifest"](bad)
 
 
 def test_reject_bad_publications_before_network(tmp_path: Path):

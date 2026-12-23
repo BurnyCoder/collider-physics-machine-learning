@@ -8,12 +8,12 @@ tags:
   - pytorch
 ---
 
-# M4a · QG with particle ID
+# M4a (ours) · QG with particle ID
 
 **Separate task** in a simulation study by Libor “Burny” Burian, Hypercurious Lab.
 [Track 1](https://github.com/BurnyCoder/collider-physics-machine-learning) · [Paper](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/paper.pdf) · [Collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb) · [Interactive results](https://burnycoder.github.io/collider-physics-machine-learning/)
 
-Apply the M2v3 recipe to a distinct classification task by training new weights with particle identities and charge.
+Apply the M2v3 (ours) recipe to a distinct classification task by training new weights with particle identities and charge.
 
 [Pythia light-flavor jets](https://zenodo.org/records/3164691) on a local file split. Gluon = 0, Quark = 1. Inputs include approximate massless four-momenta, coarse particle identities and charge. Equivariance refers to the intended joint action on the retained particles and reference vectors. Finite precision, selection and fixed references limit symmetry. At most 128 particles per jet. [Inputs and split definitions](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/datasets.md) · [Model details](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md)
 
@@ -21,7 +21,15 @@ Apply the M2v3 recipe to a distinct classification task by training new weights 
 
 12 blocks, 8 heads, 32 vector and 96 scalar channels, dropout 0.05. 2,327,860 parameters, 2,311,476 trainable. FP32 cross-entropy training with seed 42, SplitBlockMuon at 0.0005, decay 0.15 with auxiliary AdamW at 0.0003, decay 0.01. Microbatch 32 × 4 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 100,000 steps. Validate every 5,000 steps on the first 64,000 validation jets. The highest logged validation AUC selected step 90,000. The last saved step is 100,000. The selected checkpoint scored 0.913598 AUC on full validation. Recorded training time 21205.19 s, peak allocation 2.296 GiB.
 
-The model separates simulated light quark and gluon jets on the local file split. B5a stopped before its final test evaluation. Cross-paper differences and a separate training run do not measure transfer or an architectural gain. These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md)
+The model separates simulated light quark and gluon jets on the local file split. B5a (prior, paused) stopped before its final test evaluation. Cross-paper differences and a separate training run do not measure transfer or an architectural gain. These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md)
+
+## Comparison on the same task
+
+[Petitjean et al.](https://arxiv.org/abs/2512.17011) developed L-GATr-slim. Our implementation adds scalar–vector coupling and a rest-frame pair bias in the extended models. B1 (prior) uses the prior backbone. B2 (prior, widened here) widens its scalar channels. The training recipes and fitted weights are local.
+
+The fresh L-GATr-slim baseline uses the same particle identity inputs as M4a (ours). The earlier paused B5a (prior, paused) fit has no test score. [Protocol and release stages](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-comparison.md)
+
+The new between-model test comparison is pending.
 
 ## Test results
 
