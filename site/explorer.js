@@ -565,14 +565,15 @@ function simResults() {
   }
   $("simLabel").onchange = simCounts;
   simCounts();
-  const {fit,comparison:c,transfer:t} = data.qg;
+  const {fit,comparison:c,transfer:t,recovery:r} = data.qg;
   const box = $("simModels");
+  const replay = r ? `<p>An interruption before the first checkpoint required replay from initialization. All ${count(r.rows)} logged updates through step ${count(r.last)} matched at saved precision. <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-precheckpoint.md">Recovery evidence</a></p>` : "";
   if (!fit) {
-    box.innerHTML = noData("The original B5a fit is paused. The new slim fit and external evaluation are pending.");
+    box.innerHTML = noData("The original B5a fit is paused. New slim training has begun. Validation selection and external evaluation are pending.") + replay;
     return;
   }
   box.innerHTML = `<h3>A new same-width baseline</h3>
-    <p>Fresh slim training on Pythia used ${count(fit.total_steps)} updates. Validation AUC peaked at ${fmt(Math.max(...fit.validation_aucs),6)} on step ${count(fit.best_step)}. The older B5a fit stays paused.</p>`;
+    <p>Fresh slim training on Pythia used ${count(fit.total_steps)} updates. Validation AUC peaked at ${fmt(Math.max(...fit.validation_aucs),6)} on step ${count(fit.best_step)}. The older B5a fit stays paused.</p>` + replay;
   if (!c) {
     box.insertAdjacentHTML("beforeend",noData("Frozen test assessment pending."));
     return;

@@ -82,6 +82,20 @@ def test_explorer_reads_measures_instead_of_embedded_results(study):
         assert field in js
 
 
+def test_interrupted_prefix_remains_visible_without_counting_a_second_fit(study):
+    """The observation survives changes in status from pending to frozen and assessed."""
+    from collider_ml.publication.data import ROOT, read
+    from collider_ml.publication.qg_reports import recovery_note
+
+    qg = study["qg"]
+    old = read("qg_followup/precheckpoint")["interrupted_history"]
+    assert qg["recovery"]["rows"] == len(old)
+    assert qg["recovery"]["last"] == old[-1]["step"]
+    for path in ("reports/reviews/qg-precheckpoint.md", "reports/reviews/qg-comparison.md",
+                 "reports/runs.md", "reports/progress.md"):
+        assert recovery_note(qg) in (ROOT/path).read_text(encoding="utf-8")
+
+
 def test_qg_claims_follow_the_evidence_stages(study):
     """Selection, the fitted-model contrast and transport each need different evidence."""
     qg = study["qg"]
