@@ -172,7 +172,7 @@ On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the f
 
 ### Early Top training in matched seed blocks
 
-**Early Top training.** 4/32 fits at 2,500 updates, 1 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](early-factorial.md)
+**Early Top training.** 5/32 fits at 2,500 updates, 1 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Formal tests are withheld until the full matrix is available. [All cells, protocol and limitations](early-factorial.md)
 <!-- END supplement -->
 
 ## Comparing the auxiliary predictions

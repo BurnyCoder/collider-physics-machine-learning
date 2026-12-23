@@ -18,6 +18,7 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior),
 | [Top 1491883002 · 00 neither (our control)](../../results/resources/early-02.json.gz) | 449 | 14.9 | 84.1% | 4.48 / 6.45 | 5.4% / 15.0% | 3.23 / 17.65 |
 | [Top 1491883002 · 10 coupling (ours)](../../results/resources/early-03.json.gz) | 450 | 15.0 | 85.4% | 4.48 / 6.45 | 5.4% / 14.9% | 3.23 / 17.61 |
 | [Top 1491883002 · 01 pair bias (ours)](../../results/resources/early-04.json.gz) | 450 | 15.0 | 84.2% | 4.45 / 6.36 | 5.4% / 14.6% | 3.23 / 17.53 |
+| [Top 1592698377 · 00 neither (our control)](../../results/resources/early-05.json.gz) | 450 | 15.0 | 85.5% | 4.40 / 6.36 | 5.4% / 15.0% | 3.22 / 17.51 |
 <!-- END summary -->
 
 The [optimizer log](../../results/resources/qg-progress.json) records readings at a specific point in the computation. A separate process samples approximately every two seconds across training, checkpoint I/O, validation and other work within the observation window. Both include other applications on the device. Their difference motivates reporting both. Neither measures exclusive training occupancy or energy. A GPU performing several overlapping operations still counts as busy only once per unit time.
@@ -39,6 +40,7 @@ The [observer](../../scripts/sample_resources.py) now checks the executable and 
 | Top 1491883002 · 00 neither (our control) | 2026-12-23T14:08:39 | 2026-12-23T14:23:35 | 2.032 | 16 | 3.42 | 17.90 |
 | Top 1491883002 · 10 coupling (ours) | 2026-12-23T14:26:05 | 2026-12-23T14:41:03 | 2.016 | 16 | 3.42 | 17.87 |
 | Top 1491883002 · 01 pair bias (ours) | 2026-12-23T14:43:34 | 2026-12-23T14:58:32 | 2.031 | 16 | 3.42 | 17.68 |
+| Top 1592698377 · 00 neither (our control) | 2026-12-23T15:01:37 | 2026-12-23T15:16:35 | 2.016 | 16 | 3.43 | 18.05 |
 | QG assessment · prior | 2026-12-23T07:18:09 | 2026-12-23T07:22:47 | 2.016 | 16 | 4.96 | 26.93 |
 | Interrupted QG attempt · prior | 2026-12-23T02:46:49 | 2026-12-23T02:50:45 | 3.922 | 16 | 4.96 | 27.19 |
 | M4a transfer · ours | 2026-12-23T07:39:56 | 2026-12-23T07:43:14 | 2.016 | 16 | 2.25 | 23.91 |
