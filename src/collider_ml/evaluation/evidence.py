@@ -155,7 +155,7 @@ def independent_metrics(y: np.ndarray, z: np.ndarray, temperature: float) -> dic
     }
 
 
-def bootstrap(y, z, temperature, repeats, seed=42):
+def bootstrap(y, z, temperature, repeats, seed=42, *, calibration=False):
     """Stratified resampling using score groups and half credit for tied pairs.
 
     Each call starts the same random stream. Identical event order and labels
@@ -172,13 +172,25 @@ def bootstrap(y, z, temperature, repeats, seed=42):
         "nll": np.logaddexp(0, signed),
         "nll_temp_scaled": np.logaddexp(0, signed / temperature),
     }
-    out = {k: np.empty(repeats) for k in (*fields, "roc_auc", "r30", "r50")}
+    # Optional calibration summaries reuse exactly the same rows. Only the
+    # multiplicities vary across draws. Bin boundaries follow independent_metrics.
+    # Guo et al. section 3: https://proceedings.mlr.press/v70/guo17a.html
+    gaps = {}
+    if calibration:
+        fields["brier"] = np.square(expit(z)-y)
+        for key, t in (("ece_raw", 1.), ("ece_temp_scaled", temperature)):
+            confidence = expit(np.abs(z)/t)
+            bins = np.searchsorted(np.linspace(0, 1, 16)[1:-1], confidence, side="right")
+            gaps[key] = bins, fields["accuracy"]-confidence
+    out = {k: np.empty(repeats) for k in (*fields, *gaps, "roc_auc", "r30", "r50")}
     rng = np.random.default_rng(seed)
     for b in range(repeats):
         ids = np.concatenate((rng.choice(positive, n), rng.choice(negative, m)))
         weights = np.bincount(ids, minlength=n + m)
         for k, values in fields.items():
             out[k][b] = (weights * values).sum() / (n + m)
+        for k, (bins, residual) in gaps.items():
+            out[k][b] = np.abs(np.bincount(bins, weights * residual)).sum() / (n + m)
         signal = np.bincount(group[ids[:n]], minlength=size)
         background = np.bincount(group[ids[n:]], minlength=size)
         tp = signal.cumsum()
