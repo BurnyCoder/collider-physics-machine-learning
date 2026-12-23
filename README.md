@@ -11,7 +11,7 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 **A different task.** We trained M4a (ours) from scratch to separate [quark and gluon jets](https://zenodo.org/records/3164691) using particle identities. Our proposed second track would adapt [Bhimji et al.’s OmniLearned](https://arxiv.org/abs/2510.24066). That proposal has no measured outcome here.
 
 <!-- BEGIN qg -->
-We left B5a (prior, paused) unchanged and started a fresh same-width L-GATr-slim (prior) fit on QG. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](reports/reviews/qg-comparison.md)
+The new L-GATr-slim (prior) fit completed 100,000 updates. Step 95,000 had the highest validation AUC (0.913104). The best logged M4a (ours) validation AUC was 0.913308. Frozen test assessment pending. External predictions on Herwig are pending. [Design, data and contrasts](reports/reviews/qg-comparison.md)
 <!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
@@ -260,7 +260,16 @@ Each row compares a fitted model with itself. Positive loss changes in parenthes
 
 We compare M4a (ours) with a new fit of Petitjean et al.’s L-GATr-slim (prior) on Pythia. Both use the same particle identity inputs. Herwig tests the frozen weights, temperatures and validation thresholds on a different simulation. [QG comparison, inputs and assumptions](reports/reviews/qg-comparison.md)
 
+The validation rule selected the largest AUC at a scheduled checkpoint. Hours cover the recorded fits. Separate attempts add cost. [Original logs](results/_provenance.json) · [Fit record](results/qg_followup/fit.json) · [Interrupted prefix](reports/reviews/qg-precheckpoint.md)
+
+| Pythia fit | Parameters | Validation jets | Chosen update | Validation AUC ↑ | Hours ↓ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| M4a (ours) | 2,327,860 | 64,000 | 90,000 | 0.913308 | 5.890 |
+| L-GATr-slim (prior) | 2,031,202 | 64,000 | 95,000 | 0.913104 | 4.285 |
+
 ![Constituent counts for quark and gluon jets from each simulation](assets/figures/qg_counts.png)
+
+![Training histories and validation choices on Pythia](assets/figures/qg_fit.png)
 <!-- END supplement -->
 
 ### Curves, uncertainty and physical diagnostics
@@ -278,6 +287,7 @@ M2v2 (ours, earlier) resumed from a checkpoint and reached the same update twice
 | M2v2 (ours, earlier) | 5,000 → 100,000 | 0.16135 → 0.16459 | 0.14930 | 75,000 | 0.985927 |
 | M4a (ours) | 5,000 → 100,000 | 0.39119 → 0.37334 | 0.37279 | 90,000 | 0.913308 |
 | B5a (prior, paused) | 5,000 → 40,000 | 0.40654 → 0.38208 | 0.38145 | 35,000 | 0.910177 |
+| L-GATr-slim (prior) · QG | 5,000 → 100,000 | 0.40654 → 0.37366 | 0.37317 | 95,000 | 0.913104 |
 <!-- END trajectories -->
 
 Validation loss for M2v2 (ours, earlier) rose late in training. That pattern is consistent with overfitting. It cannot establish memorization or assign the change to weight decay. The [log extract](results/_provenance.json) includes restarts and the [interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) also shows individual training-loss samples. We used standard supervised [cross-entropy](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html). There is no reinforcement-learning reward curve.
@@ -529,7 +539,7 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline, median 
 | Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Interrupted QG attempt · prior](results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
-| [QG through first quarter · prior](results/resources/qg-start.json.gz) | 1,989 | 66.4 | 76.6% | 4.46 / 5.00 | 31.5% / 49.3% | 5.05 / 26.05 |
+| QG training · prior [start](results/resources/qg-start.json.gz) + [rest](results/resources/qg-rest.json.gz) | 7,705 | 257.4 | 77.5% | 4.81 / 5.18 | 32.1% / 48.6% | 3.78 / 24.96 |
 <!-- END progress -->
 
 [Run matrix with configurations](reports/runs.md) · [Progress](reports/progress.md) · [All experiments](reports/experiments/experiments.md) · [Learnings](reports/experiments/learnings.md)

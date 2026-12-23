@@ -63,7 +63,7 @@ The [original logger](https://github.com/BurnyCoder/collider-physics-machine-lea
 
 ¹ First applied is the rate implied by the configured schedule at the first logged update. The historical logs do not independently establish each update or the rates of auxiliary groups. At one-based step $s$, [LambdaLR](https://docs.pytorch.org/docs/2.11/generated/torch.optim.lr_scheduler.LambdaLR.html) uses index $s-1$ before the step and index $s$ after the [scheduler advances](https://docs.pytorch.org/docs/2.11/optim.html#how-to-adjust-learning-rate). The [closed-form reconstruction](../../src/collider_ml/evaluation/evidence.py) is [tested against PyTorch](../../tests/test_training_records.py).
 
-The [current trainer](../../src/collider_ml/training/trainer.py) records the first group's rate at the update. That convention matches 189 log entries in [9 validation controls](validation-controls.md) and all 126 available rate entries in the [fresh QG comparison](qg-comparison.md).
+The [current trainer](../../src/collider_ml/training/trainer.py) records the first group's rate at the update. That convention matches 189 log entries in [9 validation controls](validation-controls.md) and all 501 available rate entries in the [fresh QG comparison](qg-comparison.md).
 
 ## Multiple traces at one step
 
@@ -76,6 +76,6 @@ After a resume from step 40,000, M2v2 reached update 45,000 again. A line betwee
 
 ## Does the fresh QG baseline duplicate the earlier attempt?
 
-Through the [available fresh logs](../../results/resources/qg-progress.json), 126 training entries share their update index with paused B5a. The first 26 consecutive losses agree at recorded precision. The first different logged loss was at update 5,200. At 1 of 5 common validation updates all 6 logged statistics agree at saved precision (loss, accuracy, AUC, R50, R30, ECE). Equality of rounded values cannot establish identical weights or row order. [Side-by-side histories](../experiments/resource-use.md).
+Through the [available fresh logs](../../results/qg_followup/fit.json), 214 training entries share their update index with paused B5a. The first 26 consecutive losses agree at recorded precision. The first different logged loss was at update 5,200. At 1 of 8 common validation updates all 6 logged statistics agree at saved precision (loss, accuracy, AUC, R50, R30, ECE). Equality of rounded values cannot establish identical weights or row order. [Side-by-side histories](../experiments/resource-use.md).
 
 B5a and the fresh fit use the same nominal recipe and seed. The new implementation uses a [separate generator for dummy CUDA graph inputs](../../src/collider_ml/training/cuda_graphs.py) during validation. [The restart test](../../docs/reproducibility.md) shows that the historical path can change subsequent random draws. This is a plausible contributor. The missing historical per-batch states and orders prevent attributing the observed divergence to one cause. Only the new fit enters the test comparison with M4a. The pause is preserved.
