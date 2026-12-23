@@ -108,6 +108,7 @@ def test_quark_gluon_stages_handle_negative_results_and_partial_transfer():
     paired = dict.fromkeys(METRICS, row)
     slim = dict(ours["full"], nll=ours["full"]["nll"] - .1)
     q["comparison"] = {"n": 100, "slim": slim, "m4a": ours["full"], "paired": paired}
+    q["comparison"]["classes"] = {k: {"m4a": ours["full"], "slim": slim} for k in ("gluon", "quark")}
     headline = qg_headline(q)
     assert "contradicts" in headline and f"favor {SLIM}" in headline
     assert "Pythia" in comparison_table(d) and "Herwig" not in comparison_table(d)
@@ -117,6 +118,9 @@ def test_quark_gluon_stages_handle_negative_results_and_partial_transfer():
     }
     assert label("M4a") in qg_details(q) and "Herwig" not in comparison_table(d)
     q["transfer"]["herwig"].update(slim={"values": slim}, paired={"intervals": paired})
+    for key in ("m4a", "slim"):
+        model = q["transfer"]["herwig"][key]
+        model["class_loss"] = dict.fromkeys(("gluon", "quark"), model["values"]["nll"])
     q["transfer"]["changes"]["paired"] = {"intervals": paired}
     assert len([r for r in comparison_table(d).splitlines() if SLIM in r and "NLL, Time" in r]) == 1
     assert "#### Herwig test" in qg_details(q)

@@ -751,6 +751,14 @@ function simResults() {
 function render() {
   const m = runs.M2v3;
   $("verdict").textContent = `M2v3 (ours) improved accuracy (${pct(m.full.accuracy)} vs ${pct(runs.B2.full.accuracy)}), ranking and log loss over B2 (prior, widened here). Training took longer and binned calibration error was higher. The larger bootstrap favors our model at R50. R30 and both rejection comparisons with B1 (prior) are unresolved. One benchmark training seed, repeated inputs and a failed shuffle control (AUC ${fmt(runs.C1a.full.roc_auc,6)} outside 0.49–0.51) limit the claim.`;
+  const q = data.qg?.comparison;
+  if (q) {
+    const gap = q.paired.nll;
+    $("verdict").textContent += " On Pythia quark–gluon jets, raw loss was " +
+      fmt(q.m4a.nll,6)+" for M4a (ours) vs "+fmt(q.slim.nll,6)+" for the same-width L-GATr-slim (prior). " +
+      "Lower is better. The paired 95% interval for our loss minus theirs was ["+
+      fmt(gap.ci95_low,6)+", "+fmt(gap.ci95_high,6)+"] nats per jet.";
+  }
   const s = m.samples[1];
   $("preview").innerHTML = jet(s,"M2v3");
   $("previewLabel").textContent = `Test jet #${s.index} · ${s.true_name} · P(top) ${runName("M2v3")} ${fmt(s.probabilities[1],5)} vs ${runName("B2")} ${fmt(runs.B2.samples[1].probabilities[1],5)} ↘`;

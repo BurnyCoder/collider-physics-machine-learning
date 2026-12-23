@@ -183,6 +183,15 @@ def transfer_table(t):
     ])
 
 
+def class_losses(rows):
+    """Keep the per-class comparison descriptive. A smaller conditional raw loss is preferable."""
+    data = []
+    for kind, a, b in rows:
+        winner = "M4a" if a < b else SLIM if b < a else "Equal"
+        data.append([kind.capitalize(), f"{a:.6f}", f"{b:.6f}", f"{a-b:+.6f}", winner])
+    return table(["Class", "M4a", SLIM, "Left − right", "Lower loss"], data)
+
+
 def qg_details(q, study=None):
     """Keep simulated validation, Pythia test and any generator transfer scores distinct."""
     from .head_to_head import qg_comparison
@@ -218,9 +227,19 @@ def qg_details(q, study=None):
             "The [extra Brier and ECE ranges](reports/reviews/paired-diagnostics-plan.md) use the "
             "same draws. ECE spread is descriptive because binning can bias calibration estimates.",
             qg_comparison(q),
+            "Mean raw loss by true class, in nats per jet. The two classes have equal weight in "
+            "the overall result. These are descriptive breakdowns. "
+            "[Paired predictions and scores](results/qg_followup/comparison.json)",
+            class_losses((k, row["m4a"]["nll"], row["slim"]["nll"]) for k, row in q["comparison"]["classes"].items()),
         ])
         if q["transfer"] and "paired" in q["transfer"]["herwig"]:
-            info.extend(["#### Herwig test with frozen Pythia weights", qg_comparison(q, True)])
+            h = q["transfer"]["herwig"]
+            info.extend([
+                "#### Herwig test with frozen Pythia weights", qg_comparison(q, True),
+                "Mean raw loss by true class, in nats per jet. "
+                "[Frozen predictions and scores](results/qg_followup/generator_slim.json)",
+                class_losses((k, h["m4a"]["class_loss"][k], h["slim"]["class_loss"][k]) for k in ("gluon", "quark")),
+            ])
         if q["transfer"] and "cuts" in q["transfer"]:
             info.append(transfer_table(q["transfer"]))
         for panel, source in (("Pythia", q["comparison"]), ("Herwig", q["transfer"])):

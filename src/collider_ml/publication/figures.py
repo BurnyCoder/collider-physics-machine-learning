@@ -53,6 +53,9 @@ def rejection(data, dataset):
         for k, r in data["runs"].items()
         if r["dataset"] == dataset
     ]
+    if not top and "comparison" in data["qg"]:
+        intervals = data["qg"]["comparison"]["slim_intervals"]
+        rows.append(("L-GATr-slim (prior)  ·  same width", {"full_intervals": intervals}, True))
     count = len(rows)
     rows += [
         ("Published  ·  " + r["name"] + ("  (pretrained)" if r["training"] == "pretrained" else ""), r, False)

@@ -245,8 +245,10 @@ def pythia(d):
             deltas([("M4a − slim", c["paired"])]),
             table(["Analytic check", "Raw loss Δ", "SE", "Normal 95% interval"],
                   [loss_row("M4a − slim", c["loss"])]),
-            table(["Label", "Jets", "Raw loss Δ", "Accuracy Δ"],
-                  ([k.capitalize(), f"{r['n']:,}", f"{r['loss_delta']:+.6f}", f"{r['accuracy_delta']:+.6f}"]
+            "Each difference subtracts slim from M4a. Accuracy is a fraction within the named class.",
+            table(["Label", "Jets", "M4a loss", "Slim loss", "Raw loss Δ", "M4a acc.", "Slim acc.", "Accuracy Δ"],
+                  ([k.capitalize(), f"{r['n']:,}", *(f"{r[m]['nll']:.6f}" for m in MODELS),
+                    f"{r['loss_delta']:+.6f}", *(f"{r[m]['accuracy']:.6f}" for m in MODELS), f"{r['accuracy_delta']:+.6f}"]
                    for k, r in c["classes"].items())),
             f"Only M4a was correct on {c['m4a_only_correct']:,} jets. Only slim was correct on "
             f"{c['slim_only_correct']:,}. Examples are the first four jets from each simulation class "

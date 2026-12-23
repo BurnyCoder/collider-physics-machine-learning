@@ -75,3 +75,53 @@ def test_external_input_evidence_and_unfitted_count_baseline():
     assert p["herwig"]["outside_y"] == 1
     assert p["pythia"]["outside_y"] == 3
     assert Path("reports/reviews/generator-plan.md").exists()
+
+
+def test_pythia_plot_and_tables_include_observed_baseline(monkeypatch, tmp_path):
+    """Match both plotted local points to measurements, including a nonlinear rejection ratio."""
+    import json
+
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from scipy.special import log_softmax
+
+    from collider_ml.publication import attribution, figures, manuscript, qg
+
+    study = json.loads(Path("site/data.json").read_bytes())
+    study["qg"] = qg.verified()
+    if "comparison" not in study["qg"]:
+        pytest.skip("No scored baseline yet")
+    original = json.loads(Path("results/qg_followup/assessment.json").read_bytes())
+    scores = study["qg"]["comparison"]
+    for key in ("r50", "r30"):
+        actual = scores["slim_intervals"][key]
+        assert actual["estimate"] == original["test_metrics"][key]
+        assert actual["ci95_low"] == original["bootstrap"]["model_a"][key]["ci95_low"]
+    saved = {}
+    monkeypatch.setattr(figures, "save", lambda fig, name: saved.update({name: fig}))
+    figures.rejection(study, "qg_exp")
+    figure = saved["qg_exp_comparison"]
+    try:
+        labels = [x.get_text() for x in figure.axes[0].get_yticklabels()]
+        assert "M4a" in labels[0] and "slim" in labels[1] and "prior" in labels[1]
+        for ax, metric in zip(figure.axes, ("r50", "r30"), strict=True):
+            for i, key in enumerate(("m4a", "slim")):
+                assert ax.texts[i].get_text() == f"{scores[key][metric]:.1f}"
+    finally:
+        plt.close(figure)
+    monkeypatch.setattr(manuscript, "GENERATED", tmp_path)
+    manuscript.performance(study)
+    manuscript.metrics(study)
+    main = (tmp_path / "table_qg.tex").read_text()
+    assert "Slim" in main and "M4a" in main
+    for key in ("m4a", "slim"):
+        assert f"{scores[key]['nll']:.6f}" in main
+    text = (tmp_path / "metrics_macros.tex").read_text(encoding="utf-8")
+    assert f"{scores['paired']['nll']['estimate']:+.6f}" in text
+    readme = attribution.qg_details(study["qg"], study)
+    with np.load("results/qg_followup/predictions.npz") as data:
+        for i, kind in enumerate(("gluon", "quark")):
+            z = data["test_logits"][data["test_targets"] == i].astype(float)
+            expected = -log_softmax(z, axis=1)[:, i].mean()
+            assert scores["classes"][kind]["slim"]["nll"] == pytest.approx(expected, abs=1e-12)
+            assert f"{expected:.6f}" in readme
