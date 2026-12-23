@@ -53,6 +53,13 @@ button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible,
 .pair-heading small { font-weight:650 }
 .pair-row { font-size:.84rem; gap:2px 6px; margin-top:11px }
 .pair-row b { font-size:.96rem }
+.pair-points { display:flex; flex-wrap:wrap; gap:.3em 1.2em; font-size:.84rem; margin:.25rem 0 }
+.pair-points strong { color:#102e47; text-decoration:underline; text-underline-offset:.2em }
+.pair-points span { color:#445a6b }
+#tradeoffs td { white-space:normal; text-align:left; min-width:8rem }
+#tradeoffs th { text-align:left }
+#tradeoffs td:nth-child(3), #tradeoffs td:nth-child(4) { min-width:12rem }
+#tradeoffs td:last-child { min-width:3rem }
 .pair svg { width:100%; display:block }
 svg { display:block; font-family:inherit; font-variant-numeric:tabular-nums; overflow:visible }
 details { margin:14px 0; padding:11px 0; border-top:1px solid var(--rule) }
