@@ -6,7 +6,7 @@ from collider_ml.publication.data import COHORT, RESULTS, read
 
 from .control_records import check_numbers, inputs, load_arrays
 from .direct import sources
-from .evidence import SPLITS, digest
+from .evidence import SPLITS
 from .source_momenta import KEYS, OBSERVATIONS, counts, masks, score
 
 ARCHIVE = RESULTS / "frozen/top_source_groups.npz"
@@ -67,6 +67,7 @@ def summarize(data):
         if k != "train":
             np.testing.assert_array_equal(keep["full"][ids], test[k+"_keep"])
     check_numbers(read("_split_audit")["top"]["exact"], stats["full"])
+    np.testing.assert_array_equal(groups["full"][blocks[-1]] < sizes[0], test["test_train"])
     # Rescore a mask once when several policies keep exactly the same rows.
     cache = {}
     scores, excluded = {}, {}
@@ -87,13 +88,35 @@ def summarize(data):
     return {"inputs": hashes, "coverage": raw, "groups": stats, "additional": excluded, "panels": scores}
 
 
+def first_seen(full, truth, sizes):
+    """Partition newly detected matches by first occurrence, disjointly across files."""
+    i = np.arange(len(truth))
+    first = i-truth
+    available = truth >= 0
+    frequencies = np.bincount(first[available])
+    boundaries = np.cumsum(sizes)[:-1]
+    origins = {}
+    for k, ids in zip(SPLITS, np.split(i, boundaries), strict=True):
+        extra = ids[(full[ids] == 0) & (truth[ids] > 0)]
+        counts = np.bincount(np.searchsorted(boundaries, first[extra], side="right"), minlength=len(SPLITS))
+        origins[k] = dict(zip(SPLITS, counts.tolist(), strict=True))
+    return {"origins": origins, "distinct": int(np.count_nonzero(frequencies)),
+            "max_group": int(frequencies.max(initial=0))}
+
+
 def verified():
     """Check all memberships and metrics. Do not copy point estimates into the publication."""
     saved = read("_source_overlap")
-    report = summarize(load_arrays(ARCHIVE, saved["sha256"]))
-    if saved["inputs"] != report["inputs"] or digest(ARCHIVE) != saved["sha256"]:
+    data = load_arrays(ARCHIVE, saved["sha256"])
+    report = summarize(data)
+    if saved["inputs"] != report["inputs"]:
         raise ValueError("Underlying momentum groups or source files differ")
     for key in ("coverage", "groups", "additional", "panels"):
         check_numbers(report[key], saved[key])
         check_numbers(saved[key], report[key])
-    return report
+    sizes = [report["coverage"][s]["n"] for s in SPLITS]
+    extra = first_seen(data["full"], data["truth"], sizes)
+    if any(sum(extra["origins"][s].values()) != report["additional"]["truth"][s] for s in SPLITS):
+        raise ValueError("Inconsistent matches to signal truth")
+    extra["same_groups"] = all(np.array_equal(data["full"], data[k]) for k in ("lead", "three"))
+    return {**report, **extra}

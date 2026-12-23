@@ -69,3 +69,41 @@ def test_new_panels_pair_disagreements_and_withhold_tiny_samples():
     assert out["paired"]["B2"]["se"] == pytest.approx(np.sqrt(.5*4)/4)
     mask[0] = False
     assert score(y, logits, mask) == {"class_counts": [1, 2]}
+
+
+
+def test_distance_recovery_rejects_mismatched_metadata():
+    from collider_ml.evaluation.source_momenta import OBSERVATIONS
+    from collider_ml.evaluation.source_records import restore
+
+    y = np.array([0, 1, 0, 1])
+    data = {k: np.zeros(4, dtype=bool) for k in OBSERVATIONS}
+    data.update(available=y.astype(bool), nonzero_truth=y.astype(bool), ttv=y)
+    data.update({k: np.array([0, 0, 2, 2], dtype="<i4") for k in ("lead", "three", "full")})
+    data["truth"] = np.array([-1, 0, -1, 2], dtype="<i4")
+    groups = restore(data, y)
+    assert groups["truth"].tolist() == [-1, 1, -1, 1]
+    assert groups["lead"].tolist() == [0, 1, 0, 1]
+    for change in (
+        dict(lead=np.array([0, 0, 1, 4], dtype="<i4")),
+        dict(available=np.ones(4, dtype=bool)), dict(wrong_lead=y.astype(bool)),
+        dict(ttv=np.zeros(4)), dict(extra=y), dict(nonzero_truth=np.zeros(4, dtype=bool)),
+    ):
+        with pytest.raises(ValueError):
+            restore({**data, **change}, y)
+
+
+
+def test_new_repetitions_are_assigned_to_the_first_matching_file():
+    from collider_ml.evaluation.source_records import first_seen
+
+    sizes = [4, 3, 5]
+    # The first three new test matches originate in different files. The fourth
+    # matched row was already excluded by the exact jet criterion.
+    truth = np.array([0, -1, 0, 0, 0, 0, 1, 0, 4, 7, 3, 8])
+    full = np.zeros(12, dtype=int)
+    full[11] = 8
+    stats = first_seen(full, truth, sizes)
+    assert stats["origins"]["test"] == {"train": 1, "val": 1, "test": 1}
+    assert stats["origins"]["val"] == {"train": 0, "val": 1, "test": 0}
+    assert stats["max_group"] == 2 and stats["distinct"] == 6
