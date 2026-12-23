@@ -41,3 +41,5 @@ A completed classifier adds `ablations/<key>.json` and `ablations/<key>.npz`. Ea
 
 
 The [QG follow-up](qg_followup/README.md) contains the separate same-width comparison and input records for a generator-shift test. Check the [release status](../reports/reviews/qg-comparison.md) before expecting fitted states or external predictions. B5a's paused trajectory and the original M4a scores remain separate.
+
+[Early Top training](early_top/README.md) has a separate validation panel, seed schedule and endpoint for each combination of two components. [The table](../reports/reviews/early-factorial.md) preserves pending rows. Its contrasts concern training from initialization. The [intervention results](../reports/reviews/ablations.md) use previously fitted networks.

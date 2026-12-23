@@ -7,3 +7,9 @@ See the [design published before the first fit](https://github.com/BurnyCoder/co
 - [Rebuild the four checks](../../scripts/verify_factorial_inputs.py) with `uv run --frozen python scripts/verify_factorial_inputs.py`. With the verified CSR sources present, add `--prepare` to repeat the checks from momenta and labels. Neither path opens a test split.
 
 Derived from the [Top Tagging Reference Dataset](https://doi.org/10.5281/zenodo.2603256) by Kasieczka, Plehn, Thompson and Russel, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modifications include order-independent keys, duplicate filtering, truncation checks, random training permutations and the fixed validation subset.
+
+## Training records
+
+Each retained cell adds `cell-XX.json` plus `cell-XX.npz` in [execution order](../../reports/reviews/early-factorial.md). The JSON binds configuration, training history, model and software digests, examples, validation metrics and a digest over the ordered training indices and their corresponding targets. The NPZ contains both validation logits in class order (QCD, top), the original validation `indices`, binary `targets` and `initial_logits` from the first training microbatch before learning. The initial evaluation uses no dropout. The example `index` within the JSON is local to the panel. Use `indices[index]` for the original validation row.
+
+The [analysis](../../src/collider_ml/evaluation/factorial_estimates.py) writes no test scores on the Top test split. After a fit, `analysis.json` contains the derived contrasts for complete seed blocks. After the last planned block, it includes the exact sign tests, Holm adjustment and conditional jet intervals. `losses.tsv` then supplies raw cell means to a [separate R calculation](../../scripts/verify_factorial_sign.R). To regenerate outcomes and verify the source information, see the [commands and recovery rules](../../docs/reproducibility.md#matched-early-top-training).

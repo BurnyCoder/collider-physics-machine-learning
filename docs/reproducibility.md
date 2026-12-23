@@ -373,3 +373,29 @@ uv run --frozen python scripts/audit_generator.py --out $external
 ```
 
 `--infer m4a` requires the [earlier complete replay](../results/replay/M4a.json). `--infer slim` replays all Pythia validation and test predictions before touching the external scores. Both check input hashes and load tensors strictly. A discrepancy stops scoring. `--score m4a` or `--score slim` can recover an analysis from an existing inference receipt and predictions. Compare the derived estimates, arrays and source identities, excluding execution-specific fields such as timestamps. The [full report](../reports/reviews/qg-comparison.md) distinguishes Pythia versus Herwig from the same-generator differences between classifiers.
+
+## Matched early Top training
+
+The [design](../reports/reviews/early-factorial-plan.md) has its own [run matrix](../reports/reviews/early-factorial.md). The default path is a **read-only analysis**. It works before the matrix is complete and never trains a model. From a clone with the locked environment, run
+
+```powershell
+uv run --frozen python scripts/verify_factorial_inputs.py
+uv run --frozen python scripts/audit_factorial.py
+```
+
+The [first command](../scripts/verify_factorial_inputs.py) checks exact and rounded unordered four-momenta with and without truncation. It reconstructs the common validation rows and ordered training samples from the [public inputs](../results/early_top/README.md). To repeat the calculation from the local Top training and validation CSR files, use `--prepare` in a separate checkout. The [second command](../scripts/audit_factorial.py) reconstructs the loss and secondary metrics from every pair of logits and checks the matched starts, the sequence of learning rates, target digests and recorded endpoint. Published weights and monitoring logs are unnecessary for rescoring. With [base R](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/binom.test.html) installed, `Rscript scripts/verify_factorial_sign.R` regenerates the [reference fixture](../tests/fixtures/factorial_sign.tsv) and prints an independent comparison when all cell means are available.
+
+For a **new fit** on CUDA, use a checkout at the implementation revision given by `code` in the corresponding public cell record, or the current revision for a new replication. Ensure `DATA_DIR` contains `top/csr/train.csr.h5` and `top/csr/val.csr.h5`. An isolated run can start as follows.
+
+```powershell
+$trial = Join-Path (Get-Location) ("tmp/early-" + [guid]::NewGuid())
+$env:CHECKPOINT_DIR = Join-Path $trial "checkpoints"
+$env:LOGS_DIR = Join-Path $trial "logs"
+$out = Join-Path $trial "measurements"
+uv run --frozen python scripts/audit_factorial.py --fit 1 --out $out
+uv run --frozen python scripts/audit_factorial.py --out $out
+```
+
+Keep the same paths and increment the cell number in [schedule order](../src/collider_ml/evaluation/factorial.py) after checking and retaining each result. The driver requires all preceding cells. Keep all four configurations and initial tensors matched within a seed. Use a single software and hardware setup across the matrix. The fit includes the sole validation event. No command in this procedure opens a Top test data file or chooses a checkpoint from multiple candidates.
+
+On interruption, preserve the files and rerun the same cell at the **same revision**. The [driver](../src/collider_ml/training/factorial_fit.py) checks the source record. A recorded endpoint can be finalized without a refit. Before any endpoint is captured the same fit restarts from initialization, with prior logs retained. Inspect partial or inconsistent artifacts before recovery. Never change seed or select a trajectory by performance. Different hardware, libraries and nondeterministic arithmetic can change the numerical results, as discussed in [PyTorch's reproducibility guidance](https://docs.pytorch.org/docs/2.11/notes/randomness.html).

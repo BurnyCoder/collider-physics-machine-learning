@@ -38,3 +38,7 @@ The [same-width comparison](reviews/qg-comparison-plan.md) uses the already chos
 
 <!-- BEGIN qg -->
 <!-- END qg -->
+
+## Separating dependence from learning
+
+The [early Top training comparison](reviews/early-factorial-plan.md) changes two components independently throughout optimization, in addition to the earlier [fixed-weight interventions](reviews/ablation-plan.md). The [results and schedule](reviews/early-factorial.md) keep every combination visible by seed. The prior benchmark results are already known. No future checkpoint is selected on these jets. The blocked comparisons address early optimization under the fixed recipe. They leave the original multi-seed test open.
