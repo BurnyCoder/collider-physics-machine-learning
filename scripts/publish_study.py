@@ -140,6 +140,8 @@ The [QG follow-up]({origin}/reports/reviews/qg-comparison.md) distinguishes a fr
 
 C1a shuffled training labels and failed its original control band. C1b reused M2v2 with permuted inputs. Refer to corrected C1b mass and exclusion results in the score analysis. QG uses a local file split. The original classifier runs have one training seed and repeated test exposure during development. Any later validation-only controls are separate. No formal claim of an architectural gain follows from the ranking.
 
+M2v3 resumed partway through a pass. Neither B1 nor B2 resumed. [The training records]({origin}/reports/reviews/training-records.md) show how validation results compared at the interruption and why equal update budgets did not match training exposure. The per-row visit counts are a reconstruction conditional on the legacy implementation.
+
 [Archived outputs]({origin}/results/frozen/README.md) include simulation labels and logits in dataset order. The study directory mirrors the publication, source, environment lock, examples and evidence for this [revision]({REPO}/commit/{revision}). Follow the [reproduction guide]({origin}/docs/reproducibility.md). Model weights remain in the collection. Original input datasets must be obtained separately.
 
 The [verification report]({origin}/reports/reviews/released-weights.md) compares archived scores to inference from pinned releases. The [shuffled-label follow-up]({origin}/reports/reviews/validation-controls.md) reports selected and fixed states separately. Its [source arrays]({origin}/results/controls/README.md) use validation data only for selection and assessment. The training targets are permuted. These diagnostics are excluded from the test leaderboard.

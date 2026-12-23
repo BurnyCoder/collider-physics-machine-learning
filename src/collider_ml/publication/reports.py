@@ -10,6 +10,7 @@ from . import (
     attribution,
     early_comparisons,
     early_reports,
+    exposure,
     head_to_head,
     paired_readouts,
     precision,
@@ -20,6 +21,7 @@ from . import (
     resource_report,
     sensitivity,
     source_report,
+    trajectories,
 )
 from . import control_reports as controls
 from . import readme_diagnostics as diag
@@ -32,7 +34,7 @@ EXPERIMENTS = REPORTS / "experiments"
 NOTES = {
     "M2v3": (
         "Compare a joint vector–scalar GLU and smooth rest-frame pair bias with two regularized slim baselines.",
-        "The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. In the original paired analysis the full-sample intervals for both rejection measures against either control include zero. With more draws the R50 bounds against B2 are positive on both panels. R30 and both rejection comparisons with B1 remain inconclusive. Combined changes, post hoc selection and one seed limit attribution.",
+        "The selected checkpoint has lower raw NLL and higher AUC than B1 and B2. In the original paired analysis the full-sample intervals for both rejection measures against either control include zero. With more draws the R50 bounds against B2 are positive on both panels. R30 and both rejection comparisons with B1 remain inconclusive. Combined changes, a mid-pass reshuffle absent from both baselines, post hoc selection and one seed limit attribution.",
         "Use one-change-at-a-time ablations of the two coupling paths and the bias, crossed with the regularization recipe. Hold both compute and update budgets in view.",
     ),
     "B2": (
@@ -290,6 +292,14 @@ def experiment(d, key, r, config):
             ablations.finding(key, d["ablations"]["records"][key]),
             f"[Interpretation and controls](../../reviews/ablations.md) · "
             f"[All validation contrasts](../../../results/ablations/{key}.json)",
+        ])
+    if key in exposure.KEYS:
+        sections.extend([
+            "## Training exposure",
+            "M2v3 restarted inside a pass. B1 and B2 ran continuously. The restart changed "
+            "the sequence of permutations. The [checkpoint and training history check]"
+            "(../../reviews/training-records.md) compares reconstructed visits through selection "
+            "and all validation scores before and after the interruption.",
         ])
     sections += [
         "## Example outputs",
@@ -568,6 +578,7 @@ def review_evidence(d):
 def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
     files, matrix = config_tables(d)
+    write(REPORTS / "reviews/training-records.md", trajectories.report(d, files))
     head_to_head.render(d)
     resource_report.render(d)
     source_report.render(d["source_overlap"])
@@ -698,7 +709,7 @@ def render(d):
     update(
         ROOT / "README.md",
         {
-            "main-comparison": head_to_head.main_result(d),
+            "main-comparison": head_to_head.main_result(d) + "\n\n" + exposure.compact(d),
             "all-comparisons": head_to_head.remaining(d),
             "verdict": attribution.comparison_table(d),
             "headline": attribution.tagged(
@@ -792,7 +803,8 @@ def render(d):
             "The all-extension prototype changed accumulation settings across restarts. Its validation screens "
             "informed the later recipe. A full test-based pooling or normalization decision is unavailable."
             if key == "M1"
-            else "The slim QG baseline remains paused. Its partial validation history cannot substitute for a matched test score against M4a."
+            else "The original B5a attempt remains paused. The new comparison with M4a uses a separate fit. "
+                 "A shared nominal seed does not turn these attempts into independent replications."
         )
         log.append(f"## [{key} · paused]({run}/experiment.md)\n\n{finding}")
         learn.append(f"## [{key}]({run}/learnings.md)\n\n{item}")
