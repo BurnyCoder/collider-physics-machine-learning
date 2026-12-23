@@ -7,6 +7,7 @@ from collider_ml.publication.data import RESULTS, ROOT
 
 from .ablation import paired_loss
 from .evidence import binary_scores, bootstrap, independent_metrics, interval
+from .generator import FIELDS
 
 RUN = "qg_slim_followup_s42"
 DIRECTORY = RESULTS / "qg_followup"
@@ -96,8 +97,8 @@ def pair_scores(
     loss = paired_loss(changes, labels)
     # Identical generator, seed, label vector and draw order pair the resamples.
     if stored is None:
-        x = bootstrap(labels, a, main_temperature, repeats, 42)
-        y = bootstrap(labels, b, baseline_temperature, repeats, 42)
+        x = bootstrap(labels, a, main_temperature, repeats, 42, calibration=True)
+        y = bootstrap(labels, b, baseline_temperature, repeats, 42, calibration=True)
         if marginals is not None:
             from .qg_diagnostics import check_marginal
 
@@ -106,8 +107,7 @@ def pair_scores(
         draws = {k: x[k] - y[k] for k in x}
     else:
         draws = stored
-    expected = {"nll", "nll_temp_scaled", "accuracy", "roc_auc", "r30", "r50"}
-    if set(draws) != expected or any(
+    if set(draws) != set(FIELDS) or any(
         values.shape != (repeats,) or not np.isfinite(values).all() for values in draws.values()
     ):
         raise ValueError("Invalid or incomplete paired draws")
