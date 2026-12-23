@@ -81,7 +81,7 @@ The [interventions](reviews/ablation-plan.md) use 13 validation passes per class
 
 ### Quark and gluon jets across simulations
 
-The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
+The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
 
 **QG follow-up** · 0/4 stages archived, 4 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
 
@@ -91,6 +91,8 @@ The original slim QG run B5a remains paused. A fresh same-width training compari
 | Slim on Pythia, one selected state | Pending | Freeze and publish first |
 | M4a on Herwig | Pending | No adaptation |
 | Slim on Herwig | Pending | No adaptation |
+
+An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](reviews/qg-precheckpoint.md)
 
 Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END supplement -->

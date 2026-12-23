@@ -7,7 +7,7 @@ We extended [L-GATr-slim](https://arxiv.org/abs/2512.17011) in PyTorch and compa
 We also trained from scratch to separate quark and gluon jets using particle identities. A second research track proposes adapting [OmniLearned](https://arxiv.org/abs/2510.24066). It has no experimental result here.
 
 <!-- BEGIN qg -->
-The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reports/reviews/qg-comparison.md)
+The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](reports/reviews/qg-comparison.md)
 <!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
@@ -95,7 +95,7 @@ Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,4
 
 ### Quark and gluon jets across simulations
 
-The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reports/reviews/qg-comparison.md)
+The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](reports/reviews/qg-comparison.md)
 
 ![Constituent counts for quark and gluon jets from each simulation](assets/figures/qg_counts.png)
 <!-- END supplement -->

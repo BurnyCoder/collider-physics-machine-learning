@@ -10,6 +10,17 @@ from .usage import device_text
 REVIEW = "qg-comparison.md"
 
 
+def recovery_note(q):
+    """Keep pre-checkpoint execution time outside the reconstructed fit timer."""
+    r = q["recovery"]
+    return (
+        f"An app restart interrupted training before the first validation. The last logged step was "
+        f"{r['last']:,} after {r['interrupted_seconds']:.2f} training seconds. Replaying from initialization "
+        f"matched all {r['fields']} checked fields in all {r['rows']} log entries at recorded precision. "
+        "The interrupted time is additional. This is one initialization."
+    )
+
+
 def interpretation(row, transport=False):
     """Report a sign contradiction even if the corresponding interval crosses zero."""
     from .qg import decision
@@ -44,7 +55,8 @@ def conclusion(q):
             f"had the highest validation AUC ({max(f['validation_aucs']):.6f}). Frozen test assessment pending."
         )
     else:
-        text.append("The original slim QG run B5a remains paused. A fresh same-width training comparison is specified.")
+        text.append("The original slim QG run B5a remains paused. A fresh same-width fit has started. "
+                    "Validation selection and test assessment are pending.")
     if q["transfer"]:
         t = q["transfer"]
         change = t["changes"]["m4a"]["intervals"]["nll"]
@@ -109,6 +121,7 @@ def schedule(d, prefix="reviews/"):
             if log else "No adaptation",
         ])
     parts.append(table(["Stage", "Elapsed or estimate", "Resources or constraint"], rows))
+    parts.append(recovery_note(q) + f" [Interruption and replay]({prefix}qg-precheckpoint.md)")
     parts.append(
         "Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap "
         "calculations. Host measurements cover all processes. Local hardware, no cloud charge. "
@@ -194,7 +207,7 @@ def pythia(d):
         f"{ref['params']:,} in M4a. Its original YAML display name is a historical description. "
         f"At seed {f['seed']}, all {f['visits']:,} visits correspond to {f['epochs']} complete permutations. "
         f"The first unrounded maximum AUC on the {f['prefix']:,}-jet validation prefix was {m:.8f} "
-        f"at step {f['best_step']:,} of {f['total_steps']:,}. Restart steps {f['restarts'] or 'none'}.",
+        f"at step {f['best_step']:,} of {f['total_steps']:,}. Checkpoint resumes at steps {f['restarts'] or 'none'}.",
         f"[Fit and telemetry](../../results/qg_followup/fit.json) · [Row order and logits](../../results/qg_followup/trajectory.npz) · "
         f"[Code at fit]({REPO}/tree/{f['code']}) · [Weights]({HUB}{WEIGHTS}) · "
         f"[Selected examples and trajectory](../experiments/{RUN}/experiment.md)",
@@ -423,6 +436,8 @@ def card(q):
         "and [Pathak, Komiske, Metodiev and Schwartz](https://doi.org/10.5281/zenodo.3066475), "
         "under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).",
     ]
+    if "recovery" in q:
+        body.append(recovery_note(q) + f" [Recovery evidence]({base}/reports/reviews/qg-precheckpoint.md)")
     if "comparison" in q:
         body.append(point_table("Pythia", {"slim": q["comparison"]["slim"]}))
     if "slim" in q["receipts"]:
@@ -433,6 +448,7 @@ def card(q):
 def render(d):
     """One regeneration command serves every release stage."""
     q = d["qg"]
+    update(ROOT/"reports/reviews/qg-precheckpoint.md", {"replay": recovery_note(q)})
     update(ROOT/"reports/reviews"/REVIEW, {
         "finding": conclusion(q), "status": schedule(d, ""),
         "inputs": source_table(q), "pythia": pythia(d), "external": transfer(q),

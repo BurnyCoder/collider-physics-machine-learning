@@ -128,5 +128,7 @@ The historical 34-core and 46-total figures were planning labels. That schedule 
 | M4a on Herwig | Pending | No adaptation |
 | Slim on Herwig | Pending | No adaptation |
 
+An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](reviews/qg-precheckpoint.md)
+
 Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END qg -->
