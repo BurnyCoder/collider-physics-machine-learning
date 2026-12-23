@@ -11,6 +11,7 @@ from collider_ml.publication.data import RESULTS
 from .control_records import load_arrays
 from .evidence import binary_scores, digest, independent_metrics
 from .qg_followup import DIRECTORY, PREFIX, STEPS, check_epochs, choose_winner, configuration
+from .qg_order import check_columns, replay_order
 
 
 def check_examples(examples, labels, logits, panel=None):
@@ -53,7 +54,7 @@ def input_record():
     return data["panels"]
 
 
-def verify_fit(directory: Path = DIRECTORY):
+def verify_fit(directory: Path = DIRECTORY, *, replay_sampler=False):
     """Reconstruct epoch coverage, telemetry, each AUC and the winning state."""
     cfg = configuration()
     fit = json.loads((directory / "fit.json").read_bytes())
@@ -73,6 +74,12 @@ def verify_fit(directory: Path = DIRECTORY):
     size = sum(audit["splits"]["train"]["class_counts"])
     epochs = check_epochs(sample["order"], size, visits)
     labels_train = sample["train_y"]
+    check_columns(labels_train, sample["train_length"])
+    if replay_sampler:
+        replay_order(
+            sample["order"], sample["train_length"], sample["epoch_states"],
+            train["batch_size"] * train["grad_accum_steps"],
+        )
     if (
         labels_train.shape != (size,) or labels_train.dtype != np.uint8
         or np.bincount(labels_train).tolist() != audit["splits"]["train"]["class_counts"]

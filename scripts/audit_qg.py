@@ -93,7 +93,7 @@ def main():
         picked = fit(env, logger, args.out)
         logger.info("Frozen step %d, weight digest %s", picked["best_step"], picked["weights_sha256"])
         return
-    record = verify_fit(args.out)
+    record = verify_fit(args.out, replay_sampler=True)
     if args.phase == "evaluate":
         evaluate(env, logger, args.out, record)
     if args.phase == "recompute" and not (args.out / "assessment.json").exists():

@@ -19,6 +19,7 @@ from collider_ml.evaluation.qg_followup import (
     configuration,
     verify_inputs,
 )
+from collider_ml.evaluation.qg_order import check_columns, replay_order
 from collider_ml.evaluation.qg_records import input_record, verify_fit
 from collider_ml.pipeline import (
     build_model_phase,
@@ -29,6 +30,31 @@ from collider_ml.pipeline import (
 from collider_ml.utils import atomic_write_json, seed_everything
 
 from .control_fit import VerifiedBatches, code_version, snapshot, state_hash
+
+
+class EpochBatches(VerifiedBatches):
+    """Keep the CPU random state from before the prefetch thread starts each epoch."""
+
+    def __init__(self, loader, expected, directory, completed):
+        super().__init__(loader, expected)
+        self.directory = directory
+        self.completed = completed
+
+    def __iter__(self):
+        # A resumed partial epoch must begin with the exact same sampler state.
+        path = self.directory / f"epoch-{self.completed+1}.npz"
+        save_arrays(path, state=torch.get_rng_state().numpy())
+        self.completed += 1
+        yield from super().__iter__()
+
+
+def load_states(directory, epochs):
+    """Use the original states even when a run restarted within an epoch."""
+    data = []
+    for i in range(1, epochs+1):
+        with np.load(directory / f"epoch-{i}.npz", allow_pickle=False) as record:
+            data.append(record["state"])
+    return np.stack(data)
 
 
 def new_rows(rows, n, history):
@@ -53,8 +79,8 @@ def fit(env, logger, out=DIRECTORY):
     model = build_model_phase(cfg, data, env, logger)
     initial = state_hash(model)
     train_y, val_y = data["train_ds"].labels, data["val_ds"].labels[:PREFIX]
-    batches = VerifiedBatches(data["train_loader"], train_y)
-    data["train_loader"] = batches
+    lengths = data["train_ds"].jet_lengths()
+    check_columns(train_y, lengths)
     root = Path(env["CHECKPOINT_DIR"]) / RUN
     latest, best = root / "latest.pt", root / "best.pt"
     log = Path(env["LOGS_DIR"]) / (RUN + "_metrics.jsonl")
@@ -91,6 +117,10 @@ def fit(env, logger, out=DIRECTORY):
     elif log.exists():
         raise ValueError("Inspect interruptions before the first checkpoint before restarting")
 
+    completed = (restarts[-1] * visits // len(train_y)) if latest.exists() else 0
+    batches = EpochBatches(data["train_loader"], train_y, directory, completed)
+    data["train_loader"] = batches
+
     def read_at(step):
         with np.load(directory / (str(step)+".npz"), allow_pickle=False) as d:
             return dict(d)
@@ -115,6 +145,8 @@ def fit(env, logger, out=DIRECTORY):
     snapshots = [read_at(step) for step in STEPS]
     order = np.concatenate([d["rows"] for d in snapshots])
     epochs = check_epochs(order, len(train_y), STEPS[-1] * visits)
+    rng = load_states(directory, epochs)
+    replay_order(order, lengths, rng, visits)
     validation = np.stack([d["logits"] for d in snapshots])
     chosen, aucs = choose_winner(val_y, validation, STEPS)
     state = torch.load(best, map_location="cpu", weights_only=False)
@@ -126,7 +158,8 @@ def fit(env, logger, out=DIRECTORY):
     snapshot(model, weights)
     history = [json.loads(row) for row in log.read_text(encoding="utf-8").splitlines()]
     path = out / "trajectory.npz"
-    save_arrays(path, order=order, train_y=train_y.astype("u1"), val_y=val_y, logits=validation)
+    save_arrays(path, order=order, train_y=train_y.astype("u1"), val_y=val_y, logits=validation,
+                epoch_states=rng, train_length=lengths.astype("u1"))
     record = {
         **source, "total_steps": summary["total_steps"], "epochs": epochs, "restarts": restarts,
         "elapsed_sec": summary["elapsed_sec"], "hardware": summary["hardware"], "history": history,
