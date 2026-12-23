@@ -248,6 +248,8 @@ The [display](../src/collider_ml/dashboard/static/monitor.js) polls the latest e
 
 [GPU peak allocation](https://docs.pytorch.org/docs/main/generated/torch.cuda.memory.max_memory_allocated.html) measures live tensor memory at its process peak. [Reserved memory](https://docs.pytorch.org/docs/stable/notes/cuda.html#memory-management) includes the allocator cache. [Host RAM](https://psutil.readthedocs.io/en/latest/) is system-wide. Values use GiB. The [gradient ratio](../src/collider_ml/training/optimizers.py) compares the lower medians of post-clipping spectral norms of selected vector and scalar projection gradients. The old PFN placeholder for an absent ratio is suppressed. No fixed device-wide memory cap or live process detection is implied.
 
+When supported, [NVIDIA's NVML bindings](https://pypi.org/project/nvidia-ml-py/) supply the device-wide [busy fraction](https://docs.pytorch.org/docs/2.11/generated/torch.cuda.utilization.html) and [memory in use](https://docs.pytorch.org/docs/2.11/generated/torch.cuda.device_memory_used.html) via PyTorch. The former counts the fraction of a short driver sampling window with a kernel running. These readings cover all processes and are collected at log events. We [report the median](../src/collider_ml/publication/usage.py) over available training snapshots, with coverage. It cannot measure run-average utilization or energy. Missing fields are left out, including on historical runs. The first nonblocking [CPU sample](https://psutil.readthedocs.io/en/latest/#psutil.cpu_percent) can be uninformative. Host and device sampling may miss peaks.
+
 ## Training, evaluation and restart
 
 ```powershell

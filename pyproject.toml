@@ -30,6 +30,7 @@ dependencies = [
     "psutil>=6.1.0",
     "huggingface-hub>=0.26.0",
     "hdf5plugin>=7.1.0",
+    "nvidia-ml-py>=13.0.0",
 ]
 
 [dependency-groups]
