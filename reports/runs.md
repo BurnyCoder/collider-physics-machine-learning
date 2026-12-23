@@ -1,6 +1,6 @@
 # Run matrix and resource record
 
-**Original full-horizon queue paused; validation-only early Top factorial matrix ready.** See [study status](progress.md#stopping-point) and the [early Top schedule](reviews/early-factorial.md) for the active validation-only design. Historical paused checkpoints stay untouched.
+**Original full-horizon queue paused; validation-only early Top factorial matrix complete (`32/32` cells, `8/8` blocks).** See [study status](progress.md#stopping-point), [early Top results](reviews/early-factorial.md), and [Review Pass 8](reviews/review-08-early-factorial.md). Historical paused checkpoints stay untouched.
 
 <!-- BEGIN current -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.

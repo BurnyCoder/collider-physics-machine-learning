@@ -1,6 +1,6 @@
 # Research plan and amendments
 
-**23 December 2026.** The [two-simulation QG comparison](reviews/qg-comparison.md) is complete. The original full-horizon training queue stays paused, while the separate validation-only [early Top factorial comparison](reviews/early-factorial-plan.md) is prepared to run in fixed block order.
+**24 December 2026.** Both the [two-simulation QG comparison](reviews/qg-comparison.md) and the validation-only 32-cell [early Top factorial comparison](reviews/early-factorial.md) ([Review Pass 8](reviews/review-08-early-factorial.md)) are complete and verified on GitHub `main`. The original full-horizon training queue stays paused pending fresh confirmatory training decisions.
 
 ## Scientific question
 
