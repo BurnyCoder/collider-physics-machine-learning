@@ -400,3 +400,15 @@ uv run --frozen python -m pytest -q tests/test_control_ranks.py
 ```
 
 Add `--prepare` to the first command to rebuild the input archive with the original Top validation CSR file. The [archive loader](../src/collider_ml/evaluation/rank_records.py) checks the assessment IDs, labels, score lengths and mass bins. No test logits are read for this analysis.
+
+## Reproduce the direct Top comparisons
+
+The [additional analysis](../reports/reviews/direct-comparisons.md) uses the frozen Top prediction files, exclusion mask, per-panel validation temperatures and the previously archived [rejection simulations](../results/_precision_draws.npz). It requires no weights, private data or GPU. Start with the [protocol](../reports/reviews/direct-comparisons-plan.md).
+
+```powershell
+uv run --frozen python scripts/audit_direct.py
+uv run --frozen python scripts/audit_direct.py --recompute
+uv run --frozen python scripts/regenerate_all.py
+```
+
+The first command verifies the archive, input order, observed differences, earlier marginal and paired results and initial resamples. The second repeats every class-stratified draw for each model and panel and compares the arrays without replacing them. It can take tens of minutes on one CPU core. Use the last command to check that README tables, the paper, the [comparison report](../reports/reviews/direct-comparisons.md) and explorer agree with the archived values. The large rejection calculation is separate. See [endpoint precision](../reports/reviews/precision.md) to reproduce it.
