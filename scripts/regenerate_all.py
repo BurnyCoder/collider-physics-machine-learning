@@ -1,11 +1,10 @@
 """Rebuild the scientific publication from repository evidence, with no training or upload."""
 
 import argparse
-import json
 import logging
 
 from collider_ml.publication import cards, control_reports, figures, manuscript, replay, reports
-from collider_ml.publication.data import ROOT, load_study, write
+from collider_ml.publication.data import load_study, publish_site
 
 
 def main():
@@ -23,7 +22,7 @@ def main():
     reports.render(study)
     cards.render(study)
     # Encoding rejects missing numeric data represented as JavaScript NaN or Infinity.
-    write(ROOT / "site/data.json", json.dumps(study, ensure_ascii=False, allow_nan=False, indent=2))
+    publish_site(study)
     logging.info("Rendering measured curves, paired comparisons, examples and diagrams")
     figures.render(study)
     logging.info("Rebuilding manuscript tables and macros")
