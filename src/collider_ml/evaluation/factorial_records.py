@@ -2,12 +2,12 @@
 
 import hashlib
 import json
-from math import cos, isclose, pi
+from math import isclose
 
 import numpy as np
 
 from .control_records import load_arrays
-from .evidence import independent_metrics
+from .evidence import independent_metrics, optimizer_rate
 from .factorial import CODES, DIRECTORY, SEEDS, SIZE, UPDATES, cell_spec, config, schedule
 from .factorial_estimates import aggregate, losses
 from .factorial_inputs import verified_inputs
@@ -62,17 +62,14 @@ def check_history(log, cfg, values):
     https://docs.pytorch.org/docs/2.11/generated/torch.optim.lr_scheduler.LambdaLR.html
     """
     t = cfg["training"]
-    period, warm = t["log_interval_steps"], t["warmup_steps"]
+    period = t["log_interval_steps"]
     expected = sorted({1, *range(period, UPDATES, period), UPDATES})
-    floor = t["min_lr_ratio"]
     if len(log) != len(expected)+1:
         raise ValueError("Incomplete history or more than one assessment")
     for step, row in zip(expected, log[:-1], strict=True):
-        phase = (step-1-warm)/(t["schedule_steps"]-warm)
-        scale = step/warm if step <= warm else floor + (1.-floor)*(1.+cos(pi*phase))/2
         if (
             row["step"] != step or "val_roc_auc" in row or row["epoch"] != 1
-            or not isclose(row["lr"], cfg["optimizer"]["lr"] * scale, rel_tol=1e-12)
+            or not isclose(row["lr"], optimizer_rate(cfg, step), rel_tol=1e-12)
             or not np.isfinite([row[k] for k in ("loss_total", "loss_ce", "grad_norm")]).all()
             or row["loss_ce"] != row["loss_total"]
         ):
