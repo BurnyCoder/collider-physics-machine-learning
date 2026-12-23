@@ -38,10 +38,18 @@ def assessment_indices(keep, size=SIZE):
 def validate_batches(batch, expected):
     """Compare every supplied target to the expected assignment at the training boundary."""
     indices = batch["indices"].numpy()
+    targets = batch["labels"].numpy()
+    # A Boolean mask indexes an array differently from a list of row IDs.
+    # https://numpy.org/doc/stable/user/basics.indexing.html#boolean-array-indexing
+    if (
+        expected.ndim != 1 or indices.ndim != 1 or indices.dtype.kind not in "iu" or not len(indices)
+        or targets.shape != indices.shape or targets.dtype.kind not in "iu"
+    ):
+        raise ValueError("Require one integer source index and target per training jet")
     if (
         np.any(indices < 0)
         or np.any(indices >= len(expected))
-        or not np.array_equal(expected[indices], batch["labels"].numpy())
+        or not np.array_equal(expected[indices], targets)
     ):
         raise ValueError("Training batch does not use the expected target order")
     return indices

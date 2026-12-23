@@ -59,8 +59,21 @@ def test_consumed_batch_must_contain_only_the_permuted_training_targets():
     batch = {"labels": torch.tensor([0, 1]), "indices": torch.tensor([1, 2])}
     assert np.array_equal(validate_batches(batch, expected), [1, 2])
     batch["labels"][0] = 1
-    with pytest.raises(ValueError, match="permuted"):
+    with pytest.raises(ValueError, match="expected target order"):
         validate_batches(batch, expected)
+
+
+@pytest.mark.parametrize("index,labels", [
+    ([[1, 2]], [[0, 1]]),
+    ([], []),
+    ([False, True, True], [0, 1]),
+    ([1, 2], [0., 1.]),
+])
+def test_training_assignments_require_one_integer_row_id_and_target_per_jet(index, labels):
+    source = np.array([1, 0, 1])
+    batch = {"labels": torch.tensor(labels), "indices": torch.tensor(index)}
+    with pytest.raises(ValueError):
+        validate_batches(batch, source)
 
 
 def test_matching_order_is_required_even_if_the_labels_match(tmp_path):
