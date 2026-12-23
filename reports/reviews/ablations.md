@@ -23,7 +23,67 @@ Likewise the final scalar-to-vector projection affects only the discarded last v
 ## Results and limitations
 
 <!-- BEGIN measurements -->
-Validation-only interventions cover 0 of 4 eligible classifiers. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results.
+Validation-only interventions cover 1 of 4 eligible classifiers. M2v3 used 397,494 retained validation jets. Turning off each addition separately changed raw log loss by Pair +0.684683, S→V +0.000666, V→S +0.861490 nats per jet. Positive changes mean worse predictions. Removing all three changed 203,780 class decisions. Pair is the additive attention bias. S→V and V→S are the extra scalar-to-vector and vector-to-scalar projections. These changes test reliance by fitted networks. Training with the component absent could give different results.
+
+![Effect of removing or halving each added term on raw validation loss](../../assets/figures/ablation.png)
+
+Brackets give approximate pointwise 95% intervals. For the last pair control and last S→V identity, both logits must match before exclusions as well. Half means half strength with the other paths present. All other edited terms are removed. A positive interaction means a positive finite difference of losses as defined in the [protocol](ablation-plan.md).
+
+### M2v3 · Top
+
+[All validation logits](../../results/ablations/M2v3.npz) · [Measured statistics](../../results/ablations/M2v3.json) · [Pinned weights](https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42/tree/50ff716245c74afaee910b6bd6b7e32c40c1f047)
+
+Retained 397,494 of 403,000 validation jets, with 198,766 class zero and 198,728 class one. The intact classifier and both last-block checks matched both logits on every original row. All statistics below use only the retained rows.
+
+| Edit | NLL | Δ NLL [95% CI] | AUC | Accuracy | Corrected | Introduced |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Intact | 0.1456507 | +0 [+0, +0] | 0.986769 | 94.1815% | 0 | 0 |
+| Final pair gate only | 0.1456507 | +0 [+0, +0] | 0.986769 | 94.1815% | 0 | 0 |
+| Final S→V identity | 0.1456507 | +0 [+0, +0] | 0.986769 | 94.1815% | 0 | 0 |
+| Pair | 0.8303337 | +0.684683 [+0.681911, +0.687455] | 0.950823 | 62.5368% | 12,946 | 138,732 |
+| S→V | 0.1463164 | +0.000666 [+0.000485, +0.000846] | 0.986648 | 94.1509% | 1,403 | 1,525 |
+| V→S | 1.0071411 | +0.861490 [+0.859409, +0.863572] | 0.960507 | 51.9062% | 14,073 | 182,115 |
+| Pair + S→V | 0.9684372 | +0.822786 [+0.819791, +0.825782] | 0.947660 | 58.8686% | 13,181 | 153,548 |
+| Pair + V→S | 1.9768621 | +1.831211 [+1.828875, +1.833548] | 0.905243 | 50.0048% | 14,090 | 189,690 |
+| S→V + V→S | 1.1132300 | +0.967579 [+0.965387, +0.969772] | 0.957654 | 51.3859% | 14,075 | 184,185 |
+| Pair + S→V + V→S | 2.2012133 | +2.055563 [+2.053105, +2.058020] | 0.900184 | 50.0048% | 14,090 | 189,690 |
+| Half Pair | 0.2906488 | +0.144998 [+0.143330, +0.146666] | 0.974060 | 87.7498% | 9,634 | 35,200 |
+| Half S→V | 0.1457135 | +6.283e-05 [-1.545e-05, +0.000141] | 0.986750 | 94.1735% | 615 | 647 |
+| Half V→S | 0.2020769 | +0.056426 [+0.055391, +0.057461] | 0.984377 | 91.4152% | 8,341 | 19,337 |
+
+Corrected and introduced count mistakes. Exact counts rows where both logits match. The probability columns compare the class-one probability to the intact model. The last column counts changes above the fixed absolute probability threshold.
+
+| Edit | Exact | Class flips | Mean abs. Δp | Max abs. Δp | Above 10⁻⁴ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Intact | 397,494 | 0 | 0 | 0 | 0 |
+| Final pair gate only | 397,494 | 0 | 0 | 0 | 0 |
+| Final S→V identity | 397,494 | 0 | 0 | 0 | 0 |
+| Pair | 1 | 151,678 | 0.33627 | 0.997897 | 329,925 |
+| S→V | 0 | 2,928 | 0.00857011 | 0.288262 | 268,274 |
+| V→S | 0 | 196,188 | 0.406881 | 0.98736 | 325,228 |
+| Pair + S→V | 0 | 166,729 | 0.365643 | 0.998303 | 330,568 |
+| Pair + V→S | 0 | 203,780 | 0.490183 | 0.999372 | 339,075 |
+| S→V + V→S | 0 | 198,260 | 0.422267 | 0.991398 | 326,182 |
+| Pair + S→V + V→S | 0 | 203,780 | 0.495051 | 0.999501 | 336,774 |
+| Half Pair | 1 | 44,834 | 0.122944 | 0.978732 | 329,516 |
+| Half S→V | 0 | 1,262 | 0.0036338 | 0.165267 | 238,675 |
+| Half V→S | 0 | 27,678 | 0.079248 | 0.860434 | 313,170 |
+
+| Joint removal | Interaction [95% CI] | Standard error |
+| --- | ---: | ---: |
+| Pair + S→V | +0.137438 [+0.136984, +0.137892] | 0.000231513 |
+| Pair + V→S | +0.285038 [+0.282050, +0.288026] | 0.0015246 |
+| S→V + V→S | +0.105423 [+0.105108, +0.105739] | 0.000160978 |
+| Pair + S→V + V→S | -0.019175 [-0.019690, -0.018661] | 0.000262688 |
+
+For illustration, the first retained validation row of each class. Entries give the uncalibrated probability of class one for the intact model and the named removals.
+
+| Row | Truth | Intact | Pair | S→V | V→S | All three |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 2.32884e-05 | 3.55529e-05 | 1.97893e-05 | 7.37829e-05 | 5.3444e-05 |
+| 10 | 1 | 0.985029 | 0.802231 | 0.983437 | 0.166213 | 0.071764 |
+
+Forward passes took 47.51 minutes in total on NVIDIA GeForce RTX 5070 Laptop GPU. Peak PyTorch allocation 0.54 GiB. Maximum sampled reservation 3.27 GiB, maximum sampled system memory use 25.14 GiB. System CPU samples ranged from 18.2% to 27.2%. Local compute, no cloud billing. Durations include batching and transfers and exclude source checks, scoring and publication.
 <!-- END measurements -->
 
 The loss is **uncalibrated** binary negative log likelihood. A positive change means that applying the edit made the average prediction worse by that many nats per retained jet. A changed class can correct or introduce a mistake. AUC measures rank order and can change even when probabilities hardly move. The [plan](ablation-plan.md) defines accuracy, the probability threshold, finite differences and conditional intervals. Each two-way contrast subtracts the two individual effects from the change after removing both paths. The three-way contrast subtracts all three individual effects and all three two-way contrasts from the change after removing all paths. These measure nonadditivity on the loss scale. They cannot uniquely identify a physical mechanism or a training interaction.
