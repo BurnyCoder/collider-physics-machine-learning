@@ -318,6 +318,23 @@ def checked_state(file, expected, *, expected_state=None):
     return data
 
 
+def ensure_member(api, kind, name, publish):
+    """Avoid redundant writes. A successful request alone cannot establish membership."""
+    # https://huggingface.co/docs/huggingface_hub/en/guides/collections
+    # get_collection includes all items. list_collections can truncate the list.
+    def present():
+        return any(i.item_type == kind and i.item_id == name for i in api.get_collection(SLUG).items)
+
+    if present():
+        return
+    if publish:
+        # Another publisher may have added the same item since the first read.
+        api.add_collection_item(SLUG, item_id=name, item_type=kind, exists_ok=True)
+        if present():
+            return
+    raise ValueError(f"Missing {kind} {name} in the collection")
+
+
 def sync_model(api, model_id, release, message, publish, *, run="", state=None):
     """Publish immutable weights for all states, then check every model repository entry."""
     from pathlib import Path
@@ -384,12 +401,7 @@ def sync_model(api, model_id, release, message, publish, *, run="", state=None):
         or any(not weight_matches(name, digest) for name, digest in weights.items())
     ):
         raise ValueError(f"Published files in {model_id} do not match the source evidence")
-    if publish:
-        api.add_collection_item(SLUG, item_id=model_id, item_type="model", exists_ok=True)
-    if not any(
-        i.item_type == "model" and i.item_id == model_id for i in api.get_collection(SLUG).items
-    ):
-        raise ValueError(f"Missing {model_id} in the collection")
+    ensure_member(api, "model", model_id, publish)
     logging.info(
         "Verified %d files at https://huggingface.co/%s/tree/%s", len(remote), model_id, info.sha
     )
@@ -457,12 +469,7 @@ def sync(publish):
     bad = [p for p, data in payload.items() if not matches(remote.get(p), data)]
     if bad or remote.keys() != payload.keys():
         raise ValueError(f"Unverified mirror paths {bad}")
-    if publish:
-        api.add_collection_item(SLUG, item_id=DATASET, item_type="dataset", exists_ok=True)
-    if not any(
-        i.item_type == "dataset" and i.item_id == DATASET for i in api.get_collection(SLUG).items
-    ):
-        raise ValueError("Study missing from the collection")
+    ensure_member(api, "dataset", DATASET, publish)
     logging.info(
         "Verified %d files at https://huggingface.co/datasets/%s/tree/%s",
         len(payload),

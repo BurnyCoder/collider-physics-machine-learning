@@ -79,11 +79,15 @@ On the first optimizer batch, only the shuffled labels matched both logged loss 
 
 [Design, evidence and interpretation](../reviews/validation-controls.md)
 
+## Shuffling evaluation labels within bins
+
+On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. Our original label control C1a still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage. [Pooled AUC analysis](../reviews/control-ranking.md)
+
 ## Auxiliary readouts
 
-On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and [FastJet (Cacciari et al.)](https://arxiv.org/abs/1111.6097) versions of [Thaler & Van Tilburg’s τ₃/τ₂](https://arxiv.org/abs/1011.2268) were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
 
-After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
+After excluding repeated jets and matches to earlier splits, a standard [ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
 
 For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new response permutations, 601 gave positive test R² and 88 reached or exceeded that first shuffled value. This conditional reference describes the effect of reassigning validation targets. It cannot establish that the classification experiment is free of leakage. [All measurements and limitations](../reviews/probe-sensitivity.md)
 
@@ -93,6 +97,6 @@ Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,4
 
 ## Same-width QG baseline and external evaluation
 
-The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](../reviews/qg-comparison.md)
+The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](../reviews/qg-comparison.md)
 
 [Pre-audit experiments archive](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/experiments/experiments.md)

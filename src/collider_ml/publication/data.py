@@ -76,12 +76,17 @@ def update(path: Path, sections: dict[str, str]):
 
 def load_study() -> dict:
     """Cross-check identities, panel bindings and contrasts, keeping raw files immutable."""
+    from collider_ml.evaluation.direct import verified as verified_direct
+    from collider_ml.publication.resources import verified as verified_resources
+
     from .ablations import verified_ablations
+    from .attribution import CREDIT, ROLES, comparisons
     from .control_reports import verified_controls
     from .early import verified as verified_early
     from .precision import verified_precision
     from .probes import checked_probes
     from .qg import verified as verified_qg
+    from .rank_report import verified as verified_ranks
     from .replay import verified_replays
     from .sensitivity import verified_inputs
 
@@ -187,7 +192,9 @@ def load_study() -> dict:
                     or not ci["ci95_low"] <= ci["ci95_high"]
                 ):
                     raise ValueError(f"Check contrast direction and endpoints for {key} {metric}")
-    return {
+    controls = verified_controls()
+    controls["ranks"] = verified_ranks(controls["records"])
+    study = {
         "runs": runs,
         "replay": verified_replays(runs),
         "inputs": verified_inputs(splits, scores["runs"]),
@@ -196,7 +203,7 @@ def load_study() -> dict:
         "ablations": verified_ablations(),
         "qg": verified_qg(),
         "early": verified_early(),
-        "controls": verified_controls(),
+        "controls": controls,
         "pairs": pairs,
         "splits": splits,
         "seed": scores["seed"],
@@ -204,4 +211,8 @@ def load_study() -> dict:
         | {k: logs[v] for k, v in PAUSED.items()},
         "references": [dict(zip(refs["columns"], row, strict=True)) for row in refs["rows"]],
         "screen": read("_screening"),
+        "direct": verified_direct(),
+        "resources": verified_resources(),
     }
+    study["attribution"] = {"roles": ROLES, "papers": CREDIT, "directions": comparisons(study)}
+    return study

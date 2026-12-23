@@ -1,0 +1,17 @@
+# Putting the local models side by side
+
+**23 December 2026. Post hoc reporting plan.** We know the [point estimates](../../results/_score_audit.json), the published comparisons and the [original intervals](precision.md). This plan fixes how to fill the missing comparisons before computing the extra intervals. The request to display baselines beside each measurement motivated this addition. There is no new confirmatory test, model selection, data exclusion or change to a registered decision.
+
+## Comparisons
+
+On the original Top test panel and again on the existing overlap-filtered panel, show M2v3 and M2v2 against each of B2, B1 and C2. Show M2v3 against M2v2 as well. Use each run's existing temperature for the chosen panel. Check every ordered target vector and the frozen input and output digests. Permuting test inputs and shuffling training labels answer different control questions, so C1a and C1b remain separate. Do not rank the controls as candidate classifiers.
+
+For every pair, take the difference on identical rows in the order extension minus comparator. Include accuracy, ROC AUC, raw and validation-temperature-scaled negative log likelihood, R50, R30, Brier score and raw and scaled expected calibration error (ECE). Higher accuracy, AUC and rejection are favorable. Lower losses, Brier score and ECE are favorable. Display the central values before any rounding for comparison. An exact tie stays a tie.
+
+## Uncertainty
+
+Use [the existing class-stratified bootstrap](../../src/collider_ml/evaluation/evidence.py), common seed 42, 2,000 replicates, same ordered draws for every model, with the original 2.5% and 97.5% linear quantiles. Hold temperatures fixed. Compare the shared metrics with every available [archived marginal and paired distribution summary](../../results/_score_audit.json). Recompute the six original statistics with the existing function. On the same sampled indices also compute Brier and binned calibration error, checked against literal duplicate-row calculations. Interpret the paired percentile range as a pointwise interval for fixed models. For ECE present only the spread of the resampled estimator. Its absolute values, binning and [finite-sample bias](https://proceedings.mlr.press/v151/roelofs22a.html) make near-zero differences especially difficult to interpret.
+
+Keep the [larger rejection simulation](precision-plan.md) separate. For M2v2 versus B1 and B2 the existing draw archive supports a further check by subtracting paired contrasts within each replicate, preserving their covariance. No such archive exists for C2. Report both ends even if they favor different methods. A direction in the point column does not imply statistical significance. These are exploratory marginal comparisons with no simultaneous error guarantee. See [R pROC's stratified bootstrap](https://search.r-project.org/CRAN/refmans/pROC/help/pROC-package.html) and [SciPy's paired percentile definition](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html).
+
+The direct QG comparisons remain subject to their own [training and selection](qg-comparison-plan.md) and [simulation](generator-plan.md) protocols. Report each when both compared scores are available. For other diagnostics compare the same observable on comparable models or the stated control or intact model. Keep timing, memory, temperature parameters, physical input counts, correlations and implementation checks descriptive. Attach a comparator only when it has a defensible interpretation.

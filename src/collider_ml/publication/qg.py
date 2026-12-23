@@ -8,6 +8,7 @@ from collider_ml.evaluation.evidence import binary_scores
 from collider_ml.evaluation.generator import MODELS, population
 from collider_ml.evaluation.generator_inputs import verified_inputs
 from collider_ml.evaluation.generator_records import analyze, reference_replay
+from collider_ml.evaluation.prefix import check_recovery
 from collider_ml.evaluation.qg_assessment import assess
 from collider_ml.evaluation.qg_followup import DIRECTORY, PREFIX, STEPS
 from collider_ml.evaluation.qg_records import verify_fit
@@ -95,13 +96,29 @@ def fit_summary(fit):
     }
 
 
+def recovery(fit):
+    """Recheck the prefix, first sampler state and any completed trajectory together."""
+    old = read("qg_followup/precheckpoint")
+    replayed = read("qg_followup/replayed_prefix")
+    epoch = DIRECTORY/"epoch-1.npz"
+    record = check_recovery(old, replayed, first_state=epoch.read_bytes())
+    if fit is not None:
+        if record != check_recovery(old, fit):
+            raise ValueError("Completed fit differs from the recovered prefix")
+        # Compare actual RNG bytes, independently of the NPZ compression format.
+        with np.load(epoch, allow_pickle=False) as first, np.load(DIRECTORY/"trajectory.npz", allow_pickle=False) as trace:
+            np.testing.assert_array_equal(trace["epoch_states"][0], first["state"])
+    return record
+
+
 def verified():
     """Build the public evidence in sequence. Unobserved phases have no scores."""
     stages = phases({p.name for p in DIRECTORY.iterdir()})
-    data = {"stages": list(stages), "sources": populations(), "transfer": None, "receipts": {}}
+    fit = verify_fit() if stages else None
+    data = {"stages": list(stages), "sources": populations(), "transfer": None, "receipts": {},
+            "recovery": recovery(fit)}
     if not stages:
         return data
-    fit = verify_fit()
     data["fit"] = fit_summary(fit)
     if "comparison" not in stages:
         return data
@@ -114,6 +131,8 @@ def verified():
     }
     data["comparison"] = {
         **scores, "decision": decision(scores["paired"]["nll"]),
+        "slim_mass": result["mass_sculpting"], "slim_probes": result["linear_probes"],
+        "slim_boost": result["boost_sweep"],
         "seconds": result["assessment_seconds"], "peak_gib": result["assessment_peak_gib"],
         "examples": [
             {

@@ -25,12 +25,12 @@ Open each report for the exact method, source links, full and filtered test scor
 
 | M2v3 minus | Sample | Accuracy | AUC | NLL | NLL(T) | R50 | R30 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| B2 | full | +0.001267 [0.000869, 0.001661] | +0.000578 [0.000506, 0.000648] | -0.003089 [-0.003481, -0.002686] | -0.003083 [-0.003430, -0.002721] | +42.27 [0.00, 84.35] | +53.36 [-335.91, 506.96] |
-| B2 | filtered | +0.001242 [0.000847, 0.001610] | +0.000569 [0.000495, 0.000640] | -0.003050 [-0.003439, -0.002643] | -0.003048 [-0.003388, -0.002686] | +41.50 [2.62, 83.75] | +83.38 [-315.84, 556.64] |
-| B1 | full | +0.001181 [0.000794, 0.001599] | +0.000481 [0.000409, 0.000553] | -0.002523 [-0.002927, -0.002137] | -0.002587 [-0.002941, -0.002238] | +36.61 [-10.47, 81.40] | +199.82 [-165.47, 665.65] |
-| B1 | filtered | +0.001179 [0.000811, 0.001562] | +0.000476 [0.000405, 0.000548] | -0.002507 [-0.002913, -0.002123] | -0.002573 [-0.002931, -0.002231] | +35.74 [-5.99, 80.00] | +210.12 [-186.35, 713.23] |
-| M2v2 | full | +0.000985 [0.000597, 0.001384] | +0.000556 [0.000476, 0.000636] | -0.004129 [-0.004612, -0.003664] | -0.003233 [-0.003640, -0.002826] | +85.90 [40.28, 129.32] | +348.69 [-32.23, 823.72] |
-| M2v2 | filtered | +0.001010 [0.000610, 0.001401] | +0.000575 [0.000501, 0.000658] | -0.004245 [-0.004731, -0.003798] | -0.003335 [-0.003750, -0.002950] | +88.32 [44.25, 129.66] | +406.33 [37.36, 893.12] |
+| B2 | full | +0.001267 [+0.000869, +0.001661] | +0.000578 [+0.000506, +0.000648] | -0.003089 [-0.003481, -0.002686] | -0.003083 [-0.003430, -0.002721] | +42.27 [+0.00, +84.35] | +53.36 [-335.91, +506.96] |
+| B2 | filtered | +0.001242 [+0.000847, +0.001610] | +0.000569 [+0.000495, +0.000640] | -0.003050 [-0.003439, -0.002643] | -0.003048 [-0.003388, -0.002686] | +41.50 [+2.62, +83.75] | +83.38 [-315.84, +556.64] |
+| B1 | full | +0.001181 [+0.000794, +0.001599] | +0.000481 [+0.000409, +0.000553] | -0.002523 [-0.002927, -0.002137] | -0.002587 [-0.002941, -0.002238] | +36.61 [-10.47, +81.40] | +199.82 [-165.47, +665.65] |
+| B1 | filtered | +0.001179 [+0.000811, +0.001562] | +0.000476 [+0.000405, +0.000548] | -0.002507 [-0.002913, -0.002123] | -0.002573 [-0.002931, -0.002231] | +35.74 [-5.99, +80.00] | +210.12 [-186.35, +713.23] |
+| M2v2 | full | +0.000985 [+0.000597, +0.001384] | +0.000556 [+0.000476, +0.000636] | -0.004129 [-0.004612, -0.003664] | -0.003233 [-0.003640, -0.002826] | +85.90 [+40.28, +129.32] | +348.69 [-32.23, +823.72] |
+| M2v2 | filtered | +0.001010 [+0.000610, +0.001401] | +0.000575 [+0.000501, +0.000658] | -0.004245 [-0.004731, -0.003798] | -0.003335 [-0.003750, -0.002950] | +88.32 [+44.25, +129.66] | +406.33 [+37.36, +893.12] |
 
 Accuracy differences are proportions. Lower NLL and higher values for the other discrimination metrics favor M2v3. The [post hoc protocol](reviews/independent-protocol.md) specifies 2,000 paired class-stratified replicates, RNG seed 42. Resampling one common set of row indices for each pair preserves score dependence. Training and validation calibration are held fixed. The intervals are conditional, unadjusted for multiplicity or test reuse, and assume independent rows within class. The full sample violates exact input uniqueness. No p-values or seed-level effects follow from these intervals.
 
@@ -59,7 +59,7 @@ C1a Brier score 0.249819 is close to the constant predictor’s 0.250000. Its fi
 
 ## Calibration, backgrounds and symmetry
 
-| Run | Brier | T | ECE | ECE(T) | dCor ± SE | JSD | Window R50 | Window R30 |
+| Run | Brier ↓ | T | ECE ↓ | ECE(T) ↓ | dCor ± SE ↓ | JSD ↓ | Window R50 ↑ | Window R30 ↑ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | M2v3 | 0.04218 | 1.12683 | 0.00759 | 0.00143 | 0.6644 ± 0.0025 | 0.6397 | 108.52 | 474.54 |
 | B2 | 0.04311 | 1.12464 | 0.00743 | 0.00139 | 0.6757 ± 0.0026 | 0.6498 | 104.86 | 399.97 |
@@ -80,6 +80,9 @@ The maximum absolute discrepancy across independently recomputed full validation
 
 [Historical pre-audit summary](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/summary.md) · [Paper](paper.pdf) · [Public results](https://burnycoder.github.io/collider-physics-machine-learning/)
 
+
+[Every Top pair, including training time and calibration](reviews/direct-comparisons.md)
+
 ## Verification from the released models
 
 Replayed **8 of 8** archived evaluations from pinned parameters. Of 6,049,000 validation and test predictions, 6,049,000 matched both logits exactly and 0 changed the predicted class. Maximum absolute change in class-one probability 0. These counts include the same jets across runs. On M2v3, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 166/1,024 with fixed lab references. On M4a, 0/1,024 jets changed decisions under at least one joint FP32 boost, versus 198/1,024 with fixed lab references. M2v2 changed class on 3 distinct jets under joint FP32 boosts. The largest absolute probability change under a joint FP32 boost was 0.176 (M2v2). For the same model the FP64 maximum was 7.902e-08. Stable accuracy can hide both probability drift and offsetting class changes. Numerical agreement on a fixed prefix cannot establish exact symmetry. [Release check](reviews/released-weights.md) · [Follow-up protocol](reviews/validation-control-protocol.md)
@@ -94,6 +97,8 @@ Of 9 fixed endpoints, 5 fell below the AUC band and 4 above it. Relative to pred
 
 [Protocol, scores and uncertainty](reviews/validation-controls.md)
 
+On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. Our original label control C1a still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage. [Restricted permutations](reviews/control-ranking.md)
+
 ## Input checks
 
 On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273. Comparing signal and background within the same 10 GeV mass and five-particle count bins gives 0.9314 for M2v3 and 0.9280 for B2. The paired difference is 0.003389 [0.002743, 0.004036] (approximate conditional 95% interval). The required class support leaves 57,280/198,384 background and 193,283/198,525 signal jets. This post hoc comparison changes the population and leaves finer variation within bins. It cannot isolate a mechanism. [Methods and all strata](reviews/input-sensitivity.md)
@@ -104,9 +109,9 @@ With 100,000 paired draws per panel, the M2v3 minus B2 R50 interval is [+3.01, +
 
 ## Probe definitions
 
-On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and [FastJet (Cacciari et al.)](https://arxiv.org/abs/1111.6097) versions of [Thaler & Van Tilburg’s τ₃/τ₂](https://arxiv.org/abs/1011.2268) were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
 
-After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
+After excluding repeated jets and matches to earlier splits, a standard [ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
 
 For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new response permutations, 601 gave positive test R² and 88 reached or exceeded that first shuffled value. This conditional reference describes the effect of reassigning validation targets. It cannot establish that the classification experiment is free of leakage. [Targets and controls](reviews/probe-sensitivity.md)
 
@@ -116,4 +121,4 @@ Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,4
 
 ## QG follow-up
 
-The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
+The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)

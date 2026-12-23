@@ -21,16 +21,16 @@ I used the preregistration, source files, experiments, cached data, logs, releas
 ## 1. Quantitative reproduction
 
 <!-- BEGIN contrasts -->
-Across 404,000 Top test jets, M2v3 scored **94.295%** accuracy and **0.987298** AUC, versus **94.168%** and **0.986720** for B2. M2v3 took 6.57 recorded training hours to B2’s 4.59. The following differences use the same test rows for both models. Brackets give 95% percentile intervals over 2,000 class-stratified paired bootstrap draws. They condition on these checkpoints and temperatures.
+Across 404,000 Top test jets, M2v3 scored **94.295%** accuracy and **0.987298** AUC, versus **94.168%** and **0.986720** for B2. M2v3 took 6.57 recorded training hours compared with 4.59 for B2. The following differences use the same test rows for both models. Brackets give 95% percentile intervals over 2,000 class-stratified paired bootstrap draws. They condition on these checkpoints and temperatures.
 
 | M2v3 minus | Sample | NLL | AUC | R50 | R30 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| B2 | full | -0.003089 [-0.003481, -0.002686] | +0.000578 [0.000506, 0.000648] | +42.27 [0.00, 84.35] | +53.36 [-335.91, 506.96] |
-| B2 | filtered | -0.003050 [-0.003439, -0.002643] | +0.000569 [0.000495, 0.000640] | +41.50 [2.62, 83.75] | +83.38 [-315.84, 556.64] |
+| B2 | full | -0.003089 [-0.003481, -0.002686] | +0.000578 [+0.000506, +0.000648] | +42.27 [+0.00, +84.35] | +53.36 [-335.91, +506.96] |
+| B2 | filtered | -0.003050 [-0.003439, -0.002643] | +0.000569 [+0.000495, +0.000640] | +41.50 [+2.62, +83.75] | +83.38 [-315.84, +556.64] |
 
 **How much does the simulation matter?** With 100,000 paired draws per panel, the M2v3 minus B2 R50 interval is [+3.01, +84.67] on the full sample and [+1.47, +84.06] after filtering. In independent batches of 2,000 draws, the respective lower bounds were positive in 47/50 and 39/50 batches. This measures simulation variability on fixed scores. It cannot resolve uncertainty from the original split, training or adaptive selection. R30 against B2 and both rejection intervals against B1 still span zero. [Endpoint precision](precision.md)
 
-At the main full-sample operating points, approximately 352 and 86 background jets survive out of 201,914. For example, R50 = 201,914 / 352 = 573.62. A change of one surviving background jet at R30, holding the cut calculation fixed, would move the ratio from 2347.84 to 2320.85. The actual bootstrap recalculates the signal-efficiency cut in every draw.
+At the main full-sample operating points, approximately 352 and 86 background jets survive out of 201,914. For example, R50 = 201,914 / 352 = 573.62. A change of one surviving background jet at R30, holding the cut calculation fixed, would move the ratio from 2347.84 to 2320.85. The actual bootstrap recalculates the signal-efficiency cut in every draw. [All Top comparisons including calibration and earlier fits](direct-comparisons.md)
 <!-- END contrasts -->
 
 The [independent scorer](../../src/collider_ml/evaluation/evidence.py) and [analysis script](../../scripts/audit_scores.py) recompute accuracy, tie-aware AUC, operating points, stable likelihoods, Brier scores, calibration, backgrounds and the saved example checks. The [pipeline bootstrap](../../scripts/compute_paired_bootstraps.py) in a separate result directory also reproduced the entire original [comparison JSON](../../results/_paired_comparisons.json) exactly. The new intervals are **pointwise**, paired by jet within class and conditional on the trained checkpoints and fitted temperatures. The complete [results table](../summary.md) includes B1 and M2v2, accuracy, raw and calibrated loss, numerical discrepancies and alternative exclusions.
@@ -134,6 +134,10 @@ On the first optimizer batch, only the shuffled labels matched both logged loss 
 
 Of 9 fixed endpoints, 5 fell below the AUC band and 4 above it. Relative to predicting one half, log loss changed by -0.000280 to +0.000324 nats per jet. Log-odds SD ranged from 0.000282 to 0.002528. Excluding overlaps and repeats from A switched 0/9 checkpoint decisions. Ranks measure ordering even for almost constant probabilities. Neither an AUC difference nor a rank correlation establishes a causal mechanism or proves leakage absent. [Validation control study](validation-controls.md)
 
+### Why can shuffled training labels still yield a ranking?
+
+On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. Our original label control C1a still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage. [All assignments and checks](control-ranking.md)
+
 ### Ranking at similar mass and particle count
 
 On filtered Top jets, proximity to the reference top mass alone gives AUC 0.9273. Comparing signal and background within the same 10 GeV mass and five-particle count bins gives 0.9314 for M2v3 and 0.9280 for B2. The paired difference is 0.003389 [0.002743, 0.004036] (approximate conditional 95% interval). The required class support leaves 57,280/198,384 background and 193,283/198,525 signal jets. This post hoc comparison changes the population and leaves finer variation within bins. It cannot isolate a mechanism. [Methods and all strata](input-sensitivity.md)
@@ -142,9 +146,9 @@ Of 4,018,000 jets across the six splits, 20 triggered the identity fallback and 
 
 ### Which jet properties can a linear model read out?
 
-On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and [FastJet (Cacciari et al.)](https://arxiv.org/abs/1111.6097) versions of [Thaler & Van Tilburg’s τ₃/τ₂](https://arxiv.org/abs/1011.2268) were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
 
-After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
+After excluding repeated jets and matches to earlier splits, a standard [ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
 
 For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new response permutations, 601 gave positive test R² and 88 reached or exceeded that first shuffled value. This conditional reference describes the effect of reassigning validation targets. It cannot establish that the classification experiment is free of leakage. [Targets and controls](probe-sensitivity.md)
 
@@ -154,5 +158,5 @@ Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,4
 
 ### Quark and gluon jets across simulations
 
-The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](qg-comparison.md)
+The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](qg-comparison.md)
 <!-- END supplement -->

@@ -7,7 +7,7 @@
 ## Assessment
 
 <!-- BEGIN finding -->
-The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending.
+The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending.
 <!-- END finding -->
 
 The omission of a trained local QG comparator in the original submission prevents a within-study comparison on this task. The [original M4a scores](../../results/t1_m4a_qg_exp_muon_reg_s42.json) and the [partial B5a history](../experiments/t1_b5a_qg_exp_muon_reg_s42/experiment.md) were visible when the new comparison was specified. The two follow-ups address how the same-width models compare and how well the **same frozen weights** work on different simulations. Neither answers the [registered](../preregistration.md) multi-seed or single-component questions.
@@ -17,10 +17,19 @@ The omission of a trained local QG comparator in the original submission prevent
 
 | Stage | Elapsed or estimate | Resources or constraint |
 | --- | ---: | ---: |
-| New slim fit on Pythia | Plan around 5.9 h from M4a, throughput may differ | FP32, local GPU |
+| New slim fit on Pythia | At 25,000/100,000 updates, extrapolated fit time 4.4 h from the first quarter. Excludes interrupted prefix, throughput may change | FP32, local GPU |
 | Slim on Pythia, one selected state | Pending | Freeze and publish first |
 | M4a on Herwig | Pending | No adaptation |
 | Slim on Herwig | Pending | No adaptation |
+
+An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](qg-precheckpoint.md)
+
+Through validation at update 25,000 of 100,000 in the fresh QG baseline, median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. CPU and RAM show sample means for the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](../experiments/resource-use.md)
+
+| Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Interrupted QG attempt · prior](../../results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
+| [QG through first quarter · prior](../../results/resources/qg-start.json.gz) | 1,989 | 66.4 | 76.6% | 4.46 / 5.00 | 31.5% / 49.3% | 5.05 / 26.05 |
 
 Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END status -->

@@ -43,7 +43,7 @@ The [restart check](../tests/test_qg_fit.py) recovered the same synthetic CPU an
 | M1 | 50,000 | 50,000 | 50,200 | 2,500, 10,000 | — | 3.484 | 6.982 | 44.7 | 31.14 |
 | B5a | 35,000 | 40,000 | 42,600 | — | — | 1.681 | 3.041 | 50.1 | 27.83 |
 
-[Telemetry](../results/_provenance.json) from local runs. Hours are reported elapsed training time, including validation where timed. Dashes indicate no recorded value or no restart. Memory in GiB shows peak PyTorch allocation, maximum sampled GPU reservation and maximum sampled system RAM. CPU is the mean of system samples. These are neither total GPU usage nor dedicated process CPU/RAM. C1b reused M2v2. M1 and B5a are paused. No cloud training charge was reported. Electricity, energy, GPU utilization and total search cost were not measured.
+[Telemetry](../results/_provenance.json) from local runs. Hours are reported elapsed training time, including validation where timed. Dashes indicate no recorded value or no restart. Memory in GiB shows peak PyTorch allocation, maximum sampled GPU reservation and maximum sampled system RAM. CPU is the mean of system samples. These are neither total GPU usage nor dedicated process CPU/RAM. C1b reused M2v2. M1 and B5a are paused. No cloud training charge was reported. The original logs lack electricity, energy, GPU utilization and total search cost measurements.
 <!-- END resources -->
 
 The interrupted M1 and B5a states are local training checkpoints. Published weights are for evaluation and exclude optimizer state. [How to reproduce](../docs/reproducibility.md)
@@ -59,7 +59,13 @@ Validation-only controls have 9 of 9 fits frozen and 9 assessments complete. At 
 
 On the first optimizer batch, only the shuffled labels matched both logged loss and gradient norm within tolerance in 9/9 fits. Both assignments matched in 0, and the shuffled targets missed at least one tolerance in 0. Replaying the released states on A and B reproduced both logits exactly for 1,728,000 of 1,728,000 predictions with 0 class changes. Jets recur across states. This check cannot certify the targets of every update or the historical fit. [Validation control study](reviews/validation-controls.md)
 
+### Why can shuffled training labels still yield a ranking?
+
+On validation panel B, for 9 of 9 final shuffled-training-label controls, reassigning evaluation labels within mass and particle-count bins gave an average AUC closer to the observed AUC than the unrestricted mean of 0.5. Observed minus expected AUC ranged from -0.010088 to +0.023323. Our original label control C1a still scored 0.573954 against a joint-bin mean of 0.544775 on B. The remaining gap has no unique explanation. This post hoc check cannot rule out leakage. [All assignments and checks](reviews/control-ranking.md)
+
 The validation-only shuffled-label matrix is complete. No more runs are scheduled for that control.
+
+The [paired Top analysis](reviews/direct-comparisons.md) adds comparisons with the adapted Particle Flow Network and the earlier design using saved test predictions. These are exploratory comparisons of fixed fits.
 
 ### How stable are the rejection intervals?
 
@@ -67,9 +73,9 @@ With 100,000 paired draws per panel, the M2v3 minus B2 R50 interval is [+3.01, +
 
 ### Which jet properties can a linear model read out?
 
-On 2,000 Top and 2,000 QG test jets, the rank correlations between local and FastJet τ₃/τ₂ were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
+On 2,000 Top and 2,000 QG test jets, the rank correlations between local and [FastJet (Cacciari et al.)](https://arxiv.org/abs/1111.6097) versions of [Thaler & Van Tilburg’s τ₃/τ₂](https://arxiv.org/abs/1011.2268) were 0.8796 and 0.5751. These observables are sensitive to the definition. Fixed-penalty and control readouts are available for 6 of 6 taggers.
 
-After excluding repeated jets and matches to earlier splits, a ridge regression on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes in FastJet. For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
+After excluding repeated jets and matches to earlier splits, a standard [ridge regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html) on M2v3 features gave test R² 0.9785 for mass (9,839 jets). For τ₃/τ₂ (1,987 jets), R² was 0.5897 using local axes and 0.6152 using exclusive kₜ axes from [Cacciari et al.’s FastJet](https://arxiv.org/abs/1111.6097). For this last target, permuting validation targets gave -0.0347 and predicting their mean gave -0.0007. Negative R² means greater squared error than predicting the test mean. The two definitions have different target variances. Recovering a property from features cannot establish that it drives classification.
 
 For mass the original shuffled M2v3 regression scored 0.0245. Of 2,000 new response permutations, 601 gave positive test R² and 88 reached or exceeded that first shuffled value. This conditional reference describes the effect of reassigning validation targets. It cannot establish that the classification experiment is free of leakage. [Targets and controls](reviews/probe-sensitivity.md)
 
@@ -81,16 +87,25 @@ The [interventions](reviews/ablation-plan.md) use 13 validation passes per class
 
 ### Quark and gluon jets across simulations
 
-The original slim QG run B5a remains paused. A fresh same-width training comparison is specified. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
+The original slim QG run B5a remains paused. A fresh same-width fit has started. Validation selection and test assessment are pending. External predictions on Herwig are pending. [Design, data and contrasts](reviews/qg-comparison.md)
 
 **QG follow-up** · 0/4 stages archived, 4 outstanding. [Protocol](reviews/qg-comparison-plan.md) · [Generator test](reviews/generator-plan.md) · [Evidence](reviews/qg-comparison.md). The original B5a run stays paused.
 
 | Stage | Elapsed or estimate | Resources or constraint |
 | --- | ---: | ---: |
-| New slim fit on Pythia | Plan around 5.9 h from M4a, throughput may differ | FP32, local GPU |
+| New slim fit on Pythia | At 25,000/100,000 updates, extrapolated fit time 4.4 h from the first quarter. Excludes interrupted prefix, throughput may change | FP32, local GPU |
 | Slim on Pythia, one selected state | Pending | Freeze and publish first |
 | M4a on Herwig | Pending | No adaptation |
 | Slim on Herwig | Pending | No adaptation |
+
+An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Interruption and replay](reviews/qg-precheckpoint.md)
+
+Through validation at update 25,000 of 100,000 in the fresh QG baseline, median whole-GPU activity was 75% at 1,989 regular samples versus 30% at 126 optimizer logs. The two schedules observe different parts of the workload. Memory is in GiB. CPU and RAM show sample means for the model process and the whole host. GPU use includes other processes. The observation span omits startup or shutdown time outside sampling. [Timing, hardware and validation scores](experiments/resource-use.md)
+
+| Observed windows | Samples | Span (min) | GPU busy | VRAM mean / max | CPU process / host | RAM process / host |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Interrupted QG attempt · prior](../results/resources/qg-interrupted.json.gz) | 117 | 3.9 | 75.5% | 3.59 / 3.89 | 30.0% / 61.5% | 4.96 / 26.20 |
+| [QG through first quarter · prior](../results/resources/qg-start.json.gz) | 1,989 | 66.4 | 76.6% | 4.46 / 5.00 | 31.5% / 49.3% | 5.05 / 26.05 |
 
 Time covers the recorded phases. Herwig entries exclude Pythia replay and both samples' bootstrap calculations. Host measurements cover all processes. Local hardware, no cloud charge. Energy and monetary cost on the host were not measured.
 <!-- END supplement -->

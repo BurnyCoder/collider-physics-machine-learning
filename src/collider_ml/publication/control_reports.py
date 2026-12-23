@@ -445,6 +445,8 @@ def report(d):
         "## Findings",
         summary(c),
         interpretation(c),
+        "The [restricted label permutations](control-ranking.md) ask how much of the pooled ranking "
+        "persists on average when the class frequencies in mass and multiplicity bins are preserved.",
         progress(c),
         "## Fixed design",
         design(c),
@@ -650,6 +652,8 @@ model.eval()
 ```
 
 The saved scores use the fixed GPU batching. No calibration or test fine-tuning is performed. A fresh CPU forward pass can differ by roundoff. For the class-one probability apply a softmax over the two logits and take column one.
+
+The [fixed-score analysis]({REPO}/blob/main/reports/reviews/control-ranking.md) compares pooled validation AUC with its expected value when evaluation labels are reassigned only among jets of similar mass and multiplicity. This is a separate descriptive analysis of the same predictions.
 """
 
 

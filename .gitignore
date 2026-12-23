@@ -34,6 +34,7 @@ build/
 !results/qg_followup/*.npz
 !results/early_top/*.npz
 !results/_precision_draws.npz
+!results/_direct_draws.npz
 /tmp/
 /data/
 /checkpoints/

@@ -4,14 +4,18 @@
 const $ = id => document.getElementById(id);
 const root = "https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/";
 const colors = { M2v3:"#007566", B2:"#205096", B1:"#a34310", M2v2:"#7747ad",
-  C2:"#635132", C1a:"#ba3666", M1:"#476379", M4a:"#007566", B5a:"#205096" };
+  C2:"#635132", C1a:"#ba3666", M1:"#476379", M4a:"#007566", B5a:"#205096", slim:"#a34310" };
 const measures = { nll:"Raw log loss", roc_auc:"ROC AUC", r50:"Rejection at 50%", r30:"Rejection at 30%",
-  accuracy:"Accuracy", nll_temp_scaled:"Scaled log loss" };
+  accuracy:"Accuracy", nll_temp_scaled:"Scaled log loss", brier:"Brier score", ece_raw:"Binned calibration error",
+  ece_temp_scaled:"Scaled calibration error" };
+const runName = k => k==="slim" ? "L-GATr-slim (prior, fresh fit)" : `${k} (${data.attribution.roles[k]})`;
 const tasks = { top:"Top vs QCD", qg_exp:"Quark vs gluon" };
 const isNum = Number.isFinite;
 const count = n => isNum(n) ? n.toLocaleString("en-US") : "—";
 const fmt = (n,k=4) => isNum(n) ? n.toFixed(k).replace(/^-0\.0+$/,m=>m.slice(1)) : "—";
-const signed = (n,k) => (n>0 ? "+" : "") + fmt(n,k);
+// Preserve tiny nonzero interval endpoints even when the default precision rounds to zero.
+const signed = (n,k) => (n>0 ? "+" : "") +
+  (isNum(n) && n!==0 && Number(n.toFixed(k))===0 ? n.toExponential(2) : fmt(n,k));
 const digits = key => ["r50","r30"].includes(key) ? 2 : 6;
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pct = n => isNum(n) ? fmt(100*n,3)+"%" : "—";
@@ -31,24 +35,32 @@ function table(headers, rows, caption) {
 }
 
 // A true zero is always in the displayed domain. Match scale across both panel rows.
-function pairPlot(values, metric) {
-  const lower = metric.includes("nll"), d = digits(metric);
+function pairPlot(values, metric, left, right) {
+  const lower = !["accuracy","roc_auc","r50","r30"].includes(metric), d = digits(metric);
   const a = values.full[metric], b = values.filtered[metric];
-  const lo = Math.min(0,a.ci95_low,b.ci95_low);
-  const hi = Math.max(0,a.ci95_high,b.ci95_high);
+  const lo = Math.min(0,a.ci95_low,b.ci95_low,a.estimate,b.estimate);
+  const hi = Math.max(0,a.ci95_high,b.ci95_high,a.estimate,b.estimate);
   const x = n => 10 + 380*(n-lo)/(hi-lo || 1);
   function row(c,name,color) {
-    return `<div class="pair-row" style="color:${color}"><b>${name} &nbsp; ${signed(c.estimate,d)}</b>
-      <span>[${fmt(c.ci95_low,d)}, ${fmt(c.ci95_high,d)}]</span></div>
+    const panel = name.toLowerCase(), xs = [left,right].map(k=>runs[k][panel][metric]);
+    const points = [left,right].map((k,i)=>{
+      const better = xs[i]!==xs[1-i] && (xs[i]<xs[1-i])===lower;
+      const tag = better?"strong":"span";
+      return `<${tag}>${esc(runName(k))} ${fmt(xs[i],d)}</${tag}>`;
+    }).join("");
+    const more = c.larger?`<small>${count(data.direct.larger_size)} draws [${c.larger.map(n=>signed(n,d)).join(", ")}]</small>`:"";
+    return `<div class="pair-row" style="color:${color}"><b>${name} Δ ${signed(c.estimate,d)}</b>
+      <span>[${signed(c.ci95_low,d)}, ${signed(c.ci95_high,d)}]</span></div>
+      <div class="pair-points">${points}</div>
       <svg viewBox="0 0 400 26" aria-hidden="true">
         <path d="M10 13H390" stroke="#d3dee6"/>
         <path d="M${x(0)} 1V25" stroke="#516877" stroke-dasharray="3 2" stroke-width="1.5"/>
         <path d="M${x(c.ci95_low)} 7v12m0 -6H${x(c.ci95_high)}v-6v12" fill="none" stroke="${color}" stroke-width="2"/>
         <circle cx="${x(c.estimate)}" cy="13" r="5.6" fill="${color}" stroke="#fff"/>
-      </svg>`;
+      </svg>${more}`;
   }
   return `<article class="pair"><div class="pair-heading"><h3>${measures[metric]}</h3>
-    <small>${lower ? "← Lower" : "Higher →"} favors M2v3</small></div>
+    <small>${lower ? "← Lower" : "Higher →"} favors ${esc(left)}</small></div>
     ${row(a,"Full","#145197")}${row(b,"Filtered","#007566")}</article>`;
 }
 
@@ -68,7 +80,7 @@ function precision(base) {
         limits(row.pooled), limits(row.mc[0]), `${row.lower_positive} / ${r.blocks}`]);
     }
   }
-  box.innerHTML=`<p><b>M2v3 minus ${esc(base)}.</b> The same test rows were resampled in ${count(r.blocks)} independent blocks.
+  box.innerHTML=`<p><b>${esc(runName("M2v3"))} minus ${esc(runName(base))}.</b> The same test rows were resampled in ${count(r.blocks)} independent blocks.
     More draws reduce numerical error in the reported endpoints. They do not add independent training runs.</p>
     ${table(["Panel","Metric",`${count(r.length)} draws`,`${count(r.blocks*r.length)} draws`,"MC interval for lower limit","Lower > 0"],rows,"Rejection interval precision")}
     <p>The draw columns show paired 95% jet intervals. MC gives a 95% Monte Carlo interval for the lower endpoint alone.
@@ -76,19 +88,21 @@ function precision(base) {
 }
 
 function paired() {
-  const base = $("baseline").value;
-  const pair = data.pairs[base];
-  precision(base);
-  $("pairNote").textContent = `Each point is the observed difference. The line and brackets show a 95% paired bootstrap interval from ${count(runs.M2v3.replicates)} resamples of the same jets. The dashed line marks zero. Each metric has its own scale.`;
-  $("pairCards").innerHTML = ["nll","roc_auc","r50","r30","accuracy","nll_temp_scaled"]
-    .map(m=>pairPlot(pair,m)).join("");
-  const main = runs.M2v3;
-  const context = {
-    B2:"Both full-sample rejection intervals include zero. After exclusions only the R50 interval is entirely positive. The larger simulation puts the R50 lower endpoint above zero on both panels.",
-    B1:"The loss and ranking differences favor M2v3. Both rejection intervals include zero on both panels.",
-    M2v2:"R50 is higher on both panels. R30 clears zero only after filtering. Numerical floors, regularization and schedule changed together."
-  };
-  $("pairRead").textContent = `Original ${count(main.replicates)} resamples · ${context[base]} See the simulation check for endpoint uncertainty. Full test · ${count(main.full_n)} jets. Filtered · ${count(main.filtered_n)}. Accuracy differences are proportions. Each interval concerns these checkpoints, with one training seed.`;
+  const left = $("candidate").value;
+  $("baseline").querySelector('[value="M2v2"]').disabled = left==="M2v2";
+  if ($("baseline").value===left) $("baseline").value="B2";
+  const base = $("baseline").value, key = left+"-"+base;
+  const pair = {full:data.direct.full[key],filtered:data.direct.filtered[key]};
+  const more = left==="M2v3" && Boolean(data.pairs[base]);
+  $("mcDetail").hidden = !more;
+  if (more) precision(base);
+  $("pairNote").textContent = `${runName(left)} minus ${runName(base)}. Underlines mark the better observed score. Dots show their differences. Lines show pointwise 95% paired ranges from ${count(data.direct.repeats)} resamples. Dashed lines mark zero. Each metric has its own scale.`;
+  $("pairCards").innerHTML = Object.keys(measures).map(m=>pairPlot(pair,m,left,base)).join("");
+  const main = runs[left], right = runs[base];
+  const times = `Training time · ${runName(left)} ${fmt(main.seconds/3600,3)} h vs ${runName(base)} ${fmt(right.seconds/3600,3)} h.`;
+  $("pairRead").textContent = `${times} Full test · ${count(main.full_n)} jets. Filtered · ${count(main.filtered_n)}. Accuracy uses fractions. Each interval concerns these fitted checkpoints, with one training seed. Binned calibration ranges are descriptive. A range including zero leaves direction unresolved. Larger simulations use the same test examples.`;
+  $("tradeoffs").innerHTML = table(["Our model","Compared with","Better for ours","Worse for ours","Equal"],
+    data.attribution.directions.map(r=>r.map(esc)), "Observed metric directions on the same test jets");
   const rows = [];
   for (const [ds,s] of Object.entries(data.splits)) {
     const m = s.rounded;
@@ -121,15 +135,22 @@ function benchmark(ds) {
       const m = r[panel];
       const same = panel==="train_excluded" && data.splits[ds].rounded.train_test===0;
       const c = r[(same?"full":panel)+"_intervals"]?.[metric];
-      const title = link(evidence(r),key);
+      const title = link(evidence(r),runName(key));
       rows.push([title,esc(r.label),count(r.params),pct(m.accuracy),fmt(m.roc_auc,6),fmt(m.r50,2),fmt(m.r30,2),fmt(m.nll,6),fmt(m.nll_temp_scaled,6)]);
       const text = fmt(m[metric],d) + (c? ` [${fmt(c.ci95_low,d)}, ${fmt(c.ci95_high,d)}]`:"");
       if (isNum(m[metric])) marks.push({title, text, n:m[metric], low:c?.ci95_low, high:c?.ci95_high, color:"#007566"});
     }
+    if (ds==="qg_exp" && data.qg.comparison) {
+      // The audited exclusion policy retains every test row on this task.
+      const q=data.qg, m=q.comparison.slim;
+      const title=link(root+"reports/reviews/qg-comparison.md","L-GATr-slim (prior)");
+      rows.push([title,"Petitjean et al. · follow-up",count(q.fit.params),pct(m.accuracy),fmt(m.roc_auc,6),fmt(m.r50,2),fmt(m.r30,2),fmt(m.nll,6),fmt(m.nll_temp_scaled,6)]);
+      marks.push({title, text:fmt(m[metric],d), n:m[metric], color:"#007566"});
+    }
   }
   if (src!=="local") {
     for (const r of data.references.filter(r=>r.dataset===ds)) {
-      const title = link("https://arxiv.org/pdf/"+r.arxiv,r.name);
+      const title = link("https://arxiv.org/pdf/"+r.arxiv,r.name+" · "+data.attribution.papers[r.name]);
       const n = r[metric], e = r[metric+"_err"];
       rows.push([title,esc(r.training)+" · paper",esc(r.size),pct(r.accuracy),fmt(r.roc_auc,6),fmt(r.r50,2),fmt(r.r30,2),"—","—"]);
       if (isNum(n)) marks.push({title, n, low:isNum(e)?n-e:null, high:isNum(e)?n+e:null,
@@ -143,8 +164,8 @@ function benchmark(ds) {
   const sampleSize = panel==="full" ? local[0][1].full_n : panel==="filtered" ? local[0][1].filtered_n :
     local[0][1].full_n-data.splits[ds].rounded.train_test;
   const summary = ds==="top" ?
-    "C1a shuffled training labels. C1b mismatched jets and labels. C2 is the local PFN." :
-    "M4a was trained separately with particle ID and charge on a local file split. B5a is paused. No test inputs matched training under the audited keys. The new comparison is under Simulations.";
+    "Our controls shuffled training labels (C1a) or mismatched jets and labels (C1b). C2 adapts Komiske et al.’s PFN." :
+    "We trained M4a with particle ID and charge on a local file split. The earlier baseline B5a is paused. No test inputs matched training under the audited keys. See Simulations for the new comparison.";
   return `<article class="task"><h3>${tasks[ds]}</h3>
     ${src==="papers"?"":`<p>Local test · ${count(sampleSize)} jets. ${summary}</p>`}
     ${plot}${table(["Model","Description","Parameters","Accuracy","AUC","R50","R30","NLL","NLL(T)"],rows,tasks[ds]+" results")}</article>`;
@@ -155,7 +176,7 @@ function benchmarks() {
   $("panel").disabled = ["papers","track2"].includes(source) || ds==="jetclass";
   let html;
   if (ds==="jetclass") html = noData("No local JetClass evaluation. Published reference rows are in the linked benchmark review.");
-  else if (source==="track2") html = noData("No local pretrained evaluation. The OmniLearned wrappers and fusion proposal have no test scores.");
+  else if (source==="track2") html = noData("No local pretrained evaluation. Our proposed adaptation of Bhimji et al.’s OmniLearned and our fusion proposal have no test scores.");
   else {
     const legend = source==="papers"?"": "Green points are local estimates. Brackets show 95% test-jet intervals where computed. ";
     const ref = source==="local"?"":"Blue points are published on their original samples. Reported ± spreads have different meanings. ";
@@ -194,8 +215,15 @@ function events() {
   const rows = arms.map(k=>{
     const row = runs[k].samples.find(v=>v.index===s.index);
     if (!row || row.true_label!==s.true_label) throw Error("Inconsistent sample identity");
-    return [link(evidence(runs[k]),k),fmt(row.probabilities[1],5),esc(row.pred_name),row.pred_label===s.true_label?"Correct":"Miss"];
+    return [link(evidence(runs[k]),runName(k)),fmt(row.probabilities[1],5),esc(row.pred_name),row.pred_label===s.true_label?"Correct":"Miss"];
   });
+  if (qg && data.qg.comparison) {
+    const ref=data.qg.comparison.examples.find(row=>row.row===s.index);
+    if (!ref || ref.label!==s.true_label) throw Error("Inconsistent QG example");
+    const p=ref.quark.slim, outcome=Number(p>=.5);
+    rows.push([link(root+"reports/reviews/qg-comparison.md","L-GATr-slim (prior)"),
+      fmt(p,5),outcome?"quark":"gluon",outcome===s.true_label?"Correct":"Miss"]);
+  }
   const title = shuffled?"Target label only":"Ground truth";
   const explanation = shuffled?noData("The entire jet has been permuted relative to the label. The target does not identify this jet’s physical class."):"";
   $("eventText").innerHTML = `<h3>${title} · ${esc(s.true_name)} &nbsp; / &nbsp; row ${s.index}</h3>
@@ -431,15 +459,37 @@ function earlyResults() {
     noData("We test the sign across seeds, adjusting for three comparisons. A direction also requires agreement with the mean. Intervals describe jet sampling for the fixed fits. They omit seed uncertainty.");
 }
 
+// Keep short driver windows separate from allocator peaks in the optimizer logs.
+function observations() {
+  const u=data.resources;
+  if (!u) { $("resourceDetails").hidden=true;return; }
+  const names={"qg-interrupted":"QG interrupted · prior","qg-start":"QG first quarter · prior",
+    "qg-fit":"QG training · prior","qg-eval":"QG assessment · prior","qg-m4a":"M4a transfer · ours",
+    "qg-slim":"Slim transfer · prior"};
+  const rows=Object.entries(u.traces).map(([k,r])=>[
+    esc(names[k]||k),count(r.count),fmt(r.span/60,1),fmt(r.gpu.mean,1),fmt(r.used_gib.mean,2),fmt(r.used_gib.max,2),
+    fmt(r.process_cpu.mean,1),fmt(r.host_cpu.mean,1),fmt(r.rss_gib.mean,2),fmt(r.host_ram_gib.mean,2)]);
+  $("resourceTable").innerHTML=`<p>First ${count(u.through)} updates of the fresh QG baseline · median GPU activity
+    ${fmt(u.regular.gpu.median,1)}% at regular readings vs ${fmt(u.logged.median,1)}% at training logs.
+    The sampling schedules cover different parts of the workload. Table entries are sample means unless labeled.
+    GPU readings include other applications. Memory is in GiB. CPU is a share of all logical CPUs.</p>`+
+    table(["Observed run","Samples","Span (min)","GPU %","VRAM","VRAM max","Process CPU %","Host CPU %","Process RAM","Host RAM"],
+      rows,"Independent hardware observations");
+}
+
 // Use every logged point and break lines on step rollback. Do not extrapolate paused runs.
 function curves() {
   const task = $("curveTask").value, metric = $("curveMetric").value;
-  const keys = Object.keys(data.logs).filter(k=>(["M4a","B5a"].includes(k)?"qg_exp":"top")===task);
+  const logs = {...data.logs}, f=data.qg.fit, u=data.resources;
+  if (u) logs.slim = {training:f?.train||u.train, validation:f?.validation||u.rows,
+    best_step:f?.best_step,latest_step:f?.total_steps,peak_allocated_gib:f?.peaks?.vram_peak_gb,
+    max_sampled_system_ram_gib:f?.peaks?.ram_used_gb};
+  const keys = Object.keys(logs).filter(k=>(["M4a","B5a","slim"].includes(k)?"qg_exp":"top")===task);
   $("curveKeys").innerHTML = keys.map(k=>`<button type="button" data-key="${k}" aria-pressed="${visible.has(k)}">
-    <span class="chip" style="background:${colors[k]}"></span>${k}${runs[k]?"":" · paused"}</button>`).join("");
+    <span class="chip" style="background:${colors[k]}"></span>${esc(runName(k))}${k==="M1"?" · paused":""}</button>`).join("");
   const ids = keys.filter(k=>visible.has(k)), entries = [];
   for (const id of ids) {
-    const log = data.logs[id];
+    const log = logs[id];
     let segment = [];
     const points = metric==="loss_total"?log.training:log.validation.map(e=>[e.step,e[metric]]);
     for (const [x,y] of points) {
@@ -461,11 +511,12 @@ function curves() {
   const name = $("curveMetric").selectedOptions[0].textContent;
   tracePlot($("curve"),entries,name,colors);
   $("curveNote").textContent = `${name} · unsmoothed logged values, vertical axis zoomed. Prefix sizes and recipes differ. Historical losses are sampled optimizer steps. M1 and B5a are paused. C1b reused M2v2.`;
+  if (ids.includes("slim") && !f) $("curveNote").textContent+=` The new prior baseline is a saved snapshot through update ${count(u.through)} of ${count(u.steps)}. No test result yet.`;
   $("logTable").innerHTML = table(["Run","Prefix","Best step","Latest saved","Peak alloc. GiB","System RAM max GiB","Mean system CPU %"],
-    ids.map(k=>{const l=data.logs[k];return [k,count(runs[k]?.prefix),count(l.best_step),count(l.latest_step),fmt(l.peak_allocated_gib,2),
+    ids.map(k=>{const l=logs[k];return [esc(runName(k)),count(runs[k]?.prefix??l.validation[0]?.val_n),count(l.best_step),count(l.latest_step),fmt(l.peak_allocated_gib,2),
       fmt(l.max_sampled_system_ram_gib,2),fmt(l.mean_sampled_cpu_percent,1)];}),"Training history") +
-    table(["Run","Step","Val. loss","Accuracy","AUC","R50","R30"],ids.flatMap(k=>data.logs[k].validation.map(e=>
-      [k,count(e.step),fmt(e.val_loss,5),pct(e.val_accuracy),fmt(e.val_roc_auc,6),fmt(e.val_r50,2),fmt(e.val_r30,2)])),"Validation checkpoints");
+    table(["Run","Step","Val. loss","Accuracy","AUC","R50","R30"],ids.flatMap(k=>logs[k].validation.map(e=>
+      [esc(runName(k)),count(e.step),fmt(e.val_loss,5),pct(e.val_accuracy),fmt(e.val_roc_auc,6),fmt(e.val_r50,2),fmt(e.val_r30,2)])),"Validation checkpoints");
 }
 
 // A changes checkpoint choice. The primary panel B estimate always uses the last step.
@@ -488,6 +539,30 @@ function controls() {
   }
   $("controlCell").onchange=controlDetail;
   controlDetail();
+}
+
+// Compare all three states on the same panel. SD describes random reassignments of labels.
+function rankReference(record) {
+  const {steps,ranks}=data.controls;
+  if (!ranks) return "";
+  const group=ranks.groups.joint;
+  const keys=steps.map(s=>[count(s)+" steps","cell"+record.cell+"_"+s]);
+  keys.push(["Our control C1a","C1a"],["Our M2v3","M2v3"]);
+  const rows=keys.map(([label,key])=>{
+    const r=ranks.states[key];
+    return [label,fmt(r.observed,6), ...["global","mass","count","joint"].map(k=>fmt(r[k].mean,6)),
+      fmt(r.joint.sd,6),signed(r.joint.residual,6)];
+  });
+  return `<h3>Shuffle the evaluation labels · cell ${record.cell}</h3>
+    <p>Keep scores fixed on B. Each reference mean preserves the class counts within its bins.
+    Mass uses 10 GeV bins, count uses exact multiplicity and joint uses 10 GeV by 5 particles.
+    Only ${count(group.exchangeable_rows)} jets can switch labels in the joint calculation.</p>
+    ${table(["State","Observed AUC","Unrestricted","Mass","Count","Joint","Joint SD","Observed − joint"],
+      rows,"Pooled AUC and permutation means")}
+    <p>The SD describes possible label assignments at fixed scores. The last two rows reuse archived
+    predictions. Our true-label M2v3 selection overlapped B. A remaining difference has several possible
+    explanations and cannot establish or exclude leakage.
+    ${link(root+"reports/reviews/control-ranking.md","All states, assumptions and checks ↗")}</p>`;
 }
 
 // Compare eager first-batch statistics with the log and count all prediction mismatches.
@@ -543,6 +618,7 @@ function controlDetail() {
     <p>The reference is the central 95% of AUCs after randomly reassigning B labels to fixed scores. Loss is raw negative log likelihood in nats. Small scores can still order jets.</p>
     ${prevalence}
     ${controlReplay(r)}
+    ${rankReference(r)}
     <div class="two-col"><div class="jet">${jet(sample,null,ex[0])}</div><div>
     <h3>First ${label} jet · #${count(sample.index)}</h3>
     <p>True class ${esc(sample.true_name)} · ${fmt(sample.jet_mass,2)} GeV · ${count(sample.constituents.length)} of ${count(sample.multiplicity)} particles shown. Area follows transverse momentum.</p>
@@ -564,13 +640,13 @@ function inputComparison() {
   }
   const descriptors = {mass:"10 GeV mass bins",multiplicity:"the exact particle count",joint:"10 GeV mass bins and groups of five particles"};
   const labels = {mass:"Higher mass",proximity:"Closer to 172.5 GeV",count:"More particles",
-    negative_mass:"Lower mass",negative_count:"Fewer particles",difference:"M2v3 − B2"};
+    negative_mass:"Lower mass",negative_count:"Fewer particles",difference:"M2v3 (ours) − B2 (prior, widened)"};
   const [neg,pos] = support.included, [n0,n1] = evidence.class_counts;
   const [background,signal] = task==="top" ? ["QCD","top"] : ["gluon","quark"];
   const rows = Object.entries(support.adjusted).map(([key,v])=>{
     const prec = key==="difference"?signed:fmt;
     const ci = v.interval ? `[${prec(v.interval[0],6)}, ${prec(v.interval[1],6)}]` : "Zero estimated variance";
-    return [esc(labels[key] || key),prec(support.pooled[key].auc,6),prec(v.auc,6),ci,prec(evidence.full[key].auc,6)];
+    return [esc(labels[key] || (data.attribution.roles[key]?runName(key):key)),prec(support.pooled[key].auc,6),prec(v.auc,6),ci,prec(evidence.full[key].auc,6)];
   });
   box.innerHTML = `<p class="note">With ${descriptors[bin]}, ${count(support.strata)} of ${count(support.total_strata)}
     bins have at least 50 jets per class. These bins retain ${count(neg)} of ${count(n0)} ${background} jets
@@ -615,7 +691,7 @@ function simCounts() {
   }).join("");
 }
 
-const simNames = {m4a:"M4a", slim:"Slim", paired:"M4a − slim", herwig:"Herwig", pythia:"Pythia"};
+const simNames = {m4a:"M4a (ours)", slim:"L-GATr-slim (prior)", paired:"M4a (ours) − slim (prior)", herwig:"Herwig", pythia:"Pythia"};
 function simThreshold() {
   const t = data.qg.transfer, rate = $("simTarget").value;
   const rows = Object.entries(t.cuts).flatMap(([k,rates])=>{
@@ -635,14 +711,15 @@ function simResults() {
   }
   $("simLabel").onchange = simCounts;
   simCounts();
-  const {fit,comparison:c,transfer:t} = data.qg;
+  const {fit,comparison:c,transfer:t,recovery:r} = data.qg;
   const box = $("simModels");
+  const replay = r ? `<p>An interruption before the first checkpoint required replay from initialization. All ${count(r.rows)} logged updates through step ${count(r.last)} matched at saved precision. <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-precheckpoint.md">Recovery evidence</a></p>` : "";
   if (!fit) {
-    box.innerHTML = noData("The original B5a fit is paused. The new slim fit and external evaluation are pending.");
+    box.innerHTML = noData("B5a (prior) is paused. A fresh L-GATr-slim (prior) fit has begun. Validation selection and external evaluation are pending.") + replay;
     return;
   }
   box.innerHTML = `<h3>A new same-width baseline</h3>
-    <p>Fresh slim training on Pythia used ${count(fit.total_steps)} updates. Validation AUC peaked at ${fmt(Math.max(...fit.validation_aucs),6)} on step ${count(fit.best_step)}. The older B5a fit stays paused.</p>`;
+    <p>Fresh slim training on Pythia used ${count(fit.total_steps)} updates. Validation AUC peaked at ${fmt(Math.max(...fit.validation_aucs),6)} on step ${count(fit.best_step)}. The older B5a fit stays paused.</p>` + replay;
   if (!c) {
     box.insertAdjacentHTML("beforeend",noData("Frozen test assessment pending."));
     return;
@@ -658,10 +735,10 @@ function simResults() {
   }
   append("pythia",{m4a:c.m4a,slim:c.slim},c.examples);
   const gap = r=>signed(r.estimate,6)+" ["+fmt(r.ci95_low,6)+", "+fmt(r.ci95_high,6)+"]";
-  const losses = [["Pythia","M4a − slim",gap(c.paired.nll)]];
+  const losses = [["Pythia",simNames.paired,gap(c.paired.nll)]];
   if (t) {
     append("herwig",Object.fromEntries(Object.keys(t.cuts).map(k=>[k,t.herwig[k].values])),t.examples);
-    if (t.herwig.paired) losses.push(["Herwig","M4a − slim",gap(t.herwig.paired.intervals.nll)]);
+    if (t.herwig.paired) losses.push(["Herwig",simNames.paired,gap(t.herwig.paired.intervals.nll)]);
     for (const [name,r] of Object.entries(t.changes)) losses.push(["Herwig − Pythia",simNames[name],gap(r.intervals.nll)]);
     $("simOperating").hidden = false;
     $("simTarget").innerHTML = options(Object.keys(t.cuts.m4a).sort((a,b)=>b-a).map(k=>[k,k+"%"]));
@@ -669,7 +746,7 @@ function simResults() {
     simThreshold();
   }
   $("simExamples").hidden = false;
-  $("simCases").innerHTML = table(["Simulation","Row","Label","Mass (GeV)","M4a P(quark)","Slim P(quark)"],cases,"First four retained examples by class")+
+  $("simCases").innerHTML = table(["Simulation","Row","Label","Mass (GeV)","M4a (ours) P(quark)","Slim (prior) P(quark)"],cases,"First four retained examples by class")+
     "<p>Rows identify the first four examples of each class within each test sample. A dash means pending. The simulations are independent samples.</p>";
   box.insertAdjacentHTML("beforeend",
     table(["Test","Model",...Object.values(measures)],rows,"QG model performance")+
@@ -681,25 +758,25 @@ function simResults() {
 
 function render() {
   const m = runs.M2v3;
-  $("verdict").textContent = `Ranking improved and log loss fell for these fitted models. The larger simulation favors M2v3 at R50 against B2. R30 and both rejection comparisons with B1 are unresolved. One benchmark training seed, repeated inputs and a failed label-shuffle control (AUC ${fmt(runs.C1a.full.roc_auc,6)} outside 0.49–0.51) limit the claim.`;
+  $("verdict").textContent = `M2v3 (ours) improved accuracy (${pct(m.full.accuracy)} vs ${pct(runs.B2.full.accuracy)}), ranking and log loss over B2 (prior, widened here). Training took longer and binned calibration error was higher. The larger bootstrap favors our model at R50. R30 and both rejection comparisons with B1 (prior) are unresolved. One benchmark training seed, repeated inputs and a failed shuffle control (AUC ${fmt(runs.C1a.full.roc_auc,6)} outside 0.49–0.51) limit the claim.`;
   const s = m.samples[1];
   $("preview").innerHTML = jet(s,"M2v3");
-  $("previewLabel").textContent = `Test jet #${s.index} · ${s.true_name} · M2v3 P(top) ${fmt(s.probabilities[1],5)} ↘`;
-  $("diagnostic").innerHTML = options(Object.entries(runs).map(([k,r])=>[k,k+" · "+r.label]));
+  $("previewLabel").textContent = `Test jet #${s.index} · ${s.true_name} · P(top) ${runName("M2v3")} ${fmt(s.probabilities[1],5)} vs ${runName("B2")} ${fmt(runs.B2.samples[1].probabilities[1],5)} ↘`;
+  $("diagnostic").innerHTML = options(Object.entries(runs).map(([k,r])=>[k,runName(k)+" · "+r.label]));
   $("screen").innerHTML = `<p>Early screens were validation-only. Individual raw histories are missing for most of them. ${link(root+"reports/experiments/t1_stage1_screening/experiment.md","View all ablations and learning rates ↗")}</p>`;
   $("content").hidden = false;
   $("status").hidden = true;
-  paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves(); inputComparison();
+  paired(); benchmarks(); events(); diagnostics(); audit(); controls(); curves(); observations(); inputComparison();
   simResults(); earlyResults();
   const edits = Object.keys(data.ablations?.records||{});
   if (edits.length) {
     $("ablation").hidden = $("ablationLink").hidden = false;
-    $("ablationKey").innerHTML = options(edits.map(k=>[k,k+" · "+runs[k].label]));
+    $("ablationKey").innerHTML = options(edits.map(k=>[k,runName(k)+" · "+runs[k].label]));
     $("ablationKey").onchange = ablation;
     ablation();
   }
   for (const id of ["inputTask","inputBins"]) $(id).onchange = inputComparison;
-  $("baseline").onchange = paired;
+  $("candidate").onchange = $("baseline").onchange = paired;
   for (const id of ["dataset","source","panel","metric"]) $(id).onchange = benchmarks;
   for (const id of ["frame","diagnostic","readoutTarget"]) $(id).onchange = diagnostics;
   $("exampleSet").onchange = ()=>{example=0; events();};
@@ -718,7 +795,7 @@ function render() {
     $("curveKeys").querySelector(`[data-key="${k}"]`).focus({preventScroll:true});
   };
   $("curveTask").onchange = ()=>{
-    visible = new Set($("curveTask").value==="top"?["M2v3","B2","B1","M2v2"]:["M4a","B5a"]);
+    visible = new Set($("curveTask").value==="top"?["M2v3","B2","B1","M2v2"]:["M4a","B5a","slim"]);
     curves();
   };
   $("curveMetric").onchange=curves;

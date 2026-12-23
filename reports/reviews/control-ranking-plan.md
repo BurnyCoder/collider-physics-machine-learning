@@ -1,0 +1,21 @@
+# Which rankings survive a shuffle within similar jets?
+
+**23 December 2026. A post hoc diagnostic fixed before its calculation.** The [validation-only control results](validation-controls.md), the original [failed C1a criterion](independent-review.md), the [test-set comparisons within bins](input-sensitivity.md) and their score directions are known. Mass and constituent count are physical properties of the simulated jets. They can carry real class information. We do not assume that either is a causal confounder.
+
+## Question and prediction
+
+How much of the observed **pooled** ROC AUC would remain on average if the evaluation labels could be exchanged only among jets of similar mass and multiplicity? Use existing raw logit differences on the entire [panel B](validation-control-protocol.md). Keep every fitted function fixed. Average over all permutations of the evaluation labels within each bin. No change is made to any training target, parameter or reported score.
+
+The primary descriptive prediction is that for each of the nine fixed final control states, the **absolute** discrepancy between the observed AUC and the joint-bin permutation mean is smaller than the absolute discrepancy from one half. Report every exception including equality. A smaller discrepancy means that preserving the class frequencies in the bins brings the randomization mean closer to the observed AUC. It does not imply equality, conditional independence or that the network used only these observables. A residual may even point in the opposite direction. No test, p-value, stopping rule, model selection or additional seeds follow from this check.
+
+## Frozen quantities
+
+* Use all 32,000 panel B rows in their original order, independent of how any score performed. Include all nine [control trajectories](../../results/controls/README.md) at initialization, 1,000 and 2,000 updates. Show all repeated initializations so that the shared seed is explicit.
+* Show two context rows on exactly the same panel, using the [archived validation predictions](../../results/frozen/manifest.json) of C1a and M2v3. C1a was selected on A. The M2v3 selection prefix overlaps B. Its row is a descriptive reference for true-label training. No historical fit is repeated. No new test labels or test fits enter the calculation.
+* Use the jet mass and number of physical constituents after the [128-particle cap](../../docs/datasets.md), without model reference tokens. Verify input identities, labels, masks and mass. Reuse the [previously fixed bins](input-sensitivity-plan.md) of 10 GeV in mass and 5 particles in count for the joint analysis. Compare one global group, mass bins alone, exact capped multiplicity alone and the joint bins. Count one-class bins and report how many rows could change labels. Singletons and pure bins contribute their fixed ranks to the mean and zero variance. Do not remove any bin. In contrast, the earlier within-bin comparison averages separately computed AUCs over bins with common support and sufficient counts.
+
+## Randomization calculation
+
+Take global midranks of increasing scores, with one for the smallest untied score. For each bin uniformly reassign its original number of positive labels without replacement, independently between bins. Compute the exact mean and standard deviation of the resulting **pooled** AUC by the rank-sum identity. Check the observed AUC against a separate implementation and the moments against [Hothorn et al., Appendix A](https://www.jstatsoft.org/article/view/v028i08) using [libcoin](https://cran.r-project.org/package=libcoin). Enumerate all permitted assignments on small tied examples, including singleton and pure bins. Randomization spread conditions on all scores and class counts. It is not a sampling interval for the observed AUC.
+
+There is no causal interpretation of the permutation mean. See the [limits of restricted permutations](https://arxiv.org/abs/1911.05139). The permutation is an artificial intervention on the label assignment used for scoring. Underlying events may be dependent, class information may vary inside a bin, and small or pure bins constrain how far assignments can move. Retain all discrepancies, both directions, and uninterpretable cases.

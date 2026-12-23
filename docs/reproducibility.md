@@ -322,6 +322,8 @@ The [design](../reports/reviews/qg-comparison-plan.md), [external protocol](../r
 
 The [source check](../src/collider_ml/evaluation/qg_records.py) compares the bytes of [the split audit](../results/_split_audit.json) against [the pre-fit digest](../results/qg_followup/inputs.json). When upgrading an existing Windows checkout, `git ls-files --eol results/_split_audit.json` should show `w/lf`. An older copy can have `w/crlf` even with an empty Git diff. See [the line-ending rules](../.gitattributes) and [Git's working-tree documentation](https://git-scm.com/docs/git-ls-files#Documentation/git-ls-files.txt---eol). A clean checkout at the same commit provides the original bytes without replacing local edits. Investigate any other mismatch before continuing. Never change the expected digest to accept a different file.
 
+**Interruption before any validation.** The [interrupted prefix and reconstruction](../reports/reviews/qg-precheckpoint.md) are separate from resumes using an optimizer checkpoint. The original process exited during an app update before one existed. Regeneration checks that the reconstructed execution used the same model initialization, source tree, inputs, software and logged training diagnostics. The fit code also requires the old epoch sampler state to match before replay. To preserve this evidence in a comparable incident, inspect the trace first, archive the unfinished log and keep the original trace directory unchanged. Record the decision before starting again. The QG fit command rejects an orphaned log by default. A fresh reproduction in a new directory does not require an interruption.
+
 ### Verify published arrays on CPU
 
 The first command reconstructs all cross-sample matches from archived keys. The second requires a completed fit. When present it also recalculates both models' Pythia scores, the paired differences and every bootstrap draw. The third checks the available external results. Before external testing it checks only input identities, overlap and the original Pythia reference.
@@ -410,3 +412,28 @@ uv run --frozen python scripts/audit_factorial.py --out $out
 Keep the same paths and increment the cell number in [schedule order](../src/collider_ml/evaluation/factorial.py) after checking and retaining each result. The driver requires all preceding cells. Keep all four configurations and initial tensors matched within a seed. Use a single software and hardware setup across the matrix. The fit includes the sole validation event. No command in this procedure opens a Top test data file or chooses a checkpoint from multiple candidates.
 
 On interruption, preserve the files and rerun the same cell at the **same revision**. The [driver](../src/collider_ml/training/factorial_fit.py) checks the source record. A recorded endpoint can be finalized without a refit. Before any endpoint is captured the same fit restarts from initialization, with prior logs retained. Inspect partial or inconsistent artifacts before recovery. Never change seed or select a trajectory by performance. Different hardware, libraries and nondeterministic arithmetic can change the numerical results, as discussed in [PyTorch's reproducibility guidance](https://docs.pytorch.org/docs/2.11/notes/randomness.html).
+
+
+## Reconstruct the pooled AUC reference
+
+The [panel B analysis](../reports/reviews/control-ranking.md) uses archived validation labels and scores. The first command recomputes all moments without a network or GPU and exports round-trip decimal inputs. Run the independent second calculation with [R](https://www.r-project.org/), [pROC](https://cran.r-project.org/package=pROC) and [coin](https://cran.r-project.org/package=coin) including its [libcoin dependency](https://cran.r-project.org/package=libcoin). The [checked table](../results/controls/rank_crosscheck.tsv) records versions. The R script rewrites that table after validating every state, group, mean and SD.
+
+```sh
+uv run --frozen python scripts/audit_control_ranks.py --reference-dir tmp/control-ranks
+Rscript --vanilla scripts/verify_control_ranks.R tmp/control-ranks
+uv run --frozen python -m pytest -q tests/test_control_ranks.py
+```
+
+Add `--prepare` to the first command to rebuild the input archive with the original Top validation CSR file. The [archive loader](../src/collider_ml/evaluation/rank_records.py) checks the assessment IDs, labels, score lengths and mass bins. No test logits are read for this analysis.
+
+## Reproduce the direct Top comparisons
+
+The [additional analysis](../reports/reviews/direct-comparisons.md) uses the frozen Top prediction files, exclusion mask, per-panel validation temperatures and the previously archived [rejection simulations](../results/_precision_draws.npz). It requires no weights, private data or GPU. Start with the [protocol](../reports/reviews/direct-comparisons-plan.md).
+
+```powershell
+uv run --frozen python scripts/audit_direct.py
+uv run --frozen python scripts/audit_direct.py --recompute
+uv run --frozen python scripts/regenerate_all.py
+```
+
+The first command verifies the archive, input order, observed differences, earlier marginal and paired results and initial resamples. The second repeats every class-stratified draw for each model and panel and compares the arrays without replacing them. It can take tens of minutes on one CPU core. Use the last command to check that README tables, the paper, the [comparison report](../reports/reviews/direct-comparisons.md) and explorer agree with the archived values. The large rejection calculation is separate. See [endpoint precision](../reports/reviews/precision.md) to reproduce it.

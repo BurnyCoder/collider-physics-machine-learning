@@ -29,7 +29,7 @@
       <div>
         <div class="eyebrow">Collider physics &nbsp; / &nbsp; simulation study</div>
         <h1>Can particle pairs improve jet tagging?</h1>
-        <p>We compared a transformer that looks at particle pairs in a jet’s rest frame with a wider version of its parent network.</p>
+        <p>We added rest-frame particle pairs and coupled gates to Petitjean et al.’s L-GATr-slim. We compared our extension with two local fits of that prior architecture.</p>
         <p id="verdict"></p>
         <nav class="tabs" aria-label="Explore results">
           <a href="#differences">Paired results</a><a href="#models">Models</a><a href="#events">Jets</a><a href="#checks">Diagnostics</a><a href="#history">Training</a><a href="#inputs">Inputs</a><a id="ablationLink" href="#ablation" hidden>Ablations</a><a href="#early" id="earlyLink" hidden>Seed comparisons</a><a href="#generators">Simulations</a><a href="#supplement">Audit</a>
@@ -44,8 +44,11 @@
     <section class="card" id="differences">
       <div class="section-top">
         <div><div class="eyebrow">01 &nbsp; / &nbsp; Top tagging</div><h2>What changed on the same jets?</h2></div>
-        <label>M2v3 minus
-          <select id="baseline"><option value="B2">B2 · wider slim</option><option value="B1">B1 · slim</option><option value="M2v2">M2v2 · earlier recipe</option></select>
+        <label>Our Top model
+          <select id="candidate"><option value="M2v3">M2v3 (ours)</option><option value="M2v2">M2v2 (ours, earlier)</option></select>
+        </label>
+        <label>Minus comparator
+          <select id="baseline"><option value="B2">B2 (prior, widened here)</option><option value="B1">B1 (prior)</option><option value="C2">C2 · PFN (prior, adapted here)</option><option value="M2v2">M2v2 (ours, earlier)</option></select>
         </label>
       </div>
       <p id="pairNote"></p>
@@ -56,6 +59,10 @@
         <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/precision.md">Simulation plan, both interval limits and seed-count analysis ↗</a>
       </details>
       <div class="note" id="pairRead"></div>
+      <h3>Which model did better on each measure?</h3>
+      <p>Full test, one benchmark training seed. These are directions of the measured values. Calibration error and training time can favor a different model from accuracy. T denotes a temperature fitted on validation data. Each wall time covers the recorded recipe.</p>
+      <div id="tradeoffs"></div>
+      <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/direct-comparisons.md">All paired scores, intervals and limitations ↗</a>
       <details>
         <summary>Overlap counts, exclusions and uncertainty</summary>
         <div id="overlap"></div>
@@ -84,7 +91,7 @@
     <section class="card" id="events">
       <div class="section-top">
         <div><div class="eyebrow">03 &nbsp; / &nbsp; Event display</div><h2>Inspect one test jet</h2></div>
-        <label>Example set<select id="exampleSet"><option value="M2v3">Top · same inputs</option><option value="M4a">Quark vs gluon</option><option value="C1b">C1b · permuted jets</option></select></label>
+        <label>Example set<select id="exampleSet"><option value="M2v3">Top · same inputs</option><option value="M4a">Quark vs gluon</option><option value="C1b">C1b · our input control</option></select></label>
       </div>
       <div id="eventButtons" class="choices" aria-label="Select illustrated row"></div>
       <div class="two-col">
@@ -126,6 +133,10 @@
       <div id="curveKeys" class="choices"></div>
       <div id="curve"></div><p id="curveNote"></p>
       <details><summary>Validation checkpoints and run resources</summary><div id="logTable"></div></details>
+        <details id="resourceDetails"><summary>Independent resource measurements for follow-up runs</summary>
+          <div id="resourceTable"></div>
+          <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/experiments/resource-use.md">Observation windows and measurement methods ↗</a>
+        </details>
       <div id="screen"></div>
     </section>
     <section class="card" id="inputs">

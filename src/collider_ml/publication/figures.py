@@ -18,6 +18,16 @@ BLUE, TEAL, ORANGE, VIOLET = "#1557a8", "#00776b", "#bb4b12", "#7442a4"
 PALETTE = {"M2v3": TEAL, "M2v2": VIOLET, "B1": ORANGE, "B2": BLUE, "M4a": TEAL, "B5a": BLUE}
 
 
+def credited(key):
+    """Use compact labels on plots, including in the shared examples and legends."""
+    from .attribution import ROLES
+
+    role = ROLES[key]
+    if "control" in role:
+        return "Our control " + key
+    return key + (" (prior)" if role.startswith("prior") else " (ours)")
+
+
 def save(fig, name):
     """The paper and README must show exactly the same plot."""
     path = ROOT / "assets" / "figures" / f"{name}.png"
@@ -39,13 +49,13 @@ def rejection(data, dataset):
     """Local percentiles and quoted literature spreads have deliberately different symbols."""
     top = dataset == "top"
     rows = [
-        (k + "  ·  " + r["label"], r, True)
+        (credited(k) + "  ·  " + r["label"].replace("M2v2", "earlier model"), r, True)
         for k, r in data["runs"].items()
         if r["dataset"] == dataset
     ]
     count = len(rows)
     rows += [
-        (r["name"] + ("  (pretrained)" if r["training"] == "pretrained" else ""), r, False)
+        ("Published  ·  " + r["name"] + ("  (pretrained)" if r["training"] == "pretrained" else ""), r, False)
         for r in data["references"]
         if r["dataset"] == dataset
     ]
@@ -56,7 +66,7 @@ def rejection(data, dataset):
         "Background rejection at fixed signal efficiency  ·  higher is better  ·  paper values give context across different recipes",
     )
     fig.subplots_adjust(
-        left=0.308,
+        left=0.342,
         right=0.977,
         wspace=0.12,
         top=1 - 1.45 / fig.get_figheight(),
@@ -135,7 +145,7 @@ def contrasts(data):
     title(
         fig,
         "What changes over the wider baseline?",
-        f"M2v3 minus B2  ·  paired 95% intervals from {data['runs']['M2v3']['replicates']:,} draws  ·  dashed line marks no change",
+        f"M2v3 (ours) minus B2 (prior, widened)  ·  95% intervals from {data['runs']['M2v3']['replicates']:,} paired draws  ·  dashed line marks zero",
     )
     fig.subplots_adjust(left=0.10, right=0.96, top=0.775, bottom=0.105, wspace=0.30, hspace=0.64)
     for ax, (metric, caption) in zip(
@@ -204,7 +214,7 @@ def curves(data):
                 marker="o",
                 ms=3.5,
                 color=PALETTE[k],
-                label=k + (" (paused)" if k == "B5a" else ""),
+                label=credited(k) + (" paused" if k == "B5a" else ""),
             )
         ax.set_xlabel("Optimizer steps (thousands)")
         ax.grid(color=LINE, lw=0.7)
@@ -246,13 +256,15 @@ def examples(data):
             abs(v[axis]) for s in samples for v in s["constituents"] for axis in ("deta", "dphi")
         ),
     )
-    fig, axs = plt.subplots(2, 4, figsize=(13.5, 8.5))
+    fig, axs = plt.subplots(2, 4, figsize=(13.5, 9.1))
     title(
         fig,
         "From a jet to a prediction",
-        f"Top test  ·  first {max(len(s['constituents']) for s in samples)} constituents at most  ·  blue for top, orange for QCD  ·  marker area proportional to transverse momentum",
+        f"Top test  ·  up to {max(len(s['constituents']) for s in samples)} constituents  ·  blue for top, orange for QCD  ·  marker area proportional to transverse momentum",
     )
-    fig.subplots_adjust(left=0.049, right=0.978, bottom=0.126, top=0.805, hspace=0.65, wspace=0.18)
+    fig.text(.04, .834, "Our model M2v3 and our label control C1a   /   prior models B2 (widened) and C2 (adapted)   /   raw probability of top",
+             fontsize=11, color=SLATE)
+    fig.subplots_adjust(left=0.049, right=0.978, bottom=0.12, top=0.758, hspace=0.65, wspace=0.18)
     for i, (ax, sample) in enumerate(zip(axs.ravel(), samples, strict=True)):
         jet(ax, sample, limit)
         ax.set_title(
@@ -329,7 +341,7 @@ def architecture(data):
     r = data["runs"]["M2v3"]
     cfg = r["config"]
     model = cfg["model"]
-    ax.text(0.035, 0.94, "Jet tagging  /  the tested M2v3 path", size=22, weight="bold")
+    ax.text(0.035, 0.94, "M2v3 (ours)  /  extending Petitjean et al.’s L-GATr-slim", size=22, weight="bold")
     ax.text(
         0.035,
         0.89,
@@ -353,7 +365,7 @@ def architecture(data):
         0.65,
         0.30,
         0.18,
-        "02   Token embedding",
+        "02   Prior token embedding",
         f"Momenta / {model['units']:g} GeV + type flags\nTwo beams, time and a global token\n{model['hidden_v_channels']} vectors + {model['hidden_s_channels']} scalars per token",
         BLUE,
     )
@@ -364,7 +376,7 @@ def architecture(data):
         0.293,
         0.18,
         f"03   Self-attention   × {model['num_blocks']}",
-        f"Joint SlimRMSNorm  ·  {model['num_heads']} heads\nMinkowski and scalar products\nAdd the shared pair bias per head",
+        f"Prior SlimRMSNorm  ·  {model['num_heads']} heads\nMinkowski and scalar products\nAdd our shared pair bias per head",
         TEAL,
     )
     box(
@@ -373,7 +385,7 @@ def architecture(data):
         0.38,
         0.583,
         0.18,
-        "Parallel path   /   real particle pairs in the jet rest frame",
+        "Our pair network   /   particle pairs in the jet rest frame",
         "Use unscaled momenta and a double-precision boost\nLog features with offsets  ·  pair mass², chord, kT, energy sharing, energy fraction\nShared MLP with zero output weights at initialization  →  layer and head gates",
         VIOLET,
         size=10.4,
@@ -384,7 +396,7 @@ def architecture(data):
         0.38,
         0.293,
         0.18,
-        "04   Coupled feed-forward layer",
+        "04   Our coupled gates",
         "Scalars enter the vector gate\nVector products feed scalar channels\nResidual updates within each block",
         TEAL,
     )
@@ -394,8 +406,8 @@ def architecture(data):
         0.115,
         0.293,
         0.18,
-        "05   Global readout",
-        "Final scalar features → two logits\nTrain with cross-entropy\nSplitBlockMuon and auxiliary AdamW",
+        "05   Prior global readout",
+        "Final scalar features → two logits\nTrain with cross-entropy\nOur split Muon + standard AdamW",
         BLUE,
     )
     box(
@@ -415,7 +427,7 @@ def architecture(data):
         0.23,
         0.18,
         "Track 2   /   deferred",
-        "OmniLearned adaptation\nSign flips and fusion proposed\nNo measured result",
+        "Prior model · OmniLearned\nWe propose flips and fusion\nNo measured result",
         SLATE,
     )
     for path in [
@@ -464,7 +476,7 @@ def summary(data):
     ax.text(
         0.052,
         0.722,
-        "Add rest-frame pair features and vector–scalar gates to L-GATr-slim. Compare with a wider model.",
+        "Our rest-frame pair bias and coupled gates extend Petitjean et al.’s L-GATr-slim.",
         size=13,
         color="#e1ecff",
     )
@@ -481,30 +493,36 @@ def summary(data):
         weight="bold",
     )
     ax.text(0.058, 0.175, "Marker area scales with pT", color="#bfd3eb", size=11)
-    ax.text(0.348, 0.615, "M2v3 minus B2", color="white", size=16, weight="bold")
-    ax.text(0.60, 0.615, f"Δ  [95% CI, {r['replicates']:,} paired draws]", color="#bfd3eb", size=12)
+    ax.text(0.335, 0.615, "Metric", color="white", size=12, weight="bold")
+    ax.text(0.433, 0.615, "M2v3 (ours)", color=accent, size=11.4, weight="bold")
+    ax.text(0.537, 0.615, "B2 (prior)", color="white", size=11.4, weight="bold")
+    ax.text(0.638, 0.615, f"Ours − prior  [95% CI, {r['replicates']:,} draws]", color="#bfd3eb", size=11.1)
     for i, (metric, label) in enumerate(
         [
             ("nll", "Log loss  ↓"),
             ("roc_auc", "AUC  ↑"),
-            ("r50", "Rejection at 50%"),
-            ("r30", "Rejection at 30%"),
+            ("r50", "R50  ↑"),
+            ("r30", "R30  ↑"),
         ]
     ):
         y = 0.525 - i * 0.081
-        ax.text(0.348, y, label, size=14, color="white")
+        ax.text(0.335, y, label, size=12.8, color="white")
+        digits = 6 if i < 2 else 2
+        for x, name in ((0.433, "M2v3"), (0.537, "B2")):
+            ax.text(x, y, f"{runs[name]['full'][metric]:.{digits}f}", color="white", size=12.7)
         ax.text(
-            0.60,
+            0.638,
             y,
             interval(diff[metric], metric, signed=True),
             color=accent if i < 2 else "#ffc591",
-            size=14,
+            size=12.2,
             weight="bold",
         )
     ax.text(
-        0.348,
-        0.175,
-        f"One seed  ·  {r['full_n']:,} test jets  ·  uncertainty conditional on fitted models",
+        0.335,
+        0.182,
+        f"One seed  ·  {r['full_n']:,} test jets  ·  paired resamples  ·  R50 and R30 measure rejection\n"
+        f"Recorded hours   {r['seconds']/3600:.2f} ours vs {runs['B2']['seconds']/3600:.2f} widened baseline",
         size=11,
         color="#bfd3eb",
     )
@@ -577,7 +595,7 @@ def poster(data):
         (0.70, "R30"),
     ]:
         ax.text(x, 0.604, label, size=13, color=SLATE)
-    for y, row, key in [(0.556, r, "M2v3"), (0.508, b, "B2")]:
+    for y, row, key in [(0.556, r, "M2v3 (ours)"), (0.508, b, "B2 (prior)")]:
         m = row["full"]
         for x, label in zip(
             (0.242, 0.345, 0.44, 0.53, 0.62, 0.70),
@@ -591,11 +609,11 @@ def poster(data):
             ),
             strict=True,
         ):
-            ax.text(x, y, label, size=14, weight="bold")
+            ax.text(x, y, label, size=12.4 if x == 0.242 else 14, weight="bold")
     ax.text(
         0.242,
         0.442,
-        "M2v3 adds coupled gates and a rest-frame bias to L-GATr-slim.\nB2 instead widens its scalar channels. Both use the same optimizer\nrecipe and training horizon. Compute and tuning budgets differ.",
+        "Our gates and rest-frame bias extend Petitjean et al.’s L-GATr-slim.\nWe widened the baseline. Both use the same optimizer and horizon.\nOurs took longer to train. Tuning and compute budgets differ.",
         size=13.2,
         color=SLATE,
         linespacing=1.55,
@@ -604,13 +622,19 @@ def poster(data):
     ax.axvline(0.772, ymin=0.342, ymax=0.679, color=LINE, linewidth=1.6)
     ax.text(0.794, 0.66, "03    Separate QG fit", color=VIOLET, size=15, weight="bold")
     compare = data["qg"].get("comparison")
-    other = f"Slim AUC   {compare['slim']['roc_auc']:.5f}\nPythia · one seed" if compare else "B5a paused\nFresh test pending"
+    prior = compare["slim"] if compare else {}
+    lines = ["M4a (ours) vs slim (prior)"]
+    for metric, title, d in (("roc_auc", "AUC", 5), ("nll", "Loss", 5), ("r50", "R50", 2), ("r30", "R30", 2)):
+        base = f"{prior[metric]:.{d}f}" if prior else "pending"
+        lines.append(f"{title}   {q['full'][metric]:.{d}f} vs {base}")
+    baseline = data["qg"]["sources"]["pythia"]["count_auc"]
+    lines += [f"Count AUC   {baseline:.5f}", "Pythia · particle ID"]
     ax.text(
         0.794,
         0.604,
-        f"M4a uses particle ID\nAUC   {q['full']['roc_auc']:.5f}\nR50   {q['full']['r50']:.2f}\nR30   {q['full']['r30']:.2f}\n\n{other}",
+        "\n".join(lines),
         color=SLATE,
-        size=13,
+        size=12,
         va="top",
         linespacing=1.46,
     )
@@ -618,7 +642,7 @@ def poster(data):
     ax.text(
         0.044,
         0.263,
-        f"04    M2v3 minus B2   /   paired 95% CI, {r['replicates']:,} draws",
+        f"04    M2v3 (ours) − B2 (prior)   /   paired 95% CI, {r['replicates']:,} draws",
         size=14.5,
         color=BLUE,
         weight="bold",
@@ -663,7 +687,7 @@ def validation_controls(c):
     fig, axes = plt.subplots(1, 3, figsize=(13.2, 6.7), gridspec_kw={"width_ratios": [1.3, 0.92, 1]})
     title(
         fig,
-        "Do random training targets force chance ranking?",
+        "Our controls  /  do random training targets force chance ranking?",
         "Top validation panel B  /  rows outside checkpoint selection  /  bars show 95% jet intervals at fixed weights",
     )
     fig.subplots_adjust(left=0.158, right=0.962, bottom=0.181, top=0.762, wspace=0.18)
@@ -779,13 +803,14 @@ def conditional_auc(data):
         fig, "How well do the scores rank jets of similar mass and multiplicity?",
         "Filtered test jets  /  post hoc comparison  /  at least 50 jets per class in each retained bin",
     )
-    ax = fig.add_axes([0.16, 0.175, 0.335, 0.565])
+    ax = fig.add_axes([0.175, 0.175, 0.32, 0.565])
     groups = []
     for task, name in (("top", "Top"), ("qg_exp", "QG")):
         values = result[task]["joint"]
         for key in values["pooled"]:
             if key != "difference":
-                groups.append((name, LABEL.get(key, key), values["pooled"][key], values["adjusted"][key]))
+                model = credited(key) if key in data["runs"] else LABEL.get(key, key)
+                groups.append((name, model, values["pooled"][key], values["adjusted"][key]))
     ax.axvline(0.5, color=SLATE, linestyle="--", linewidth=1.1)
     ax.set_xlim(0.40, 1.01)
     ax.set_xticks([0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1])
@@ -796,7 +821,7 @@ def conditional_auc(data):
         if i and groups[i - 1][0] != name:
             ax.axhline(i - 0.5, color=SLATE, lw=0.8)
         if i == 0 or groups[i - 1][0] != name:
-            ax.text(-0.418, i, name, transform=ax.get_yaxis_transform(), weight="bold", va="center")
+            ax.text(-0.49, i, name, transform=ax.get_yaxis_transform(), weight="bold", va="center")
         ax.plot([pooled["auc"], adjusted["auc"]], [i - 0.09, i + 0.09], lw=1.0, color=SLATE)
         for item, x, offset, c, marker in ((pooled, 1.13, -0.09, BLUE, "o"), (adjusted, 1.355, 0.09, ORANGE, "D")):
             mid = item["auc"]
@@ -818,7 +843,7 @@ def conditional_auc(data):
     fig.text(0.04, 0.752, "●  Pooled across bins", color=BLUE, size=10)
     fig.text(0.20, 0.752, "◆  Within bins, weighted by signal count", color=ORANGE, size=10)
     delta = fig.add_axes([0.69, 0.175, 0.275, 0.56])
-    fig.text(0.69, 0.803, "Top  /  M2v3 minus B2", size=12, weight="bold")
+    fig.text(0.69, 0.803, "Top  /  M2v3 (ours) − B2 (prior)", size=11.5, weight="bold")
     fig.text(0.69, 0.752, "Within-bin differences  ·  95% intervals", size=10, color=SLATE)
     delta.axvline(0, color=SLATE, lw=1)
     delta.set_ylim(-0.6, 3.25)
@@ -863,9 +888,9 @@ def probe_controls(records):
     title(fig, "Which jet properties are accessible to a linear model?",
           "Test R² on retained rows. Fit and scale on validation only. The targets and sample sizes differ across panels.")
     height = fig.get_figheight()
-    fig.subplots_adjust(left=.128, right=.965, top=1-1.42/height, bottom=1.08/height, wspace=.12)
+    fig.subplots_adjust(left=.19, right=.965, top=1-1.42/height, bottom=1.08/height, wspace=.12)
     # Distinct markers and vertical offsets keep the two negative controls separable at zero.
-    labels = [f"{k}  ·  {'Top' if d['task'] == 'top' else 'QG'}" for k, d in records.items()]
+    labels = [f"{credited(k)}  ·  {'Top' if d['task'] == 'top' else 'QG'}" for k, d in records.items()]
     lo = 0.0
     for ax, (field, label) in zip(axes, fields, strict=True):
         ax.set_title(label, fontsize=12, weight="bold", pad=10)
@@ -913,7 +938,7 @@ def ablation(records):
     for j, (model, record) in enumerate(records.items()):
         ax = grid[0, j]
         task = "Top" if record["source"]["task"] == "top" else "QG"
-        ax.set_title(f"{model}  ·  {task}", fontsize=12, weight="bold", pad=10)
+        ax.set_title(f"{credited(model)}  ·  {task}", fontsize=10.6, weight="bold", pad=10)
         ax.set_yticks(range(len(order)), list(map(label, order)) if not j else [""]*len(order))
         ax.set_ylim(len(order)-.5, -.5)
         ax.set_axisbelow(True)
