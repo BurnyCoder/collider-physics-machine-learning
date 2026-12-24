@@ -1,6 +1,6 @@
 # Research plan and amendments
 
-**24 December 2026.** Both the [two-simulation QG comparison](reviews/qg-comparison.md) and the validation-only 32-cell [early Top factorial comparison](reviews/early-factorial.md) ([Review Pass 8](reviews/review-08-early-factorial.md)) are complete and verified on GitHub `main`. The original full-horizon training queue stays paused pending fresh confirmatory training decisions.
+**24 December 2026.** Both the [two-simulation QG comparison](reviews/qg-comparison.md) and the validation-only 32-cell [early Top factorial comparison](reviews/early-factorial.md) ([Review Pass 8](reviews/review-08-early-factorial.md)) are complete, verified, and published on GitHub and Hugging Face. Next, we execute the pre-specified full-horizon (`100,000`-update) single-factor Top ablations (`T1-A3-Reg` Coupling-only and `T1-A1-Reg` Pair-bias-only) under [full-ablation-plan.md](reviews/full-ablation-plan.md). Historical paused checkpoints stay untouched.
 
 ## Scientific question
 
