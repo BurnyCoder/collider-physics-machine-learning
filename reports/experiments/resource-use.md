@@ -14,6 +14,7 @@ Through validation at update 25,000 of 100,000 in the fresh QG baseline (prior),
 | [QG assessment · prior](../../results/resources/qg-eval.json.gz) | 140 | 4.6 | 38.4% | 2.87 / 3.21 | 20.7% / 34.8% | 3.79 / 25.22 |
 | [M4a transfer · ours](../../results/resources/qg-m4a.json.gz) | 100 | 3.3 | 36.3% | 3.09 / 4.69 | 16.2% / 28.5% | 1.89 / 23.36 |
 | [QG transfer · prior](../../results/resources/qg-slim.json.gz) | 187 | 6.2 | 32.4% | 2.98 / 3.48 | 16.9% / 30.1% | 1.60 / 22.95 |
+| [Early Top validation replay · all released fits](../../results/resources/top-replay.json.gz) | 369 | 12.3 | 68.8% | 3.17 / 4.65 | 5.7% / 17.4% | 1.87 / 18.35 |
 | [Top 1491883002 · 11 both (ours)](../../results/resources/early-01.json.gz) | 464 | 15.4 | 83.1% | 4.40 / 6.44 | 5.2% / 15.1% | 3.18 / 17.65 |
 | [Top 1491883002 · 00 neither (our control)](../../results/resources/early-02.json.gz) | 449 | 14.9 | 84.1% | 4.48 / 6.45 | 5.4% / 15.0% | 3.23 / 17.65 |
 | [Top 1491883002 · 10 coupling (ours)](../../results/resources/early-03.json.gz) | 450 | 15.0 | 85.4% | 4.48 / 6.45 | 5.4% / 14.9% | 3.23 / 17.61 |
@@ -99,6 +100,7 @@ The [observer](../../scripts/sample_resources.py) now checks the executable and 
 | Interrupted QG attempt · prior | 2026-12-23T02:46:49 | 2026-12-23T02:50:45 | 3.922 | 16 | 4.96 | 27.19 |
 | M4a transfer · ours | 2026-12-23T07:39:56 | 2026-12-23T07:43:14 | 2.016 | 16 | 2.25 | 23.91 |
 | QG transfer · prior | 2026-12-23T07:47:56 | 2026-12-23T07:54:09 | 2.016 | 16 | 1.83 | 23.60 |
+| Early Top validation replay · all released fits | 2026-12-24T00:08:54 | 2026-12-24T00:21:11 | 2.094 | 16 | 1.94 | 19.17 |
 | QG training · prior | 2026-12-23T02:54:13 | 2026-12-23T07:11:37 | 2.109 | 16 | 5.08 | 27.70 |
 <!-- END coverage -->
 
