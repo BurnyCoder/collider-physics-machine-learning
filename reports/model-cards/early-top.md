@@ -10,7 +10,7 @@ tags:
 
 **Early Top training.** 32/32 fits at 2,500 updates, 8 complete seed blocks. The design varies two components during training. The endpoint is validation loss in nats per jet. Lower is better. Our coupling (−0.002928 mean, 7/8 negative among non-ties, Holm p = 0.1406) — direction unresolved. Our pair bias (+0.001666 mean, 1/8 negative among non-ties, Holm p = 0.1406) — direction unresolved, and the mean contradicts the predicted reduction. Interaction (−0.004325 mean, 8/8 negative among non-ties, Holm p = 0.02344) — negative interaction. No mean changes sign on the stricter panel. This does not establish equivalence. The sign tests address consistency across seeds on fixed data. These short fits cannot establish a gain after full training or settle the original hypotheses.
 
-The separate release verification will follow the last fit.
+Replaying 32 released Top fits reproduced both logits exactly for 1,024,000 of 1,024,000 predictions on the same 32,000 validation jets. 0 decisions changed.
 
 The models classify simulated jets as QCD background (0) or hadronic top (1) on the [Top Tagging Reference Dataset](https://doi.org/10.5281/zenodo.2603256). Use these weights to study optimization at the fixed early endpoint. They are unsuitable for detector data, discovery claims or choosing hyperparameters on this panel. Earlier validation access, the short horizon, the original training-label control failure and dependence between related jets limit generalization.
 

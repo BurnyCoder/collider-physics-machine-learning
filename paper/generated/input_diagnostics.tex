@@ -144,3 +144,4 @@ The rule considers all training and earlier validation rows, including those out
 \results{early_directions}{Mean paired loss differences in nats per jet over complete blocks. Negative main effects favor enabling the respective component.}{\footnotesize}
 No mean changes sign on the stricter panel. This does not establish equivalence.
 The same logits support both calculations. The exclusion changes class balance and may change difficulty. The \repo{reports/reviews/early-factorial.md}{per-seed differences} are descriptive. Only the original panel contributes to the sign tests.\par\endgroup
+\paragraph{Release verification.} Replaying 32 released Top fits reproduced both logits exactly for 1,024,000 of 1,024,000 predictions on the same 32,000 validation jets. 0 decisions changed. \repo{reports/reviews/early-factorial.md}{Per-run comparisons} cover the saved states and inference on this platform.
