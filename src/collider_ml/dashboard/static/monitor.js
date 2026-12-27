@@ -61,8 +61,10 @@ function jet(sample, limit) {
   const ok = sample.pred_label === sample.true_label;
   const color = sample.true_label === 1 ? "#38bdf8" : "#fbbf24";
   const particles = sample.constituents || [];
+  // The axis endpoints and the particle positions must use the same angular scale.
+  const cx = 120, cy = 93, half = 74;
   const dots = particles.map(c => {
-    const x = 120 + 74 * c.deta / limit, y = 93 - 74 * c.dphi / limit;
+    const x = cx + half * (c.deta / limit), y = cy - half * (c.dphi / limit);
     const radius = Math.max(1.6, Math.min(8, 1.5 * Math.log1p(c.pt)));
     return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${color}" fill-opacity="0.7">
       <title>Δη ${fmt(c.deta, 3)} · Δφ ${fmt(c.dphi, 3)} · pT ${fmt(c.pt)} GeV</title></circle>`;
@@ -71,7 +73,7 @@ function jet(sample, limit) {
     <div class="jet-header"><span>Jet #${esc(sample.index)} · True <b>${esc(sample.true_name)}</b></span>
     <span class="${ok ? "tag-ok" : "tag-bad"}">${ok ? "Correct" : "Miss"}</span></div>
     <svg viewBox="0 0 240 186" role="img" aria-label="${particles.length} constituents relative to the jet axis">
-      <path d="M36 93 H204 M120 9 V177" stroke="#35436a"/>
+      <path d="M${cx-half} ${cy} H${cx+half} M${cx} ${cy-half} V${cy+half}" stroke="#35436a"/>
       <g fill="#b7c9e8" font-size="12"><text x="211" y="97">Δη</text><text x="130" y="14">Δφ</text></g>
       ${dots}
     </svg>
