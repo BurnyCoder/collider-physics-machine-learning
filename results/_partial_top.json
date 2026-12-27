@@ -1,0 +1,30 @@
+{
+  "run_id": "t1_a3_reg_no_lund_bias_s42",
+  "recipe": "configs/t1_a3_reg_no_lund_bias.yaml",
+  "log": "t1_a3_reg_no_lund_bias_s42_metrics.jsonl",
+  "log_sha256": "83f942a4419ce30b855caf922d10e4b2da709cba3b92188847c53a55cbc80a24",
+  "last_training_step": 15000,
+  "last_validation_step": 10000,
+  "training_endpoint": {
+    "timestamp": "2026-12-24T02:21:47",
+    "step": 15000,
+    "epoch": 2,
+    "elapsed_sec": 2860.89
+  },
+  "validation": [
+    {
+      "timestamp": "2026-12-24T01:50:02",
+      "step": 5000,
+      "val_n": 64000,
+      "val_roc_auc": 0.980816,
+      "val_loss": 0.17669
+    },
+    {
+      "timestamp": "2026-12-24T02:06:07",
+      "step": 10000,
+      "val_n": 64000,
+      "val_roc_auc": 0.981596,
+      "val_loss": 0.16939
+    }
+  ]
+}

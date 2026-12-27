@@ -47,6 +47,10 @@ The [QG follow-up](qg_followup/README.md) contains the separate same-width compa
 
 [Early Top training](early_top/README.md) has a separate validation panel, seed schedule and endpoint for each combination of two components. [The table](../reports/reviews/early-factorial.md) preserves pending rows. Its contrasts concern training from initialization. The [intervention results](../reports/reviews/ablations.md) use previously fitted networks.
 
+## Incomplete full-length Top ablation
+
+[`_partial_top.json`](_partial_top.json) records the last logged training step and the complete validation rows available for A3-Reg, limited to loss, ranking, counts and timing. It contains no test scores or weights. [The extractor](../scripts/archive_partial_top.py) reads the original local log with `uv run --frozen python scripts/archive_partial_top.py logs`. The file digest identifies that private input. The public extract alone cannot verify the rest of the trajectory or the reason logging stopped.
+
 ## Top source matches
 
 [Grouped indices](frozen/top_source_groups.npz) · [Coverage, overlap and scores](_source_overlap.json) · [Protocol and analysis](../reports/reviews/top-source-overlap.md)

@@ -383,11 +383,24 @@ The [tables](experiment.md) favor joint normalization and the global-token versi
     )
 
 
+def partial_top(prefix=""):
+    """Report only the observed endpoints. A training row is not a validation decision."""
+    snapshot = read("_partial_top")
+    return (
+        f"**Full-length ablations.** The [A3-Reg trace]({prefix}../results/_partial_top.json) "
+        f"ends at training step {snapshot['last_training_step']:,}. Its last logged validation "
+        f"was at step {snapshot['last_validation_step']:,}. A1-Reg has a "
+        f"[protocol]({prefix}reviews/full-ablation-plan.md) but no archived fit. "
+        "Neither has a frozen test result. The early factorial study is a separate experiment."
+    )
+
+
 def config_tables(d):
     """Make deferred variants visible even when the experiment was never run."""
     files, rows = {}, []
     ids = {x["id"]: key for key, x in d["runs"].items()}
     paused = {v: k for k, v in PAUSED.items()}
+    snapshot = read("_partial_top")
     for path in sorted((ROOT / "configs").glob("*.yaml")):
         cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
         run_id = cfg["run_id"]
@@ -405,6 +418,12 @@ def config_tables(d):
             status = f"[{key}](experiments/{run_id}/experiment.md)"
         elif run_id in paused:
             status = paused[run_id] + " paused"
+        elif run_id == snapshot["run_id"]:
+            if not 0 < snapshot["last_validation_step"] <= snapshot["last_training_step"] < train["max_steps"]:
+                raise ValueError("Check the partial Top trace against the configured horizon")
+            status = f"[Partial log through {snapshot['last_training_step']:,}](../results/_partial_top.json)"
+        elif run_id == "t1_a1_reg_no_coupled_glu_s42":
+            status = "[Planned](reviews/full-ablation-plan.md)"
         elif cfg["dataset"] == "synthetic_top":
             status = "Smoke only"
         elif cfg.get("evaluation_source"):
@@ -738,14 +757,16 @@ def render(d):
     )
     update(
         REPORTS / "runs.md",
-        {"matrix": matrix, "current": progress(d), "resources": t.resources(d, "../"),
+        {"matrix": matrix, "current": progress(d) + "\n\n" + partial_top(), "resources": t.resources(d, "../"),
          "interventions": "\n\n".join((
              ablations.schedule(d), training_section, early_reports.linked(early, "reviews/"),
              early_reports.progress(early), early_reports.schedule(early),
          )),
          "follow-up": status + "\n\n" + controls.matrix(c) + "\n\n" + controls.progress(c)},
     )
-    update(REPORTS / "progress.md", {"current": progress(d), "resources": t.resources(d, "../")})
+    update(REPORTS / "progress.md", {
+        "current": progress(d) + "\n\n" + partial_top(), "resources": t.resources(d, "../"),
+    })
     update(ROOT / "docs/datasets.md", {
         "counts": t.splits(d), "jetclass": sensitivity.jetclass_source(),
         "truth": source_report.finding(d["source_overlap"]) + "\n\n" + source_report.policies(d["source_overlap"]),
@@ -783,6 +804,7 @@ def render(d):
     log = [
         "# Experiment index",
         progress(d),
+        partial_top("../"),
         "Each test row has a selected checkpoint or an explicitly reused one. Inputs, objective, optimizer, budgets and status are in the [run matrix](../runs.md). The measured classifiers used supervised cross-entropy without a curriculum. The auxiliary regressions use penalized squared error. The [metric guide](../standardized-methods-review.md) explains what each score measures.",
         t.overview(d, "../../"),
         links(d),
