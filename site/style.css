@@ -81,7 +81,7 @@ small,.muted { font-size:.82rem; color:var(--muted) }
 .interval i::before,.interval i::after { content:""; position:absolute; height:10px; width:1px; background:currentColor; top:-4px; left:0 }
 .interval i::after { left:auto; right:0 }
 .dot { height:9px; width:9px; border-radius:50%; top:2.5px; transform:translateX(-50%); position:absolute; background:currentColor }
-.dash { width:1px; background:var(--muted); height:100%; position:absolute }
+.dash { border-left:1px dashed var(--muted); height:100%; position:absolute }
 .band output { text-align:right; font-size:.825rem }
 .axis { text-align:center; font-size:.8rem; color:var(--muted) }
 .jet { border-radius:12px; background:var(--ink); padding:14px; align-content:center }
@@ -90,6 +90,8 @@ small,.muted { font-size:.82rem; color:var(--muted) }
 #curveKeys .chip,#earlyKey .chip { display:inline-block; width:12px; height:12px; border-radius:100%; border:1px solid #afc0c9; margin-right:6px; vertical-align:middle }
 #earlyKey span.series { display:inline-block; margin-right:1em; font-weight:650 }
 #curve svg,#earlyCurve svg { width:100%; max-height:380px }
+.trace-sample { fill-opacity:0; pointer-events:all }
+.trace-sample:hover { fill-opacity:1 }
 #logTable .scroll { max-height:420px }
 footer { padding:3px 0 38px; font-size:.85rem }
 @media(max-width:810px) {

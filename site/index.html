@@ -6,8 +6,8 @@
   <title>Jet tagging · Hypercurious Lab</title>
   <meta name="description" content="Compare jet taggers on the same simulated jets, examine uncertainty and inspect the negative controls.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=9aba4f867199bf384dfc">
-  <script defer src="explorer.js?v=9aba4f867199bf384dfc"></script>
+  <link rel="stylesheet" href="style.css?v=17c90fe61d381fb10a75">
+  <script defer src="explorer.js?v=17c90fe61d381fb10a75"></script>
 </head>
 <body>
 <header>
@@ -113,7 +113,7 @@
         <div><div class="eyebrow">04 &nbsp; / &nbsp; Physics diagnostics</div><h2>What else does the score track?</h2></div>
         <label>Local run<select id="diagnostic"></select></label>
       </div>
-      <p>Calibration and mass dependence use the full test sample. Linear probes and boost checks use smaller prefixes. The readout comparison below also excludes repeated inputs and jets matched to an earlier split.</p>
+      <p>Calibration uses the full test sample. The <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/scripts/audit_mass.py">distance correlation estimate</a> uses 50,000 negative-class jets in random blocks. Mass histograms use the negative class and rejection uses the indicated mass window. Linear probes and boost checks use smaller prefixes. The readout comparison below also excludes repeated inputs and jets matched to an earlier split.</p>
       <div id="mass"></div>
       <div class="two-col">
         <div><h3>Linear probes</h3><div id="probes"></div></div>
@@ -239,7 +239,7 @@
 <footer class="wrap">
   <p>Libor “Burny” Burian · Hypercurious Lab</p>
   <nav aria-label="Evidence">
-    <a id="rawResults" href="data.json?v=9aba4f867199bf384dfc">Explorer data</a><a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/runs.md">All runs</a>
+    <a id="rawResults" href="data.json?v=17c90fe61d381fb10a75">Explorer data</a><a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/runs.md">All runs</a>
     <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/reproducibility.md">Reproduction</a>
     <a href="https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/cpu-audit.md">Independent checks</a>
   </nav>

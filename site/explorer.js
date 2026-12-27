@@ -26,7 +26,7 @@ const noData = explanation => `<p class="note">${esc(explanation)}</p>`;
 let data, runs, example = 0;
 let visible = new Set(["M2v3","B2","B1","M2v2"]);
 
-// All free-text cells are escaped at their source. A scrollable table retains full precision on phones.
+// All free-text cells are escaped at their source. Tables keep the same rounding on narrow screens.
 function table(headers, rows, caption) {
   const head = headers.map(t=>`<th scope="col">${esc(t)}</th>`).join("");
   const body = rows.map(r=>`<tr>${r.map(t=>`<td>${t}</td>`).join("")}</tr>`).join("");
@@ -99,7 +99,7 @@ function paired() {
   $("pairNote").textContent = `${runName(left)} minus ${runName(base)}. Underlines mark the better observed score. Dots show their differences. Lines show pointwise 95% paired ranges from ${count(data.direct.repeats)} resamples. Dashed lines mark zero. Each metric has its own scale.`;
   $("pairCards").innerHTML = Object.keys(measures).map(m=>pairPlot(pair,m,left,base)).join("");
   const main = runs[left], right = runs[base];
-  const times = `Training time · ${runName(left)} ${fmt(main.seconds/3600,3)} h vs ${runName(base)} ${fmt(right.seconds/3600,3)} h.`;
+  const times = `Reported training time · ${runName(left)} ${fmt(main.seconds/3600,3)} h vs ${runName(base)} ${fmt(right.seconds/3600,3)} h.`;
   $("pairRead").textContent = `${times} Full test · ${count(main.full_n)} jets. Filtered · ${count(main.filtered_n)}. Accuracy uses fractions. Each interval concerns these fitted checkpoints, with one training seed. Binned calibration ranges are descriptive. A range including zero leaves direction unresolved. Larger simulations use the same test examples.`;
   $("tradeoffs").innerHTML = table(["Our model","Compared with","Better for ours","Worse for ours","Equal"],
     data.attribution.directions.map(r=>r.map(esc)), "Observed metric directions on the same test jets");
@@ -152,12 +152,12 @@ function sourceGroups() {
     which limits the interpretation.</p>`;
 }
 
-function interval(label,text,point,l,u,min,max,color) {
+function interval(label,text,point,l,u,min,max,color,reference=0) {
   const x = n => 100*(n-min)/(max-min||1);
   const ci = isNum(l)&&isNum(u) ? `<i style="left:${x(l)}%;width:${x(u)-x(l)}%"></i>`:"";
-  const zero = min<0&&max>=0 ? `<span class="dash" style="left:${x(0)}%"></span>`:"";
+  const guide = min<reference&&max>reference ? `<span class="dash" style="left:${x(reference)}%"></span>`:"";
   return `<div class="band"><strong>${label}</strong>
-    <div class="interval" style="color:${color}" aria-hidden="true">${zero}${ci}<b class="dot" style="left:${x(point)}%"></b></div>
+    <div class="interval" style="color:${color}" aria-hidden="true">${guide}${ci}<b class="dot" style="left:${x(point)}%"></b></div>
     <output>${text}</output></div>`;
 }
 
@@ -205,7 +205,8 @@ function benchmark(ds) {
   }
   const max = ["accuracy","roc_auc"].includes(metric)?1:1.04*Math.max(1,...marks.map(m=>m.high??m.n));
   const graph = marks.map(m=>interval(m.title,m.text,m.n,m.low,m.high,0,max,m.color)).join("");
-  const scale = `<div class="axis">${measures[metric]} &nbsp; · &nbsp; 0 to ${fmt(max,2)} &nbsp; · &nbsp; ${metric.includes("nll")?"lower":"higher"} is better</div>`;
+  const unit = metric==="accuracy" ? " (fraction)" : metric.includes("nll") ? " (nats per jet)" : "";
+  const scale = `<div class="axis">${measures[metric]}${unit} &nbsp; · &nbsp; 0 to ${fmt(max,2)} &nbsp; · &nbsp; ${metric.includes("nll")?"lower":"higher"} is better</div>`;
   const plot = graph ? graph+scale : noData("No paper row supplies the selected loss. The available measurements are listed below.");
   const sampleSize = panel==="full" ? local[0][1].full_n : panel==="filtered" ? local[0][1].filtered_n :
     local[0][1].full_n-data.splits[ds].rounded.train_test;
@@ -352,9 +353,9 @@ function diagnostics() {
   $("mass").innerHTML = table(["Run","Brier","T","ECE","ECE(T)","dCor ± SE","JSD","Window R50","Window R30"],[
     [link(evidence(r),id),fmt(a.brier,5),fmt(a.val_temperature,5),fmt(a.ece_raw,5),fmt(a.ece_temp_scaled,5),
       fmt(m.qcd_dcorr)+" ± "+fmt(m.qcd_dcorr_se),fmt(m.qcd_jsd_eps50),fmt(m.mass_window_r50,2),fmt(m.mass_window_r30,2)]
-  ],"Calibration and mass diagnostics") + `<p>Brier measures squared probability error. ECE is the binned confidence gap. Lower is preferable. Distance correlation (dCor) uses a block jackknife for its standard error. Jensen–Shannon divergence (JSD) compares passing and inclusive negative-class mass histograms. Windowed rejection recomputes the ROC within ${m.mass_window_gev.join("–")} GeV.</p>` +
+  ],"Calibration and mass diagnostics") + `<p>Brier is the mean squared probability error. ECE and ECE(T) are descriptive binned confidence gaps before and after validation temperature scaling. Lower is preferable. Distance correlation (dCor) uses a block jackknife for its standard error. Jensen–Shannon divergence (JSD, bits) compares passing and inclusive negative-class mass histograms at the median signal probability. Windowed rejection recomputes the ROC on ${count(m.mass_window_n_jets)} jets within ${m.mass_window_gev.join("–")} GeV.</p>` +
     (id==="C1b"?noData("Realigned masses refer to the permuted jets. The resulting label-zero mixture is not a QCD background sample."):"");
-  const names = { jet_mass:"Mass",jet_eta:"Pseudorapidity",jet_pt:"Transverse pT",multiplicity:"Multiplicity",
+  const names = { jet_mass:"Mass",jet_eta:"Pseudorapidity",jet_pt:"Transverse momentum",multiplicity:"Multiplicity",
     tau1:"τ₁",tau2:"τ₂",tau3:"τ₃",tau21:"τ₂ / τ₁",tau32:"τ₃ / τ₂" };
   const lower = Math.min(0,...Object.values(p).map(v=>v.r2));
   $("probes").innerHTML = Object.keys(p).length ?
@@ -453,8 +454,11 @@ function tracePlot(node, entries, name, palette) {
   for(const {id,label,segment} of entries) {
     const line=segment.map(([a,b])=>x(a)+","+y(b)).join(" ");
     svg+=`<polyline points="${line}" fill="none" stroke="${palette[id]}" stroke-width="2"/>`;
-    if (segment.length<=80) svg+=segment.map(([a,b])=>
-      `<circle cx="${x(a)}" cy="${y(b)}" r="3" fill="${palette[id]}"><title>${esc(label||id)} · step ${count(a)} · ${b}</title></circle>`).join("");
+    // Dense curves still expose each logged value. SVG title must come first.
+    // https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Element/title
+    const dense = segment.length>80 ? ' class="trace-sample"' : "";
+    svg+=segment.map(([a,b])=>
+      `<circle${dense} cx="${x(a)}" cy="${y(b)}" r="3" fill="${palette[id]}"><title>${esc(label||id)} · step ${count(a)} · ${esc(name)} ${b}</title></circle>`).join("");
   }
   node.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(name)} by optimizer step" font-size="11" fill="#435875">
      ${svg}<text x="${w/2}" y="${h-3}" text-anchor="middle">Optimizer step</text></svg>`;
@@ -566,12 +570,30 @@ function observations() {
       rows,"Independent hardware observations");
 }
 
-// Use every logged point and break lines on step rollback. Do not extrapolate paused runs.
+// The first update after a resume can repeat a step or advance monotonically.
+// In results/_provenance.json the last occurrence of that next logged step
+// belongs to the resumed run. Keep both visits when earlier work was repeated.
+function loggedSegments(points, resumes) {
+  const breaks = new Set();
+  for (const step of resumes || []) {
+    const next = points.find(([x])=>x>step);
+    if (next) breaks.add(points.findLastIndex(([x])=>x===next[0]));
+  }
+  const segments = [];
+  for (const [i,[x,y]] of points.entries()) {
+    if (!isNum(y)) continue;
+    if (!segments.length || breaks.has(i) || x<=segments.at(-1).at(-1)[0]) segments.push([]);
+    segments.at(-1).push([x,y]);
+  }
+  return segments;
+}
+
+// Use every logged point. Do not extrapolate paused runs.
 function curves() {
   const task = $("curveTask").value, metric = $("curveMetric").value;
   const logs = {...data.logs}, f=data.qg.fit, u=data.resources;
   if (u) logs.slim = {training:f?.train||u.train, validation:f?.validation||u.rows,
-    best_step:f?.best_step,latest_step:f?.total_steps,peak_allocated_gib:f?.peaks?.vram_peak_gb,
+    best_step:f?.best_step,latest_step:f?.total_steps,last_log_step:f?.train.at(-1)?.[0],peak_allocated_gib:f?.peaks?.vram_peak_gb,
     max_sampled_system_ram_gib:f?.peaks?.ram_used_gb};
   const keys = Object.keys(logs).filter(k=>(["M4a","B5a","slim"].includes(k)?"qg_exp":"top")===task);
   $("curveKeys").innerHTML = keys.map(k=>`<button type="button" data-key="${k}" aria-pressed="${visible.has(k)}">
@@ -579,16 +601,10 @@ function curves() {
   const ids = keys.filter(k=>visible.has(k)), entries = [];
   for (const id of ids) {
     const log = logs[id];
-    let segment = [];
     const points = metric==="loss_total"?log.training:log.validation.map(e=>[e.step,e[metric]]);
-    for (const [x,y] of points) {
-      if (!isNum(y)) continue;
-      if (segment.length && x<=segment.at(-1)[0]) {
-        entries.push({id,label:runName(id),segment}); segment=[];
-      }
-      segment.push([x,y]);
-    }
-    if (segment.length) entries.push({id,label:runName(id),segment});
+    const segments = loggedSegments(points,log.resumed_at);
+    segments.forEach((segment,i)=>entries.push({id,segment,
+      label:runName(id)+(segments.length>1 ? " · segment "+(i+1) : "")}));
   }
   const pts=entries.flatMap(e=>e.segment);
   if (!pts.length) {
@@ -597,10 +613,12 @@ function curves() {
     $("logTable").replaceChildren();
     return;
   }
-  const name = $("curveMetric").selectedOptions[0].textContent;
+  const unit = metric.includes("loss") ? " (nats per jet)" : metric==="val_accuracy" ? " (fraction)" : "";
+  const name = $("curveMetric").selectedOptions[0].textContent + unit;
   tracePlot($("curve"),entries,name,colors);
   $("curveNote").textContent = `${name} · unsmoothed logged values, vertical axis zoomed. Prefix sizes and recipes differ. Historical losses are sampled optimizer steps. M1 and B5a are paused. C1b reused M2v2.`;
-  if (entries.length>ids.length) $("curveNote").textContent+=" Separate segments retain repeated updates across restarts.";
+  if (entries.length>ids.length) $("curveNote").textContent+=" Lines break at recorded restarts. Repeated steps appear in both segments.";
+  if (ids.some(k=>logs[k].last_log_step>logs[k].latest_step)) $("curveNote").textContent+=" The training logs extend beyond the last saved checkpoint for some runs.";
   if (ids.includes("M2v3")) {
     const [step]=data.logs.M2v3.resumed_at;
     const {M2v3:a,B2:b}=data.exposure;
@@ -608,8 +626,8 @@ function curves() {
     $("curveNote").textContent+=` M2v3 (ours) reshuffled after step ${count(step)}. At selection our reconstruction gives ${count(a.visits[visits])} rows seen ${visits} times versus ${count(b.visits[visits]??0)} for B2 (prior, widened here). The original row order was not logged.`;
   }
   if (ids.includes("slim") && !f) $("curveNote").textContent+=` The new prior baseline is a saved snapshot through update ${count(u.through)} of ${count(u.steps)}. No test result yet.`;
-  $("logTable").innerHTML = table(["Run","Prefix","Best step","Latest saved","Peak alloc. GiB","System RAM max GiB","Mean system CPU %"],
-    ids.map(k=>{const l=logs[k];return [esc(runName(k)),count(runs[k]?.prefix??l.validation[0]?.val_n),count(l.best_step),count(l.latest_step),fmt(l.peak_allocated_gib,2),
+  $("logTable").innerHTML = table(["Run","Validation jets","Best step","Latest saved","Last logged step","Peak alloc. GiB","System RAM max GiB","Mean system CPU %"],
+    ids.map(k=>{const l=logs[k];return [esc(runName(k)),count(runs[k]?.prefix??l.validation[0]?.val_n),count(l.best_step),count(l.latest_step),count(l.last_log_step),fmt(l.peak_allocated_gib,2),
       fmt(l.max_sampled_system_ram_gib,2),fmt(l.mean_sampled_cpu_percent,1)];}),"Training history") +
     table(["Run","Step","Val. loss","Accuracy","AUC","R50","R30"],ids.flatMap(k=>logs[k].validation.map(e=>
       [esc(runName(k)),count(e.step),fmt(e.val_loss,5),pct(e.val_accuracy),fmt(e.val_roc_auc,6),fmt(e.val_r50,2),fmt(e.val_r30,2)])),"Validation checkpoints");
@@ -628,10 +646,10 @@ function controls() {
       const last=r.assessment[steps.at(-1)].bootstrap.roc_auc;
       return interval(`Cell ${r.cell} · ${r.config.seed} / ${r.config.data.control_seed}`,
         `${fmt(last.estimate)} [${fmt(last.ci95_low)}, ${fmt(last.ci95_high)}]`,
-        last.estimate,last.ci95_low,last.ci95_high,0,1,colors.M2v3);
+        last.estimate,last.ci95_low,last.ci95_high,0,1,colors.M2v3,0.5);
     }).join("");
     $("controlOverview").innerHTML=`<h3>Final B AUC · ${count(steps.at(-1))} steps</h3>
-      <p>Scale 0 to 1 with a midpoint at 0.5. Intervals resample jets at fixed weights. Values outside ${c.band.join("–")} can go in either direction.</p>${marks}`;
+      <p>Scale 0 to 1. The dashed line marks AUC 0.5. The 95% intervals resample jets at fixed weights. Values outside ${c.band.join("–")} can go in either direction.</p>${marks}`;
   }
   $("controlCell").onchange=controlDetail;
   controlDetail();
@@ -843,10 +861,10 @@ function simResults() {
   }
   $("simExamples").hidden = false;
   $("simCases").innerHTML = table(["Simulation","Row","Label","Mass (GeV)","M4a (ours) P(quark)","Slim (prior) P(quark)"],cases,"First four retained examples by class")+
-    "<p>Rows identify the first four examples of each class within each test sample. A dash means pending. The simulations are independent samples.</p>";
+    "<p>Rows identify the first four examples of each class within each test sample. A dash means pending. The analysis assumes independent samples across simulations.</p>";
   box.insertAdjacentHTML("beforeend",
     table(["Test","Model",...Object.values(measures)],rows,"QG model performance")+
-    "<p>Both models use their original Pythia validation temperature for scaled loss. Rejection uses interpolated points on each test ROC curve.</p>"+
+    "<p>Loss is in nats per jet. Accuracy is a fraction. Raw and scaled binned calibration errors are descriptive. For scaled loss and calibration error each model keeps its own Pythia validation temperature. Rejection uses interpolated points on each test ROC curve.</p>"+
     table(["Sample or change","Model or difference","Raw loss change (nats) · pointwise 95%"],losses,"QG loss contrasts")+
     "<p>Negative M4a minus slim favors M4a. Positive Herwig minus Pythia means higher loss on Herwig for one model. For the gap, it means the comparison shifted toward slim. Resampling pairs jets within each simulation and holds fitted parameters fixed. One training seed cannot measure variation over fits.</p>"+
     (t?.herwig.slim?"":noData(t?"Slim assessment on Herwig pending.":"Herwig assessments pending.")));
