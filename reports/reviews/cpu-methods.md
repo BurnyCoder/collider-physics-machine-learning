@@ -45,4 +45,6 @@ $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
 uv run --frozen python -B -m pytest -q -p no:cacheprovider tests/test_cpu_methods.py
 ```
 
-These tests implement the archive comparisons in the table and the synthetic kinematics example. The literature, source and metadata comparisons were separate. This methods review used CPU calculations and static inspection. It did not execute a classifier, fit a probe, update parameters, test a CUDA graph or measure hardware performance. It focused on the cited equations and implementation paths. It does not certify every line of third-party code or every claim in the cited papers.
+These tests implement the archive comparisons in the table and the synthetic kinematics examples. They also rotate and reorder particles, add a masked reference vector and check the numerical fallback for zero, null and nearly null totals. In the last case a positive squared mass below the [implementation threshold](../../src/collider_ml/data/lorentz.py) still yields the identity. A physical rest frame can exist even when the code does not use it.
+
+The literature, source and metadata comparisons were separate. This methods review used CPU calculations and static inspection. It did not execute a classifier, fit a probe, update parameters, test a CUDA graph or measure hardware performance. It focused on the cited equations and implementation paths. It does not certify every line of third-party code or every claim in the cited papers.

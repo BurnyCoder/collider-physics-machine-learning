@@ -4,7 +4,7 @@
 
 This repository studies supervised classification of simulated particle jets. [Track 1](docs/architecture.md) extends the [L-GATr-slim backbone](https://github.com/heidelberg-hepml/lgatr) with a coupled feed-forward layer and rest-frame pair bias. It uses a local split-matrix Muon variant. Treat the results as exploratory. Separate normalization and end-only class attention have [early screening evidence](reports/experiments/t1_stage1_screening/experiment.md) only. The implemented joint transformation has [kinematic and numerical limits](docs/architecture.md).
 
-Track 2 proposes [OmniLearned](https://github.com/ViniciusMikuni/OmniLearned) fine-tuning, sign averaging, residual adaptation and fusion. No test score here establishes an effect for those proposals. Check the [run matrix](reports/runs.md) and [independent review](reports/reviews/independent-review.md) before making a claim.
+Track 2 proposes [OmniLearned](https://github.com/ViniciusMikuni/OmniLearned) fine-tuning, sign averaging, residual adaptation and fusion. No test score here establishes an effect for those proposals. Check the [run matrix](reports/runs.md), [decision rules and chronology](reports/reviews/cpu-protocol.md) and [earlier review](reports/reviews/independent-review.md) before making a claim.
 
 The [shuffled-label follow-up](reports/reviews/validation-control-protocol.md) is a diagnostic on existing development data. Its seeds vary label assignments, initialization and sampling order. They do not replicate the benchmark contrast. Keep the two validation panels distinct and record the fixed endpoint even when the selection rule chooses the earlier checkpoint. The [input checks](reports/reviews/input-sensitivity.md) and [validation-only JetClass check](docs/datasets.md#jetclass-validation-data) have separate scopes.
 
@@ -15,11 +15,14 @@ The [early Top training comparison](reports/reviews/early-factorial-plan.md) is 
 
 The [Top source sensitivity](reports/reviews/top-source-overlap.md) detects repeated truth momenta beyond identical inputs. Keep training, calibration and checkpoint selection separate from this reanalysis. The [group flags](results/README.md#top-source-matches), split tag and generator truth are for auditing only.
 
+The [full-budget protocol](reports/reviews/full-ablation-plan.md) is distinct from the early factorial experiment. The [partial A3-Reg log extract](results/_partial_top.json) gives separate training and validation endpoints. Neither a final A3-Reg result nor an A1-Reg benchmark is available. Preserve partial records and the existing checkpoint IDs.
+
 ## Files
 
 - [Pipeline](src/collider_ml/pipeline.py), [data](src/collider_ml/data/), [models](src/collider_ml/models/), [training](src/collider_ml/training/), [evaluation](src/collider_ml/evaluation/) and [local monitor](src/collider_ml/dashboard/) implement the research workflow. [YAML recipes](configs/) include deferred variants.
 - [Scripts](scripts/) launch fits, evaluation, source checks, frozen-array replay, publication and Hugging Face uploads. [Tests](tests/) include analytic examples, upstream parity, CUDA, resume and publication checks. Tests cannot establish the absence of leakage.
 - [Results](results/README.md) include immutable historical measurements and separate corrections. [Logs](reports/progress.md) are local. Compact telemetry and pinned release identifiers are in [provenance](results/_provenance.json).
+- The [CPU audit](reports/reviews/cpu-audit.md) distinguishes independent calculations from checks of recorded metadata. Follow the [CPU instructions](docs/reproducibility.md#independent-cpu-checks) for verification without fitting or running a model.
 - [Reports](reports/) hold the [original protocol](reports/preregistration.md), [plan](reports/plan.md), [experiments](reports/experiments/), [reviews](reports/reviews/), [summary](reports/summary.md) and [paper](reports/paper.pdf). [LaTeX source](paper/main.tex), [publication code](src/collider_ml/publication/), [explorer](site/) and [documentation](docs/) are tracked. [Pages](https://burnycoder.github.io/collider-physics-machine-learning/) serves the static analysis, separate from the local monitor.
 
 The [post hoc controls](reports/reviews/validation-control-protocol.md) use a separate [validation-only command](scripts/validation_control.py). Keep assessment outside selection and use the registered endpoint on every trajectory. Preserve the [original and follow-up evidence](results/README.md) separately.

@@ -77,3 +77,27 @@ def test_mixed_mass_rest_features_against_direct_pair_squares():
         torch.testing.assert_close(raw[0, 1], jet.new_tensor([81, 2, 8, 4 / 9, 9 / 15]))
         frames.append(features)
     torch.testing.assert_close(*frames)
+
+
+def test_pair_features_rotate_permute_and_ignore_masked_particles():
+    """A quarter turn preserves angles. Reordering particles permutes both matrix indices."""
+    jet = torch.tensor([[[6, 2, 1, 1], [4, -2, 1, 2], [3, 0, -2, 1]]], dtype=torch.float64)
+    visible = torch.ones((1, 3), dtype=torch.bool)
+    base, pairs = compute_rest_frame_lund_features(jet, visible, smooth_floors=True)
+    rotation = jet.new_tensor([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]])
+    order = [1, 2, 0]
+    padded = torch.cat([jet[:, order] @ rotation.T, jet.new_tensor([[[100, 0, 0, 100]]])], 1)
+    mask = torch.tensor([[True, True, True, False]])
+    actual, valid = compute_rest_frame_lund_features(padded, mask, smooth_floors=True)
+    torch.testing.assert_close(actual[:, :3, :3], base[:, order][:, :, order])
+    assert torch.equal(valid[:, :3, :3], pairs[:, order][:, :, order])
+    assert not valid[:, 3].any() and not valid[:, :, 3].any()
+    assert not actual[~valid].any()
+
+
+def test_small_positive_mass_can_still_trigger_the_identity_fallback():
+    """Below the numerical mass floor, a physical rest frame may exist but be unused."""
+    p = torch.tensor([[1.0, 0, 0, 1 - 1e-12], [1, 0, 0, 1], [0, 0, 0, 0]], dtype=torch.float64)
+    assert 0 < (p[0, 0] ** 2 - p[0, 3] ** 2).item() < 1e-10
+    expected = torch.eye(4, dtype=p.dtype).expand(len(p), -1, -1)
+    torch.testing.assert_close(rest_frame_boost_matrix(p), expected)

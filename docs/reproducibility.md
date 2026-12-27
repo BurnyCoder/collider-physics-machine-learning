@@ -38,6 +38,23 @@ Open [localhost](http://127.0.0.1:8080/) or [the public explorer](https://burnyc
 
 After a new release, refresh the page. A cached copy of the HTML can still show an earlier release. The [builder](../src/collider_ml/publication/data.py) gives the script, stylesheet and results a shared [version in the URL](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching#cache_busting). The explorer requests the same file linked by **Explorer data** at the bottom of the page. For an exact snapshot, check out the desired commit and serve its whole [site directory](../site/).
 
+## Independent CPU checks
+
+For a check using only recorded predictions, start in a full Git checkout with the locked environment. The [publication comparison](../scripts/verify_cpu_publication.py) needs the [starting tree](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/afce6a3e73802e051371add6630ac706d6e9445e) in local history. The [score calculation](../scripts/verify_cpu_metrics.py) works without Git history and imports no classifier. See the [coverage and limitations](../reports/reviews/cpu-audit.md) before using its output.
+
+```powershell
+$env:CUDA_VISIBLE_DEVICES = '-1'
+$env:MPLBACKEND = 'Agg'
+$env:OMP_NUM_THREADS = $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = '1'
+uv run --frozen python scripts/verify_cpu_metrics.py
+uv run --frozen python scripts/regenerate_all.py
+uv run --frozen python scripts/verify_cpu_publication.py --index
+uv run --frozen python -m pytest -q tests/test_cpu_metrics.py tests/test_cpu_methods.py tests/test_partial_record.py tests/test_cpu_publication.py
+git diff --stat
+```
+
+The [CUDA visibility setting](https://docs.pytorch.org/docs/stable/cuda_environment_variables.html) hides CUDA devices from PyTorch. The publication command writes generated files. For the Markdown index, search `tmp/claim-locations.tsv` by file, heading or phrase. Nearby links are leads for source inspection. To regenerate the [baseline inventory](../reports/reviews/cpu-coverage.tsv), add `--inventory` to the publication comparison. The [monitor test](../tests/monitor_geometry.cjs) uses [Node's test runner](https://nodejs.org/api/test.html) separately with `node --test tests/monitor_geometry.cjs`. The full Python suite includes model execution. The raw source reconstruction, readout fitting and weight replay procedures below are separate tasks.
+
 ## Recalculate metrics on CPU
 
 ```powershell

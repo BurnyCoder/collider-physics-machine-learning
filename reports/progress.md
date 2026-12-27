@@ -2,7 +2,7 @@
 
 ## Stopping point
 
-**27 December 2026.** The CPU audit uses saved evidence and leaves training on hold. The [partial log](../results/_partial_top.json) updates the earlier plan below. The [matrix](runs.md) distinguishes training progress from validation and test evidence.
+**27 December 2026.** The [CPU audit](reviews/cpu-audit.md) uses saved evidence and leaves training on hold. The [partial log](../results/_partial_top.json) updates the earlier plan below. The [matrix](runs.md) distinguishes training progress from validation and test evidence. The [independent calculations](reviews/cpu-metrics.md) and [hypothesis assessment](reviews/cpu-protocol.md) add no new training measurements or predictions.
 
 ### Historical schedule
 

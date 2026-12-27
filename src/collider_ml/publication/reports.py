@@ -497,7 +497,7 @@ def summary(d):
 
 {progress(d)}
 
-[Review](reviews/independent-review.md) · [Score replay](../results/_score_audit.json) · [Inputs](../results/_split_audit.json) · [Training and releases](../results/_provenance.json) · [Methods](standardized-methods-review.md)
+[Independent CPU checks](reviews/cpu-audit.md) · [Earlier review](reviews/independent-review.md) · [Score replay](../results/_score_audit.json) · [Inputs](../results/_split_audit.json) · [Training and releases](../results/_provenance.json) · [Methods](standardized-methods-review.md)
 
 ## Local results
 

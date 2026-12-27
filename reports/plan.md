@@ -1,6 +1,8 @@
 # Research plan and amendments
 
-**27 December 2026.** The [run matrix](runs.md) now distinguishes the [partial A3-Reg trace](../results/_partial_top.json) from the planned A1-Reg fit. The dated schedule below records intent. No full-length single-factor result is available for either run. The independent CPU audit leaves training on hold.
+**27 December 2026.** The [run matrix](runs.md) now distinguishes the [partial A3-Reg trace](../results/_partial_top.json) from the planned A1-Reg fit. The dated schedule below records intent. No full-length single-factor result is available for either run. The [independent CPU audit](reviews/cpu-audit.md) leaves training on hold.
+
+The audit compares the original hypotheses with the [chronology and outcomes](reviews/cpu-protocol.md), checks [physics and optimization](reviews/cpu-methods.md) against upstream definitions, reconstructs [scores](reviews/cpu-metrics.md) from frozen predictions and checks the regenerated publication against the [starting inventory](reviews/cpu-coverage.tsv). Preserve the original registration, positive and negative results, plots and historical screenshots. Publish corrections alongside their sources. Treat inaccessible records and unreplicated calculations as open limitations.
 
 **24 December 2026.** Both the [two-simulation QG comparison](reviews/qg-comparison.md) and the validation-only 32-cell [early Top factorial comparison](reviews/early-factorial.md) ([Review Pass 8](reviews/review-08-early-factorial.md)) are complete, verified, and published on GitHub and Hugging Face. Next, we execute the pre-specified full-horizon (`100,000`-update) single-factor Top ablations (`T1-A3-Reg` Coupling-only and `T1-A1-Reg` Pair-bias-only) under [full-ablation-plan.md](reviews/full-ablation-plan.md). Historical paused checkpoints stay untouched.
 

@@ -161,7 +161,7 @@ Intervals use 2,000 stratified paired percentile resamples of B jets. The distin
 
 ### Why can a ranking below chance have lower log loss?
 
-This is a **post hoc arithmetic check**. Panel B contains 16,226 positives among 32,000 jets. The fraction $q=16226/32000=0.5070625$ minimizes empirical loss among constant predictions on B. For a constant probability $p$, the mean log loss is $-q\log p-(1-q)\log(1-p)$ and the Brier score is $q(1-q)+(p-q)^2$. Substituting $p=q$ gives 0.6930474 nats and 0.2499501. This reference uses B labels and is unavailable for prediction on unseen data. It entered neither training nor checkpoint selection. [Proper scoring rules](https://doi.org/10.1198/016214506000001437)
+This is a **post hoc arithmetic check**. Panel B contains 16,226 positives among 32,000 jets. The fraction $q=16226/32000=0.5070625$ minimizes empirical loss among constant predictions on B. For a constant probability $p$, the mean log loss is $-q\log p-(1-q)\log(1-p)$ and the Brier score is $q(1-q)+(p-q)^2$. Substituting $p=q$ gives 0.6930474 nats and 0.2499501. This reference uses B labels and is unavailable for prediction on unseen data. It entered neither training nor checkpoint selection. [Proper scoring rules](https://doi.org/10.1198/016214506000001437) ([Gneiting and Raftery](https://sites.stat.washington.edu/raftery/Research/PDF/Gneiting2007jasa.pdf))
 
 For example, the shared first fit at step 2,000 has AUC 0.432102, mean log loss 0.6931263 and predicts class one for 100.00% of jets. Changing the reference alters the size or sign of the score difference. Predicting one class for every jet fixes accuracy in a bootstrap that holds class counts fixed, even when the probabilities and ranks vary.
 

@@ -25,7 +25,7 @@ The pointwise 95% intervals hold both fits fixed. They exclude training variatio
 **Early Top training.** 32/32 fits at 2,500 updates. Over 8 complete seed blocks, enabling both additions (ours) gave lower mean validation loss than our same-width control with both off (0.175872 vs 0.177133 nats per jet). This describes these short fits. No mean changes sign on the stricter panel. This does not establish equivalence. [Matched validation scores and tests](#early-top-training-in-matched-seed-blocks)
 <!-- END qg -->
 
-[Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
+[Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent CPU checks](reports/reviews/cpu-audit.md) · [Earlier review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
 
 <!-- BEGIN main-comparison -->
 ## Main Top result against the widened prior baseline
@@ -130,6 +130,8 @@ Including training matches changes the M2v3 (ours) minus B2 (prior, widened here
 ![Observed full and filtered test differences with paired intervals and an explicit zero line. Both full-sample rejection intervals in the original resampling calculation touch or cross zero.](assets/figures/paired_intervals.png)
 
 **Reading the scores.** Accuracy counts correct decisions at probability 0.5. ROC AUC measures how often a signal jet ranks above a background jet, giving half credit for ties. Negative log likelihood (NLL) penalizes confident mistakes. NLL(T) uses one temperature fitted to validation scores. R50 and R30 are the reciprocals of the background fractions accepted when retaining 50% and 30% of signal. Small numbers of surviving background jets make these ratios noisy. [Definitions and uncertainty](reports/standardized-methods-review.md) · [Paired results](results/_score_audit.json)
+
+For exact reproduction, see the [tie check for M2v2 (ours, earlier) and the corrected mass alignment for C1b (our input control)](reports/reviews/cpu-metrics.md). The tie convention affects the historical standalone bootstrap at finer precision than the displayed scores. The paired comparisons use half credit.
 
 <!-- BEGIN local -->
 | Task, run and method | Params | Accuracy ↑ | AUC ↑ | NLL ↓ | NLL(T) ↓ | R50 ↑ | R30 ↑ |
@@ -723,7 +725,7 @@ Use the [interactive explorer](https://burnycoder.github.io/collider-physics-mac
 
 ## Reproduction and monitoring
 
-Use Python 3.12, [uv](https://docs.astral.sh/uv/), Git and a TeX installation with `pdflatex` for the paper. The lock targets the CUDA 12.8 PyTorch index. The analysis works on CPU. The full training recipes expect an NVIDIA GPU. [Setup, data locations, version pins and limitations](docs/reproducibility.md)
+Use Python 3.12, [uv](https://docs.astral.sh/uv/), Git and a TeX installation with `pdflatex` and BibTeX for the paper. The lock targets the CUDA 12.8 PyTorch index. The analysis works on CPU. The full training recipes expect an NVIDIA GPU. [Setup, data locations, version pins and limitations](docs/reproducibility.md) · [Check the publication and scores without running models](docs/reproducibility.md#independent-cpu-checks)
 
 ```powershell
 git clone https://github.com/BurnyCoder/collider-physics-machine-learning.git
@@ -754,7 +756,9 @@ uv run --frozen python scripts/train.py --config configs/t1_m2_c3_top_muon_reg.y
 
 The [local monitor](docs/reproducibility.md#reading-the-training-monitor) reads timestamped training and validation logs. Here it shows the final logged **validation** point of [M2v3 (ours)](reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md), with illustrative jet displays. These plots describe one training trajectory.
 
-![Current monitor reading archived logs for M2v3 (ours). Training loss, validation ranking, memory counters and validation jets use separate labels.](assets/figures/monitor_screenshot.png)
+In this archived capture the axes extend slightly past the stated angular limits. The [current monitor](src/collider_ml/dashboard/static/monitor.js) uses the same scale for the axis endpoints and particle positions. The [geometry test](tests/monitor_geometry.cjs) checks both directions.
+
+![Archived monitor reading logs for M2v3 (ours). Training loss, validation ranking, memory counters and validation jets use separate labels.](assets/figures/monitor_screenshot.png)
 
 The original capture below records an earlier interface during M1 (our prototype). Its “live” badge meant polling, and its memory limit was a target. Its jet drawings used unequal axis scales. Use the current monitor for geometry and the [telemetry](results/_provenance.json) for resource measurements.
 

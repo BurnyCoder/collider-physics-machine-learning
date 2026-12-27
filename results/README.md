@@ -1,9 +1,10 @@
 # Reading the evidence
 
-Start with the [observed scores and paired differences](../reports/summary.md) and [review](../reports/reviews/independent-review.md). The raw files are preserved to allow a comparison with the historical analysis.
+Start with the [observed scores and paired differences](../reports/summary.md), [independent CPU checks](../reports/reviews/cpu-audit.md) and [earlier review](../reports/reviews/independent-review.md). The raw files are preserved to allow a comparison with the historical analysis.
 
 | Source | Scope and limitations |
 | --- | --- |
+| [Independent numerical checks](_cpu_metrics.json) | [Calculation rules](../reports/reviews/cpu-metrics.md), discrepancies in the historical M2v2 marginal bootstrap and C1b mass alignment, array hashes and agreement by family. Counts include dependent scalar comparisons. |
 | [Frozen predictions and masks](frozen/README.md) · [manifest](frozen/manifest.json) | Recovered validation/test logits and targets for every released test evaluation. Hashes are audit-time bindings. The original prediction files lack per-event and checkpoint identifiers. |
 | [Split audit](_split_audit.json) | Zenodo file checksums, reconstructed source checks, within- and cross-split matches, label counts, input lengths, panel checksums and training shuffle check. |
 | [Score audit](_score_audit.json) | Full and filtered estimates and confidence intervals. Use `estimate` for an observed value, `mean` for the bootstrap mean, and `ci95_low/high` for the percentile interval. The paired sign is always M2v3 minus comparator. |
