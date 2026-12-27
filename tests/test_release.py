@@ -164,3 +164,24 @@ def test_binary_example_tie_matches_metric_threshold():
     row = extract_sample_jet_predictions(batch, torch.zeros((1, 2)), ("QCD", "Top"))[0]
     assert row["pred_label"] == 1
     assert row["probabilities"] == [0.5, 0.5]
+
+
+@pytest.mark.parametrize("scores, expected", [
+    ([-1e-20], 0), ([[-1e-20]], 0), ([[0.0, -1e-20]], 0),
+    ([[0.0, 0.0]], 1), ([[0.0, 1e-20, -1.0]], 1),
+])
+def test_example_decision_precedes_probability_rounding(scores, expected):
+    """Small but ordered logits can round to the same probability even in FP64."""
+    from collider_ml.training.trainer import extract_sample_jet_predictions
+
+    batch = {
+        "labels": torch.tensor([expected]),
+        "indices": torch.tensor([9]),
+        "part_p4": torch.tensor([[[2.0, 1.0, 0.0, 0.0]]]),
+        "part_mask": torch.tensor([[True]]),
+    }
+    names = ("background", "signal", "other")
+    row, = extract_sample_jet_predictions(batch, torch.tensor(scores), names)
+    assert row["pred_label"] == expected
+    assert row["pred_name"] == names[expected]
+    assert row["pred_prob"] == row["probabilities"][expected]
