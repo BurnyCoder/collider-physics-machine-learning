@@ -154,14 +154,15 @@ def qg_loss_overview(t):
     transport = "contradicts" if t["changes"]["m4a"]["intervals"]["nll"]["estimate"] <= 0 else "agrees with"
     return "\n\n".join([
         "**Which model made smaller probability errors?** Lower raw log loss is better. "
-        f"We compared the same two fitted models on {p['n']:,} Pythia jets and {h['n']:,} independent "
+        f"We compared the same two fitted models on {p['n']:,} Pythia jets and {h['n']:,} "
         "Herwig jets. Bold marks the lower observed loss in nats per jet.",
         table(["Test jets", "M4a", SLIM, "Left − right [95% interval]", "Lower loss"], rows),
         f"The Pythia result {direction} our prediction that M4a would beat the same-width baseline. "
         f"Moving from Pythia to Herwig changed loss by **{changes['m4a']}** for M4a versus "
         f"**{changes['slim']}** for {SLIM}. The change for M4a {transport} our prediction of higher loss. "
         f"The gap between models changed by {changes['paired']} nats per jet.",
-        "The pointwise 95% intervals hold both fits fixed. They exclude training variation and uncertainty "
+        "The pointwise 95% intervals hold both fits fixed and assume independent samples across simulations. "
+        "They exclude training variation and uncertainty "
         "about how well either simulation describes real jets. "
         "[QG predictions and results](reports/reviews/qg-comparison.md) · "
         "[Paired estimates](results/qg_followup/generator_slim.json)",
@@ -191,7 +192,7 @@ def qg_headline(q, study=None):
 
 
 def transfer_table(t):
-    """Compare the same weights across two independent generator samples at fixed cuts."""
+    """Compare the same weights across two generator samples at fixed cuts."""
     from .tables import interval
 
     metrics, cuts = [], []
@@ -208,9 +209,10 @@ def transfer_table(t):
                   for kind in ("quark", "gluon") for domain in ("pythia", "herwig")),
             ])
     return "\n\n".join([
-        "#### Same models on independently simulated jets",
+        '<a id="same-models-on-independently-simulated-jets"></a>\n\n#### Same models on Pythia and Herwig jets',
         "The change subtracts Pythia from Herwig. Lower NLL and higher AUC are better. "
-        "Within a simulation, the models use the same jets. Across simulations the samples are independent.",
+        "Within a simulation, the models use the same jets. The calculation assumes independence across simulations. "
+        "Event identifiers are unavailable to verify independence.",
         table(["Fit", "Measure", "Pythia", "Herwig", "Change and 95% interval"], metrics),
         "Each cut is a fixed quark minus gluon logit threshold chosen on Pythia validation jets. "
         "At a similar quark pass rate, fewer passing gluons are better. The actual quark pass rates "

@@ -111,7 +111,7 @@ def card(d, key):
             "The generator comparison keeps the original Pythia temperatures fixed. "
             "R50 and R30 use each sample’s ROC curve. The separate cut-transfer analysis "
             "applies unchanged Pythia validation thresholds to both simulations. "
-            f"[Thresholds and pass counts]({SOURCE}/reports/reviews/qg-comparison.md)"
+            f"[Thresholds and pass counts]({SOURCE}/reports/reviews/qg-comparison.md)."
         )
     m = r["mass"]
     examples = table(
@@ -119,7 +119,7 @@ def card(d, key):
             "Test row",
             "True class",
             "Predicted",
-            "P(class 1)",
+            "Raw P(class 1)",
             "Mass (GeV)",
             "pT (GeV)",
             "Particles",
@@ -157,7 +157,7 @@ tags:
 
 ## Training and limitations
 
-{fit_description(key, r, d["logs"][key])}
+{fit_description(key, r, d["logs"][key])} [Run record]({SOURCE}/results/{run}.json) · [Training logs and checkpoint identifiers]({SOURCE}/results/_provenance.json)
 
 {tagged(finding)} These exploratory results concern one selected checkpoint. The original study examined test results during development, found repeated inputs across Top splits and failed a shuffled-label control. No confirmed architectural effect, real-detector sensitivity or generalization to other training seeds follows from these numbers. [Independent review]({SOURCE}/reports/reviews/independent-review.md)
 
@@ -165,19 +165,19 @@ tags:
 
 ## Test results
 
-Of {r["full_n"]:,} test jets, {d["splits"][r["dataset"]]["rounded"]["train_test"]:,} match training inputs. “Exclude train” drops those rows. “Filtered” additionally excludes matches to validation and later test copies, leaving {r["filtered_n"]:,} jets. Matching uses unordered momenta rounded to 0.0001 GeV. Filtering cannot reverse the original training and checkpoint selection.
+Of {r["full_n"]:,} {"Pythia" if qg else "Top"} test jets, {d["splits"][r["dataset"]]["rounded"]["train_test"]:,} match training inputs. “Exclude train” drops those rows. “Filtered” additionally excludes matches to validation and later test copies, leaving {r["filtered_n"]:,} jets. Matching uses unordered momenta rounded to 0.0001 GeV. Filtering cannot reverse the original training and checkpoint selection.
 
 {single(r)}
 
 The [independent score checks]({SOURCE}/reports/reviews/cpu-metrics.md) give half credit for tied signal and background scores and explain the historical M2v2 interval discrepancy.
 
-Accuracy is a fraction. AUC measures ranking. R50 and R30 are inverse background efficiencies at 50% and 30% signal efficiency. Higher values favor these four metrics. Lower negative log likelihood (NLL in nats), Brier loss and binned calibration error (ECE) are better. T is a temperature fitted on validation and refitted on filtered validation for the filtered column. A dash means unavailable. Percentile intervals use {r["replicates"]:,} class-stratified jet resamples with fixed model and temperature. They omit training, selection and calibration uncertainty.
+Accuracy in this table is a fraction. AUC measures ranking. R50 and R30 are inverse background efficiencies at 50% and 30% signal efficiency. Higher values favor these four metrics. Lower negative log likelihood (NLL in nats), Brier loss and binned calibration error (ECE) are better. ECE compares accuracy with predicted-class confidence within bins. Its value depends on the bins and the sample. T is a temperature fitted on validation and refitted on filtered validation for the filtered column. A dash means unavailable. Percentile intervals use {r["replicates"]:,} class-stratified jet resamples with fixed model and temperature. They omit training, selection and calibration uncertainty.
 
-Background mass and raw signal probability have estimated distance correlation {m["qcd_dcorr"]:.5f} ± {m["qcd_dcorr_se"]:.5f} (block jackknife standard error). The background is {"gluon jets" if qg else "QCD jets"}. [Definitions]({SOURCE}/reports/standardized-methods-review.md) · [Scores]({SOURCE}/results/{run}.json) · [Replay]({SOURCE}/results/_score_audit.json) · [Experiment]({SOURCE}/reports/experiments/{run}/experiment.md)
+On a random subsample of {"Pythia gluon jets" if qg else "QCD jets"} from the full test panel, reconstructed mass and raw signal probability have estimated distance correlation {m["qcd_dcorr"]:.5f} ± {m["qcd_dcorr_se"]:.5f} (block jackknife standard error). [Block design]({SOURCE}/reports/standardized-methods-review.md#4-physics-diagnostics) · [Probability clipping and histogram counts]({SOURCE}/reports/reviews/score-conventions.md) · [Scores]({SOURCE}/results/{run}.json) · [Replay]({SOURCE}/results/_score_audit.json) · [Experiment]({SOURCE}/reports/experiments/{run}/experiment.md)
 
 ## Archived examples
 
-These are illustrative predictions with simulation labels, rounded before storage. [Particle inputs and outputs]({HUB}{w["repo"]}/blob/{w["revision"]}/example_outputs.json)
+These are the lowest row indices within each class of the {"Pythia" if qg else "Top"} test sample. Class one denotes {"quark" if qg else "hadronic top"}. The selection balances classes by design. Probabilities are rounded and uncalibrated. The example files show a capped list of particle coordinates and transverse momenta. Reconstructing the model input requires the source dataset. [Archived values]({HUB}{w["repo"]}/blob/{w["revision"]}/example_outputs.json) · [Selection and formatting]({SOURCE}/src/collider_ml/training/trainer.py)
 
 {examples}
 
