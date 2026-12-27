@@ -57,9 +57,20 @@ JETCLASS_EFF_TARGETS: dict[str, float] = {
 }
 
 
+def _observed(values):
+    """Reject missing entries and imaginary components before conversion discards them.
+
+    https://numpy.org/doc/stable/reference/generated/numpy.ma.is_masked.html
+    https://numpy.org/doc/stable/reference/generated/numpy.exceptions.ComplexWarning.html
+    """
+    if np.ma.is_masked(values) or np.iscomplexobj(values):
+        raise ValueError("Metrics require unmasked real observations")
+    return values
+
+
 def logits_to_probs_np(logits: np.ndarray) -> np.ndarray:
     """Convert raw 1-logit or C-logit NumPy array into probabilities `(N, C)` or `(N,)`."""
-    arr = np.asarray(logits, dtype=np.float64)
+    arr = np.asarray(_observed(logits), dtype=np.float64)
     if arr.ndim == 1 or arr.shape[-1] == 1:
         z = arr.reshape(-1)
         # Numerically stable sigmoid avoiding overflow on extreme logits
@@ -82,8 +93,8 @@ def _aligned_scores(y_true, scores):
     """
     # Accept a column of hard labels. Flattening multiple columns invents observations.
     # https://scikit-learn.org/stable/modules/generated/sklearn.utils.validation.column_or_1d.html
-    raw = column_or_1d(y_true)
-    arr = np.asarray(scores, dtype=np.float64)
+    raw = column_or_1d(_observed(y_true))
+    arr = np.asarray(_observed(scores), dtype=np.float64)
     if arr.ndim not in (1, 2) or not len(raw) or len(arr) != len(raw) or not arr.size:
         raise ValueError("Expected a nonempty score vector or matrix aligned to the labels")
     if arr.ndim == 2 and arr.shape[1] == 1:
@@ -132,10 +143,12 @@ def background_rejection_at_tpr(y_true: np.ndarray, y_score: np.ndarray, target_
 def compute_ece(y_true: np.ndarray, probs: np.ndarray, n_bins: int = 15) -> float:
     """Compute Expected Calibration Error (ECE) over `n_bins` equal-width confidence bins.
 
-    Ref: Guo et al. (2017), arXiv:1706.04599 Eq. (3).
+    Ref: https://proceedings.mlr.press/v70/guo17a.html Eq. (3). Local bins include
+    the lower boundary and exclude the upper, except that the last includes one.
+    All binary input layouts choose class one on a tie.
     """
     y, p = _aligned_scores(y_true, probs)
-    if not isinstance(n_bins, (int, np.integer)) or n_bins <= 0:
+    if isinstance(n_bins, bool) or not isinstance(n_bins, (int, np.integer)) or n_bins <= 0:
         raise ValueError("The number of calibration bins must be a positive integer")
     if np.any((p < 0) | (p > 1)) or (
         p.ndim == 2 and not np.allclose(p.sum(axis=1), 1.0, atol=1e-6, rtol=0)
@@ -145,8 +158,15 @@ def compute_ece(y_true: np.ndarray, probs: np.ndarray, n_bins: int = 15) -> floa
         conf = np.where(p >= 0.5, p, 1.0 - p)
         pred = (p >= 0.5).astype(np.int64)
     else:
-        pred = np.argmax(p, axis=-1)
+        pred = (p[:, 1] >= p[:, 0]) if p.shape[1] == 2 else np.argmax(p, axis=-1)
         conf = np.max(p, axis=-1)
+    return _confidence_ece(y, pred, conf, int(n_bins))
+
+
+def _confidence_ece(y, pred, conf, n_bins=15):
+    """Bin the same decisions used for accuracy, even if softmax rounded them to ties."""
+    if not np.isfinite(conf).all():
+        raise ValueError("Nonfinite confidence after converting logits")
     acc = (pred == y).astype(np.float64)
 
     edges = np.linspace(0.0, 1.0, n_bins + 1)
@@ -192,7 +212,7 @@ def fit_temperature_scaling(val_logits: np.ndarray, val_targets: np.ndarray) -> 
 
 def logits_to_log_odds_np(logits: np.ndarray) -> np.ndarray:
     """Convert 1-logit or 2-logit binary array into FP64 log-odds `z = l_1 - l_0` (avoids sigmoid saturation)."""
-    arr = np.asarray(logits, dtype=np.float64)
+    arr = np.asarray(_observed(logits), dtype=np.float64)
     if arr.ndim == 1 or (arr.ndim == 2 and arr.shape[1] == 1):
         return arr.reshape(-1)
     if arr.ndim != 2 or arr.shape[1] != 2:
@@ -216,8 +236,8 @@ def compute_binary_metrics(
     Returns accuracy, ROC AUC, R_50, R_30, NLL, Brier score, raw ECE, and (if `temperature`
     fitted on `val` is provided) temperature-scaled NLL and ECE.
     """
-    y = column_or_1d(y_true)
-    arr = np.asarray(logits, dtype=np.float64)
+    y = column_or_1d(_observed(y_true))
+    arr = np.asarray(_observed(logits), dtype=np.float64)
     # Rank on FP64 log odds because large distinct logits can have identical floating-point probabilities.
     log_odds = logits_to_log_odds_np(arr)
     _validate_binary(y, log_odds)
@@ -225,13 +245,14 @@ def compute_binary_metrics(
     p_sig = probs if probs.ndim == 1 else probs[:, 1]
     signed = np.where(y == 1, -log_odds, log_odds)
 
-    acc = float(np.mean((log_odds >= 0.0).astype(np.int64) == y))
+    pred = log_odds >= 0.0
+    acc = float(np.mean(pred == y))
     auc = float(roc_auc_score(y, log_odds))
     r50 = background_rejection_at_tpr(y, log_odds, 0.50)
     r30 = background_rejection_at_tpr(y, log_odds, 0.30)
     nll = float(np.logaddexp(0.0, signed).mean())
     brier = float(np.mean((p_sig - y) ** 2))
-    ece_raw = compute_ece(y, p_sig, n_bins=15)
+    ece_raw = _confidence_ece(y, pred, np.where(pred, p_sig, 1.0-p_sig))
 
     out: dict[str, float] = {
         "accuracy": acc,
@@ -245,11 +266,12 @@ def compute_binary_metrics(
     if temperature is not None:
         if not np.isfinite(temperature) or temperature <= 0:
             raise ValueError("Temperature must be finite and positive")
-        scaled_probs = logits_to_probs_np(arr / float(temperature))
-        p_cal = scaled_probs if scaled_probs.ndim == 1 else scaled_probs[:, 1]
+        # A positive temperature preserves the decision. Remove any common offset
+        # before scaling so separately rounded columns cannot alter the margin.
+        confidence = logits_to_probs_np(np.abs(log_odds) / float(temperature))
         out["val_temperature"] = float(temperature)
         out["nll_temp_scaled"] = float(np.logaddexp(0.0, signed / temperature).mean())
-        out["ece_temp_scaled"] = compute_ece(y, p_cal, n_bins=15)
+        out["ece_temp_scaled"] = _confidence_ece(y, pred, confidence)
     return out
 
 
@@ -283,7 +305,7 @@ def compute_multiclass_metrics(
     # https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.log_softmax.html
     rows = (np.arange(len(y)), y)
     nll = float(-log_softmax(arr, axis=1)[rows].mean())
-    ece_raw = compute_ece(y, probs, n_bins=15)
+    ece_raw = _confidence_ece(y, preds, probs[rows[0], preds])
 
     # Rank by the logit of p_c / (p_c + p_0) for each signal versus QCD (class zero).
     rejections: dict[str, float] = {}
@@ -311,11 +333,12 @@ def compute_multiclass_metrics(
         "per_class_rejections": rejections,
     }
     if temperature is not None:
-        cal_probs = logits_to_probs_np(arr / float(temperature))
-        scaled = arr / float(temperature)
+        # Shift before division. See https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.softmax.html
+        scaled = (arr - arr.max(axis=1, keepdims=True)) / float(temperature)
+        cal_probs = logits_to_probs_np(scaled)
         out["val_temperature"] = float(temperature)
         out["nll_temp_scaled"] = float(-log_softmax(scaled, axis=1)[rows].mean())
-        out["ece_temp_scaled"] = compute_ece(y, cal_probs, n_bins=15)
+        out["ece_temp_scaled"] = _confidence_ece(y, preds, cal_probs[rows[0], preds])
     return out
 
 
@@ -335,7 +358,7 @@ def stratified_bootstrap_binary(
         models. p_gt_zero is a fraction of positive draws, not a p-value.
     """
     rng = np.random.default_rng(seed)
-    y = column_or_1d(y_true)
+    y = column_or_1d(_observed(y_true))
     sa = logits_to_log_odds_np(logits_a)
     sb: np.ndarray | None = logits_to_log_odds_np(logits_b) if logits_b is not None else None
     _validate_binary(y, sa)
@@ -455,8 +478,8 @@ def multi_seed_comparison(
         Paired inputs must already be aligned by seed. The quadrature summaries
         are descriptive and do not estimate the SE of a paired difference.
     """
-    a = np.asarray(values_a, dtype=np.float64)
-    b = np.asarray(values_b, dtype=np.float64)
+    a = np.asarray(_observed(values_a), dtype=np.float64)
+    b = np.asarray(_observed(values_b), dtype=np.float64)
     if a.ndim != 1 or b.ndim != 1 or not np.isfinite(a).all() or not np.isfinite(b).all():
         raise ValueError("Expected finite one-dimensional seed panels")
     if len(a) < 2 or len(b) < 2:
@@ -517,7 +540,11 @@ def holm_bonferroni(p_values: dict[str, float], alpha: float = 0.05) -> dict[str
     """
     if not 0 < alpha < 1 or any(not 0 <= p <= 1 for p in p_values.values()):
         raise ValueError("Holm requires finite p-values in [0, 1] and alpha in (0, 1)")
-    items = sorted(p_values.items(), key=lambda kv: kv[1])
+    # NumPy scalar promotion can round alpha down to the dtype of p before
+    # comparison. Use the same precision as the reported p-values throughout.
+    # https://numpy.org/doc/stable/reference/arrays.promotion.html
+    alpha = float(alpha)
+    items = sorted(((name, float(p)) for name, p in p_values.items()), key=lambda kv: kv[1])
     m = len(items)
     adjusted: dict[str, dict[str, Any]] = {}
     running_max = 0.0

@@ -10,7 +10,7 @@ The model separates simulated light quark and gluon jets on the local file split
 
 ## Implementation
 
-12 blocks, 8 heads, 32 vector and 96 scalar channels, dropout 0.05. 2,327,860 parameters, 2,311,476 trainable. FP32 cross-entropy training with seed 42, SplitBlockMuon at 0.0005, decay 0.15 with auxiliary AdamW at 0.0003, decay 0.01. Microbatch 32 × 4 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 100,000 steps. Validate every 5,000 steps on the first 64,000 validation jets. The highest logged validation AUC selected step 90,000. The last saved step is 100,000. The selected checkpoint scored 0.913598 AUC on full validation. Recorded training time 21205.19 s, peak allocation 2.296 GiB.
+12 blocks, 8 heads, 32 vector and 96 scalar channels, dropout 0.05. 2,327,860 parameters, 2,311,476 trainable. FP32 cross-entropy training with seed 42, SplitBlockMuon at 0.0005, decay 0.15 with auxiliary AdamW at 0.0003, decay 0.01. Microbatch 32 × 4 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 100,000 steps. Validate every 5,000 steps on the first 64,000 validation jets. The highest logged validation AUC selected step 90,000. The last saved step is 100,000. The selected checkpoint scored 0.913598 AUC on full validation. Recorded training time 21205.19 s, highest logged PyTorch peak allocation 2.296 GiB. The allocation counter excludes reserved but unused memory.
 
 ## Observed test scores
 
@@ -31,7 +31,7 @@ Full sample 200,000 jets. Filtered sample 200,000 jets. Intervals use 2,000 clas
 
 ## Dependence on reconstructed mass
 
-Background distance correlation 0.20520 ± 0.00345 (block jackknife SE), base-2 Jensen–Shannon divergence 0.30876 with 2,388 background jets passing the signal-median cut. Restricting to [25, 55] GeV retains 102,631 jets. Within that range R50 is 30.22 and R30 is 89.47. These diagnostics cannot establish decorrelation, independence or physical discovery sensitivity.
+On a background subsample the distance correlation of mass with raw signal probability is 0.20520 ± 0.00345 (block jackknife SE). The base-2 Jensen–Shannon divergence is 0.30876. The signal-median cut accepts 2,388 background jets before [histogram limits](../../reviews/score-conventions.md#which-jets-enter-the-mass-histograms) are applied. Restricting to [25, 55] GeV retains 102,631 jets. Within that range R50 is 30.22 and R30 is 89.47. These diagnostics cannot establish decorrelation, independence or physical discovery sensitivity.
 
 ## Archived linear probes
 
@@ -47,7 +47,7 @@ Background distance correlation 0.20520 ± 0.00345 (block jackknife SE), base-2 
 | tau21 | 2000 | 2000 | 0.695001 | 0.31623 | 0.695001 |
 | tau32 | 2000 | 2000 | 0.222664 | 31.623 | 0.222664 |
 
-Features were fit with validation-only standardization and ridge selection, then scored on test prefixes. The τ targets use approximate axes. A duplicate scalar column can arise from the same pooled representation. [Probe implementation](../../../src/collider_ml/evaluation/diagnostics.py)
+The readouts used validation features for standardization, ridge penalty selection and fitting. They were then scored on test prefixes. The τ targets use approximate axes. A duplicate scalar column can arise from the same pooled representation. [Probe implementation](../../../src/collider_ml/evaluation/diagnostics.py)
 
 ## Archived boost stress test
 
@@ -72,7 +72,7 @@ Relative error uses each logit, which can be close to zero. Absolute probability
 
 ## Same-width baseline and external evaluation
 
-On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. On Herwig, M4a minus slim was +0.006863 [+0.006260, +0.007466] nats. The change in this gap was +0.005906 [+0.005161, +0.006631] nats. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](../../reviews/qg-comparison.md)
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. On Herwig, M4a minus slim was +0.006863 [+0.006260, +0.007466] nats. The change in this gap was +0.005906 [+0.005161, +0.006631] nats. Brackets show pointwise 95% resampling intervals for fixed classifiers. They quantify finite-sample variation within the simulations. They omit training variability and uncertainty about the simulators’ agreement with real jets. [Design, data and contrasts](../../reviews/qg-comparison.md)
 
 ## Fixed-weight interventions
 

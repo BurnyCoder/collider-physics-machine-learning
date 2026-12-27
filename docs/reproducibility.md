@@ -49,11 +49,14 @@ $env:OMP_NUM_THREADS = $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = '1'
 uv run --frozen python scripts/verify_cpu_metrics.py
 uv run --frozen python scripts/regenerate_all.py
 uv run --frozen python scripts/verify_cpu_publication.py --index
-uv run --frozen python -m pytest -q tests/test_cpu_metrics.py tests/test_cpu_methods.py tests/test_partial_record.py tests/test_cpu_publication.py
+uv run --frozen python -m pytest -q '@reports/reviews/cpu-tests.txt'
+node --test tests/monitor_geometry.cjs tests/explorer_science.cjs
 git diff --stat
 ```
 
-The [CUDA visibility setting](https://docs.pytorch.org/docs/stable/cuda_environment_variables.html) hides CUDA devices from PyTorch. The publication command writes generated files. For the Markdown index, search `tmp/claim-locations.tsv` by file, heading or phrase. Nearby links are leads for source inspection. To regenerate the [baseline inventory](../reports/reviews/cpu-coverage.tsv), add `--inventory` to the publication comparison. The [monitor test](../tests/monitor_geometry.cjs) uses [Node's test runner](https://nodejs.org/api/test.html) separately with `node --test tests/monitor_geometry.cjs`. The full Python suite includes model execution. The raw source reconstruction, readout fitting and weight replay procedures below are separate tasks.
+The [CUDA visibility setting](https://docs.pytorch.org/docs/stable/cuda_environment_variables.html) hides CUDA devices from PyTorch. The publication command writes generated files, including the [comparison of score conventions and mass histogram counts](../reports/reviews/score-conventions.md). For the Markdown index, search `tmp/claim-locations.tsv` by file, heading or phrase. Nearby links are leads for source inspection. To regenerate the [baseline inventory](../reports/reviews/cpu-coverage.tsv), add `--inventory` to the publication comparison.
+
+The [selected Python tests](../reports/reviews/cpu-tests.txt) use [pytest's argument file](https://docs.pytest.org/en/stable/how-to/usage.html#read-arguments-from-file). Keep the quotes around the filename in PowerShell. The [monitor](../tests/monitor_geometry.cjs) and [explorer](../tests/explorer_science.cjs) checks use [Node's test runner](https://nodejs.org/api/test.html). The full Python suite includes model execution. The raw source reconstruction, readout fitting and weight replay procedures below are separate tasks.
 
 ## Recalculate metrics on CPU
 

@@ -144,7 +144,9 @@ C1a shuffled training labels and failed its original control band. C1b reused M2
 
 M2v3 resumed partway through a pass. Neither B1 nor B2 resumed. [The training records]({origin}/reports/reviews/training-records.md) show how validation results compared at the interruption and why equal update budgets did not match training exposure. The per-row visit counts are a reconstruction conditional on the legacy implementation.
 
-[Archived outputs]({origin}/results/frozen/README.md) include simulation labels and logits in dataset order. The study directory mirrors the publication, source, environment lock, examples and evidence for this [revision]({REPO}/commit/{revision}). Follow the [reproduction guide]({origin}/docs/reproducibility.md). Model weights remain in the collection. Original input datasets must be obtained separately.
+[Archived outputs]({origin}/results/frozen/README.md) include simulation labels and logits in dataset order. Compare logits before rounding probabilities to reproduce class decisions. The [numerical checks]({origin}/reports/reviews/score-conventions.md) cover confidence bins, clipping in the historical log loss and the mass histogram counts before and after the score cut. A jet that passes the cut can fall outside the histogram range.
+
+The study directory mirrors the publication, source, environment lock, examples and evidence for this [revision]({REPO}/commit/{revision}). Follow the [reproduction guide]({origin}/docs/reproducibility.md). Model weights remain in the collection. Original input datasets must be obtained separately.
 
 The [verification report]({origin}/reports/reviews/released-weights.md) compares archived scores to inference from pinned releases. The [shuffled-label follow-up]({origin}/reports/reviews/validation-controls.md) reports selected and fixed states separately. Its [source arrays]({origin}/results/controls/README.md) use validation data only for selection and assessment. The training targets are permuted. These diagnostics are excluded from the test leaderboard.
 

@@ -72,13 +72,13 @@ L-GATr uses geometric algebra to process relativistic inputs \citep{brehmer2024l
 
 \textbf{Why the rest frame?} Two observers can assign very different energies and separations to the same pair of particles. Reconstructing the jet's rest frame removes a common boost when the jet has positive mass. The classifier receives relative angles and energy sharing there, alongside the full vector inputs. It can still exploit the beam directions. The choice may help because it supplies these variables directly, or simply because it adds a nonlinear branch. The current controls cannot distinguish these explanations.
 
-\textbf{Alternative strategies.} Large-scale pretraining offers another path to better predictions \citep{bhimji2025omnilearned,bresopla2026explicit}. None of our measured models uses pretrained weights. Optimal likelihood-ratio bounds obtained for a generative surrogate apply to its specified distributions \citep{pang2025surf}. Such a bound cannot certify a numerical margin available on this sample.
+\textbf{Alternative strategies.} Large-scale pretraining offers another path to better predictions \citep{bhimji2025omnilearned,bresopla2026explicit}. Our benchmark fits start from scratch. For two specified distributions, a \href{https://web.stanford.edu/class/stats200/Lecture06.pdf}{likelihood-ratio test} maximizes signal efficiency at fixed background acceptance, allowing randomization at ties. \citet{pang2025surf} evaluate such tests on generative surrogates, with numerical likelihoods for their flow model. The resulting limits need not hold on our sample.
 
 \newpage
 \section{Method}
 \subsection{Inputs and joint symmetry}
 
-We use $p=(E,\mathbf p)$ in GeV, $c=1$, and $p\cdot q=p^0q^0-\mathbf p\cdot\mathbf q$. Sum the retained physical constituents $P=\sum_i p_i$, $M^2=P\cdot P$. For future timelike $P$ let $B(P)$ be the rotation-free boost sending $P$ to $(M,\mathbf0)$. For any time-orientation-preserving Lorentz transformation $L$, the map $B(LP)L B(P)^{-1}$ fixes $(M,\mathbf0)$ and is therefore spatially orthogonal. Rest energies and pair angles are invariant under this joint transformation.
+We use $p=(E,\mathbf p)$ in GeV, $c=1$, and $p\cdot q=p^0q^0-\mathbf p\cdot\mathbf q$. Sum the retained constituents $P=\sum_i p_i$, $M^2=P\cdot P$. For future timelike $P$ let $B(P)$ be the rotation-free boost sending $P$ to $(M,\mathbf0)$. For any time-orientation-preserving Lorentz transformation $L$, the map $B(LP)L B(P)^{-1}$ fixes $(M,\mathbf0)$ and is therefore spatially orthogonal. Hence rest energies and angles between nonzero rest momenta are invariant. Some \repo{results/_input_domain.json}{stored jet totals} fall outside this domain.
 
 The embedding sees $p_i/(20\,\mathrm{GeV})$ and three unscaled references $n_\pm=(1,0,0,\pm1)$ and $t=(1,0,0,0)$ with separate scalar labels. An extra scalar flag marks the global token with initial zero vector. Under a coordinate change, all vectors must transform together. Holding the three labeled references fixed leaves transverse rotations and reflections. A longitudinal boost of particles alone need not preserve predictions. The argument assumes the retained set is fixed, scalar annotations are unchanged and mathematical operations remain on their physical domain. A null total has no rest frame.
 
@@ -89,13 +89,13 @@ Write $B(P)p_i=(E_i,\mathbf q_i)$, $q_i=|\mathbf q_i|$, $e=\min(E_i,E_j)$ and $S
 m_{ij}^2&=(p_i+p_j)^2, & \Delta&=\|\hat{\mathbf q}_i-\hat{\mathbf q}_j\|=2\sin(\theta_{ij}/2),\\
 k_T^*&=e\Delta, & z&=e/S, \qquad f_E=S/M .
 \end{align}
-These are all-pairs features inspired by splitting variables. There is no declustering tree \citep{dreyer2018lund}. $k_T^*$ is distinct from transverse momentum relative to the beam. Before floors, massless pairs obey $m_{ij}^2=(k_T^*)^2(1-z)/z$. The inputs are thus dependent. For physical massive constituents rationalizing $E_iE_j-q_iq_j$ gives
+Before floors, $(k_T^*)^2$ equals FastJet's unnormalized Durham distance in this frame \citep[Eq.~10]{cacciari2012fastjet}. It measures a pair scale distinct from transverse momentum relative to the beam. We use all pairs without the declustering tree of the Lund plane \citep{dreyer2018lund}. Massless pairs obey $m_{ij}^2=(k_T^*)^2(1-z)/z$, so these features are dependent. For physical massive constituents rationalizing $E_iE_j-q_iq_j$ gives
 \begin{equation}
 m_{ij}^2=m_i^2+m_j^2+2\frac{m_i^2q_j^2+m_j^2q_i^2+m_i^2m_j^2}{E_iE_j+q_iq_j}
 +q_iq_j\Delta^2 .
 \end{equation}
 
-The \repo{src/collider_ml/models/lund_bias.py}{encoder} computes the boost and single-body quantities in FP64, then pairs in FP32 on normal inputs. It clips negative constituent mass squared to zero and suppresses ill-defined directions. M2v3 adds $(1,10^{-3},10^{-3},10^{-3},10^{-3})$ to the numerical values $(m_{ij}^2,\Delta,k_T^*,z,f_E)$ in GeV-based units before taking natural logs. M2v2 takes hard minima of $10^{-10}$ for squared mass and $10^{-5}$ for the others, using the clamped chord for the scale. These choices, velocity caps and rounding limit numerical invariance.
+The \repo{src/collider_ml/models/lund_bias.py}{encoder} computes the boost and single-body quantities in FP64, then pairs in FP32 for FP32 inputs. It clips negative constituent mass squared to zero, floors $M$ and rest energies at $10^{-5}$ GeV and sets the raw chord to zero if either $q$ is at most $10^{-7}$ GeV. M2v3 adds $(1,10^{-3},10^{-3},10^{-3},10^{-3})$ to $(m_{ij}^2,\Delta,k_T^*,z,f_E)$ in GeV-based units before taking natural logs. M2v2 floors squared mass at $10^{-10}$ and the others at $10^{-5}$, using the clamped chord for the scale. Velocity caps and rounding limit numerical invariance.
 
 A shared $5\!\to\!32\!\to\!32\!\to\!8$ network produces one bias per attention head. The bias vanishes on the diagonal, references, global token and padding. Per-block gates start at one, the final pair projection at zero. The initial data gradient can reach that projection, while earlier pair layers and gates initially receive zero data gradient.
 
@@ -135,7 +135,7 @@ The \repo{scripts/audit_splits.py}{source reconstruction} checked the original c
 
 \subsection{Endpoints and inference}
 
-For logits $\ell$ let $s=\ell_1-\ell_0$ and $p=\sigma(s)$. Accuracy uses $s\geq0$. NLL averages $\log(1+\exp[(1-2y)s])$ for binary labels $y$. Temperature calibration uses $s/T$ with $T>0$ fitted on validation by minimizing NLL \citep{guo2017calibration}. We refit on filtered validation for the Top sensitivity analysis. Paired AUC gives ties half credit. The historical M2v2 marginal bootstrap agrees with \repo{reports/reviews/cpu-metrics.md}{full credit for ties} at higher precision.
+For logits $\ell$ let $s=\ell_1-\ell_0$ and $p=\sigma(s)$. Predict signal for $s\geq0$. The \repo{src/collider_ml/evaluation/evidence.py}{replay} computes NLL as mean $\log(1+\exp[(1-2y)s])$ for binary labels $y$. The \href{https://github.com/BurnyCoder/collider-physics-machine-learning/blob/97d7d6f/src/collider_ml/evaluation/metrics.py}{original scorer} clipped probabilities to $[10^{-12},1-10^{-12}]$ before taking logs. Scaling uses $s/T$ with $T>0$ fitted by validation NLL \citep{guo2017calibration}, refitted on filtered validation for the Top sensitivity analysis. AUC is the fraction of signal--background pairs in which signal ranks higher, giving ties half credit. The \repo{results/_cpu_metrics.json}{historical M2v2 marginal bootstrap} agrees with \repo{reports/reviews/cpu-metrics.md}{full credit for ties} at higher precision.
 
 At $x\%$ signal efficiency we report $R_x=1/\max(\mathrm{FPR},0.5/n_-)$ with $n_-$ backgrounds, using the first matching point on a plateau and linear interpolation between ROC points. The floor is a numerical convention. Interpolation can differ from an attainable cut. We report observed differences and 95\% percentile intervals from \Repetitions{} class-stratified bootstrap draws, seed \ResampleSeed{}. Using identical rows per model pair preserves pairing. We recompute the cut, holding temperatures and weights fixed. Intervals assume independent rows within class and omit multiplicity, selection and prior test exposure. See the \repo{reports/standardized-methods-review.md}{statistical definitions}.
 
@@ -183,15 +183,15 @@ On Pythia the \repo{results/qg_followup/comparison.json}{paired intervals} favor
 \section{Physics and numerical diagnostics}
 Appendix~\ref{sec:input} examines physical input validity and discrimination within mass and multiplicity bins.
 
-\results{diagnostics}{Full samples. Smaller Brier score and expected calibration error (ECE) are preferable. Distance correlation (dCor) and Jensen--Shannon divergence (JSD) concern background mass. The last column recomputes rejection in the mass window. M4a uses QG. C1b is excluded because its labels no longer identify the physical class. \repo{results/_score_audit.json}{Replay}.}{\footnotesize}
+\results{diagnostics}{Full test panels. Smaller Brier score and expected calibration error (ECE) are preferable. Distance correlation (dCor) uses a background subsample. Jensen--Shannon divergence (JSD) uses \repo{reports/reviews/score-conventions.md}{in-range mass counts}. The last column recomputes rejection in the mass window. M4a uses QG. C1b labels no longer identify the physical class, so we omit it. \repo{results/_score_audit.json}{Replay}.}{\footnotesize}
 
 \subsection{Calibration and background mass}
 
-Brier score is the mean squared error of the raw positive probability. ECE is the frequency-weighted absolute gap between confidence and accuracy across 15 equal-width bins. Bin choices matter. While the main model has lower loss than B2, its ECE is slightly higher before and after scaling. Improvement in every aspect of probabilistic performance cannot be inferred.
+The \repo{src/collider_ml/evaluation/metrics.py}{binary Brier score} averages $(p-y)^2$. ECE averages absolute accuracy--confidence gaps weighted by bin frequency \citep{guo2017calibration}. We bin $\max(p,1-p)$ in 15 equal widths on $[0,1]$, assigning interior edges to the higher bin. On full Top the \repo{results/_direct.json}{paired intervals} favor M2v3 over B2 on Brier score. Its raw and scaled ECE estimates are slightly higher, but both difference intervals include zero.
 
 A discriminator can reshape the background mass spectrum, complicating resonance searches \citep{kasieczka2020disco}. For class-zero jets we compare raw signal probabilities with reconstructed mass using up to 25 random disjoint blocks of 2,000. We average U-centered squared distance covariance and variance terms \citep{szekely2013cov}, normalize, clip to $[0,1]$ and take a square root. Errors are block jackknife standard errors. The final ratio is not an unbiased correlation estimator.
 
-JSD compares inclusive and passing background mass histograms using base-two logs. We normalize 20 bins over 0--300 GeV for Top and 0--140 GeV for QG, excluding overflow. A jet passes at or above the median raw signal probability on test positives. Table~\ref{tab:diagnostics} also recomputes rejection in 140--210 GeV for Top or 25--55 GeV for QG. The main model remains sensitive to mass. These \repo{src/collider_ml/evaluation/diagnostics.py}{exploratory diagnostics} cannot establish background safety for a search.
+JSD is the squared \href{https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.jensenshannon.html}{base-two Jensen--Shannon distance} between inclusive and passing background mass histograms. We add $10^{-12}$ per bin and normalize 20 bins over 0--300 GeV for Top and 0--140 GeV for QG, excluding overflow. We accept scores at or above the median raw signal probability on test positives. Ties can change the efficiency. Table~\ref{tab:diagnostics} recomputes rejection in 140--210 GeV for Top or 25--55 GeV for QG. The \repo{src/collider_ml/evaluation/diagnostics.py}{observed mass dependence} warrants search-specific checks.
 
 \subsection{Boost sensitivity}
 
@@ -205,7 +205,7 @@ A ridge regression recovers mass with test $R^2=\MassProbe{}$ from the final M2v
 We estimate N-subjettiness \citep{thaler2011nsubjettiness} on the first \ShortProbeN{} jets using
 \begin{equation}
  \tau_N=\frac{\sum_i p_{Ti}\min_{k\leq N}\Delta R_{ik}}{R_0\sum_i p_{Ti}}.
-\end{equation} Greedy seeds and five transverse-momentum-weighted clustering updates determine axes in pseudorapidity and centered azimuth. A \repo{reports/reviews/probe-sensitivity.md}{definition check} compares exclusive $k_t$ axes in FastJet contrib with these local axes. The \repo{reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md}{probe table} includes multiplicity, momentum, pseudorapidity and substructure. Decodability alone does not demonstrate causal use \citep{hewitt2019probes}. The global scalar and pooled readouts can coincide.
+\end{equation} The \repo{src/collider_ml/pipeline.py}{normalization radius} $R_0$ is 0.8 for Top and 0.4 for QG. The \repo{src/collider_ml/evaluation/diagnostics.py}{local $\Delta R$} is Euclidean distance in pseudorapidity and centered azimuth. Greedy seeds and five transverse-momentum-weighted clustering updates choose axes. These updates target squared distances while $\tau_N$ uses first powers. A \repo{reports/reviews/probe-sensitivity.md}{definition check} uses exclusive $k_t$ axes in FastJet contrib. The \repo{reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md}{probe table} includes multiplicity, transverse momentum, pseudorapidity and substructure. Decodability alone cannot demonstrate causal use \citep{hewitt2019probes}. Scalar and pooled readouts can coincide.
 
 \section{Discussion and limitations}
 

@@ -74,7 +74,7 @@ C1a Brier score 0.249819 is close to the constant predictor’s 0.250000. Its fi
 | C1b | 0.46417 | 1.17931 | 0.45064 | 0.44092 | — | — | — | — |
 | M4a | 0.11469 | 1.07839 | 0.01199 | 0.00310 | 0.2052 ± 0.0035 | 0.3088 | 30.22 | 89.47 |
 
-Mass windows in GeV are [140.0, 210.0] for Top and [25, 55] for QG. dCor errors reflect a block jackknife only. Jensen–Shannon divergence compares selected to inclusive negative-class histograms. Temperature scaling changes confidence, leaving the mathematical ranking invariant. ECE depends on binning.
+Mass windows in GeV are [140.0, 210.0] for Top and [25, 55] for QG. dCor uses a random negative-class subsample. Its errors reflect a block jackknife only. Jensen–Shannon divergence compares selected to inclusive negative-class histograms within the specified mass ranges. Temperature scaling preserves the mathematical ranking. ECE depends on binning. See the [clipping checks and exact histogram counts](reviews/score-conventions.md).
 
 At γ = 5, M2v3 with jointly transformed reference vectors has mean and maximum relative logit errors 0.00169399 and 0.0746095. The mean and maximum probability changes are 0.000149693 and 0.0118494. Holding reference vectors fixed gives mean probability change 0.137474. Only the former addresses the joint symmetry. These are aggregate measurements from the [original record](../results/t1_m2_c3_top_muon_reg_s42.json). Its probe and boost prefixes contain 161 of 10,000 and 6 of 1,024 rows excluded by the stricter filter respectively. They are descriptive and share inputs with the original analysis.
 
@@ -125,7 +125,7 @@ Validation-only interventions cover 4 of 4 eligible classifiers. M2v3 used 397,4
 
 ## QG follow-up
 
-On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. On Herwig, M4a minus slim was +0.006863 [+0.006260, +0.007466] nats. The change in this gap was +0.005906 [+0.005161, +0.006631] nats. Brackets show pointwise 95% resampling intervals for fixed classifiers. They exclude training and simulation uncertainty. [Design, data and contrasts](reviews/qg-comparison.md)
+On 200,000 Pythia jets, raw log loss was 0.370976 for M4a and 0.370019 for the fresh same-width slim model. M4a minus slim was +0.000957 [+0.000538, +0.001411] nats per jet. The lower observed loss for slim contradicts the directional prediction. Both endpoints favor slim. Applying the same M4a weights to 200,000 Herwig jets changed raw loss by +0.239453 [+0.234955, +0.243910] nats relative to Pythia. The lower observed loss for Pythia agrees with the directional prediction. Both endpoints favor Pythia. On Herwig, M4a minus slim was +0.006863 [+0.006260, +0.007466] nats. The change in this gap was +0.005906 [+0.005161, +0.006631] nats. Brackets show pointwise 95% resampling intervals for fixed classifiers. They quantify finite-sample variation within the simulations. They omit training variability and uncertainty about the simulators’ agreement with real jets. [Design, data and contrasts](reviews/qg-comparison.md)
 
 ## Early Top training in matched seed blocks
 

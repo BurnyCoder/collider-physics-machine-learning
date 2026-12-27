@@ -77,7 +77,8 @@ def conclusion(q):
     if "comparison" in q:
         text.append(
             "Brackets show pointwise 95% resampling intervals for fixed classifiers. "
-            "They exclude training and simulation uncertainty."
+            "They quantify finite-sample variation within the simulations. They omit training variability "
+            "and uncertainty about the simulators’ agreement with real jets."
         )
     return " ".join(text)
 
@@ -288,7 +289,8 @@ def transfer(q):
         f"Used {t['repeats']:,} stratified draws per sample with seeds {t['seeds']['pythia']} and "
         f"{t['seeds']['herwig']} for Pythia and Herwig respectively. "
         "We pair by row within a simulation. The difference of gaps is the Herwig M4a-minus-slim "
-        "contrast minus the Pythia contrast. It uses independent samples across simulations.",
+        "contrast minus the Pythia contrast. It assumes independence across simulations. Passing the "
+        "input overlap checks cannot establish event-level independence.",
     ]
     for name in models:
         r = q["receipts"][name]

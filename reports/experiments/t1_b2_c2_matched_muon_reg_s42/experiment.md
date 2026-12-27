@@ -10,7 +10,7 @@ Additional width did not match the observed AUC of M2v3 here. Similar parameter 
 
 ## Implementation
 
-12 blocks, 8 heads, 32 vector and 104 scalar channels, dropout 0.05. 2,339,042 parameters, 2,322,626 trainable. FP32 cross-entropy training with seed 42, SplitBlockMuon at 0.0005, decay 0.15 with auxiliary AdamW at 0.0003, decay 0.01. Microbatch 32 × 4 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 100,000 steps. Validate every 5,000 steps on the first 64,000 validation jets. The highest logged validation AUC selected step 100,000. The last saved step is 100,000. The selected checkpoint scored 0.986193 AUC on full validation. Recorded training time 16519.68 s, peak allocation 1.733 GiB.
+12 blocks, 8 heads, 32 vector and 104 scalar channels, dropout 0.05. 2,339,042 parameters, 2,322,626 trainable. FP32 cross-entropy training with seed 42, SplitBlockMuon at 0.0005, decay 0.15 with auxiliary AdamW at 0.0003, decay 0.01. Microbatch 32 × 4 accumulated batches. Linear warmup over 1,000 updates, cosine schedule planned for 100,000 steps. Validate every 5,000 steps on the first 64,000 validation jets. The highest logged validation AUC selected step 100,000. The last saved step is 100,000. The selected checkpoint scored 0.986193 AUC on full validation. Recorded training time 16519.68 s, highest logged PyTorch peak allocation 1.733 GiB. The allocation counter excludes reserved but unused memory.
 
 ## Observed test scores
 
@@ -40,7 +40,7 @@ Subtraction is always M2v3 minus the named comparator. Smaller log losses and la
 
 ## Dependence on reconstructed mass
 
-Background distance correlation 0.67568 ± 0.00258 (block jackknife SE), base-2 Jensen–Shannon divergence 0.64977 with 380 background jets passing the signal-median cut. Restricting to [140, 210] GeV retains 205,417 jets. Within that range R50 is 104.86 and R30 is 399.97. These diagnostics cannot establish decorrelation, independence or physical discovery sensitivity.
+On a background subsample the distance correlation of mass with raw signal probability is 0.67568 ± 0.00258 (block jackknife SE). The base-2 Jensen–Shannon divergence is 0.64977. The signal-median cut accepts 380 background jets before [histogram limits](../../reviews/score-conventions.md#which-jets-enter-the-mass-histograms) are applied. Restricting to [140, 210] GeV retains 205,417 jets. Within that range R50 is 104.86 and R30 is 399.97. These diagnostics cannot establish decorrelation, independence or physical discovery sensitivity.
 
 ## Archived linear probes
 
@@ -56,7 +56,7 @@ Background distance correlation 0.67568 ± 0.00258 (block jackknife SE), base-2 
 | tau21 | 2000 | 2000 | 0.572461 | 0.31623 | 0.572461 |
 | tau32 | 2000 | 2000 | 0.613108 | 1 | 0.613108 |
 
-Features were fit with validation-only standardization and ridge selection, then scored on test prefixes. The τ targets use approximate axes. A duplicate scalar column can arise from the same pooled representation. [Probe implementation](../../../src/collider_ml/evaluation/diagnostics.py)
+The readouts used validation features for standardization, ridge penalty selection and fitting. They were then scored on test prefixes. The τ targets use approximate axes. A duplicate scalar column can arise from the same pooled representation. [Probe implementation](../../../src/collider_ml/evaluation/diagnostics.py)
 
 ## Archived boost stress test
 

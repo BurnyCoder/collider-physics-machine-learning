@@ -36,6 +36,7 @@ from collider_ml.evaluation.metrics import (
     JETCLASS_CLASSES,
     compute_binary_metrics,
     compute_multiclass_metrics,
+    logits_to_log_odds_np,
     logits_to_probs_np,
 )
 from collider_ml.training.cuda_graphs import (
@@ -136,7 +137,15 @@ def extract_sample_jet_predictions(
     pmask = batch["part_mask"].detach().cpu()
     labels = batch["labels"].detach().cpu().numpy()
     indices = batch["indices"].detach().cpu().numpy()
-    probs = logits_to_probs_np(logits.detach().cpu().numpy())
+    raw = logits.detach().cpu().numpy()
+    probs = logits_to_probs_np(raw)
+    # Match the scorer before rounding probabilities. Even a negative margin can
+    # map to exactly 0.5. For multiple classes use the first maximum of the logits.
+    # https://numpy.org/doc/stable/reference/generated/numpy.argmax.html
+    decisions = (
+        logits_to_log_odds_np(raw) >= 0
+        if raw.ndim == 1 or raw.shape[1] <= 2 else np.argmax(raw, axis=1)
+    )
 
     det_part, det_jet = compute_detector_frame_features(p4, pmask)
     det_part_np = det_part.numpy()
@@ -147,17 +156,12 @@ def extract_sample_jet_predictions(
     n_take = min(max_samples, len(labels))
     for i in range(n_take):
         y_true = int(labels[i])
+        pred_label = int(decisions[i])
         if probs.ndim == 1:
             p_sig = float(probs[i])
-            pred_label = int(p_sig >= 0.5)
             pred_prob = p_sig if pred_label == 1 else (1.0 - p_sig)
             prob_vec = [1.0 - p_sig, p_sig]
         else:
-            # Binary accuracy assigns exactly equal logits to class one. Plain
-            # argmax would display a contradictory example for a tied score.
-            pred_label = (
-                int(probs[i, 1] >= 0.5) if probs.shape[1] == 2 else int(np.argmax(probs[i]))
-            )
             pred_prob = float(probs[i, pred_label])
             prob_vec = [float(x) for x in probs[i]]
 

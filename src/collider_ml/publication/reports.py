@@ -59,7 +59,7 @@ NOTES = {
         "Compare tuned PFN recipes with identical input information and sample budgets. A mass window changes the task and cannot establish the use of substructure by itself.",
     ),
     "C1a": (
-        "Break the association between training inputs and targets while keeping validation and test labels intact.",
+        "Permute the training targets while keeping validation and test labels intact. Chance associations can remain.",
         "Failed the registered AUC band. Tiny variation in nearly constant probabilities can carry ranking information. Validation-based selection can favor a positive sign. The data do not identify a unique cause or establish freedom from leakage.",
         "Compare fixed endpoints with validation-selected ones across independent permutations. Log untrained outputs on the same inputs and retain all trajectories.",
     ),
@@ -176,7 +176,8 @@ def fit_description(key, r, logs):
         f"{r['prefix']:,} validation jets. The highest logged validation AUC selected step "
         f"{r['best_step']:,}. The last saved step is {logs['latest_step']:,}. "
         f"The selected checkpoint scored {r['validation']['roc_auc']:.6f} AUC on full validation. "
-        f"Recorded training time {r['seconds']:.2f} s, peak allocation {logs['peak_allocated_gib']:.3f} GiB."
+        f"Recorded training time {r['seconds']:.2f} s, highest logged PyTorch peak allocation "
+        f"{logs['peak_allocated_gib']:.3f} GiB. The allocation counter excludes reserved but unused memory."
     )
 
 
@@ -249,9 +250,11 @@ def experiment(d, key, r, config):
         sections.extend(
             [
                 "## Dependence on reconstructed mass",
-                f"Background distance correlation {mass['qcd_dcorr']:.5f} ± {mass['qcd_dcorr_se']:.5f} "
-                f"(block jackknife SE), base-2 Jensen–Shannon divergence {mass['qcd_jsd_eps50']:.5f} "
-                f"with {mass['qcd_pass_count_eps50']:,} background jets passing the signal-median cut. "
+                f"On a background subsample the distance correlation of mass with raw signal probability is "
+                f"{mass['qcd_dcorr']:.5f} ± {mass['qcd_dcorr_se']:.5f} (block jackknife SE). "
+                f"The base-2 Jensen–Shannon divergence is {mass['qcd_jsd_eps50']:.5f}. "
+                f"The signal-median cut accepts {mass['qcd_pass_count_eps50']:,} background jets before "
+                "[histogram limits](../../reviews/score-conventions.md#which-jets-enter-the-mass-histograms) are applied. "
                 f"Restricting to [{lo:g}, {hi:g}] GeV retains {mass['mass_window_n_jets']:,} jets. "
                 f"Within that range R50 is {mass['mass_window_r50']:.2f} and R30 is {mass['mass_window_r30']:.2f}. "
                 "These diagnostics cannot establish decorrelation, independence or physical discovery sensitivity.",
@@ -262,7 +265,8 @@ def experiment(d, key, r, config):
             [
                 "## Archived linear probes",
                 t.probe_table(r),
-                "Features were fit with validation-only standardization and ridge selection, then scored on test prefixes. "
+                "The readouts used validation features for standardization, ridge penalty selection and fitting. "
+                "They were then scored on test prefixes. "
                 "The τ targets use approximate axes. A duplicate scalar column can arise from the same pooled representation. "
                 "[Probe implementation](../../../src/collider_ml/evaluation/diagnostics.py)",
             ]
@@ -537,7 +541,7 @@ C1a Brier score {a["full"]["brier"]:.6f} is close to the constant predictor’s 
 
 {t.diagnostics(d)}
 
-Mass windows in GeV are {m["mass"]["mass_window_gev"]} for Top and {q["mass"]["mass_window_gev"]} for QG. dCor errors reflect a block jackknife only. Jensen–Shannon divergence compares selected to inclusive negative-class histograms. Temperature scaling changes confidence, leaving the mathematical ranking invariant. ECE depends on binning.
+Mass windows in GeV are {m["mass"]["mass_window_gev"]} for Top and {q["mass"]["mass_window_gev"]} for QG. dCor uses a random negative-class subsample. Its errors reflect a block jackknife only. Jensen–Shannon divergence compares selected to inclusive negative-class histograms within the specified mass ranges. Temperature scaling preserves the mathematical ranking. ECE depends on binning. See the [clipping checks and exact histogram counts](reviews/score-conventions.md).
 
 At γ = 5, M2v3 with jointly transformed reference vectors has mean and maximum relative logit errors {g["rel_logit_err_mean"]:.6g} and {g["rel_logit_err_max"]:.6g}. The mean and maximum probability changes are {g["abs_prob_err_mean"]:.6g} and {g["abs_prob_err_max"]:.6g}. Holding reference vectors fixed gives mean probability change {h["abs_prob_err_mean"]:.6g}. Only the former addresses the joint symmetry. These are aggregate measurements from the [original record](../results/{m["id"]}.json). Its probe and boost prefixes contain {raw["test_prefix_10000_excluded"]:,} of 10,000 and {raw["test_prefix_1024_excluded"]:,} of 1,024 rows excluded by the stricter filter respectively. They are descriptive and share inputs with the original analysis.
 

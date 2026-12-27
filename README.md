@@ -6,12 +6,12 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 
 **Where ours did better.** M2v3 (ours) made more correct decisions, ranked signal jets higher relative to background, and gave lower log loss than both of our local fits of [Petitjean et al.’s L-GATr-slim](https://arxiv.org/abs/2512.17011). The larger [resampling check](reports/reviews/precision.md) favors our extension over the widened baseline when keeping half the signal jets (R50). The stricter cut (R30) and both rejection comparisons with the original-width baseline remain uncertain.
 
-**Where ours did worse.** Both local fits of the prior Top transformer took less [recorded training time](results/_provenance.json) and had slightly lower [binned calibration error](#curves-uncertainty-and-physical-diagnostics), before and after adjusting confidence. M2v2 (ours, earlier) also lost to both on log loss and background rejection. These are [measured tradeoffs](results/_score_audit.json) for one benchmark training seed. Repeated inputs across splits, [shared simulated top momenta](reports/reviews/top-source-overlap.md), a failed shuffled-label control and use of earlier test results during development limit generalization. The full-length comparison cannot isolate which change helped learning.
+**Where ours did worse.** Both local fits of the prior Top transformer took less [recorded training time](results/_provenance.json) and had slightly lower [binned calibration error](#curves-uncertainty-and-physical-diagnostics) on the full test set, before and after adjusting confidence. The [paired ranges](reports/reviews/direct-comparisons.md) for both calibration differences against the wider baseline include zero. M2v2 (ours, earlier) also lost to both on log loss and background rejection. These are [measured tradeoffs](results/_score_audit.json) for one benchmark training seed. Repeated inputs across splits, [shared simulated top momenta](reports/reviews/top-source-overlap.md), a failed shuffled-label control and use of earlier test results during development limit generalization. The full-length comparison cannot isolate which change helped learning.
 
 **A different task.** We trained M4a (ours) from scratch to separate [quark and gluon jets](https://zenodo.org/records/3164691) using particle identities. Our proposed second track would adapt [Bhimji et al.’s OmniLearned](https://arxiv.org/abs/2510.24066). That proposal has no measured outcome here.
 
 <!-- BEGIN qg -->
-**Which model made smaller probability errors?** Lower raw log loss is better. We compared the same two fitted models on 200,000 Pythia jets and 200,000 independent Herwig jets. Bold marks the lower observed loss in nats per jet.
+**Which model made smaller probability errors?** Lower raw log loss is better. We compared the same two fitted models on 200,000 Pythia jets and 200,000 Herwig jets. Bold marks the lower observed loss in nats per jet.
 
 | Test jets | M4a (ours) | L-GATr-slim (prior) | Left − right [95% interval] | Lower loss |
 | --- | ---: | ---: | ---: | ---: |
@@ -20,7 +20,7 @@ A jet is a spray of particles. A fast top quark can decay into several smaller s
 
 The Pythia result contradicts our prediction that M4a (ours) would beat the same-width baseline. Moving from Pythia to Herwig changed loss by **+0.239453 [+0.234955, +0.243910]** for M4a (ours) versus **+0.233547 [+0.229268, +0.237904]** for L-GATr-slim (prior). The change for M4a (ours) agrees with our prediction of higher loss. The gap between models changed by +0.005906 [+0.005161, +0.006631] nats per jet.
 
-The pointwise 95% intervals hold both fits fixed. They exclude training variation and uncertainty about how well either simulation describes real jets. [QG predictions and results](reports/reviews/qg-comparison.md) · [Paired estimates](results/qg_followup/generator_slim.json)
+The pointwise 95% intervals hold both fits fixed and assume independent samples across simulations. They exclude training variation and uncertainty about how well either simulation describes real jets. [QG predictions and results](reports/reviews/qg-comparison.md) · [Paired estimates](results/qg_followup/generator_slim.json)
 
 **Early Top training.** 32/32 fits at 2,500 updates. Over 8 complete seed blocks, enabling both additions (ours) gave lower mean validation loss than our same-width control with both off (0.175872 vs 0.177133 nats per jet). This describes these short fits. No mean changes sign on the stricter panel. This does not establish equivalence. [Matched validation scores and tests](#early-top-training-in-matched-seed-blocks)
 <!-- END qg -->
@@ -131,7 +131,7 @@ Including training matches changes the M2v3 (ours) minus B2 (prior, widened here
 
 **Reading the scores.** Accuracy counts correct decisions at probability 0.5. ROC AUC measures how often a signal jet ranks above a background jet, giving half credit for ties. Negative log likelihood (NLL) penalizes confident mistakes. NLL(T) uses one temperature fitted to validation scores. R50 and R30 are the reciprocals of the background fractions accepted when retaining 50% and 30% of signal. Small numbers of surviving background jets make these ratios noisy. [Definitions and uncertainty](reports/standardized-methods-review.md) · [Paired results](results/_score_audit.json)
 
-For exact reproduction, see the [tie check for M2v2 (ours, earlier) and the corrected mass alignment for C1b (our input control)](reports/reviews/cpu-metrics.md). The tie convention affects the historical standalone bootstrap at finer precision than the displayed scores. The paired comparisons use half credit.
+For exact reproduction, see the [tie check for M2v2 (ours, earlier) and the corrected mass alignment for C1b (our input control)](reports/reviews/cpu-metrics.md). The tie convention affects the historical standalone bootstrap at finer precision than the displayed scores. The paired comparisons use half credit. We also [checked the effects of probability rounding and clipping](reports/reviews/score-conventions.md) against the archived predictions. A rounded probability of one half can conceal a small preference for either class.
 
 <!-- BEGIN local -->
 | Task, run and method | Params | Accuracy ↑ | AUC ↑ | NLL ↓ | NLL(T) ↓ | R50 ↑ | R30 ↑ |
@@ -337,9 +337,11 @@ Mean raw loss by true class, in nats per jet. [Frozen predictions and scores](re
 | Gluon | 0.826945 | 0.817734 | +0.009212 | L-GATr-slim (prior) |
 | Quark | 0.393913 | 0.389398 | +0.004515 | L-GATr-slim (prior) |
 
-#### Same models on independently simulated jets
+<a id="same-models-on-independently-simulated-jets"></a>
 
-The change subtracts Pythia from Herwig. Lower NLL and higher AUC are better. Within a simulation, the models use the same jets. Across simulations the samples are independent.
+#### Same models on Pythia and Herwig jets
+
+The change subtracts Pythia from Herwig. Lower NLL and higher AUC are better. Within a simulation, the models use the same jets. The calculation assumes independence across simulations. Event identifiers are unavailable to verify independence.
 
 | Fit | Measure | Pythia | Herwig | Change and 95% interval |
 | --- | ---: | ---: | ---: | ---: |
@@ -476,7 +478,7 @@ Validation loss for M2v2 (ours, earlier) rose late in training. That pattern is 
 | L-GATr-slim (prior) · QG | 0.11450 | 1.03921 | 0.00629 | 0.00267 | 0.2061 ± 0.0034 | 0.3014 | 30.74 | 89.60 |
 <!-- END diagnostics -->
 
-The standard Brier score is the mean squared error of the signal probability. We use [Guo et al.’s calibration approach](https://proceedings.mlr.press/v70/guo17a.html). Expected calibration error (ECE) compares confidence to accuracy in bins. Lower is better for both. The background distance correlation (dCor) and Jensen–Shannon divergence (JSD) measure different forms of dependence on jet mass. A high rejection score can coexist with substantial mass distortion. SE denotes the block jackknife standard error. Window columns recompute rejection inside a restricted mass range. C1b (our input control) mixes input classes by design, so its physical diagnostics are omitted here. [Definitions](reports/standardized-methods-review.md) · [Code](src/collider_ml/evaluation/diagnostics.py) · [Corrected C1b (our input control) alignment](reports/experiments/t1_c1b_top_featshuffle_s42/experiment.md)
+The binary Brier score is the mean squared error of the signal probability. We use [Guo et al.’s calibration approach](https://proceedings.mlr.press/v70/guo17a.html). Expected calibration error (ECE) compares confidence to accuracy in bins. Lower is better for both. Background distance correlation (dCor) compares mass and raw signal probability on a random subsample. SE denotes the block jackknife standard error. Jensen–Shannon divergence (JSD) compares the inclusive background mass histogram with the histogram after a score cut. [The histogram range excludes some jets that passed the cut](reports/reviews/score-conventions.md#which-jets-enter-the-mass-histograms). A high rejection score can coexist with substantial mass distortion. Window columns recompute rejection inside a restricted mass range. C1b (our input control) mixes input classes by design, so its physical diagnostics are omitted here. [Definitions](reports/standardized-methods-review.md) · [Code](src/collider_ml/evaluation/diagnostics.py) · [Corrected C1b (our input control) alignment](reports/experiments/t1_c1b_top_featshuffle_s42/experiment.md)
 
 ## What the models see
 
