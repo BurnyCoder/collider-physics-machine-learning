@@ -5,7 +5,7 @@ Global context:
     https://github.com/KellerJordan/Muon. It is not a replication of either study.
       1. Fused QKV (`attention.linear_in`) and GLU (`mlp.linear_up`) projections concatenate
          independent linear maps along `dim=0`. We split them into their true constituent
-         blocks (`3` for QKV, `3` for `weight_v` in GLU, `2` for `weight_s` in GLU) BEFORE
+         blocks (`3` for QKV, `3` for `weight_v` in GLU, `2` for `linear_s.weight` in GLU) BEFORE
          applying the Newton-Schulz polynomial or spectral block normalization.
       2. Newton-Schulz runs strictly in FP32 with aspect scaling `sqrt(max(1, m / n))`
          (Keller Jordan 2024 standard Muon rectangular scaling; cf. Moonlight arXiv:2502.16982
@@ -13,7 +13,7 @@ Global context:
          equal RMS updates across channel widths.
       3. Input embedding (`linear_in`), output readout (`linear_out`/`head`), pairwise bias
          MLP (`pair_encoder`), class tokens, norms, biases, and 1D params route to AdamW.
-      4. Logs the ratio of median gradient spectral norms before the optimizer step.
+      4. Provides an optional ratio of median vector and scalar gradient spectral norms.
 
 References:
     - arXiv:2609.08381 (Equivariance Breaks the Learning Rate, 2026)
@@ -78,10 +78,10 @@ def infer_split_chunks(param_name: str, shape: tuple[int, ...]) -> int:
     """Determine how many logical sub-blocks are fused along `dim=0` of a 2D parameter.
 
     Local partition rule, with layout tests in tests/test_optimizers.py:
-        - `attention.linear_in.weight_v` / `weight_s`: fused Q, K, V -> `3` chunks
+        - `attention.linear_in.weight_v` / `linear_s.weight`: fused Q, K, V -> `3` chunks
         - `mlp.linear_up.weight_v`: fused `(v_pre, v_g1, v_g2)` -> `3` chunks
-        - `mlp.linear_up.weight_s`: fused `(s_pre, s_gates)` -> `2` chunks
-        - `cross_attn.linear_in_kv.weight_v` / `weight_s`: fused K, V -> `2` chunks
+        - `mlp.linear_up.linear_s.weight`: fused `(s_pre, s_gates)` -> `2` chunks
+        - `cross_attn.linear_in_kv.weight_v` / `linear_s.weight`: fused K, V -> `2` chunks
     """
     if len(shape) != 2:
         return 1
@@ -266,13 +266,14 @@ class SplitBlockMuon(Optimizer):
 
 
 class BlockNormAdamW(Optimizer):
-    """Per-irrep-block spectrally normalized AdamW (`arXiv:2609.08381`).
+    """Local spectral normalization of AdamW updates inspired by https://arxiv.org/abs/2609.08381.
 
     Global context:
         Computes standard AdamW direction `u` per parameter, splits fused QKV / GLU matrices
         into their true constituent blocks along `dim=0`, and normalizes each hidden 2D irrep
-        block by its spectral norm (via 3-iter power iteration) scaled by `sqrt(max(1, m/n))`
-        so vector and scalar blocks move with matched operator-norm step sizes.
+        block by its FP32 spectral norm with a floor. The aspect factor
+        `sqrt(max(1, m/n))` can differ across blocks. Decay is applied separately.
+        The retained `power_iters` option has no effect on the matrix norm.
     """
 
     def __init__(

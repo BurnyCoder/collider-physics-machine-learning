@@ -106,7 +106,11 @@ class LoRAOmniAttention(nn.Module):
 
 
 def apply_lora_to_pet2(pet: nn.Module, rank: int = 16, alpha: float = 16.0) -> int:
-    """Wrap BOTH `Attention` (QKV + out_proj) and internal MLP `nn.Linear` layers inside `PET2.body` with LoRA."""
+    """Adapt packed attention and linear children of body submodules with both widths at least 2 × rank.
+
+    The width threshold applies only to standalone linear layers. Each wrapped
+    attention module also uses a low-rank output projection.
+    """
     replaced = 0
     for parent_name, parent in list(pet.named_modules()):
         if not parent_name.startswith("body."):

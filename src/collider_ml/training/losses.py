@@ -2,9 +2,10 @@
 
 Global context:
     Implements:
-      1. Standard cross-entropy / binary cross-entropy loss matching `tagging-guide` and `OmniLearned`.
-      2. Preregistered smooth top-q surrogate (`T1-M3`, `reports/preregistration.md` §2.2 item 6)
-         targeting the low-FPR Neyman-Pearson tail (`R_30`, `R_50`) via hard-negative top-q
+      1. Local cross-entropy / binary cross-entropy. The PET2 reference also applies
+         inverse class frequency weighting within a batch. See docs/architecture.md.
+      2. Preregistered top-q surrogate (`T1-M3`, `reports/preregistration.md` §2.2 item 6)
+         targeting high-scoring background jets via a hard top-q selection and
          pairwise margin softplus (`q = 0.10, m = 1.0, tau = 0.5, lambda in {0.05, 0.1, 0.2}`).
 
 References:
@@ -39,13 +40,15 @@ def logits_to_binary_score(logits: torch.Tensor) -> torch.Tensor:
 
 
 class SmoothPartialAUCLoss(nn.Module):
-    """Preregistered top-q hard-negative pairwise softplus surrogate for one-way Partial AUC (M6).
+    """Preregistered top-q hard-negative pairwise softplus surrogate for one-way partial AUC (T1-M3).
 
     Global context (`reports/preregistration.md` §2.2 item 6):
         Selects the hardest top-`q` (`q = 0.10`, `k = max(1, ceil(q * |N|))`) highest-scoring
         background jets in the batch and penalizes pairwise margin violations against all signal
         jets via `mean_{i in P, j in TopQ(N)} softplus((m - (s_i - s_j)) / tau)`.
-        This is a local microbatch surrogate. It can select just one hard negative.
+        This local microbatch surrogate can select just one hard negative.
+        The penalty is smooth for fixed pairs. Top-k membership can change at
+        ties. This does not optimize rejection at a fixed signal efficiency directly.
 
     Ref: Zhu, Li, Wang, Wu, Yang (ICML 2022), arXiv:2203.00176.
     """
@@ -96,8 +99,9 @@ class CompositeJetLoss(nn.Module):
     """Unified loss wrapper supporting CE/BCE and `CE + lambda * SmoothPartialAUC`.
 
     Global context:
-        Used across all Track-1 and Track-2 training runs so `T1-M3` (`pauc_weight > 0`) differs
-        from `T1-M1` (`pauc_weight == 0.0`) strictly in the objective term.
+        A positive `pauc_weight` adds a ranking penalty for binary tasks. Also check
+        microbatch size, accumulation and validation cadence when comparing
+        configs/t1_m3_top_pauc.yaml with configs/t1_m1_top.yaml.
     """
 
     def __init__(
