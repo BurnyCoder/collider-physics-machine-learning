@@ -2,12 +2,18 @@
 
 ## Stopping point
 
+**27 December 2026.** The CPU audit uses saved evidence and leaves training on hold. The [partial log](../results/_partial_top.json) updates the earlier plan below. The [matrix](runs.md) distinguishes training progress from validation and test evidence.
+
+### Historical schedule
+
 **24 December 2026 · Early Top 2×2 factorial study complete and Hub-verified (`32/32` cells, `8/8` seed blocks); preparing full-horizon single-factor ablations.** Both the [QG follow-up](reviews/qg-comparison.md) and the validation-only [early Top factorial study](reviews/early-factorial.md) are complete, published to Hugging Face, and independently verified (`verify_factorial_inputs.py`, `verify_factorial_truth.py`, `audit_factorial.py`, `verify_factorial_scores.py`, Hub-pinned CUDA replay at `93e3ed2d003ca22663f51c53bbda84fbd27ea893` matching `1,024,000/1,024,000` validation logits with `0` flips, and [independent Review Pass 8](reviews/review-08-early-factorial.md)). The historical paused checkpoints (`M1`, `B5a`) remain untouched.
 
 The [validation layout diagnostic](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/54299ab545be2f4bcd497f334d4aac2119028e32/reports/reviews/validation-layout-plan.md) remains separate on its development branch with fixed [selected cases](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/54299ab545be2f4bcd497f334d4aac2119028e32/results/qg_followup/layout.json) and no controlled predictions run yet.
 
 <!-- BEGIN current -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+
+**Full-length ablations.** The [A3-Reg trace](../results/_partial_top.json) ends at training step 15,000. Its last logged validation was at step 10,000. A1-Reg has a [protocol](reviews/full-ablation-plan.md) but no archived fit. Neither has a frozen test result. The early factorial study is a separate experiment.
 <!-- END current -->
 
 The original training queue remains on hold. M2v3 has better observed ranking and lower log loss than B1 and B2. The [larger resampling calculation](reviews/precision.md) also resolves a positive conditional R50 difference against B2. R30 and both rejection comparisons against B1 remain uncertain. The original M4a study lacked a completed local QG comparator. See the [separate follow-up](reviews/qg-comparison.md). C1a fails the registered control criterion, and Top has split overlap. [All scores and intervals](summary.md) · [Independent review](reviews/independent-review.md)

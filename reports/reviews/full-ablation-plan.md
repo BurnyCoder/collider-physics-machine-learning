@@ -1,5 +1,7 @@
 # Pre-Fit Protocol · Full-Horizon Single-Factor Top Ablations (`T1-A3-Reg` & `T1-A1-Reg`)
 
+> **Reader’s note, 27 December 2026.** The [original text](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/e3ab899/reports/reviews/full-ablation-plan.md) follows unchanged. The configured horizon does not establish convergence. In the [early analysis](../../results/early_top/analysis.json), C1 compares both additions with pair bias alone. C0 compares coupling alone with neither. The ratio in the limitations compares across-seed **standard deviation** with conditional jet **standard error**, two different measures of spread. The [actual input mask](../../results/frozen/top.npz) is the `test_keep` array, not a standalone file. See [run status](../runs.md) before interpreting the future tense below.
+
 **24 December 2026 · Exploratory single-seed follow-up specified before fitting either ablation.** The original Top benchmark evaluations (`M2v3`, `B1`, `B2`, seed 42), the [independent review](independent-review.md), the [QG follow-up](qg-comparison.md), and the 32-cell validation-only [Early Top 2×2 factorial study](early-factorial.md) (`2,500` updates) are already complete and visible. Therefore, these runs are **exploratory single-seed full-horizon comparisons** on the canonical Top benchmark—not blinded confirmatory multi-seed tests. All historical frozen results, paused checkpoints (`M1`, `B5a`), and preregistered decision rules remain untouched.
 
 ## Motivation from the 32-Cell Early Top Factorial Study

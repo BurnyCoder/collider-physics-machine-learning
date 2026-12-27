@@ -4,9 +4,11 @@
 
 <!-- BEGIN current -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
+
+**Full-length ablations.** The [A3-Reg trace](../results/_partial_top.json) ends at training step 15,000. Its last logged validation was at step 10,000. A1-Reg has a [protocol](reviews/full-ablation-plan.md) but no archived fit. Neither has a frozen test result. The early factorial study is a separate experiment.
 <!-- END current -->
 
-This is an inventory of [configuration files](../configs/), not a queue. Only a link in the Evidence column denotes a frozen test record. Each such YAML mapping is checked against the complete configuration in the corresponding raw JSON during the [rebuild](../src/collider_ml/publication/reports.py). A separate [Stage 1 transcription](experiments/t1_stage1_screening/experiment.md) documents the short screens. A recipe alone proves neither execution nor feasibility.
+This inventory covers [configuration files](../configs/). The original test records link to individual experiment reports. The [rebuild](../src/collider_ml/publication/reports.py) checks their YAML against the corresponding raw JSON. Other links document planned work, incomplete training or reused recipes. A separate [Stage 1 transcription](experiments/t1_stage1_screening/experiment.md) documents the short screens. A recipe alone proves neither execution nor feasibility.
 
 ## Fixed classifiers on validation data
 
@@ -64,10 +66,10 @@ Dropout, auxiliary AdamW settings, exact validation schedule, input caps and dat
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [`smoke_track1`](../configs/smoke_track1.yaml) | Smoke only | synthetic_top | extended_lgatr_slim | coupling, per-grade, class attention, lund_rest, 24 scalars | 42 | lion 0.0001 / 0.1 | 16 × 2 | 4 | FP32 |
 | [`t1_a1_no_coupled_glu`](../configs/t1_a1_no_coupled_glu.yaml) | Deferred | top | extended_lgatr_slim | per-grade, class attention, lund_rest, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
-| [`t1_a1_reg_no_coupled_glu`](../configs/t1_a1_reg_no_coupled_glu.yaml) | Deferred | top | extended_lgatr_slim | offsets, lund_rest, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t1_a1_reg_no_coupled_glu`](../configs/t1_a1_reg_no_coupled_glu.yaml) | [Planned](reviews/full-ablation-plan.md) | top | extended_lgatr_slim | offsets, lund_rest, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
 | [`t1_a2_no_per_grade_norm`](../configs/t1_a2_no_per_grade_norm.yaml) | Deferred | top | extended_lgatr_slim | coupling, class attention, lund_rest, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
 | [`t1_a3_no_lund_bias`](../configs/t1_a3_no_lund_bias.yaml) | Deferred | top | extended_lgatr_slim | coupling, per-grade, class attention, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
-| [`t1_a3_reg_no_lund_bias`](../configs/t1_a3_reg_no_lund_bias.yaml) | Deferred | top | extended_lgatr_slim | coupling, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
+| [`t1_a3_reg_no_lund_bias`](../configs/t1_a3_reg_no_lund_bias.yaml) | [Partial log through 15,000](../results/_partial_top.json) | top | extended_lgatr_slim | coupling, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
 | [`t1_a4_lhc_bias`](../configs/t1_a4_lhc_bias.yaml) | Deferred | top | extended_lgatr_slim | coupling, per-grade, class attention, lhc_part, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
 | [`t1_a4_reg_lhc_bias`](../configs/t1_a4_reg_lhc_bias.yaml) | Deferred | top | extended_lgatr_slim | coupling, offsets, lhc_part, 96 scalars | 42 | muon 0.0005 / 0.15 | 32 × 4 | 100000 | FP32 |
 | [`t1_a5a_no_class_attn`](../configs/t1_a5a_no_class_attn.yaml) | Deferred | top | extended_lgatr_slim | coupling, per-grade, lund_rest, 96 scalars | 42 | lion 3e-05 / 2 | 32 × 4 | 200000 | FP32 |
