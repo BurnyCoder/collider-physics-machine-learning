@@ -145,8 +145,9 @@ def comparison(q):
         r"\results{qg_cuts}{Percent passing by generator and class. Set the logit difference cut at "
         r"descending rank $\lceil e n_q\rceil$ on Pythia validation quarks for target $e$. Include all "
         r"ties at the threshold. Calculations use unrounded cuts.}{\footnotesize}",
-        r"We do not refit temperature or vary cuts on Herwig. Wilson intervals condition on the numerical "
-        r"threshold. Class counts, calibration, all paired intervals and examples are in the " + REPORT + ". "
+        r"Temperatures stay fixed. Rejection is recomputed on each test ROC at the target efficiency. "
+        r"In contrast, the passing rates and Wilson intervals use unchanged Pythia validation cuts. "
+        r"Class counts, calibration, paired intervals and examples are in the " + REPORT + ". "
         r"These results test a simulation change. They cannot isolate shower or hadronization effects "
         r"or estimate an uncertainty for detector data.",
     ]

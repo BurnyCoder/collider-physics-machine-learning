@@ -2,7 +2,7 @@
 
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
-[Review](reviews/independent-review.md) · [Score replay](../results/_score_audit.json) · [Inputs](../results/_split_audit.json) · [Training and releases](../results/_provenance.json) · [Methods](standardized-methods-review.md)
+[Independent CPU checks](reviews/cpu-audit.md) · [Earlier review](reviews/independent-review.md) · [Score replay](../results/_score_audit.json) · [Inputs](../results/_split_audit.json) · [Training and releases](../results/_provenance.json) · [Methods](standardized-methods-review.md)
 
 ## Local results
 

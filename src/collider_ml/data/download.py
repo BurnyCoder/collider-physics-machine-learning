@@ -1,10 +1,11 @@
-"""Idempotent dataset and pretrained checkpoint downloaders with MD5 verification and CSR conversion.
+"""Download datasets and pretrained checkpoints. Verify Zenodo archives before conversion.
 
 Global context:
     Downloads official benchmark archives directly into `D:\\AI\\shared\\...` (configured via
     `.env`, outside Git), verifies checksums via Zenodo's official REST API, and converts
     Top Tagging, QG_exp, and JetClass into our canonical `.csr.h5` format.
     Existing caches bypass download verification. Use scripts/audit_splits.py on Top and QG.
+    The separate NERSC checkpoint download supplies no expected digest.
 
 References:
     - Top Tagging: https://zenodo.org/records/2603256 (arXiv:1902.09914)
@@ -66,7 +67,8 @@ def download_stream(url: str, dest: Path, expected_md5: str | None = None, desc:
 
     with requests.get(url, headers=headers, stream=True, timeout=60) as resp:
         if resp.status_code == 416:
-            # Partial file already complete
+            # An unsatisfied range can occur at EOF. Only a supplied checksum
+            # verifies the partial file below. https://www.rfc-editor.org/rfc/rfc9110#section-15.5.17
             pass
         else:
             resp.raise_for_status()
@@ -142,7 +144,8 @@ def convert_top_h5_to_csr(raw_h5: Path, out_csr_h5: Path, chunk_size: int = 50_0
             float_field = next(n for n in names if n.startswith("values_block") and ds.dtype[n].base.kind == "f")
             int_field = next(n for n in names if n.startswith("values_block") and ds.dtype[n].base.kind in ("i", "u"))
 
-            # Verify exact column order from PyTables `values_block_*_kind` / `non_index_axes` metadata (Review Pass 2 C8)
+            # Infer the label position when metadata permits. The fallback selects the
+            # final integer column. scripts/audit_splits.py checks the full expected schema separately.
             label_col = -1
             kind_key = f"{int_field}_kind"
             if kind_key in ds.attrs:
@@ -154,7 +157,7 @@ def convert_top_h5_to_csr(raw_h5: Path, out_csr_h5: Path, chunk_size: int = 50_0
                 if "ttv" in raw_axes and "is_signal_new" in raw_axes:
                     label_col = 1 if raw_axes.index("ttv") < raw_axes.index("is_signal_new") else 0
 
-            # Stream chunks to build CSR arrays cleanly without exceeding 2 GB RAM
+            # Chunk the source read. Retained constituents stay in memory until concatenation.
             p4_chunks: list[np.ndarray] = []
             labels_list: list[np.ndarray] = []
             offsets = np.zeros(n_jets + 1, dtype=np.int64)
@@ -273,7 +276,7 @@ def convert_qg_files(files: list[Path], target: Path, source: str) -> None:
         ):
             raise ValueError(f"Unexpected QG rows in {path.name}")
         labels.append(y.astype(np.int64))
-        # Bound peak memory by chunking only after extracting the compressed array.
+        # Chunk intermediate calculations. Extracted inputs and retained output arrays still use RAM.
         for start in range(0, len(x), 10_000):
             block = x[start:start+10_000].astype(np.float64, copy=False)
             keep = block[..., 0] > 0

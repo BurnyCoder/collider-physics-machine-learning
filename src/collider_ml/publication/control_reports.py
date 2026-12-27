@@ -417,7 +417,8 @@ def reference_losses(done):
         "and the Brier score is $q(1-q)+(p-q)^2$. Substituting $p=q$ gives "
         f"{h:.7f} nats and {loss:.7f}. This reference uses B labels and is unavailable for "
         "prediction on unseen data. It entered neither training nor checkpoint selection. "
-        "[Proper scoring rules](https://doi.org/10.1198/016214506000001437)",
+        "[Proper scoring rules](https://doi.org/10.1198/016214506000001437) "
+        "([Gneiting and Raftery](https://sites.stat.washington.edu/raftery/Research/PDF/Gneiting2007jasa.pdf))",
         f"For example, the shared first fit at step {int(LAST):,} has AUC {first['roc_auc']:.6f}, "
         f"mean log loss {first['nll']:.7f} and predicts class one for "
         f"{first['class_one_fraction']:.2%} of jets. Changing the reference alters the size or "

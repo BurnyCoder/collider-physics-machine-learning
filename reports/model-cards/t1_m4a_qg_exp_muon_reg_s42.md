@@ -15,7 +15,7 @@ tags:
 
 Apply the M2v3 (ours) recipe to a distinct classification task by training new weights with particle identities and charge.
 
-[Pythia light-flavor jets](https://zenodo.org/records/3164691) on a local file split. Gluon = 0, Quark = 1. Inputs include approximate massless four-momenta, coarse particle identities and charge. Equivariance refers to the intended joint action on the retained particles and reference vectors. Finite precision, selection and fixed references limit symmetry. At most 128 particles per jet. [Inputs and split definitions](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/datasets.md) · [Model details](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md)
+[Pythia light-flavor jets](https://zenodo.org/records/3164691) on a local file split. Gluon = 0, Quark = 1. Inputs include approximate massless four-momenta, coarse particle identities and charge. Equivariance refers to the intended joint action on the retained particles and reference vectors. Finite precision, selection and fixed references limit symmetry. The filtered analysis reoptimizes temperature on the same validation rows. This can slightly change calibrated scores even though no jet was removed. The generator comparison keeps the original Pythia temperatures fixed. R50 and R30 use each sample’s ROC curve. The separate cut-transfer analysis applies unchanged Pythia validation thresholds to both simulations. [Thresholds and pass counts](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-comparison.md) At most 128 particles per jet. [Inputs and split definitions](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/datasets.md) · [Model details](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md)
 
 ## Training and limitations
 
@@ -75,6 +75,8 @@ Of 200,000 test jets, 0 match training inputs. “Exclude train” drops those r
 | ECE | 0.011986 | — | 0.011986 | 0.011986 | — |
 | T | 1.078389 | — | 1.078389 | 1.078433 | — |
 | ECE(T) | 0.003101 | — | 0.003101 | 0.003096 | — |
+
+The [independent score checks](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/cpu-metrics.md) give half credit for tied signal and background scores and explain the historical M2v2 interval discrepancy.
 
 Accuracy is a fraction. AUC measures ranking. R50 and R30 are inverse background efficiencies at 50% and 30% signal efficiency. Higher values favor these four metrics. Lower negative log likelihood (NLL in nats), Brier loss and binned calibration error (ECE) are better. T is a temperature fitted on validation and refitted on filtered validation for the filtered column. A dash means unavailable. Percentile intervals use 2,000 class-stratified jet resamples with fixed model and temperature. They omit training, selection and calibration uncertainty.
 

@@ -103,6 +103,16 @@ def card(d, key):
             " Equivariance refers to the intended joint action on the retained particles "
             "and reference vectors. Finite precision, selection and fixed references limit symmetry."
         )
+    # These are the original numerical fits. Filtering QG does not remove any rows.
+    if qg:
+        task += (
+            " The filtered analysis reoptimizes temperature on the same validation rows. "
+            "This can slightly change calibrated scores even though no jet was removed. "
+            "The generator comparison keeps the original Pythia temperatures fixed. "
+            "R50 and R30 use each sample’s ROC curve. The separate cut-transfer analysis "
+            "applies unchanged Pythia validation thresholds to both simulations. "
+            f"[Thresholds and pass counts]({SOURCE}/reports/reviews/qg-comparison.md)"
+        )
     m = r["mass"]
     examples = table(
         [
@@ -158,6 +168,8 @@ tags:
 Of {r["full_n"]:,} test jets, {d["splits"][r["dataset"]]["rounded"]["train_test"]:,} match training inputs. “Exclude train” drops those rows. “Filtered” additionally excludes matches to validation and later test copies, leaving {r["filtered_n"]:,} jets. Matching uses unordered momenta rounded to 0.0001 GeV. Filtering cannot reverse the original training and checkpoint selection.
 
 {single(r)}
+
+The [independent score checks]({SOURCE}/reports/reviews/cpu-metrics.md) give half credit for tied signal and background scores and explain the historical M2v2 interval discrepancy.
 
 Accuracy is a fraction. AUC measures ranking. R50 and R30 are inverse background efficiencies at 50% and 30% signal efficiency. Higher values favor these four metrics. Lower negative log likelihood (NLL in nats), Brier loss and binned calibration error (ECE) are better. T is a temperature fitted on validation and refitted on filtered validation for the filtered column. A dash means unavailable. Percentile intervals use {r["replicates"]:,} class-stratified jet resamples with fixed model and temperature. They omit training, selection and calibration uncertainty.
 

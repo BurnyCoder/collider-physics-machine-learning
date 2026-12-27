@@ -124,7 +124,7 @@ configs:
 
 # Simulated jet tagging · Reproducibility data
 
-[Study at this revision]({REPO}/tree/{revision}) · [Paper]({origin}/reports/paper.pdf) · [Model collection]({COLLECTION}) · [Independent review]({origin}/reports/reviews/independent-review.md)
+[Study at this revision]({REPO}/tree/{revision}) · [Paper]({origin}/reports/paper.pdf) · [Model collection]({COLLECTION}) · [Independent CPU checks]({origin}/reports/reviews/cpu-audit.md) · [Earlier review]({origin}/reports/reviews/independent-review.md)
 
 Libor “Burny” Burian, Hypercurious Lab. The study compares classifiers for simulated hadronic top versus QCD jets and separately studies light-quark versus gluon tagging. The data are derived measurements. Detector and generator shifts, related events and training variability can change performance.
 
@@ -134,7 +134,9 @@ The [early factorial comparison]({origin}/reports/reviews/early-factorial.md) us
 
 The viewer exposes [scores.csv](scores.csv), one row per model or control and reported test sample definition. The [frozen score analysis]({origin}/results/_score_audit.json) contains the original evaluations. Full rows include any repeats. Filtered rows remove rounded matches to train and validation and later duplicates, and use calibration fitted on filtered validation. AUC measures ranking, accuracy is a fraction, NLL is mean natural log loss and R50 and R30 are inverse background efficiencies at the stated signal efficiencies. Raw and temperature-scaled NLL use separate columns. Rows on overlapping samples share inputs and cannot be treated as independent measurements. [Definitions and limits]({origin}/reports/standardized-methods-review.md)
 
-The [additional Top checks]({origin}/reports/reviews/top-source-overlap.md) start with the filtered sample. `filtered_truth` also removes later copies of the simulated top four-momentum. `filtered_three` then excludes later matches on the three leading particles and `filtered_lead` adds the leading particle alone. These rows use raw predictions. Their temperature-scaled loss is blank. Shared truth momentum suggests possible event dependence beyond identical inputs. The networks did not receive these fields.
+The [additional Top checks]({origin}/reports/reviews/top-source-overlap.md) start with the filtered sample. `filtered_truth` also removes later copies of the simulated top four-momentum. `filtered_three` then excludes later matches on the three leading particles and `filtered_lead` adds the leading particle alone. These rows use raw predictions. Their temperature-scaled loss is blank. Shared truth momentum suggests possible event dependence beyond identical inputs. The networks did not receive truth momenta or group flags. Reconstructed constituent momenta are model inputs.
+
+On QG, M4a’s filtered temperature is a separate numerical fit on unchanged validation rows. Use the full Pythia rows for the original comparison with slim. Herwig uses unchanged Pythia temperatures. R50 and R30 derive from each sample’s ROC curve. The separate [fixed-cut analysis]({origin}/reports/reviews/qg-comparison.md) instead reports both passing rates at unchanged Pythia thresholds. [Independent CPU calculations and limits]({origin}/reports/reviews/cpu-metrics.md)
 
 The [QG follow-up]({origin}/reports/reviews/qg-comparison.md) distinguishes a fresh same-width slim classifier on Pythia (`qg_exp`) from a change of evaluation generator (`qg_herwig`). The [evidence guide]({origin}/results/qg_followup/README.md) defines the prediction arrays and retention rule. New test rows appear only after assessment. B5a is a separate historical attempt with the same seed that stopped early. Validation-only checks never enter the test table.
 

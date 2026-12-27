@@ -2,11 +2,11 @@
 
 ![Model and evaluation diagram](../assets/figures/architecture_diagram.png)
 
-The experiment asks whether exposing particle pairs to a transformer helps distinguish jets. A jet is a collection of particles or detector objects. The tag is a probability assigned to that collection. **Invariance** means the tag stays the same under a specified transformation. **Equivariance** means internal vectors transform with their inputs. These are different from robustness to detector or generator changes.
+The [experiment](../reports/preregistration.md) asks whether explicit pair features and extra connections between scalar and vector channels help distinguish [simulated jets](datasets.md). The baseline already compares particles through attention. The classifier returns scores called logits. [Softmax](../src/collider_ml/evaluation/metrics.py) converts these to class probabilities, whose agreement with observed frequencies must be checked separately. **Invariance** means a prediction stays the same under a specified transformation. **Equivariance** means a vector output transforms with its inputs. Neither property ensures robustness to detector or generator changes.
 
 ## Inputs and comparison models
 
-See the [dataset definitions](datasets.md), [collator](../src/collider_ml/data/datasets.py), [model builder](../src/collider_ml/pipeline.py), [actual recipes](../reports/runs.md) and [width control](../configs/t1_b2_c2_matched_muon_reg.yaml). The Minkowski inner product is $a\cdot b=a^0 b^0-\mathbf a\cdot\mathbf b$. A physical four-vector is $(E,p_x,p_y,p_z)$ in GeV. We use units with $c=1$.
+See the [dataset definitions](datasets.md), [collator](../src/collider_ml/data/datasets.py), [model builder](../src/collider_ml/pipeline.py), [run matrix](../reports/runs.md) and [width control](../configs/t1_b2_c2_matched_muon_reg.yaml). With the [Particle Data Group convention, §49.1](https://pdg.lbl.gov/2026/reviews/rpp2026-rev-kinematics.pdf), the Minkowski inner product is $a\cdot b=a^0 b^0-\mathbf a\cdot\mathbf b$. A physical four-vector is $(E,p_x,p_y,p_z)$ in GeV. We use units with $c=1$.
 
 * B1 uses the upstream [L-GATr-slim](https://arxiv.org/abs/2512.17011) network with a local input wrapper. B2 widens the scalar channels from 96 to 104 for similar parameter count. B1 and B2 here use the same local optimizer family as M2v3. This differs from reproducing the upstream training run. See [baselines](../src/collider_ml/models/baselines.py), [lgatr](https://github.com/heidelberg-hepml/lgatr) and [tagging-guide](https://github.com/heidelberg-hepml/tagging-guide).
 * [M2v3](../configs/t1_m2_c3_top_muon_reg.yaml) embeds physical vectors divided by 20 GeV. Labeled reference vectors $n_\pm=(1,0,0,\pm1)$ and $t=(1,0,0,0)$ encode detector axes and stay unscaled. A global token starts with a zero vector. Four input flags mark a physical particle, each beam or the time vector. The model appends an additional scalar flag for the global token. QG adds five particle identity flags and charge. Padding has no vote. Truncation happens **before** the boost check.
@@ -14,13 +14,21 @@ See the [dataset definitions](datasets.md), [collator](../src/collider_ml/data/d
 
 ## From vector channels to logits
 
-The [extended network](../src/collider_ml/models/coupled_slim.py) keeps a global token throughout 12 pre-normalized residual blocks with 32 vector channels, 96 scalar channels and eight attention heads. A vector channel has four components. Normalization uses a joint invariant scale in the block and the attention projections, with the [upstream implementation](https://github.com/heidelberg-hepml/lgatr) pinned in [uv.lock](../uv.lock). For vector channels $v_a$ and scalar channels $s_b$ the squared scale takes the form
+The [M2v3 configuration](../configs/t1_m2_c3_top_muon_reg.yaml) of the [extended network](../src/collider_ml/models/coupled_slim.py) keeps a global token throughout 12 pre-normalized residual blocks with 32 vector channels, 96 scalar channels and eight attention heads. A vector channel has four components. Normalization uses a joint invariant scale in the block and the attention projections, following [SlimRMSNorm](https://github.com/heidelberg-hepml/lgatr/blob/fb82a0e68061bd4a493fcb1312a70c093e5197df/lgatr/layers/slim_layers.py#L105-L177) in the [locked release](../uv.lock). For vector channels $v_a$ and scalar channels $s_b$ the squared scale takes the form
 
 $$
 D^2 = \frac{\sum_a |v_a\cdot v_a|+\sum_b s_b^2}{C_v+C_s}+\epsilon .
 $$
 
 This is a numerical scale. A lightlike vector has zero self-product even with large components. Per-grade normalization and end-only class attention are **screened alternatives** in [the search record](../reports/experiments/t1_stage1_screening/experiment.md). Neither has the planned final comparison.
+
+The [baseline and extended attention](https://github.com/heidelberg-hepml/lgatr/blob/fb82a0e68061bd4a493fcb1312a70c093e5197df/lgatr/layers/slim_layers.py#L423-L489) normalize each query, key and value separately within each head. For a head with $d_v$ vector channels and $d_s$ scalar channels, the score for query $i$ and key $j$ is
+
+$$
+a_{ij}=\frac{\sum_a q^v_{ia}\cdot k^v_{ja}+\sum_b q^s_{ib}k^s_{jb}}{\sqrt{4d_v+d_s}}+g\,b_{ij}.
+$$
+
+The [local extension](../src/collider_ml/models/coupled_slim.py) adds the shared pair bias $b_{ij}$ with a gate $g$ specific to the block and head. The baseline omits this term. [Scaled dot product attention](https://docs.pytorch.org/docs/2.11/generated/torch.nn.functional.scaled_dot_product_attention.html) masks padded keys before softmax over $j$. The same weights mix both kinds of values.
 
 The gated linear unit (GLU) expands by a factor of four. Denote expanded vector slices by $v_0,v_1,v_2$, scalar slices by $s_0,s_1$, and normalized input scalars by $s$. Suppressing channel indices, dropout, projection biases and the outer residual, the local update is
 
@@ -29,6 +37,8 @@ u=\tfrac12 v_1\cdot v_2,\qquad
 v'=D_v[v_0\,\sigma(u+W_{sv}s)],\qquad
 s'=D_s[s_0\,\mathrm{GELU}(s_1)]+W_{vs}\,\mathrm{sign}(u)\log(1+|u|).
 $$
+
+Here $\sigma$ is the logistic sigmoid. The [published Eq. (2)](https://arxiv.org/pdf/2512.17011#page=3) shows GELU for the vector gate. The [released SlimGLU](https://github.com/heidelberg-hepml/lgatr/blob/fb82a0e68061bd4a493fcb1312a70c093e5197df/lgatr/layers/slim_layers.py#L291-L370) instead defaults to a sigmoid of half the inner product. The local experiments follow that implementation. The expansion matches [Table 7](https://arxiv.org/pdf/2512.17011#page=18), overriding the [library default](https://github.com/heidelberg-hepml/lgatr/blob/fb82a0e68061bd4a493fcb1312a70c093e5197df/lgatr/nets/slim.py#L75-L96). The [paper's Top training](https://arxiv.org/pdf/2512.17011#page=17) used Lion, whereas [local B1](../configs/t1_b1_top_muon_reg.yaml) uses the Muon variant described below.
 
 $D_v,D_s$ are down projections. Both new matrices start at zero. With common weights copied, no extra branches active and dropout disabled, the extension starts at the upstream map. This does not imply identically seeded independent runs share initial weights, masks or training trajectories. The signed logarithm has derivative one at zero. The [historical implementation](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/src/collider_ml/data/lorentz.py) returned a zero autograd derivative there. [Regression tests](../tests/test_derivatives.py) check the repair. Forward evaluation is unchanged. No historical training effect is inferred.
 
@@ -58,7 +68,9 @@ $$
 
 The implementation computes the total, boost and single-particle quantities in FP64, clamps negative constituent mass squared to zero and forms the pair stage at least in FP32. Extremely small directions get zero chord. M2v3 takes natural logs of the five numerical values in GeV-based units after adding $(1,10^{-3},10^{-3},10^{-3},10^{-3})$ respectively, with the first in GeV squared and the third in GeV. M2v2 uses hard minima of $10^{-10}$ for squared mass and $10^{-5}$ for the others, using the clamped chord for the scale. These choices regularize collinear inputs. They change the observables. A detector-frame option uses rapidity–azimuth distance, transverse momenta and lab energy sharing features. It changes several variables together.
 
-A shared 5 → 32 → 32 → 8 network supplies a bias for each attention head, gated separately in each block. Diagonal, reference, global and padded pairs have zero bias. The final projection starts at zero and the gates at one. Thus only the final projection of this branch can receive a data gradient on the initial backward pass. [Analytic and transfer tests](../tests/test_scientific_contract.py) check special cases independently of training.
+The [implemented boost](../src/collider_ml/data/lorentz.py) falls back to the identity when $P^0\leq 10^{-5}$ GeV or $P^2\leq 10^{-10}$ GeV². It caps the speed at $1-10^{-11}$. The [pair calculation](../src/collider_ml/models/lund_bias.py) floors jet mass and constituent rest energies at $10^{-5}$ GeV. It sets the raw chord to zero if either rest momentum magnitude is at most $10^{-7}$ GeV. A finite output under these safeguards need not describe a physical rest frame.
+
+A shared 5 → 32 → 32 → 8 network supplies a bias for each attention head, gated separately in each block. [The pair encoder](../src/collider_ml/models/lund_bias.py) computes input features without tracking gradients, then normalizes them and uses layer normalization and GELU after each hidden projection. Diagonal, reference, global and padded pairs have zero bias. The final projection starts at zero and the gates at one. Thus only the final projection of this branch can receive a data gradient on the initial backward pass. [Analytic and transfer tests](../tests/test_scientific_contract.py) check special cases independently of training.
 
 ### Which transformations count?
 
@@ -76,11 +88,15 @@ $$
 
 Undo the transpose, scale by $\sqrt{\max(1,m/n)}$, concatenate, and apply the learning rate with decoupled weight decay. This finite FP32 polynomial approximates a polar update. It need not give unit singular values, equal spectral norms or a training advantage. Vector and scalar channel weights are already separate. Splitting fused projections is an additional design choice. Embeddings, readout, pair encoder and other excluded parameters use AdamW with separate decay groups. See [tests](../tests/test_optimizers.py) and [recipe](../configs/t1_m2_c3_top_muon_reg.yaml). The separate BlockNorm-AdamW path is experimental. No matched optimizer effect was established.
 
+The [Muon reference code](https://github.com/KellerJordan/Muon/blob/f98f1cacc0263b04290753e32be8d498c1efc806/muon.py#L4-L38) uses a moving average and casts to BF16. For the same gradients, zero initial buffers and momentum $\mu$, its matrix before normalization is $(1-\mu)G$ in exact arithmetic. The additive denominator and different working precision prevent exact equivalence. In the [local BlockNorm variant](../src/collider_ml/training/optimizers.py), the spectral norm is the [largest singular value](https://docs.pytorch.org/docs/2.11/generated/torch.linalg.matrix_norm.html), subject to a floor. The old `power_iters` argument has no effect. The shape factor remains, so the resulting steps can differ in size.
+
+The [proposed M3 loss](../src/collider_ml/training/losses.py) ranks backgrounds in each microbatch by the difference between the signal and background logits. It applies a softplus penalty to signal pairs with the highest-scoring backgrounds. This is a local surrogate for [one-way partial AUC](https://proceedings.mlr.press/v162/zhu22g.html). Selection can change at score ties. The loss does not directly optimize rejection at a specified signal efficiency. Comparing [M3](../configs/t1_m3_top_pauc.yaml) with [M1](../configs/t1_m1_top.yaml) as written would also change the microbatch size, number of accumulation steps and validation cadence. Those recipes would confound a claim about the loss alone.
+
 ## Pretrained track and scope
 
 [OmniLearned](https://github.com/ViniciusMikuni/OmniLearned) · [PET v2 paper](https://arxiv.org/abs/2510.24066) · [wrapper](../src/collider_ml/models/omnilearned_wrapper.py) · [LoRA](https://arxiv.org/abs/2106.09685)
 
-Track 2 has **no completed benchmark result** here. During evaluation a proposed augmentation averages logits over four sign choices for relative pseudorapidity and azimuth. This is a symmetry of the view average on those features. Detector response, signed observables and an unchanged auxiliary branch can break the intended physical transformation. JetClass is explicitly guarded. The proposed side branch adds $\tanh(\alpha)W\,\mathrm{LayerNorm}(h_{\rm eq})$ with $\alpha=0$ and Xavier-initialized weights, computed once per batch. A gate gradient is possible, never guaranteed. The optional low-rank updates use a scaled product of two learned matrices on packed attention projections and linear layers. The fusion class is a building block. There is no completed fusion versus logistic stacking study or demonstrated large-model memory budget.
+Track 2 has **no completed benchmark result** here. During evaluation a proposed augmentation averages logits over four sign choices for relative pseudorapidity and azimuth. This is a symmetry of the view average on those features. Detector response, signed observables and an unchanged auxiliary branch can break the intended physical transformation. JetClass is explicitly guarded. The [side branch](../src/collider_ml/models/omnilearned_wrapper.py) adds $\tanh(\alpha)[W\,\mathrm{LayerNorm}(h_{\rm eq})+b]$ to the hidden classifier representation before the output layer. The same residual is used for all views of a batch. Both $\alpha$ and $b$ start at zero and $W$ uses Xavier initialization. A gate gradient is possible, never guaranteed. The optional low-rank updates use a scaled product of two learned matrices on packed attention projections and eligible linear layers. The fusion class is a building block. There is no completed fusion versus logistic stacking study or demonstrated large-model memory budget.
 
 ### What transfers from PET2
 
@@ -91,7 +107,7 @@ The [local Top recipe](../configs/t2_b1_top_omni_s.yaml) uses the [upstream para
 The local [detector features](../src/collider_ml/data/datasets.py) use an explicit constituent mask. The [upstream loader](https://github.com/ViniciusMikuni/OmniLearned/blob/25a02b94583206f1ee12add7c3f75027d45310e9/src/omnilearned/dataloader.py) initially masks zero entries in the log transverse momentum column. The difference matters for genuine particles with unit transverse momentum in the chosen units. Exact alignment of the collapsed species indices for pretrained particle identification remains unverified. Establish that alignment before using those embeddings. The upstream [pretraining dataset list](https://github.com/ViniciusMikuni/OmniLearned/blob/25a02b94583206f1ee12add7c3f75027d45310e9/src/omnilearned/data_spec.py) includes JetClass. A transfer claim on JetClass would require source-level exclusion checks for the specific checkpoint and evaluation events.
 
 
-For the original descriptions and rejected engineering claims see the [dated source](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/docs/architecture.md). Performance and precision multipliers there require controlled measurements that are missing from the release.
+The [checkpoint downloader](../src/collider_ml/data/download.py) supplies a NERSC filename without an expected checksum and can reuse a cached file. Architecture compatibility alone cannot establish the exact pretraining source. A transfer experiment needs the source revision and checkpoint digest. For the original descriptions and rejected engineering claims see the [dated source](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/docs/architecture.md). Performance and precision multipliers there require controlled measurements that are missing from the release.
 
 
 ## Frozen QG comparisons

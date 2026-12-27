@@ -61,6 +61,8 @@ Of 404,000 test jets, 4,727 match training inputs. “Exclude train” drops tho
 | T | 1.179313 | — | 1.179313 | 1.180609 | — |
 | ECE(T) | 0.002549 | — | 0.002484 | 0.002533 | — |
 
+The [independent score checks](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/cpu-metrics.md) give half credit for tied signal and background scores and explain the historical M2v2 interval discrepancy.
+
 Accuracy is a fraction. AUC measures ranking. R50 and R30 are inverse background efficiencies at 50% and 30% signal efficiency. Higher values favor these four metrics. Lower negative log likelihood (NLL in nats), Brier loss and binned calibration error (ECE) are better. T is a temperature fitted on validation and refitted on filtered validation for the filtered column. A dash means unavailable. Percentile intervals use 2,000 class-stratified jet resamples with fixed model and temperature. They omit training, selection and calibration uncertainty.
 
 Background mass and raw signal probability have estimated distance correlation 0.66923 ± 0.00264 (block jackknife standard error). The background is QCD jets. [Definitions](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/standardized-methods-review.md) · [Scores](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_m2_c2_top_muon_s42.json) · [Replay](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/_score_audit.json) · [Experiment](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/experiments/t1_m2_c2_top_muon_s42/experiment.md)

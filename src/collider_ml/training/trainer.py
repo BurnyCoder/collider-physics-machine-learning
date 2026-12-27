@@ -1,7 +1,7 @@
 """Atomic resumable trainer with FP32/BF16 precision control, gradient accumulation, and live telemetry.
 
 Global context:
-    Drives all Track-1 and Track-2 training runs with:
+    Shared trainer for Track 1 and the proposed Track 2 recipes, with:
       - Atomic state checkpoints (rename of model, optimizer, scheduler,
         step counter, best metric, and Python/NumPy/PyTorch/CUDA RNG states).
       - Strict FP32 default for Track-1 Lorentz-equivariant models (arXiv:2608.02735 §2.2),
@@ -210,8 +210,9 @@ def evaluate_loader(
         Supports sequential loaders, length-sorted evaluation loaders (`LengthSortedBatchSampler`),
         and forward-only CUDA Graph replay (`BucketedCUDAGraphEvalRunner`). Always sorts collected
         logits, targets, and linear-probe features back into ascending canonical `indices` order,
-        and selects deterministic class-balanced lowest-index canonical sample jets (e.g., 4 QCD +
-        4 Top) so every model is compared on the exact same jets across dashboard, README, and paper.
+        and selects up to eight low-index examples, cycling through classes. For a binary panel
+        with enough examples this gives four per class. A feature permutation can change the
+        input at a common index, and a ten-class panel cannot show all classes in eight slots.
     """
     was_training = model.training
     model.eval()
@@ -771,6 +772,7 @@ def train_model(
     return {
         "run_id": cfg.run_id,
         "total_steps": global_step,
+        # Historical key counts passes entered, including a partial final pass.
         "epochs_completed": epoch,
         "elapsed_sec": round(total_elapsed, 2),
         "n_params": n_params,

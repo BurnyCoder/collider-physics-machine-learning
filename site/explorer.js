@@ -181,14 +181,24 @@ function benchmark(ds) {
       const q=data.qg, m=q.comparison.slim;
       const title=link(root+"reports/reviews/qg-comparison.md","L-GATr-slim (prior)");
       rows.push([title,"Petitjean et al. · follow-up",count(q.fit.params),pct(m.accuracy),fmt(m.roc_auc,6),fmt(m.r50,2),fmt(m.r30,2),fmt(m.nll,6),fmt(m.nll_temp_scaled,6)]);
-      marks.push({title, text:fmt(m[metric],d), n:m[metric], color:"#007566"});
+      // The follow-up used the original validation calibration for every retained row.
+      const ci=q.transfer?.pythia?.slim?.intervals?.[metric] ?? q.comparison.slim_intervals?.[metric];
+      marks.push({title, n:m[metric], color:"#007566", low:ci?.ci95_low, high:ci?.ci95_high,
+        text:fmt(m[metric],d)+(ci ? ` [${fmt(ci.ci95_low,d)}, ${fmt(ci.ci95_high,d)}]` : "")});
     }
   }
   if (src!=="local") {
     for (const r of data.references.filter(r=>r.dataset===ds)) {
       const title = link("https://arxiv.org/pdf/"+r.arxiv,r.name+" · "+data.attribution.papers[r.name]);
       const n = r[metric], e = r[metric+"_err"];
-      rows.push([title,esc(r.training)+" · paper",esc(r.size),pct(r.accuracy),fmt(r.roc_auc,6),fmt(r.r50,2),fmt(r.r30,2),"—","—"]);
+      // Some reference rows combine scores and parameter counts from different papers.
+      // Preserve every source table from results/_literature.json, including both PFN supplements.
+      const tables = r.size_or_other_source.split(" ").filter(Boolean).map(source=>{
+        const [paper,number]=source.split("#");
+        return link("https://arxiv.org/pdf/"+paper,paper+" Table "+number);
+      });
+      rows.push([title,[esc(r.training)+" · Table "+esc(r.table),...tables].join("<br>"),
+        esc(r.size),pct(r.accuracy),fmt(r.roc_auc,6),fmt(r.r50,2),fmt(r.r30,2),"—","—"]);
       if (isNum(n)) marks.push({title, n, low:isNum(e)?n-e:null, high:isNum(e)?n+e:null,
         text:fmt(n,d)+(isNum(e)?" ± "+fmt(e,d):""), color:"#254f9b"});
     }
@@ -201,7 +211,8 @@ function benchmark(ds) {
     local[0][1].full_n-data.splits[ds].rounded.train_test;
   const summary = ds==="top" ?
     "Our controls shuffled training labels (C1a) or mismatched jets and labels (C1b). C2 adapts Komiske et al.’s PFN." :
-    "We trained M4a with particle ID and charge on a local file split. The earlier baseline B5a is paused. No test inputs matched training under the audited keys. See Simulations for the new comparison.";
+    "We trained M4a with particle ID and charge on a local file split. The earlier baseline B5a is paused. The QG filters retain every jet. See Simulations for the new comparison." +
+    (panel==="filtered" ? " Only M4a refits temperature on the same validation rows here. Slim keeps its original calibration. Use Full test for the original paired comparison." : "");
   return `<article class="task"><h3>${tasks[ds]}</h3>
     ${src==="papers"?"":`<p>Local test · ${count(sampleSize)} jets. ${summary}</p>`}
     ${plot}${table(["Model","Description","Parameters","Accuracy","AUC","R50","R30","NLL","NLL(T)"],rows,tasks[ds]+" results")}</article>`;
