@@ -3,7 +3,15 @@
 import argparse
 import logging
 
-from collider_ml.publication import cards, control_reports, figures, manuscript, replay, reports
+from collider_ml.publication import (
+    cards,
+    control_reports,
+    figures,
+    manuscript,
+    replay,
+    reports,
+    score_conventions,
+)
 from collider_ml.publication.data import load_study, publish_site
 
 
@@ -17,6 +25,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(message)s")
     logging.info("Checking frozen panels, selected checkpoints, recipes and contrasts")
     study = load_study()
+    score_conventions.render(study)
     replay.render(study)
     control_reports.render(study)
     reports.render(study)
