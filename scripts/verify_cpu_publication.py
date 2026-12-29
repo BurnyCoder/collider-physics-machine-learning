@@ -25,10 +25,10 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True, encoding="utf-8")
 
 
-def inventory():
+def inventory(base=BASE):
     """Count every original path once, including evidence that is only structurally checked."""
     # https://git-scm.com/docs/git-ls-tree
-    for row in git("ls-tree", "-r", BASE).splitlines():
+    for row in git("ls-tree", "-r", base).splitlines():
         meta, name = row.split("\t", 1)
         if not (ROOT / name).is_file():
             raise ValueError(f"Missing original file: {name}")
@@ -98,9 +98,9 @@ def check_links(links, headings):
         raise ValueError("\n".join(errors))
 
 
-def compare(paths, images):
+def compare(paths, images, base=BASE):
     """Check evidence preservation, image integrity and the paper's original plot inclusions."""
-    changes = git("diff", "--no-renames", "--name-only", "--diff-filter=MD", BASE, "--", "results")
+    changes = git("diff", "--no-renames", "--name-only", "--diff-filter=MD", base, "--", "results")
     changed = [p for p in changes.splitlines() if not p.endswith(".md")]
     if changed:
         raise ValueError(f"Historical result changes: {changed}")
@@ -116,7 +116,7 @@ def compare(paths, images):
     for name, _, _ in paths:
         if name.endswith(".tex"):
             pattern = r"\\(?:plot|includegraphics)(?:\[[^\]]+\])?\{([^}]+)\}"
-            before = Counter(re.findall(pattern, git("show", f"{BASE}:{name}")))
+            before = Counter(re.findall(pattern, git("show", f"{base}:{name}")))
             after = Counter(re.findall(pattern, (ROOT / name).read_text(encoding="utf-8")))
             if before - after:
                 raise ValueError(f"Lost plots in {name}: {before - after}")
@@ -126,13 +126,16 @@ def compare(paths, images):
 def main():
     """Report the full denominator separately from substantive scientific review."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", default=BASE, help="Pre-review Git commit for preservation checks")
     parser.add_argument("--index", action="store_true", help="Write the Markdown block index under tmp/")
     parser.add_argument("--inventory", action="store_true", help="Write the immutable baseline file list")
     args = parser.parse_args()
-    files = list(inventory())
+    base = git("rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").strip()
+    files = list(inventory(base))
     print(f"{len(files)} baseline files", dict(Counter(row[2] for row in files)))
     if args.inventory:
-        dest = ROOT / "reports/reviews/cpu-coverage.tsv"
+        dest = ROOT / ("reports/reviews/cpu-coverage.tsv" if base == BASE else f"tmp/coverage-{base}.tsv")
+        dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
             writer.writerow(["path", "starting_git_blob", "area"])
@@ -152,7 +155,7 @@ def main():
             links, headings, images = read_markdown(paths, writer)
     else:
         links, headings, images = read_markdown(paths)
-    compare(files, images)
+    compare(files, images, base)
     check_links(links, headings)
 
 

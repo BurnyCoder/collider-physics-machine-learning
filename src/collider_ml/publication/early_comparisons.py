@@ -77,6 +77,14 @@ def mean_scores(d):
     return table(["Mean", *DISPLAY], rows)
 
 
+def joint_wins(d):
+    """Count strict within-seed improvements separately from the factorial interaction."""
+    complete = [b for b in by_seed(d).values() if set(b) == set(CODES)]
+    if len(complete) != d["analysis"]["complete_blocks"]:
+        raise ValueError("Mismatched complete seed count")
+    return sum(b["11"]["values"]["nll"] < b["00"]["values"]["nll"] for b in complete)
+
+
 def summary(d):
     """State the paired point result separately from the sign tests of individual components."""
     from .early_sensitivity import direction_limit
@@ -97,7 +105,9 @@ def summary(d):
         intro + f"Over {n} complete seed {'block' if n == 1 else 'blocks'}, enabling both additions "
         f"(ours) gave {direction} our same-width control with both off "
         f"({value(a, 'nll')} vs {value(b, 'nll')} nats per jet). "
-        "This describes these short fits. " + (direction_limit(d) + " " if d["sensitivity"]["contrasts"] else "") + more
+        f"Both together beat neither in {joint_wins(d)}/{n} blocks. This comparison differs "
+        "from the interaction, which measures how the effect of one addition depends on the other. "
+        + (direction_limit(d) + " " if d["sensitivity"]["contrasts"] else "") + more
     )
 
 
