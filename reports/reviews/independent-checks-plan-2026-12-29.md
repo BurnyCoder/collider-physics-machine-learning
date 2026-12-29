@@ -1,0 +1,11 @@
+# CPU verification protocol · 29 December 2026
+
+This is a post hoc check of published estimates at [the starting revision](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/73ccc0738529510cd69e357d37e60db6f7854b27). The headline results are already public. The [original hypotheses](../preregistration.md) keep their original decision rules.
+
+* Reconstruct the accuracy advantage on Top as the number of jets only M2v3 classifies correctly minus the number only the comparator gets right, divided by the common sample size. Use both local slim baselines, B1 and B2. Retain the full panel, the published duplicate exclusion and the additional signal truth exclusion. Use the same rule for all comparisons, including ties at zero margin (signal).
+* Compute paired raw log loss from both coordinates in double precision using log-sum-exp. Check the accuracy, loss and rank AUC against the frozen publication values before rounding. Treat a disagreement above absolute tolerance 1e-10, different labels or input masks, missing rows, or nonfinite values as a failed check. Explain differences before interpreting them.
+* Report both directions of disagreement. Compare the paired point estimates with the existing intervals. These are descriptive checks on fixed fits, with no new significance tests or choice among exclusion policies. Surviving exclusions cannot eliminate development exposure or establish a causal effect.
+* Check the early validation comparison by counting strict loss improvements for both additions versus neither within complete seed blocks. Keep ties in the denominator. This count is distinct from the prespecified interaction.
+* Check selectors, inference and presentation separately. No retraining, new test evaluation, or fitting to the validation sample. Preserve all original evidence. Compare all original file paths, README media and manuscript figures with the starting revision. Report unverified coverage.
+
+References include the [NeurIPS checklist](https://neurips.cc/public/guides/PaperChecklist), [SciPy log-sum-exp](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.logsumexp.html), [scikit-learn AUC](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.roc_auc_score.html) and [factorial design](https://www.itl.nist.gov/div898/handbook/pri/section3/pri3331.htm).
