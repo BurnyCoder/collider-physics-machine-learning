@@ -12,6 +12,18 @@ const get = id => nodes[id] ??= {clientWidth: 700, hidden: false};
 const source = read("explorer.js").split('fetch($("rawResults").href')[0];
 const scope = vm.createContext({document: {getElementById: get}, archive});
 vm.runInContext(source + "\ndata=archive; runs=data.runs;", scope);
+// The historical probability screen and new two-logit check have different rules.
+scope.audit();
+const review = get("audit-results").innerHTML;
+assert.match(review, /Replay against original saved predictions/);
+assert.match(review, /CPU sample of validation predictions/);
+assert.doesNotMatch(review, /NaN|undefined|Infinity/);
+const samples = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "results", "_validation_sample.json")));
+for (const [name, row] of Object.entries({...samples.top.models, ...samples.qg_exp.models})) {
+  const cells = [name, row.archived_logits.length, row.exact_rows,
+    row.outside_tolerance.filter(Boolean).length, row.changed_decision.filter(Boolean).length];
+  assert.ok(review.includes(cells.map(x=>`<td>${x}</td>`).join("")), name);
+}
 get("curveTask").value = "top";
 const metric = get("curveMetric");
 metric.value = "loss_total";

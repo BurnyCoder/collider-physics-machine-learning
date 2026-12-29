@@ -5,7 +5,7 @@
 <!-- BEGIN current -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
-**Full-length ablations.** The [A3-Reg trace](../results/_partial_top.json) ends at training step 15,000. Its last logged validation was at step 10,000. A1-Reg has a [protocol](reviews/full-ablation-plan.md) but no archived fit. Neither has a frozen test result. The early factorial study is a separate experiment.
+**Full-length ablations.** The [first A3-Reg trace](../results/_partial_top.json) ends at training step 15,000. Its last logged validation was at step 10,000. The separate attempt [`t1_a3_reg_followup_s42`](../results/_partial_top_followup.json) ends at training step 3,400 with no logged validation. A1-Reg has a [protocol](reviews/full-ablation-plan.md) but no archived fit. No frozen test result exists for either ablation. The early factorial study is separate.
 <!-- END current -->
 
 This inventory covers [configuration files](../configs/). The original test records link to individual experiment reports. The [rebuild](../src/collider_ml/publication/reports.py) checks their YAML against the corresponding raw JSON. Other links document planned work, incomplete training or reused recipes. A separate [Stage 1 transcription](experiments/t1_stage1_screening/experiment.md) documents the short screens. A recipe alone proves neither execution nor feasibility.

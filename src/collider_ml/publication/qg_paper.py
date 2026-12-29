@@ -31,8 +31,9 @@ def generator_check(d):
         r"raw loss increases on Herwig. This is a new prediction about our fit.",
         r"\paragraph{Provenance.}",
         r"We use the light-flavor samples from \href{https://doi.org/10.5281/zenodo.3164691}{Pythia 8.226} "
-        r"and \href{https://doi.org/10.5281/zenodo.3066475}{Herwig 7.1.4}. The simulated recoil parton in "
-        r"$Z(\nu\bar\nu)+\text{jet}$ production defines each class \citep{gras2017systematics}. "
+        r"and \href{https://doi.org/10.5281/zenodo.3066475}{Herwig 7.1.4}. These records assign classes "
+        r"by the hard-process parton recoiling against $Z(\nu\bar\nu)$. Other definitions of jet "
+        r"flavor are possible \citep{gras2017systematics}. "
         r"The records specify 14 TeV, anti-$k_t$ radius 0.4, $500\le p_T\le550$ GeV and $|y|<1.7$. "
         rf"Combining files 18 and 19 gives {p['raw']:,} Pythia and {h['raw']:,} Herwig test jets. "
         rf"Our massless reconstruction gives {p['outside_y']} and {h['outside_y']} jets at or beyond this "

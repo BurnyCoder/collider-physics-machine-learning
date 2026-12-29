@@ -85,6 +85,12 @@ The maximum absolute discrepancy across independently recomputed full validation
 [Historical pre-audit summary](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05009f576a76329119a3a9cc2b0f3570338/reports/summary.md) · [Paper](paper.pdf) · [Public results](https://burnycoder.github.io/collider-physics-machine-learning/)
 
 
+## Independent CPU sample
+
+On fixed validation examples, 41 of 64 model–jet pairs exceeded the raw score tolerance on CPU. Predicted classes changed in 0 pairs. The same jets recur across models. This small check cannot estimate the mismatch rate. [Independent review and sample](reviews/independent-2026-12-29.md)
+
+**Full-length ablations.** The [first A3-Reg trace](../results/_partial_top.json) ends at training step 15,000. Its last logged validation was at step 10,000. The separate attempt [`t1_a3_reg_followup_s42`](../results/_partial_top_followup.json) ends at training step 3,400 with no logged validation. A1-Reg has a [protocol](reviews/full-ablation-plan.md) but no archived fit. No frozen test result exists for either ablation. The early factorial study is separate.
+
 [Every Top pair, including training time and calibration](reviews/direct-comparisons.md)
 
 ## Verification from the released models

@@ -11,6 +11,14 @@ The [hypothesis review](hypothesis-evidence-2026-12-29.md) traces the dated deci
 M2v3 makes fewer classification errors than both local slim baselines on each panel. Its mean raw log loss is lower and its AUC is higher. The difference in accuracy is small relative to the number of predictions on which the classifiers disagree. A better average can coexist with many individual jets on which the baseline alone is right.
 
 <!-- BEGIN paired -->
+| Panel | Prior | Jets | Only M2v3 right | Only prior right | Δ accuracy (pp) | Δ AUC | Δ loss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| full | B1 | 404,000 | 3,406 | 2,929 | +0.118 | +0.000481 | -0.002523 |
+| full | B2 | 404,000 | 3,396 | 2,884 | +0.127 | +0.000578 | -0.003089 |
+| filtered | B1 | 396,909 | 3,335 | 2,867 | +0.118 | +0.000476 | -0.002507 |
+| filtered | B2 | 396,909 | 3,325 | 2,832 | +0.124 | +0.000569 | -0.003050 |
+| truth | B1 | 391,312 | 3,286 | 2,834 | +0.116 | +0.000474 | -0.002476 |
+| truth | B2 | 391,312 | 3,275 | 2,791 | +0.124 | +0.000567 | -0.003021 |
 <!-- END paired -->
 
 Every difference is M2v3 minus the named baseline, with accuracy in percentage points and loss in nats per jet. The two middle counts are mutually exclusive. Their difference divided by the row count gives the change in accuracy. The [computation](../../src/collider_ml/publication/verification.py) uses the [archived logits](../../results/frozen/manifest.json), both class scores for log loss, zero margin as signal and half credit for ties in AUC. The procedure checks each model separately before subtracting. See the [paired bootstrap ranges](../../results/_direct.json) and [additional signal exclusions and paired loss bounds](../../results/_source_overlap.json).
@@ -22,6 +30,18 @@ Every difference is M2v3 minus the named baseline, with accuracy in percentage p
 ## Do the released weights reproduce the validation scores on CPU?
 
 <!-- BEGIN sample -->
+On fixed validation examples, 41 of 64 model–jet pairs exceeded the raw score tolerance on CPU. Predicted classes changed in 0 pairs. The same jets recur across models. This small check cannot estimate the mismatch rate.
+
+| Model | Pairs | Exact | Outside tolerance | Class changes | Max ∣Δ logit∣ | Max ∣Δ margin∣ | Max ∣Δ probability∣ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M2v3 | 8 | 0 | 5 | 0 | 0.00511312 | 0.00975585 | 5.83063e-05 |
+| B2 | 8 | 0 | 7 | 0 | 0.00702715 | 0.0136514 | 4.98634e-05 |
+| B1 | 8 | 0 | 8 | 0 | 0.000431061 | 0.000835657 | 3.86712e-06 |
+| M2v2 | 8 | 0 | 8 | 0 | 0.00261211 | 0.00498843 | 9.61935e-06 |
+| C2 | 8 | 2 | 0 | 0 | 1.90735e-06 | 1.90735e-06 | 2.1247e-08 |
+| C1a | 8 | 0 | 0 | 0 | 1.8999e-07 | 1.00583e-07 | 2.51457e-08 |
+| M4a | 8 | 0 | 5 | 0 | 0.000166684 | 0.000319317 | 7.22332e-05 |
+| QG slim | 8 | 0 | 8 | 0 | 0.00126962 | 0.00203414 | 0.000488284 |
 <!-- END sample -->
 
 **Strict numerical agreement failed.** Exact counts require both raw logits to match. A pair exceeds tolerance if either logit exceeds the absolute plus relative tolerance in the [frozen protocol](validation-sample-plan.md). The margin is signal logit minus background logit. Probability refers to class one before calibration. The [record](../../results/_validation_sample.json) includes the raw pairs, deviations, validation indices, input digests and release identities. The [loader and comparison](../../scripts/check_validation_sample.py) exclude targets and row numbers from classifier inputs.
