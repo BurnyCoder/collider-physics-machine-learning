@@ -16,7 +16,8 @@ Global context:
 References:
     - Thaler & Van Tilburg (2011), Identifying Boosted Objects with N-subjettiness, arXiv:1011.2268
     - Szekely & Rizzo (2014), Partial distance correlation with methods for dissimilarities, Ann. Stat.
-    - Kasieczka & Shih (2020), DisCo: Distance Correlation Decorrelation, arXiv:2001.05310
+    - Kasieczka & Shih (2020), Robust Jet Classifiers through Distance Correlation,
+      https://doi.org/10.1103/PhysRevLett.125.122001
     - Agarwal, Khare, Kumar (2026), What Do Lorentz-Equivariant Jet Taggers Learn?, https://arxiv.org/abs/2606.21790
 """
 
@@ -30,8 +31,10 @@ from scipy.special import log_expit
 from sklearn.linear_model import RidgeCV
 from sklearn.metrics import r2_score
 from sklearn.preprocessing import StandardScaler
+from sklearn.utils.validation import column_or_1d
 
 from collider_ml.evaluation.metrics import (
+    _observed,
     background_rejection_at_tpr,
     logits_to_log_odds_np,
     logits_to_probs_np,
@@ -45,7 +48,8 @@ def _compute_tau_n_single_jet(pt: np.ndarray, eta: np.ndarray, phi: np.ndarray, 
         Finds 1, 2, and 3 axes via local pT-weighted k-means in eta and centered phi
         (greedy pT times separation seeding, then 5 Lloyd refinement iterations),
         then evaluates `tau_N = sum_i p_{T,i} min_k DeltaR(i, k) / (sum_i p_{T,i} * R0)`.
-    Ref: Thaler & Van Tilburg (2011), arXiv:1011.2268 Eq. (1).
+    Ref: Thaler & Van Tilburg, https://arxiv.org/pdf/1011.2268#page=4,
+    Eqs. (2.1)–(2.2). The local axes differ from their exclusive kT prescription.
     """
     n_part = len(pt)
     denom = float(np.sum(pt) * r0)
@@ -165,10 +169,11 @@ def block_distance_correlation(
         `m_J` across large QCD samples (`N = 200k`) without O(N^2) memory overflow by averaging
         the unbiased U-statistic `dCov^2_U` over disjoint random blocks of size `block_size`.
 
-    Ref: Szekely & Rizzo (2014), Ann. Statist. 42(6):2382-2412, Eq. (2.2)-(2.4).
+    Ref: Székely & Rizzo (2014), https://arxiv.org/pdf/1310.2926#page=5,
+    Definition 2 and Proposition 1, Eqs. (3.1)–(3.2).
     """
-    x_arr = np.asarray(x, dtype=np.float64).reshape(-1)
-    y_arr = np.asarray(y, dtype=np.float64).reshape(-1)
+    x_arr = column_or_1d(_observed(x), dtype=np.float64)
+    y_arr = column_or_1d(_observed(y), dtype=np.float64)
     n = len(x_arr)
     if n != len(y_arr) or not np.isfinite(x_arr).all() or not np.isfinite(y_arr).all():
         raise ValueError("Distance correlation requires finite paired samples")
@@ -308,9 +313,9 @@ def compute_mass_sculpting_audit(
            (`[140, 210]` GeV for Top, exploratory `[25, 55]` GeV for QG_exp), returning `None` (never bare
            JSON `NaN`) when fewer than 21 jets or only one class falls inside the window.
     """
-    y = np.asarray(y_true).reshape(-1)
+    y = column_or_1d(_observed(y_true))
     z = logits_to_log_odds_np(logits)
-    mass = np.asarray(jet_mass, dtype=np.float64).reshape(-1)
+    mass = column_or_1d(_observed(jet_mass), dtype=np.float64)
     if (
         y.shape != z.shape or y.shape != mass.shape
         or not np.isin(y, [0, 1]).all() or not np.isfinite(z).all() or not np.isfinite(mass).all()
@@ -325,6 +330,9 @@ def compute_mass_sculpting_audit(
 
     qcd_mask = y == 0
     sig_mask = y == 1
+    # Window membership is observable even when only one class is present.
+    in_win = None if mass_window is None else (mass >= mass_window[0]) & (mass <= mass_window[1])
+    n_win = 0 if in_win is None else int(in_win.sum())
     if not np.any(qcd_mask) or not np.any(sig_mask):
         return {
             "qcd_dcorr": None,
@@ -332,7 +340,7 @@ def compute_mass_sculpting_audit(
             "qcd_jsd_eps50": None,
             "qcd_pass_count_eps50": 0,
             "mass_window_gev": list(mass_window) if mass_window is not None else None,
-            "mass_window_n_jets": 0,
+            "mass_window_n_jets": n_win,
             "mass_window_r50": None,
             "mass_window_r30": None,
         }
@@ -353,14 +361,11 @@ def compute_mass_sculpting_audit(
         jsd_eps50 = float(jensenshannon(p_pass, p_all, base=2.0) ** 2)
 
     # Mass-windowed discrimination inside the dataset-appropriate core mass band
-    if mass_window is not None:
-        in_win = (mass >= mass_window[0]) & (mass <= mass_window[1])
-        n_win = int(np.sum(in_win))
+    if in_win is not None:
         has_both = n_win > 20 and np.any(y[in_win] == 0) and np.any(y[in_win] == 1)
         r50_win: float | None = background_rejection_at_tpr(y[in_win], z[in_win], 0.50) if has_both else None
         r30_win: float | None = background_rejection_at_tpr(y[in_win], z[in_win], 0.30) if has_both else None
     else:
-        n_win = 0
         r50_win = None
         r30_win = None
 
