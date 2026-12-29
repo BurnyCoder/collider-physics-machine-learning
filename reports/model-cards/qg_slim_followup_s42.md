@@ -34,6 +34,8 @@ Use `model_weights.pt` (SHA-256 `758d5316e08624c40fa1e75be82173d0df52f02539d9f32
 
 This model is for simulation studies. Class priors, event selection, generator, input definitions and detector response can change performance. One seed cannot measure training variability. Pythia test outcomes for M4a were known before this study. No application to real data is validated.
 
+In a [separate CPU check](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-2026-12-29.md), this checkpoint preserved the sampled validation classes but exceeded the [fixed logit tolerance](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/validation-sample-plan.md). This small check cannot estimate the mismatch rate.
+
 Jet-derived material adapted from [Komiske, Metodiev and Thaler](https://doi.org/10.5281/zenodo.3164691) and [Pathak, Komiske, Metodiev and Schwartz](https://doi.org/10.5281/zenodo.3066475), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 An app restart interrupted training before the first validation. The last logged step was 2,400 after 392.91 training seconds. Replaying from initialization matched all 9 checked fields in all 13 log entries at recorded precision. The interrupted time is additional. This is one initialization. [Recovery evidence](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/qg-precheckpoint.md)

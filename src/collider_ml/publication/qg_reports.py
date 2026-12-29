@@ -455,6 +455,10 @@ def card(q):
         "This model is for simulation studies. Class priors, event selection, generator, input definitions "
         "and detector response can change performance. One seed cannot measure training variability. "
         "Pythia test outcomes for M4a were known before this study. No application to real data is validated.",
+        f"In a [separate CPU check]({base}/reports/reviews/independent-2026-12-29.md), this checkpoint "
+        "preserved the sampled validation classes but exceeded the "
+        f"[fixed logit tolerance]({base}/reports/reviews/validation-sample-plan.md). "
+        "This small check cannot estimate the mismatch rate.",
         "Jet-derived material adapted from [Komiske, Metodiev and Thaler](https://doi.org/10.5281/zenodo.3164691) "
         "and [Pathak, Komiske, Metodiev and Schwartz](https://doi.org/10.5281/zenodo.3066475), "
         "under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).",
