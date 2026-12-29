@@ -778,6 +778,7 @@ The original capture below records an earlier interface during M1 (our prototype
 
 ## Evidence, background and remaining work
 
+- The [independent review](reports/reviews/independent-2026-12-29.md) found no architecture error requiring replacement of the published scores. The [hypothesis assessment](reports/reviews/hypothesis-evidence-2026-12-29.md) explains why they cannot establish which component helped. Before running the proposed B3 baseline, initialize its [edge statistics](docs/architecture.md) on training data and restore them with the weights. The [original wrapper](reports/reviews/physics-methods-2026-12-29.md) could fit those statistics on evaluation inputs. No reported benchmark used B3.
 - [Literature review](reports/literature-review.md) · [Published benchmarks](reports/state-of-the-art-review.md) · [Standard methods](reports/standardized-methods-review.md) · [Architecture](docs/architecture.md) · [Datasets](docs/datasets.md)
 - [Preregistration](reports/preregistration.md) · [Plan](reports/plan.md) · [Summary](reports/summary.md) · [Independent audit protocol](reports/reviews/independent-protocol.md) · [Review archive](reports/reviews/)
 - The original [README](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/README.md), [design review](reports/reviews/review-01-design.md), [code review](reports/reviews/review-02-code.md) and [wrap-up](reports/reviews/review-07-wrapup.md) are historical records. The independent analysis supersedes their scientific interpretations.

@@ -56,6 +56,10 @@ The discrepancy appears in both baseline and extended models. In each model the 
 
 ## Reproduction and limits
 
+**Source data.** I checked every local Top and Pythia training, validation and test file against the [saved source checksums](../../results/_split_audit.json). I used [`verify_split`](../../scripts/audit_splits.py) to compare the original files with the converted labels, particle counts, four-momenta and additional QG features. To check exclusion order independently, I concatenated the keys in split order and used [first occurrence indices](https://numpy.org/doc/stable/reference/generated/numpy.unique.html) for the exact, rounded and capped definitions. The retained counts agreed. The rounded validation and test masks, test matches to training, evaluation labels, test masses and counts matched the [saved panels](../../results/frozen/). I also reconstructed the [Top truth groups](../../scripts/verify_truth_groups.py) from the source files with its `--source` option pointing to the Top raw directory. This check shares the project's constituent fingerprint definitions. It does not identify all physically related events or verify a fresh download. The Herwig comparison uses the [archived inputs](../../results/qg_followup/herwig_inputs.json).
+
+**Literature and figures.** I compared all rows of the [reference values](../../results/_literature.json) and [comparison tables](../../results/_comparison_tables.json) to their cited tables. Their numbers agree at the quoted precision. These values mix training budgets, input choices and reporting conventions. An external paper's spread across fits cannot be substituted for uncertainty from resampling jets. I checked the [README illustrations](../../assets/figures/), the manuscript figure inclusions and the [interactive explorer](../../site/). On desktop and phone I exercised the selectors, checked that wide tables scroll within the page and simulated unavailable data and recovery. The [automated chart checks](../../tests/explorer_science.cjs) compare displayed values with the underlying results.
+
 Use the [locked environment](../../docs/reproducibility.md) with CUDA hidden. The [validation command](validation-sample-plan.md#reproduce) requires source inputs and released weights. The commands below use the repository evidence and do not fit a model.
 
 ```powershell
@@ -64,10 +68,14 @@ $env:MPLBACKEND = 'Agg'
 uv run --frozen python scripts/verify_cpu_metrics.py
 uv run --frozen python scripts/verify_truth_groups.py
 uv run --frozen python scripts/verify_overlap_loss.py
+uv run --frozen python scripts/verify_qg_scores.py
+uv run --frozen python scripts/verify_factorial_scores.py
+uv run --frozen python scripts/audit_direct.py
+uv run --frozen python scripts/verify_paired_readouts.py
 uv run --frozen python scripts/regenerate_all.py
-uv run --frozen python scripts/verify_cpu_publication.py --base 73ccc0738529510cd69e357d37e60db6f7854b27 --index
+uv run --frozen python scripts/verify_cpu_publication.py --base 73ccc0738529510cd69e357d37e60db6f7854b27 --index --inventory
 node tests/explorer_science.cjs
 node tests/monitor_geometry.cjs
 ```
 
-The file inventory and link checks measure coverage, not the truth of every sentence. The review does not certify every historical environment, unlogged training choice, external benchmark, URL or unobserved event relationship. No original optimization run was repeated. A precise benchmark claim must remain tied to its source panel, checkpoint and selection history.
+The [inventory and link checker](../../scripts/verify_cpu_publication.py) writes the starting file list and a Markdown block index under `tmp/`. Its comparison count comes from the [saved calculations](../../results/_cpu_metrics.json). I reran the [calculation](../../scripts/verify_cpu_metrics.py) separately and compared its output. Repeated scalar checks often involve the same observations. They provide no additional independent samples. The review does not certify every historical environment, unlogged training choice, external benchmark, URL or unobserved event relationship. No original optimization run was repeated. A precise benchmark claim must remain tied to its source panel, checkpoint and selection history.

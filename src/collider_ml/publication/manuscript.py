@@ -672,7 +672,7 @@ def independent_checks(checks):
               f"{r['delta']['nll']:+.6f}"] for r in checks["pairs"]])
     tabular("cpu_sample", "lrrrrrrr",
             ["Model", "Pairs", "Exact", "Outside", "Flips", "Logit", "Margin", "Probability"],
-            [[r["model"], r["n"], r["exact"], r["flagged"], r["changed"],
+            [[r["model"], *(str(r[k]) for k in ("n", "exact", "flagged", "changed")),
               *(f"{r[k]:.5g}" for k in ("logit", "margin", "probability"))] for r in checks["models"]])
     return r"""
 \clearpage
