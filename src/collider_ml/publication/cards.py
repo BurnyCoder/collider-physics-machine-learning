@@ -183,6 +183,8 @@ These are the lowest row indices within each class of the {"Pythia" if qg else "
 
 ## Loading verified weights
 
+The [separate CPU check]({SOURCE}/reports/reviews/independent-2026-12-29.md) compares raw validation scores and class decisions for each release. Agreement on a class can coexist with differences in scores. See the [fixed tolerance and sample]({SOURCE}/reports/reviews/validation-sample-plan.md).
+
 Follow [setup and dataset preparation]({SOURCE}/docs/reproducibility.md) in the repository checkout. With the validation cache present, run the following in the project environment. The helper verifies the model digest, loads it on CPU and reports raw probabilities on a validation jet.
 
 ```python

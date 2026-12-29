@@ -1,0 +1,53 @@
+# Independent scientific review of the jet classification study
+
+29 December 2026 · [Starting revision](https://github.com/BurnyCoder/collider-physics-machine-learning/tree/73ccc0738529510cd69e357d37e60db6f7854b27) · [Verification plan](independent-checks-plan-2026-12-29.md) · [CPU sample protocol](validation-sample-plan.md)
+
+**Recommendation.** Retain the comparisons of the fitted classifiers as exploratory evidence. Major revisions and new experiments would be necessary to claim general superiority, a causal benefit of either addition in a full training run, or exact numerical invariance. I found no defect that requires discarding the measured checkpoint differences. The original hypothesis family lacks a complete confirmatory test.
+
+The [hypothesis review](hypothesis-evidence-2026-12-29.md) traces the dated decisions, calculations and missing controls. The [methods review](physics-methods-2026-12-29.md) compares the physics, architecture, normalization, optimizer and deferred proposals with primary papers and released code. I used protocols, source history, raw measurements and direct calculations as evidence. Earlier review verdicts were excluded.
+
+## What survives a paired check?
+
+M2v3 makes fewer classification errors than both local slim baselines on each panel. Its mean raw log loss is lower and its AUC is higher. The difference in accuracy is small relative to the number of predictions on which the classifiers disagree. A better average can coexist with many individual jets on which the baseline alone is right.
+
+<!-- BEGIN paired -->
+<!-- END paired -->
+
+Every difference is M2v3 minus the named baseline, with accuracy in percentage points and loss in nats per jet. The two middle counts are mutually exclusive. Their difference divided by the row count gives the change in accuracy. The [computation](../../src/collider_ml/publication/verification.py) uses the [archived logits](../../results/frozen/manifest.json), both class scores for log loss, zero margin as signal and half credit for ties in AUC. The procedure checks each model separately before subtracting. See the [paired bootstrap ranges](../../results/_direct.json) and [additional signal exclusions and paired loss bounds](../../results/_source_overlap.json).
+
+**Leakage and scope.** Full uses all test jets. Filtered removes later copies of rounded constituent sets, including matches to earlier splits. Truth additionally removes later matches of simulated signal four-momenta. These nested panels share observations. The [data definitions](../../docs/datasets.md) and [source records](../../results/_split_audit.json) establish overlap. No event ID establishes independence of the remaining rows. Labels and generator truth are excluded from the classifier features. The [training log](../../src/collider_ml/pipeline.py) now names its small prefix check explicitly. Even zero prefix matches would not clear a dataset for training.
+
+**Uncertainty.** Paired resampling holds the fitted weights and calibration fixed. Reusing the same jets across comparisons gives correlated estimates. The larger [rejection calculation](../../results/_precision.json) narrows uncertainty about simulation of the bootstrap quantiles. It does not increase the number of observed jets. Report the original and expanded R50 results together. R30 and the two rejection comparisons against B1 remain uncertain. Selection after earlier test exposure and the [failure of the shuffled control](hypothesis-evidence-2026-12-29.md) preclude a confirmatory claim. I found no evidence that the evaluation code selected only favorable early cells. Neither that check nor passing tests can establish the absence of selective reporting.
+
+## Do the released weights reproduce the validation scores on CPU?
+
+<!-- BEGIN sample -->
+<!-- END sample -->
+
+**Strict numerical agreement failed.** Exact counts require both raw logits to match. A pair exceeds tolerance if either logit exceeds the absolute plus relative tolerance in the [frozen protocol](validation-sample-plan.md). The margin is signal logit minus background logit. Probability refers to class one before calibration. The [record](../../results/_validation_sample.json) includes the raw pairs, deviations, validation indices, input digests and release identities. The [loader and comparison](../../scripts/check_validation_sample.py) exclude targets and row numbers from classifier inputs.
+
+The discrepancy appears in both baseline and extended models. In each model the largest observed margin change was smaller than the smallest absolute archived margin in its sample. The sign therefore stayed fixed. The CPU check uses one mixed-length batch per model. The [historical loader](../../src/collider_ml/data/datasets.py) grouped jets by length. Device, padding and batch composition can affect [floating-point arithmetic](https://docs.pytorch.org/docs/2.11/notes/numerical_accuracy.html). Their individual effects are unresolved. These examples cannot validate exact tail rankings, calibration or all test predictions. The earlier archives also lack contemporaneous identifiers that would exclude every permutation among same-class rows.
+
+## What changed and what should happen next?
+
+* **Scientific interpretation.** The README, manuscript and explorer now distinguish the early interaction from direct wins across seeds. The [interaction](../../results/early_top/analysis.json) was negative throughout, while the joint model beat the control in only half of the blocks. On QG the [local slim baseline](../../results/qg_followup/generator_slim.json) has lower raw loss in both simulations. No conclusion extends to real detector data.
+* **Future baselines.** The [LLoCa wrapper](../../src/collider_ml/models/baselines.py) could initialize edge statistics from an evaluation batch. It now refuses evaluation without trained statistics. A [regression test](../../tests/test_audit_regressions.py) checks this guard and the invariance and padding tests with fixed statistics. No completed benchmark used this wrapper. B3 and B4 labels now identify the local adaptations.
+* **Training handoff.** Keep the [first coupling-only record](../../results/_partial_top.json) distinct from the [later attempt](../../results/_partial_top_followup.json). Neither the missing ablations nor the interrupted training can be filled in by reanalysis. For a future confirmatory study, freeze independent groups before splitting, use a previously untouched assessment sample, match restart and tuning budgets, repeat all component settings across training seeds, and prespecify uncertainty and multiplicity rules. Preserve both IDs. No training was resumed.
+
+## Reproduction and limits
+
+Use the [locked environment](../../docs/reproducibility.md) with CUDA hidden. The [validation command](validation-sample-plan.md#reproduce) requires source inputs and released weights. The commands below use the repository evidence and do not fit a model.
+
+```powershell
+$env:CUDA_VISIBLE_DEVICES = '-1'
+$env:MPLBACKEND = 'Agg'
+uv run --frozen python scripts/verify_cpu_metrics.py
+uv run --frozen python scripts/verify_truth_groups.py
+uv run --frozen python scripts/verify_overlap_loss.py
+uv run --frozen python scripts/regenerate_all.py
+uv run --frozen python scripts/verify_cpu_publication.py --base 73ccc0738529510cd69e357d37e60db6f7854b27 --index
+node tests/explorer_science.cjs
+node tests/monitor_geometry.cjs
+```
+
+The file inventory and link checks measure coverage, not the truth of every sentence. The review does not certify every historical environment, unlogged training choice, external benchmark, URL or unobserved event relationship. No original optimization run was repeated. A precise benchmark claim must remain tied to its source panel, checkpoint and selection history.

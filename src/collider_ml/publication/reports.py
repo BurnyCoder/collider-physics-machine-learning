@@ -23,6 +23,7 @@ from . import (
     sensitivity,
     source_report,
     trajectories,
+    verification,
 )
 from . import control_reports as controls
 from . import readme_diagnostics as diag
@@ -387,15 +388,25 @@ The [tables](experiment.md) favor joint normalization and the global-token versi
     )
 
 
-def partial_top(prefix=""):
+def partial_top(prefix="", *, root=False):
     """Report only the observed endpoints. A training row is not a validation decision."""
     snapshot = read("_partial_top")
+    second = read("_partial_top_followup")
+    results = "results" if root else prefix + "../results"
+    reviews = "reports/reviews" if root else prefix + "reviews"
+    if (second["recipe"] != snapshot["recipe"] or second["run_id"] == snapshot["run_id"]
+            or second["validation"] or second["last_validation_step"] is not None
+            or not 0 < second["last_training_step"] < yaml.safe_load(
+                (ROOT / second["recipe"]).read_bytes())["training"]["val_interval_steps"]):
+        raise ValueError("Recheck the separate A3-Reg attempt and its validation status")
     return (
-        f"**Full-length ablations.** The [A3-Reg trace]({prefix}../results/_partial_top.json) "
+        f"**Full-length ablations.** The [first A3-Reg trace]({results}/_partial_top.json) "
         f"ends at training step {snapshot['last_training_step']:,}. Its last logged validation "
-        f"was at step {snapshot['last_validation_step']:,}. A1-Reg has a "
-        f"[protocol]({prefix}reviews/full-ablation-plan.md) but no archived fit. "
-        "Neither has a frozen test result. The early factorial study is a separate experiment."
+        f"was at step {snapshot['last_validation_step']:,}. The separate attempt "
+        f"[`{second['run_id']}`]({results}/_partial_top_followup.json) ends at training step "
+        f"{second['last_training_step']:,} with no logged validation. A1-Reg has a "
+        f"[protocol]({reviews}/full-ablation-plan.md) but no archived fit. "
+        "No frozen test result exists for either ablation. The early factorial study is separate."
     )
 
 
@@ -604,6 +615,10 @@ def review_evidence(d):
 
 def render(d):
     """Update the generated parts of the narrative and the complete experiment ledger."""
+    audit = d["verification"]
+    update(REPORTS / "reviews" / verification.REVIEW, verification.tables(audit))
+    sample = verification.headline(audit)
+    review = f"[Independent review and sample](reviews/{verification.REVIEW})"
     files, matrix = config_tables(d)
     write(REPORTS / "reviews/training-records.md", trajectories.report(d, files))
     head_to_head.render(d)
@@ -737,7 +752,8 @@ def render(d):
     update(
         ROOT / "README.md",
         {
-            "main-comparison": head_to_head.main_result(d) + "\n\n" + exposure.compact(d),
+            "main-comparison": head_to_head.main_result(d) + "\n\n" + exposure.compact(d)
+            + f"\n\n**CPU reproducibility.** {sample} [Independent review and sample](reports/reviews/{verification.REVIEW})",
             "all-comparisons": head_to_head.remaining(d),
             "verdict": attribution.comparison_table(d),
             "headline": attribution.tagged(
@@ -754,7 +770,7 @@ def render(d):
             "examples": attribution.tagged(t.examples(d, highlight=True)),
             "references": t.literature(d, compare_local=True),
             "progress": attribution.tagged("\n\n".join([
-                progress(d), t.resources(d), "### Follow-up hardware measurements",
+                progress(d), partial_top(root=True), t.resources(d), "### Follow-up hardware measurements",
                 resource_report.context(d), resource_report.samples(d),
             ])),
         },
@@ -786,7 +802,7 @@ def render(d):
         REPORTS / "state-of-the-art-review.md",
         {"references": t.literature(d), "other": "\n\n".join(additional)},
     )
-    summary_text = summary(d)
+    summary_text = summary(d) + f"\n\n## Independent CPU sample\n\n{sample} {review}\n\n" + partial_top()
     summary_text += "\n\n[Every Top pair, including training time and calibration](reviews/direct-comparisons.md)\n"
     if d["replay"]:
         summary_text += "\n## Verification from the released models\n\n" + replay.findings(d, "reviews/")

@@ -124,6 +124,8 @@ configs:
 
 # Simulated jet tagging · Reproducibility data
 
+The [independent review]({origin}/reports/reviews/independent-2026-12-29.md) distinguishes recalculating metrics on archived scores from reproducing a sample of validation scores on CPU. [Raw model comparisons]({origin}/results/_validation_sample.json) include tolerance failures.
+
 [Study at this revision]({REPO}/tree/{revision}) · [Paper]({origin}/reports/paper.pdf) · [Model collection]({COLLECTION}) · [Independent CPU checks]({origin}/reports/reviews/cpu-audit.md) · [Earlier review]({origin}/reports/reviews/independent-review.md)
 
 Libor “Burny” Burian, Hypercurious Lab. The study compares classifiers for simulated hadronic top versus QCD jets and separately studies light-quark versus gluon tagging. The data are derived measurements. Detector and generator shifts, related events and training variability can change performance.

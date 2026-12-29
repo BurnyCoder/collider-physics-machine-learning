@@ -114,6 +114,7 @@ def load_study() -> dict:
     from .rank_report import verified as verified_ranks
     from .replay import verified_replays
     from .sensitivity import verified_inputs
+    from .verification import verify
 
     meta, scores = read("frozen/manifest"), read("_score_audit")
     splits, logs = read("_split_audit"), read("_provenance")
@@ -244,4 +245,5 @@ def load_study() -> dict:
     }
     study["attribution"] = {"roles": ROLES, "papers": CREDIT, "directions": comparisons(study)}
     study["exposure"] = verified_exposure(study, read("_top_epochs"))
+    study["verification"] = verify(study)
     return study

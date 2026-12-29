@@ -44,7 +44,7 @@
 for jet tagging with a slim Lorentz transformer}\\[6pt]
 {\color{ink}\rule{\textwidth}{0.6pt}}\\[6pt]
 \textbf{Libor \textquotedblleft Burny\textquotedblright{} Burian} \quad Hypercurious Lab\\
-\href{mailto:burian.lib@gmail.com}{\texttt{burian.lib@gmail.com}}\qquad 27 December 2026
+\href{mailto:burian.lib@gmail.com}{\texttt{burian.lib@gmail.com}}\qquad 29 December 2026
 \end{center}
 
 \begin{abstract}
@@ -102,7 +102,7 @@ A shared $5\!\to\!32\!\to\!32\!\to\!8$ network produces one bias per attention h
 \newpage
 \subsection{Network and optimization}
 
-The \repo{src/collider_ml/models/coupled_slim.py}{network} has 12 residual blocks with 32 vector and 96 scalar channels, eight heads, and fourfold expansion in the GLU. Joint normalization uses the square root of the average of absolute vector self-products and squared scalars plus a stabilizer. With expanded vector slices $v_0,v_1,v_2$, scalar slices $s_0,s_1$, normalized scalar input $s$, and down projections $D_v,D_s$, the update before the outer residual, suppressing dropout and biases, is
+The \repo{src/collider_ml/models/coupled_slim.py}{network} has 12 residual blocks with 32 vector and 96 scalar channels, eight heads, and fourfold expansion in the GLU. Joint normalization uses the square root of the average of absolute vector self-products and squared scalars plus a stabilizer. We follow \href{https://github.com/heidelberg-hepml/lgatr/blob/fb82a0e68061bd4a493fcb1312a70c093e5197df/lgatr/layers/slim_layers.py}{the released code} in both arms. Printed \href{https://arxiv.org/html/2512.17011v2\#S2.E3}{Eq.~(3)} squares the absolute self-products and divides by vector width alone. With expanded vector slices $v_0,v_1,v_2$, scalar slices $s_0,s_1$, normalized scalar input $s$, and down projections $D_v,D_s$, the update before the outer residual, suppressing dropout and biases, is
 \begin{align}
 u&=\tfrac12 v_1\cdot v_2, &
 v'&=D_v[v_0\,\sigma(u+W_{sv}s)],\\
@@ -211,9 +211,9 @@ We estimate N-subjettiness \citep{thaler2011nsubjettiness} on the first \ShortPr
 
 \textbf{Hypotheses.} H1a requires replicated width controls and a coupling ablation. H2 requires a pair ablation and a detector-frame comparison. The FP32 boost diagnostic misses its target. Early H1b and H3 screens disfavored separate normalization and end-only class attention, with no final matched test. H4 requires repeated optimizer comparisons with matched tuning, H5 a tail-loss run and H6 pretrained baselines and matched controls. None has the complete evidence for its \repo{reports/preregistration.md}{original decision rule}. See the \repo{reports/reviews/cpu-protocol.md}{protocol chronology}.
 
-\textbf{Selection and replication.} Validation AUC selected benchmark checkpoints. Earlier test results were visible during later development. Filtering cannot undo that exposure. Jet resampling omits training variance \citep{bouthillier2021variance}. We report all declared replay contrasts. The original multiple-testing plan remains incomplete. The separate, validation-only factorial experiment (Appendix~\ref{sec:early}) found a negative interaction in early loss across seeds. Neither main effect met its adjusted sign-test criterion. This does not establish equality.
+\textbf{Selection and replication.} Validation AUC selected benchmark checkpoints. Earlier test results were visible during later development. Filtering cannot undo that exposure. Jet resampling omits training variance \citep{bouthillier2021variance}. We report all declared replay contrasts. The original multiple-testing plan remains incomplete. The separate, validation-only factorial experiment (Appendix~\ref{sec:early}) found a negative interaction in early loss across seeds. Enabling both components reduced loss versus disabling both in \JointWins{} of \JointBlocks{} blocks. Neither main effect met its adjusted sign-test criterion. This does not establish equality.
 
-\textbf{Scope of the next experiment.} Extend the early factorial design to full training at both widths and compare pair geometries at matched tuning budgets. The \repo{reports/reviews/full-ablation-plan.md}{single-seed follow-up} covers only part of this design. Fix groups before splitting and evaluate models on shared jets. Predefine meaningful effect sizes, outcomes, testing families and missing-run rules. Assess simulation shifts separately.
+\textbf{Scope of the next experiment.} Extend the early factorial design to full training at both widths and compare pair geometries at matched tuning budgets. The \repo{reports/reviews/full-ablation-plan.md}{single-seed follow-up} covers only part of this design. The two coupling-only logs end at \repo{results/_partial_top.json}{\FirstPartial{}} and \repo{results/_partial_top_followup.json}{\SecondPartial{}} updates. Neither supplies a test result. Fix groups before splitting and evaluate models on shared jets. Predefine meaningful effect sizes, outcomes, testing families and missing-run rules. Assess simulation shifts separately.
 
 \section{Conclusion}
 
@@ -252,6 +252,8 @@ The PFN sums learned embeddings of seven detector features. They are relative ps
 
 \newpage
 \section{Post hoc verification and negative control design}
+\textbf{CPU validation sample.} In a separate \repo{reports/reviews/validation-sample-plan.md}{fixed sample}, \SampleOutside{} of \SamplePairs{} model--jet pairs exceeded the specified FP32 logit tolerance. Decisions changed in \SampleChanged{} pairs. The same jets recur across checkpoints. Device and batching differed from historical inference. The \repo{reports/reviews/independent-2026-12-29.md}{comparison} cannot isolate the cause or estimate the population frequency.
+
 The \repo{reports/reviews/validation-control-protocol.md}{follow-up protocol} separates a label-blind replay of the released scores from a validation-only investigation of training with shuffled labels. These new control fits supply no test scores. The separate QG follow-up does (Appendix~\ref{sec:qgshift}). A ranking on jets with true evaluation labels need not be random just because training targets were permuted. Even a fixed random representation can correlate with a physical feature. A separate assessment panel checks how choosing between checkpoints affects this diagnostic.
 \paragraph{Why the two shuffles differ.}
 Fix scores $s_i$ from a trained or untrained network. Given class counts $n_+$ and $n_-$, a uniform permutation of \emph{evaluation} labels makes each ordered pair of distinct rows equally likely to receive the labels $(1,0)$. If $h(a,b)=\mathbf{1}[a>b]+\tfrac12\mathbf{1}[a=b]$, then $h(a,b)+h(b,a)=1$. Consequently, for $n=n_++n_-$ and both counts positive,

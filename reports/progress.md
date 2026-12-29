@@ -2,6 +2,8 @@
 
 ## Stopping point
 
+**29 December 2026.** The [independent review](reviews/independent-2026-12-29.md) includes [CPU validation predictions](../results/_validation_sample.json). Scores exceeded the declared tolerance on some examples even though class decisions agreed. Both partial coupling-only attempts remain separate. No training was resumed. The schedules below are historical.
+
 **27 December 2026.** The [CPU audit](reviews/cpu-audit.md) uses saved evidence and leaves training on hold. The [partial log](../results/_partial_top.json) updates the earlier plan below. The [matrix](runs.md) distinguishes training progress from validation and test evidence. The [independent calculations](reviews/cpu-metrics.md) and [hypothesis assessment](reviews/cpu-protocol.md) add no new training measurements or predictions.
 
 ### Historical schedule

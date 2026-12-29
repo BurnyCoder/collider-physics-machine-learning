@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import rank_report, replay
-from .data import REPO, ROOT, write
+from .data import REPO, ROOT, read, write
 from .early_paper import blocked_training
 from .qg_paper import estimate, generator_check
 
@@ -44,8 +44,16 @@ def metrics(d):
     mass = main["probes"]["jet_mass"]
     vals = d["logs"]["C1a"]["validation"]
     params = main["config"]["training"]
+    sample = d["verification"]["totals"]
     # Preserve the observed difference. Bootstrap means of rejection ratios differ.
     values = {
+        "SamplePairs": str(sample["n"]),
+        "SampleOutside": str(sample["flagged"]),
+        "SampleChanged": str(sample["changed"]),
+        "JointWins": str(d["verification"]["wins"]),
+        "JointBlocks": str(d["early"]["analysis"]["complete_blocks"]),
+        "FirstPartial": f"{read('_partial_top')['last_training_step']:,}",
+        "SecondPartial": f"{read('_partial_top_followup')['last_training_step']:,}",
         "TopN": f"{main['full_n']:,}",
         "QGN": f"{qg['full_n']:,}",
         "TopFiltered": f"{main['filtered_n']:,}",

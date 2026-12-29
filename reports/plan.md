@@ -1,5 +1,7 @@
 # Research plan and amendments
 
+**29 December 2026.** The [independent review](reviews/independent-2026-12-29.md) covers the original predictions and a [fixed CPU validation sample](reviews/validation-sample-plan.md). The [run matrix](runs.md) separates both truncated coupling-only attempts from the planned pair-only fit. Keep all run IDs and defer new training.
+
 **27 December 2026.** The [run matrix](runs.md) now distinguishes the [partial A3-Reg trace](../results/_partial_top.json) from the planned A1-Reg fit. The dated schedule below records intent. No full-length single-factor result is available for either run. The [independent CPU audit](reviews/cpu-audit.md) leaves training on hold.
 
 The audit compares the original hypotheses with the [chronology and outcomes](reviews/cpu-protocol.md), checks [physics and optimization](reviews/cpu-methods.md) against upstream definitions, reconstructs [scores](reviews/cpu-metrics.md) from frozen predictions and checks the regenerated publication against the [starting inventory](reviews/cpu-coverage.tsv). Preserve the original registration, positive and negative results, plots and historical screenshots. Publish corrections alongside their sources. Treat inaccessible records and unreplicated calculations as open limitations.

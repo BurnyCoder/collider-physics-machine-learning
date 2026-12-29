@@ -2,6 +2,8 @@
 
 ## Choose a question first
 
+For **CPU inference on fixed validation jets**, use the [sample protocol and command](../reports/reviews/validation-sample-plan.md). The [paired scores](../results/_validation_sample.json) include numerical discrepancies. Rebuilding the publication checks the sample against archived scores and recomputes the summary without running the networks. Replaying a checkpoint also requires its exact weights and validation inputs. The [review](../reports/reviews/independent-2026-12-29.md) explains what this can verify.
+
 * **Do the paper and explorer agree with the archived evidence?** Rebuild the publication.
 * **Do the reported differences follow from the logits?** Replay the scores and uncertainty.
 * **Were those the right rows?** Reconstruct the public data and overlap masks.
