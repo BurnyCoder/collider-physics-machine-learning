@@ -284,7 +284,8 @@ def prepare_data_phase(
     else:
         overlap = -1
     logger.info(
-        "Prepared dataset '%s' | train=%d, val=%d, test=%s | extra_dim=%d | overlap_audit=%d",
+        "Prepared dataset '%s' | train=%d, val=%d, test=%s | extra_dim=%d | "
+        "train_test_prefix_matches(first 5000 per split, -1 if omitted)=%d",
         ds_name,
         len(train_ds),
         len(val_ds),

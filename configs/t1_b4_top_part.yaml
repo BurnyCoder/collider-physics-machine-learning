@@ -1,5 +1,5 @@
 run_id: t1_b4_top_part_s42
-display_name: "T1-B4: Verbatim ParT Baseline (Lion)"
+display_name: "T1-B4: ParT via LLoCa with identity frames (Lion)"
 track: track1
 category: baseline
 dataset: top

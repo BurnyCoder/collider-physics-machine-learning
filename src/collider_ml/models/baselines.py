@@ -203,6 +203,10 @@ class UpstreamLLoCaWrapper(nn.Module):
 
         eq_block = getattr(self.framesnet.equivectors, "block", None)
         if eq_block is not None and getattr(eq_block, "include_edges", False) and not bool(eq_block.edge_inited):
+            # LLoCa stores these statistics in checkpoint buffers. Never estimate from held-out jets.
+            # https://github.com/heidelberg-hepml/lloca/blob/27e3db1cd696e5daca15a7338a762a894c9591e5/lloca/equivectors/mlp.py#L93-L105
+            if not self.training:
+                raise RuntimeError("Restore LLoCa edge statistics from training before evaluation")
             edge_idx, _, _ = get_edge_index_and_batch(p4_sparse, ptr=ptr)
             eq_block.init_standardization(p4_sparse, edge_idx)
 
