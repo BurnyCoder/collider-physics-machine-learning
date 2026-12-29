@@ -65,13 +65,30 @@ def sample_rows():
     rows = []
     for task in ("top", "qg_exp"):
         panel = sample[task]
+        inputs = (read("controls/inputs")["panel"] if task == "top"
+                  else read("qg_followup/inputs")["panels"])
+        if panel["val_panel_sha256"] != inputs["val"]:
+            raise ValueError(f"Wrong validation input identity for {task}")
         ids = np.arange(8) * (panel["validation_size"] - 1) // 7
         np.testing.assert_array_equal(ids, panel["indices"])
         for key, row in panel["models"].items():
-            path = ("qg_followup/predictions.npz" if key == "QG slim"
-                    else f"frozen/{COHORT[key][0]}.npz")
+            if key == "QG slim":
+                fit = read("qg_followup/assessment")
+                run, path = fit["run_id"], "qg_followup/predictions.npz"
+                release = read("qg_followup/herwig_slim_started")["release"]
+                sha = fit["provenance"]["predictions_sha256"]
+            else:
+                run = COHORT[key][0]
+                path = f"frozen/{run}.npz"
+                release = read("_provenance")[run]["release"]
+                sha = read("frozen/manifest")[run]["sha256"]
+            if (row["run_id"], row["release"], row["predictions_sha256"]) != (run, release, sha):
+                raise ValueError(f"Mismatched validation release for {key}")
             with np.load(RESULTS / path) as archive:
-                np.testing.assert_array_equal(archive["val_targets"][ids], panel["labels"])
+                labels = archive["val_targets"]
+                if len(labels) != panel["validation_size"]:
+                    raise ValueError(f"Wrong validation size for {key}")
+                np.testing.assert_array_equal(labels[ids], panel["labels"])
                 x = archive["val_logits"][ids].astype(float)
             np.testing.assert_array_equal(x, row["archived_logits"])
             z = np.asarray(row["cpu_logits"], dtype=float)
@@ -83,10 +100,14 @@ def sample_rows():
             changes = (margins[0] >= 0) != (margins[1] >= 0)
             np.testing.assert_array_equal(outside, row["outside_tolerance"])
             np.testing.assert_array_equal(changes, row["changed_decision"])
-            rows.append(dict(model=key, n=len(x), exact=int((diff == 0).all(axis=1).sum()),
-                             flagged=int(outside.sum()), changed=int(changes.sum()),
-                             logit=float(diff.max()), margin=float(np.abs(np.diff(margins, axis=0)).max()),
-                             probability=float(np.abs(np.diff(expit(margins), axis=0)).max())))
+            exact = int((diff == 0).all(axis=1).sum())
+            maxima = dict(logit=float(diff.max()), margin=float(np.abs(np.diff(margins, axis=0)).max()),
+                          probability=float(np.abs(np.diff(expit(margins), axis=0)).max()))
+            np.testing.assert_equal(exact, row["exact_rows"])
+            for name, value in maxima.items():
+                np.testing.assert_allclose(value, row[f"max_abs_{name}"], rtol=0, atol=1e-15)
+            rows.append(dict(model=key, n=len(x), exact=exact, flagged=int(outside.sum()),
+                             changed=int(changes.sum()), **maxima))
     if sorted(r["model"] for r in rows) != sorted((set(COHORT) - {"C1b"}) | {"QG slim"}):
         raise ValueError("Incomplete checkpoint coverage")
     return rows
