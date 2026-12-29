@@ -1,5 +1,5 @@
 run_id: t1_b3_top_lloca_s42
-display_name: "T1-B3: Verbatim LLoCa-Transformer Baseline (Lion)"
+display_name: "T1-B3: Local LLoCa-Transformer wrapper (Lion)"
 track: track1
 category: baseline
 dataset: top

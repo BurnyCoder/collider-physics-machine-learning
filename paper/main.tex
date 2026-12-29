@@ -44,7 +44,7 @@
 for jet tagging with a slim Lorentz transformer}\\[6pt]
 {\color{ink}\rule{\textwidth}{0.6pt}}\\[6pt]
 \textbf{Libor \textquotedblleft Burny\textquotedblright{} Burian} \quad Hypercurious Lab\\
-\href{mailto:burian.lib@gmail.com}{\texttt{burian.lib@gmail.com}}\qquad 27 December 2026
+\href{mailto:burian.lib@gmail.com}{\texttt{burian.lib@gmail.com}}\qquad 29 December 2026
 \end{center}
 
 \begin{abstract}
@@ -102,7 +102,7 @@ A shared $5\!\to\!32\!\to\!32\!\to\!8$ network produces one bias per attention h
 \newpage
 \subsection{Network and optimization}
 
-The \repo{src/collider_ml/models/coupled_slim.py}{network} has 12 residual blocks with 32 vector and 96 scalar channels, eight heads, and fourfold expansion in the GLU. Joint normalization uses the square root of the average of absolute vector self-products and squared scalars plus a stabilizer. With expanded vector slices $v_0,v_1,v_2$, scalar slices $s_0,s_1$, normalized scalar input $s$, and down projections $D_v,D_s$, the update before the outer residual, suppressing dropout and biases, is
+The \repo{src/collider_ml/models/coupled_slim.py}{network} has 12 residual blocks with 32 vector and 96 scalar channels, eight heads, and fourfold expansion in the GLU. Joint normalization uses the square root of the average of absolute vector self-products and squared scalars plus a stabilizer. We follow \href{https://github.com/heidelberg-hepml/lgatr/blob/fb82a0e68061bd4a493fcb1312a70c093e5197df/lgatr/layers/slim_layers.py}{the released code} in both arms. Printed \href{https://arxiv.org/html/2512.17011v2\#S2.E3}{Eq.~(3)} squares the absolute self-products and divides by vector width alone. With expanded vector slices $v_0,v_1,v_2$, scalar slices $s_0,s_1$, normalized scalar input $s$, and down projections $D_v,D_s$, the update before the outer residual, suppressing dropout and biases, is
 \begin{align}
 u&=\tfrac12 v_1\cdot v_2, &
 v'&=D_v[v_0\,\sigma(u+W_{sv}s)],\\
@@ -205,15 +205,15 @@ A ridge regression recovers mass with test $R^2=\MassProbe{}$ from the final M2v
 We estimate N-subjettiness \citep{thaler2011nsubjettiness} on the first \ShortProbeN{} jets using
 \begin{equation}
  \tau_N=\frac{\sum_i p_{Ti}\min_{k\leq N}\Delta R_{ik}}{R_0\sum_i p_{Ti}}.
-\end{equation} The \repo{src/collider_ml/pipeline.py}{normalization radius} $R_0$ is 0.8 for Top and 0.4 for QG. The \repo{src/collider_ml/evaluation/diagnostics.py}{local $\Delta R$} is Euclidean distance in pseudorapidity and centered azimuth. Greedy seeds and five transverse-momentum-weighted clustering updates choose axes. These updates target squared distances while $\tau_N$ uses first powers. A \repo{reports/reviews/probe-sensitivity.md}{definition check} uses exclusive $k_t$ axes in FastJet contrib. The \repo{reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md}{probe table} includes multiplicity, transverse momentum, pseudorapidity and substructure. Decodability alone cannot demonstrate causal use \citep{hewitt2019probes}. Scalar and pooled readouts can coincide.
+\end{equation} The \repo{src/collider_ml/pipeline.py}{normalization radius} $R_0$ is 0.8 for Top and 0.4 for QG. The \repo{src/collider_ml/evaluation/diagnostics.py}{local $\Delta R$} is Euclidean distance in pseudorapidity and centered azimuth. Greedy seeds and five transverse-momentum-weighted clustering updates choose axes. These updates target squared distances while $\tau_N$ uses first powers. A \repo{reports/reviews/probe-sensitivity.md}{definition check} uses exclusive $k_t$ axes in FastJet contrib. Both \repo{src/collider_ml/evaluation/probe_check.py}{ratio definitions} divide by $\max(\tau_{N-1},10^{-6})$. Neither axis choice guarantees a global minimum, so \href{https://arxiv.org/pdf/1108.2701\#page=7}{ratios can exceed one}. The \repo{reports/experiments/t1_m2_c3_top_muon_reg_s42/experiment.md}{probe table} includes multiplicity, transverse momentum, pseudorapidity and substructure. Decodability alone cannot demonstrate causal use \citep{hewitt2019probes}. Scalar and pooled readouts can coincide.
 
 \section{Discussion and limitations}
 
 \textbf{Hypotheses.} H1a requires replicated width controls and a coupling ablation. H2 requires a pair ablation and a detector-frame comparison. The FP32 boost diagnostic misses its target. Early H1b and H3 screens disfavored separate normalization and end-only class attention, with no final matched test. H4 requires repeated optimizer comparisons with matched tuning, H5 a tail-loss run and H6 pretrained baselines and matched controls. None has the complete evidence for its \repo{reports/preregistration.md}{original decision rule}. See the \repo{reports/reviews/cpu-protocol.md}{protocol chronology}.
 
-\textbf{Selection and replication.} Validation AUC selected benchmark checkpoints. Earlier test results were visible during later development. Filtering cannot undo that exposure. Jet resampling omits training variance \citep{bouthillier2021variance}. We report all declared replay contrasts. The original multiple-testing plan remains incomplete. The separate, validation-only factorial experiment (Appendix~\ref{sec:early}) found a negative interaction in early loss across seeds. Neither main effect met its adjusted sign-test criterion. This does not establish equality.
+\textbf{Selection and replication.} Validation AUC selected benchmark checkpoints. Earlier test results were visible during later development. Filtering cannot undo that exposure. Jet resampling omits training variance \citep{bouthillier2021variance}. We report all declared replay contrasts. The original multiple-testing plan remains incomplete. The separate, validation-only factorial experiment (Appendix~\ref{sec:early}) found a negative interaction in early loss across seeds. Enabling both components reduced loss versus disabling both in \JointWins{} of \JointBlocks{} blocks. Neither main effect met its adjusted sign-test criterion. This does not establish equality.
 
-\textbf{Scope of the next experiment.} Extend the early factorial design to full training at both widths and compare pair geometries at matched tuning budgets. The \repo{reports/reviews/full-ablation-plan.md}{single-seed follow-up} covers only part of this design. Fix groups before splitting and evaluate models on shared jets. Predefine meaningful effect sizes, outcomes, testing families and missing-run rules. Assess simulation shifts separately.
+\textbf{Scope of the next experiment.} Extend the early factorial design to full training at both widths and compare pair geometries at matched tuning budgets. The \repo{reports/reviews/full-ablation-plan.md}{single-seed follow-up} covers only part of this design. The two coupling-only logs end at \repo{results/_partial_top.json}{\FirstPartial{}} and \repo{results/_partial_top_followup.json}{\SecondPartial{}} updates. Neither supplies a test result. Fix groups before splitting and evaluate models on shared jets. Predefine meaningful effect sizes, outcomes, testing families and missing-run rules. Assess simulation shifts separately.
 
 \section{Conclusion}
 

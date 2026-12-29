@@ -12,6 +12,47 @@ M4a & 0 & 198 & 0 & 7.48 & 5.94e-09 \\
 \bottomrule\end{tabular}\end{center}
 Each sweep uses the same 1,024 jets within its task. A flip changes the binary choice at any sampled boost relative to the identity. Fixed references change the physical input. The FP64 replay promotes the stored tensors and uses joint transformations. No finite sweep can prove exact equivariance.
 M2v2 changed class on 3 distinct jets under joint FP32 boosts. The largest absolute probability change under a joint FP32 boost was 0.176 (M2v2). For the same model the FP64 maximum was 7.902e-08. Stable accuracy can hide both probability drift and offsetting class changes.
+
+\clearpage
+\subsection{Independent checks on paired decisions and released weights}
+The \repo{reports/reviews/independent-checks-plan-2026-12-29.md}{post hoc checks} ask two questions.
+Do the saved scores imply the published performance differences? Do current CPU predictions
+agree with those archived during evaluation? The second check uses validation examples only.
+
+\paragraph{Same jets, different decisions.}
+Only jets with different decisions contribute to the accuracy gap. If $a$ jets are correct
+only for M2v3 and $b$ only for the baseline, the accuracy difference is $(a-b)/n$ for $n$
+jets. This decomposition shows how often an improvement for one jet accompanies a loss on another.
+
+\results{discordant}{Top test jets. The two middle counts give correct decisions unique
+to each model. The last three columns subtract the named prior from M2v3 for accuracy in
+percentage points, AUC and raw log loss in nats per jet.}{\footnotesize}
+
+The \repo{src/collider_ml/publication/verification.py}{calculation} uses both stored logits,
+assigns ties to signal at the decision boundary and gives tied signal--background pairs half
+credit for AUC. Filtered removes repeated constituent sets. Truth also excludes later matches
+of signal generator momenta (Section~\ref{sec:truth}). These panels overlap. Differences
+persist across both exclusions, but neither addresses selection after test exposure.
+
+\paragraph{CPU validation sample.}
+For each model we ran a single batch of equally spaced validation indices, including both
+endpoints. We verified input digests, labels, archived files and released weights before
+comparison. Earlier files use positional matching. The \repo{reports/reviews/validation-sample-plan.md}{fixed rule}
+flags a pair when either raw logit differs from its archived value $\ell$ by more than
+$10^{-5}+1.3\times10^{-6}|\ell|$.
+
+\results{cpu_sample}{\repo{results/_validation_sample.json}{Validation predictions}.
+Exact requires equality of both logits. Outside counts pairs exceeding tolerance.
+Flips count changed classes. The last three columns show maximum absolute differences.
+Margin is signal minus background logit. Probability is uncalibrated.}{\footnotesize}
+
+In total, \SampleOutside{} of \SamplePairs{} model--jet pairs exceeded tolerance.
+Decisions changed in \SampleChanged{} pairs. The same jets recur across models.
+Device and batch composition differed from the historical runs.
+\href{https://docs.pytorch.org/docs/2.11/notes/numerical_accuracy.html}{Numerical precision}
+can affect this comparison. The \repo{reports/reviews/independent-2026-12-29.md}{sample}
+cannot isolate the cause, estimate the frequency of mismatches, or verify tail rankings.
+
 \newpage
 \section{Validation-only training controls}
 Panel A contains the first 32,000 original validation jets. Its filtered sensitivity keeps 31,615. Panel B consists of the next 32,000 eligible jets through original zero-based index 64,418. A rounded four-momentum match with training or any earlier validation row disqualifies a jet from B. Underlying events could still be shared. This is a new analysis of an existing development split.

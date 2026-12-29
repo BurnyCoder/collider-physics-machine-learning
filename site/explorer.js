@@ -427,6 +427,20 @@ function audit() {
     ${table(["Run","Split","Jets","Exact","Class changes","Max |Δp|","Flagged"],rows,"Replay against original saved predictions")}
     <p>${link(root+"reports/reviews/released-weights.md","All readouts, hardware and boost checks ↗")} ·
     ${link("https://huggingface.co/datasets/BurnyCoder/collider-ml-reproduction","Reproduction data ↗")}</p>`;
+  const checks = data.verification;
+  if (checks) {
+    const t = checks.totals;
+    const values = checks.models.map(r => [esc(r.model), r.n, r.exact, r.flagged, r.changed,
+      small(r.logit), small(r.probability)]);
+    $("audit-results").innerHTML += `<h3>Do the scores agree on CPU?</h3>
+      <p>In a separate validation sample, ${t.flagged} of ${t.n} model–jet pairs exceeded the
+      <a href="${root}reports/reviews/validation-sample-plan.md">fixed raw score tolerance</a>.
+      Class decisions changed in ${t.changed} pairs. The same jets recur across models.
+      The two tables use different thresholds and samples.</p>
+      ${table(["Model","Pairs","Exact","Outside tolerance","Class changes","Max |Δ logit|","Max |Δp|"],
+              values,"CPU sample of validation predictions")}
+      <p>${link(root+"reports/reviews/independent-2026-12-29.md","Independent review and limits ↗")}</p>`;
+  }
 }
 
 // Keep both sets of unsmoothed learning curves on the same drawing code.
@@ -530,6 +544,9 @@ function earlyResults() {
   picker.value=String(d.records.at(-1)?.block||1);
   picker.onchange=earlyComparison;
   $("earlyText").textContent=`${d.records.length}/${d.total} fits, ${a.complete_blocks} complete seed blocks. We measure raw log loss once at step ${count(d.steps)} on the same ${count(d.panel.source.size)} validation jets. Lower loss is better.`;
+  if (data.verification && a.complete_blocks) {
+    $("earlyText").textContent += ` Both additions together beat neither in ${data.verification.wins}/${a.complete_blocks} blocks. This comparison differs from the interaction below.`;
+  }
   earlyComparison();
   const box=$("earlyEffects");
   if (!a.tests) {

@@ -15,7 +15,9 @@ The [early Top training comparison](reports/reviews/early-factorial-plan.md) is 
 
 The [Top source sensitivity](reports/reviews/top-source-overlap.md) detects repeated truth momenta beyond identical inputs. Keep training, calibration and checkpoint selection separate from this reanalysis. The [group flags](results/README.md#top-source-matches), split tag and generator truth are for auditing only.
 
-The [full-budget protocol](reports/reviews/full-ablation-plan.md) is distinct from the early factorial experiment. The [partial A3-Reg log extract](results/_partial_top.json) gives separate training and validation endpoints. Neither a final A3-Reg result nor an A1-Reg benchmark is available. Preserve partial records and the existing checkpoint IDs.
+The [full-budget protocol](reports/reviews/full-ablation-plan.md) is distinct from the early factorial experiment. The [first A3-Reg log](results/_partial_top.json) gives separate training and validation endpoints. The [second attempt](results/_partial_top_followup.json) has no recorded validation. Neither a final A3-Reg result nor an A1-Reg benchmark is available. Preserve both records and the existing checkpoint IDs.
+
+The [CPU validation sample](reports/reviews/validation-sample-plan.md) checks fixed examples from the released benchmark models. Keep [raw score mismatches](results/_validation_sample.json) separate from changed predictions and from full-panel metric calculations. See the [independent review](reports/reviews/independent-2026-12-29.md) before attributing a difference to the architecture.
 
 ## Files
 

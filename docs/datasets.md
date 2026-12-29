@@ -1,5 +1,7 @@
 # Datasets, row identity and overlap
 
+The [training loader](../src/collider_ml/pipeline.py) checks only the first 5,000 training and test rows for shared fingerprints. The legacy field `overlap_audit` excludes validation and uses −1 when the check is skipped. A zero in that log is compatible with extensive overlap elsewhere. Use the [all-split procedure](../scripts/audit_splits.py) and [full counts](../results/_split_audit.json) before training. The test-only training-match count `overlap_audit_full` also differs from the cumulative exclusions below.
+
 ## Top tagging
 
 The [Top Quark Tagging Reference Dataset](https://zenodo.org/records/2603256) is a simulated benchmark with fixed train, validation and test files. [Butter et al., §2](https://arxiv.org/pdf/1902.09914#page=4) describe Pythia 8 collisions at 14 TeV, a simplified Delphes detector simulation and leading anti-$k_t$ jets of radius 0.8 with transverse momentum 550–650 GeV and $|\eta|<2$. The signal (1) requires a simulated hadronic top and its decay partons within $\Delta R=0.8$ of the jet axis. The mixed quark and gluon background (0) has no such matching requirement. The stored constituent four-momenta omit charge and tracking information.

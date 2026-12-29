@@ -1,0 +1,15 @@
+{
+  "run_id": "t1_a3_reg_followup_s42",
+  "recipe": "configs/t1_a3_reg_no_lund_bias.yaml",
+  "log": "t1_a3_reg_followup_s42_metrics.jsonl",
+  "log_sha256": "eb4b30989062e2331fa0de821da69299867ac87358207a5e996a132a86fd5419",
+  "last_training_step": 3400,
+  "last_validation_step": null,
+  "training_endpoint": {
+    "timestamp": "2026-12-28T17:37:44",
+    "step": 3400,
+    "epoch": 1,
+    "elapsed_sec": 651.02
+  },
+  "validation": []
+}

@@ -4,6 +4,8 @@ Start with the [observed scores and paired differences](../reports/summary.md), 
 
 | Source | Scope and limitations |
 | --- | --- |
+| [CPU validation sample](_validation_sample.json) | Raw logit pairs at fixed source indices, release hashes and comparison flags. [Selection and tolerance](../reports/reviews/validation-sample-plan.md) · [Results and limits](../reports/reviews/independent-2026-12-29.md). This sample neither replaces archived scores nor enters fitting or test selection. |
+| [First A3-Reg log](_partial_top.json) · [Second attempt](_partial_top_followup.json) | Separate training trajectories under the [same recipe](../configs/t1_a3_reg_no_lund_bias.yaml). Recreate with [the extractor](../scripts/archive_partial_top.py) on the original local logs, adding `--followup` for the second ID. Its null validation step means no validation row was observed. Neither log establishes a stopping cause or a test score. |
 | [Independent numerical checks](_cpu_metrics.json) | [Calculation rules](../reports/reviews/cpu-metrics.md), discrepancies in the historical M2v2 marginal bootstrap and C1b mass alignment, array hashes and agreement by family. Counts include dependent scalar comparisons. |
 | [Frozen predictions and masks](frozen/README.md) · [manifest](frozen/manifest.json) | Recovered validation/test logits and targets for every released test evaluation. Hashes are audit-time bindings. The original prediction files lack per-event and checkpoint identifiers. |
 | [Split audit](_split_audit.json) | Zenodo file checksums, reconstructed source checks, within- and cross-split matches, label counts, input lengths, panel checksums and training shuffle check. |

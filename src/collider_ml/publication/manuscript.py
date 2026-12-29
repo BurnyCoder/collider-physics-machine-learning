@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import rank_report, replay
-from .data import REPO, ROOT, write
+from .data import REPO, ROOT, read, write
 from .early_paper import blocked_training
 from .qg_paper import estimate, generator_check
 
@@ -44,8 +44,16 @@ def metrics(d):
     mass = main["probes"]["jet_mass"]
     vals = d["logs"]["C1a"]["validation"]
     params = main["config"]["training"]
+    sample = d["verification"]["totals"]
     # Preserve the observed difference. Bootstrap means of rejection ratios differ.
     values = {
+        "SamplePairs": str(sample["n"]),
+        "SampleOutside": str(sample["flagged"]),
+        "SampleChanged": str(sample["changed"]),
+        "JointWins": str(d["verification"]["wins"]),
+        "JointBlocks": str(d["early"]["analysis"]["complete_blocks"]),
+        "FirstPartial": f"{read('_partial_top')['last_training_step']:,}",
+        "SecondPartial": f"{read('_partial_top_followup')['last_training_step']:,}",
         "TopN": f"{main['full_n']:,}",
         "QGN": f"{qg['full_n']:,}",
         "TopFiltered": f"{main['filtered_n']:,}",
@@ -556,6 +564,8 @@ def probe_definitions(info):
         rf"{first['repeats']:,} shared test resamples per row set and fixed fit. Only validation "
         r"targets are shuffled. Negative $R^2$ means higher squared error than the test mean.}{readouts}",
         r"Filtering changes the sample and fitted validation scaler. Target variances also differ. "
+        r"Retained jets can still share truth momenta. Pooled $R^2$ can reflect class separation "
+        r"as well as variation within each class. "
         r"The \repo{reports/reviews/probe-sensitivity.md}{full results} measure linear access, "
         r"without identifying causal use." + message,
     ])
@@ -653,6 +663,60 @@ def build_pdf():
         shutil.copyfile(work / "main.pdf", ROOT / "reports/paper.pdf")
 
 
+def independent_checks(checks):
+    """Keep the saved test contrast separate from inference on validation examples."""
+    tabular("discordant", "llrrrrrr",
+            ["Panel", "Prior", "Jets", "M2v3 only", "Prior only", "Acc. (pp)", "AUC", "Loss"],
+            [[r["panel"], r["baseline"], f"{r['n']:,}", f"{r['only_main']:,}", f"{r['only_baseline']:,}",
+              f"{100*r['delta']['accuracy']:+.3f}", f"{r['delta']['roc_auc']:+.6f}",
+              f"{r['delta']['nll']:+.6f}"] for r in checks["pairs"]])
+    tabular("cpu_sample", "lrrrrrrr",
+            ["Model", "Pairs", "Exact", "Outside", "Flips", "Logit", "Margin", "Probability"],
+            [[r["model"], *(str(r[k]) for k in ("n", "exact", "flagged", "changed")),
+              *(f"{r[k]:.5g}" for k in ("logit", "margin", "probability"))] for r in checks["models"]])
+    return r"""
+\clearpage
+\subsection{Independent checks on paired decisions and released weights}
+The \repo{reports/reviews/independent-checks-plan-2026-12-29.md}{post hoc checks} ask two questions.
+Do the saved scores imply the published performance differences? Do current CPU predictions
+agree with those archived during evaluation? The second check uses validation examples only.
+
+\paragraph{Same jets, different decisions.}
+Only jets with different decisions contribute to the accuracy gap. If $a$ jets are correct
+only for M2v3 and $b$ only for the baseline, the accuracy difference is $(a-b)/n$ for $n$
+jets. This decomposition shows how often an improvement for one jet accompanies a loss on another.
+
+\results{discordant}{Top test jets. The two middle counts give correct decisions unique
+to each model. The last three columns subtract the named prior from M2v3 for accuracy in
+percentage points, AUC and raw log loss in nats per jet.}{\footnotesize}
+
+The \repo{src/collider_ml/publication/verification.py}{calculation} uses both stored logits,
+assigns ties to signal at the decision boundary and gives tied signal--background pairs half
+credit for AUC. Filtered removes repeated constituent sets. Truth also excludes later matches
+of signal generator momenta (Section~\ref{sec:truth}). These panels overlap. Differences
+persist across both exclusions, but neither addresses selection after test exposure.
+
+\paragraph{CPU validation sample.}
+For each model we ran a single batch of equally spaced validation indices, including both
+endpoints. We verified input digests, labels, archived files and released weights before
+comparison. Earlier files use positional matching. The \repo{reports/reviews/validation-sample-plan.md}{fixed rule}
+flags a pair when either raw logit differs from its archived value $\ell$ by more than
+$10^{-5}+1.3\times10^{-6}|\ell|$.
+
+\results{cpu_sample}{\repo{results/_validation_sample.json}{Validation predictions}.
+Exact requires equality of both logits. Outside counts pairs exceeding tolerance.
+Flips count changed classes. The last three columns show maximum absolute differences.
+Margin is signal minus background logit. Probability is uncalibrated.}{\footnotesize}
+
+In total, \SampleOutside{} of \SamplePairs{} model--jet pairs exceeded tolerance.
+Decisions changed in \SampleChanged{} pairs. The same jets recur across models.
+Device and batch composition differed from the historical runs.
+\href{https://docs.pytorch.org/docs/2.11/notes/numerical_accuracy.html}{Numerical precision}
+can affect this comparison. The \repo{reports/reviews/independent-2026-12-29.md}{sample}
+cannot isolate the cause, estimate the frequency of mismatches, or verify tail rankings.
+"""
+
+
 def render(d, *, skip_pdf=False):
     """Render the TeX inputs and optionally compile the downloadable paper."""
     from .overlap_report import manuscript as overlap_loss
@@ -663,7 +727,7 @@ def render(d, *, skip_pdf=False):
     performance(d)
     appendix(d)
     write(GENERATED / "supplement.tex", "\n".join([
-        replay.appendix(d), followup(d), control_verification(d["controls"]),
+        replay.appendix(d), independent_checks(d["verification"]), followup(d), control_verification(d["controls"]),
     ]))
     sections = [source_check(d["source_overlap"]), overlap_loss(d["overlap_loss"]), input_diagnostics(d),
                 simulation_precision(d), probe_definitions(d["probe_check"]), paired_readouts(d)]

@@ -22,7 +22,7 @@ The Pythia result contradicts our prediction that M4a (ours) would beat the same
 
 The pointwise 95% intervals hold both fits fixed and assume independent samples across simulations. They exclude training variation and uncertainty about how well either simulation describes real jets. [QG predictions and results](reports/reviews/qg-comparison.md) · [Paired estimates](results/qg_followup/generator_slim.json)
 
-**Early Top training.** 32/32 fits at 2,500 updates. Over 8 complete seed blocks, enabling both additions (ours) gave lower mean validation loss than our same-width control with both off (0.175872 vs 0.177133 nats per jet). This describes these short fits. No mean changes sign on the stricter panel. This does not establish equivalence. [Matched validation scores and tests](#early-top-training-in-matched-seed-blocks)
+**Early Top training.** 32/32 fits at 2,500 updates. Over 8 complete seed blocks, enabling both additions (ours) gave lower mean validation loss than our same-width control with both off (0.175872 vs 0.177133 nats per jet). Both together beat neither in 4/8 blocks. This comparison differs from the interaction, which measures how the effect of one addition depends on the other. No mean changes sign on the stricter panel. This does not establish equivalence. [Matched validation scores and tests](#early-top-training-in-matched-seed-blocks)
 <!-- END qg -->
 
 [Interactive explorer](https://burnycoder.github.io/collider-physics-machine-learning/) · [Paper](reports/paper.pdf) · [Independent CPU checks](reports/reviews/cpu-audit.md) · [Earlier review](reports/reviews/independent-review.md) · [Evidence and corrections](results/README.md) · [Model collection](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
@@ -50,6 +50,8 @@ Both models saw the same 404,000 test jets. Accuracy measures correct decisions 
 [Raw scores and paired differences](results/_direct.json) · [Other baselines and both exclusion policies](reports/reviews/direct-comparisons.md) · [Rejection precision](reports/reviews/precision.md) · [Time](results/_provenance.json)
 
 **Training differed.** Both selected models reached 100,000 updates. M2v3 (ours) restarted after update 80,000 and reshuffled midway through a pass. Our [reconstruction](reports/reviews/training-records.md) implies 63,090 training rows seen 12 times by M2v3 (ours) versus 0 by B2 (prior, widened here). Exact row histories were never logged. Just before the restart, validation log loss was already lower for M2v3 (ours) (0.15088) than for B2 (prior, widened here) (0.15367) or B1 (prior) (0.15124). The restart’s effect on the final gap is unknown.
+
+**CPU reproducibility.** On fixed validation examples, 41 of 64 model–jet pairs exceeded the raw score tolerance on CPU. Predicted classes changed in 0 pairs. The same jets recur across models. This small check cannot estimate the mismatch rate. [Independent review and sample](reports/reviews/independent-2026-12-29.md)
 <!-- END main-comparison -->
 
 ![Our extension and the widened prior baseline on simulated Top jets. A real example from the simulation, paired differences and study limitations.](assets/figures/x_twitter_summary.png)
@@ -689,6 +691,8 @@ Stars are retained from source model names. Each paper uses its own training, ev
 <!-- BEGIN progress -->
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b (our input control) reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
+**Full-length ablations.** The [first A3-Reg trace](results/_partial_top.json) ends at training step 15,000. Its last logged validation was at step 10,000. The separate attempt [`t1_a3_reg_followup_s42`](results/_partial_top_followup.json) ends at training step 3,400 with no logged validation. A1-Reg has a [protocol](reports/reviews/full-ablation-plan.md) but no archived fit. No frozen test result exists for either ablation. The early factorial study is separate.
+
 | Fit | Best | Saved | Last log | Resumes | Hours | GPU alloc. | GPU reserved | CPU % | RAM |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [B1 (prior)](https://huggingface.co/BurnyCoder/collider-ml-t1-b1-top-muon-reg-s42) | 95,000 | 100,000 | 100,000 | — | 4.426 | 1.681 | 3.039 | 17.9 | 26.01 |
@@ -774,6 +778,7 @@ The original capture below records an earlier interface during M1 (our prototype
 
 ## Evidence, background and remaining work
 
+- The [independent review](reports/reviews/independent-2026-12-29.md) found no architecture error requiring replacement of the published scores. The [hypothesis assessment](reports/reviews/hypothesis-evidence-2026-12-29.md) explains why they cannot establish which component helped. Before running the proposed B3 baseline, initialize its [edge statistics](docs/architecture.md) on training data and restore them with the weights. The [original wrapper](reports/reviews/physics-methods-2026-12-29.md) could fit those statistics on evaluation inputs. No reported benchmark used B3.
 - [Literature review](reports/literature-review.md) · [Published benchmarks](reports/state-of-the-art-review.md) · [Standard methods](reports/standardized-methods-review.md) · [Architecture](docs/architecture.md) · [Datasets](docs/datasets.md)
 - [Preregistration](reports/preregistration.md) · [Plan](reports/plan.md) · [Summary](reports/summary.md) · [Independent audit protocol](reports/reviews/independent-protocol.md) · [Review archive](reports/reviews/)
 - The original [README](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/cdb1a05/README.md), [design review](reports/reviews/review-01-design.md), [code review](reports/reviews/review-02-code.md) and [wrap-up](reports/reviews/review-07-wrapup.md) are historical records. The independent analysis supersedes their scientific interpretations.

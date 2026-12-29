@@ -2,7 +2,7 @@
 
 **Original study** · **8 test evaluations** (7 Top, 1 QG), **7 released checkpoints**, and **2 paused fits**. C1b reuses a model. The observed benchmark training seed is 42. No registered multi-seed test is complete. The original queue is paused.
 
-**Full-length ablations.** The [A3-Reg trace](../../results/_partial_top.json) ends at training step 15,000. Its last logged validation was at step 10,000. A1-Reg has a [protocol](../reviews/full-ablation-plan.md) but no archived fit. Neither has a frozen test result. The early factorial study is a separate experiment.
+**Full-length ablations.** The [first A3-Reg trace](../../results/_partial_top.json) ends at training step 15,000. Its last logged validation was at step 10,000. The separate attempt [`t1_a3_reg_followup_s42`](../../results/_partial_top_followup.json) ends at training step 3,400 with no logged validation. A1-Reg has a [protocol](../reviews/full-ablation-plan.md) but no archived fit. No frozen test result exists for either ablation. The early factorial study is separate.
 
 Each test row has a selected checkpoint or an explicitly reused one. Inputs, objective, optimizer, budgets and status are in the [run matrix](../runs.md). The measured classifiers used supervised cross-entropy without a curriculum. The auxiliary regressions use penalized squared error. The [metric guide](../standardized-methods-review.md) explains what each score measures.
 

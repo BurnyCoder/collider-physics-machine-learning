@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from collider_ml.evaluation.evidence import digest
+from collider_ml.publication import verification
 from scripts.check_validation_sample import compare, sample_indices, validation_scores
 
 
@@ -44,3 +45,14 @@ def test_archive_checks_unsampled_labels_and_ignores_test_members(tmp_path):
     y[1] = 0
     with pytest.raises(ValueError):
         validation_scores(path, expected, y, ids)
+
+
+@pytest.mark.parametrize("field", ["run_id", "predictions_sha256", "exact_rows", "max_abs_probability"])
+def test_publisher_rejects_misattributed_or_inconsistent_sample(monkeypatch, field):
+    """Keep the original validation logits intact while falsifying one associated claim."""
+    read = verification.read
+    data = read("_validation_sample")
+    data["top"]["models"]["M2v3"][field] = -1
+    monkeypatch.setattr(verification, "read", lambda k: data if k == "_validation_sample" else read(k))
+    with pytest.raises((ValueError, AssertionError)):
+        verification.sample_rows()

@@ -127114,5 +127114,170 @@
         51153
       ]
     }
+  },
+  "verification": {
+    "models": [
+      {
+        "model": "M2v3",
+        "n": 8,
+        "exact": 0,
+        "flagged": 5,
+        "changed": 0,
+        "logit": 0.005113124847412109,
+        "margin": 0.009755849838256836,
+        "probability": 5.830630823067118e-05
+      },
+      {
+        "model": "B2",
+        "n": 8,
+        "exact": 0,
+        "flagged": 7,
+        "changed": 0,
+        "logit": 0.007027149200439453,
+        "margin": 0.013651371002197266,
+        "probability": 4.9863366036184686e-05
+      },
+      {
+        "model": "B1",
+        "n": 8,
+        "exact": 0,
+        "flagged": 8,
+        "changed": 0,
+        "logit": 0.000431060791015625,
+        "margin": 0.0008356571197509766,
+        "probability": 3.867124146794687e-06
+      },
+      {
+        "model": "M2v2",
+        "n": 8,
+        "exact": 0,
+        "flagged": 8,
+        "changed": 0,
+        "logit": 0.0026121139526367188,
+        "margin": 0.004988431930541992,
+        "probability": 9.619353176892886e-06
+      },
+      {
+        "model": "C2",
+        "n": 8,
+        "exact": 2,
+        "flagged": 0,
+        "changed": 0,
+        "logit": 1.9073486328125e-06,
+        "margin": 1.9073486328125e-06,
+        "probability": 2.1247020254300253e-08
+      },
+      {
+        "model": "C1a",
+        "n": 8,
+        "exact": 0,
+        "flagged": 0,
+        "changed": 0,
+        "logit": 1.8998980522155762e-07,
+        "margin": 1.0058283805847168e-07,
+        "probability": 2.514569918954379e-08
+      },
+      {
+        "model": "M4a",
+        "n": 8,
+        "exact": 0,
+        "flagged": 5,
+        "changed": 0,
+        "logit": 0.00016668438911437988,
+        "margin": 0.0003193169832229614,
+        "probability": 7.22332458951147e-05
+      },
+      {
+        "model": "QG slim",
+        "n": 8,
+        "exact": 0,
+        "flagged": 8,
+        "changed": 0,
+        "logit": 0.0012696236371994019,
+        "margin": 0.0020341426134109497,
+        "probability": 0.0004882838429549619
+      }
+    ],
+    "totals": {
+      "n": 64,
+      "exact": 2,
+      "flagged": 41,
+      "changed": 0
+    },
+    "pairs": [
+      {
+        "panel": "full",
+        "baseline": "B1",
+        "n": 404000,
+        "only_main": 3406,
+        "only_baseline": 2929,
+        "delta": {
+          "accuracy": 0.001180693069306904,
+          "nll": -0.002522697448713057,
+          "roc_auc": 0.00048089519548843995
+        }
+      },
+      {
+        "panel": "full",
+        "baseline": "B2",
+        "n": 404000,
+        "only_main": 3396,
+        "only_baseline": 2884,
+        "delta": {
+          "accuracy": 0.0012673267326732685,
+          "nll": -0.0030892033663398044,
+          "roc_auc": 0.0005779333220861105
+        }
+      },
+      {
+        "panel": "filtered",
+        "baseline": "B1",
+        "n": 396909,
+        "only_main": 3335,
+        "only_baseline": 2867,
+        "delta": {
+          "accuracy": 0.001179111584771353,
+          "nll": -0.0025070169878922965,
+          "roc_auc": 0.0004759928424670212
+        }
+      },
+      {
+        "panel": "filtered",
+        "baseline": "B2",
+        "n": 396909,
+        "only_main": 3325,
+        "only_baseline": 2832,
+        "delta": {
+          "accuracy": 0.0012420983147271025,
+          "nll": -0.0030500727259248628,
+          "roc_auc": 0.0005691774197398303
+        }
+      },
+      {
+        "panel": "truth",
+        "baseline": "B1",
+        "n": 391312,
+        "only_main": 3286,
+        "only_baseline": 2834,
+        "delta": {
+          "accuracy": 0.0011550885227132879,
+          "nll": -0.0024761944216697973,
+          "roc_auc": 0.00047395094196389653
+        }
+      },
+      {
+        "panel": "truth",
+        "baseline": "B2",
+        "n": 391312,
+        "only_main": 3275,
+        "only_baseline": 2791,
+        "delta": {
+          "accuracy": 0.0012368647013124567,
+          "nll": -0.0030210511423128528,
+          "roc_auc": 0.0005667297062762477
+        }
+      }
+    ],
+    "wins": 4
   }
 }

@@ -40,9 +40,19 @@ def test_lloca_fp64_boost_and_padding_tolerances() -> None:
     mask = batch["mask"]
     spur = batch["is_spurion"]
 
-    # Initialize edge_mean/std on original batch first, then compare against boosted & padded batches
+    # A missing train-time statistic must never be estimated from the evaluation panel.
     with torch.no_grad():
+        with pytest.raises(RuntimeError, match="training"):
+            model(p4_a, sc, mask, spur)
+        edge = model.framesnet.equivectors.block
+        assert not bool(edge.edge_inited)
+        model.train()
+        model(p4_a * 1.5, sc, mask, spur)
+        assert bool(edge.edge_inited)
+        mean, std = edge.edge_mean.clone(), edge.edge_std.clone()
+        model.eval()
         y_a = model(p4_a, sc, mask, spur)
+        assert torch.equal(edge.edge_mean, mean) and torch.equal(edge.edge_std, std)
 
         lam = random_lorentz_transform((p4_a.shape[0],), gamma=2.0, dtype=torch.float64, generator=torch.Generator().manual_seed(5))
         p4_b = apply_lorentz_transform(p4_a, lam)
